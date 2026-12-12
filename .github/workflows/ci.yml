@@ -41,6 +41,9 @@ jobs:
     name: android (APK · AAB)
     runs-on: ubuntu-latest
     needs: web
+    env:
+      # step 의 if: 에서는 secrets 를 직접 참조할 수 없으므로 job env 로 노출한다.
+      HAS_KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
