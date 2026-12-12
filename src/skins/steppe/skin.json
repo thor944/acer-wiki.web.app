@@ -1,0 +1,73 @@
+{
+  "id": "steppe",
+  "name": "스킨 예시: 초원 제국",
+  "version": "1.0.0",
+  "description": "로직 수정 없이 테마 색과 명칭만 바꾼 예시 스킨. 병종·영웅·정책 이름이 전부 다른 세계관으로 표시된다.",
+  "theme": {
+    "background": "#0b1018",
+    "board": "#14202b",
+    "grid": "rgba(180,220,255,0.07)",
+    "gridStrong": "rgba(180,220,255,0.2)",
+    "text": "#eaf2ff",
+    "textDim": "#8ba0b8",
+    "accent": "#7fd4ff",
+    "panel": "#101a24",
+    "danger": "#ff7a6b",
+    "terrain": {
+      "plain": "#3c5a52",
+      "forest": "#22403c",
+      "hill": "#575f6b",
+      "water": "#173048",
+      "mountain": "#3f4550"
+    },
+    "plot": {
+      "crop": "#ffd479",
+      "wood": "#b98a5a",
+      "stone": "#c3cbd4",
+      "iron": "#8fc6e8"
+    },
+    "beast": "#ff7a6b",
+    "structure": "#9fb6c9",
+    "candidate": "#7fd4ff",
+    "protection": "rgba(127,212,255,0.35)"
+  },
+  "glyphs": {
+    "playerCapital": "◉",
+    "playerTile": "◈",
+    "aiTile": "◇",
+    "aiCapital": "○",
+    "beast": "×",
+    "ruin": "R",
+    "fortress": "F",
+    "watchtower": "W"
+  },
+  "strings": {
+    "title": "초원 제국 · 영지 전쟁",
+    "chooseDifficulty": "난이도를 고르세요",
+    "chooseStart": "본진을 세울 자리를 고르세요",
+    "chooseStartHint": "빛나는 후보 중 하나를 선택합니다.",
+    "claim": "땅 넓히기",
+    "endTurn": "시간 보내기 (30분)",
+    "save": "저장",
+    "load": "불러오기",
+    "newGame": "새 게임",
+    "food": "곡물",
+    "wood": "목재",
+    "stone": "석재",
+    "iron": "철",
+    "rewardPoint": "명예",
+    "army": "군대",
+    "territory": "영토",
+    "time": "시각"
+  },
+  "names": {
+    "long_spear": "초원 창병",
+    "long_pike": "장창병",
+    "ji_halberd": "극병",
+    "cavalry_spear": "유목 기병",
+    "longbow": "초원 궁수",
+    "sword_shield": "방패 수비병",
+    "hero_001": "카간",
+    "policy_001": "풍요로운 목초지"
+  }
+}
