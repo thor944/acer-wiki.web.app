@@ -20,7 +20,7 @@
 | 플레이 규칙 | `src/core/` — 스펙을 읽어 계산만 한다(수치 하드코딩 금지) |
 | 저장 | `localStorage`(웹) / Capacitor Preferences(앱) — `StorageAdapter` 로 분리 |
 | CI | GitHub Actions → 웹 빌드 + 테스트 + Android APK/AAB (`docs/ci/ci.yml`) |
-| 현재 상태 | M1(스캐폴드·랜덤 맵·AI 영지·시작 거점 선택·기본 확장·Canvas·저장) + **M1.5(원작 HUD·팝업·모달, 스킨 스프라이트 레지스트리, 사계절·날씨 파티클)** 동작, 테스트 131개 통과 |
+| 현재 상태 | M1(스캐폴드·랜덤 맵·AI 영지·시작 거점 선택·기본 확장·Canvas·저장) + **M1.5(원작 HUD·팝업·모달, 스킨 스프라이트 레지스트리, 사계절·날씨 파티클)** 동작, 테스트 136개 통과 |
 
 ---
 
@@ -111,7 +111,7 @@ acres-game/
 │   │   └── season/       # 계절·날씨 시간 계산, 파티클 모델, Canvas 오버레이
 │   ├── ui/               # app.ts(오케스트레이터) · hud.ts · popup.ts · modal.ts · panels.ts · model.ts · dom.ts · style.css
 │   └── main.ts
-├── tests/                # vitest 16파일 / 131 케이스
+├── tests/                # vitest 16파일 / 136 케이스
 ├── tools/                # fetch_wiki.py, build_specs.py, cap-preload.cjs
 ├── android/              # Capacitor Android 프로젝트 (cap add android 결과)
 ├── capacitor.config.ts · vite.config.ts · vitest.config.ts · eslint.config.js · tsconfig.json
@@ -380,9 +380,10 @@ cd android && ./gradlew bundleRelease     # AAB
 ```
 tsc --noEmit      : 통과
 eslint .          : 통과 (0 problems)
-vitest run        : Test Files 16 passed (16) / Tests 131 passed (131)
-vite build        : ✓ built (dist JS ~326KB, gzip 57KB / CSS 16KB)
+vitest run        : Test Files 16 passed (16) / Tests 136 passed (136)
+vite build        : ✓ built (dist JS ~327KB, gzip 57KB / CSS 16KB)
 npx cap sync      : ✔ copy + update android (public/sprites 포함)
+GitHub Actions    : web ✓ / android ✓ (디버그 APK 3.5MB 아티팩트, AAB 는 keystore 시크릿 없어 생략)
 ```
 
 ---
