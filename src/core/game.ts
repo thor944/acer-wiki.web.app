@@ -2,18 +2,25 @@ import { specs } from '../spec';
 import type { DifficultyDef, MapSpec } from '../spec/types';
 import { generateMap, neighbors } from './mapgen';
 import { mulberry32, rint, shuffle, type Rng } from './rng';
-import { makeUnit, simulateBattle } from './battle';
+import { addBeastRewards, resolveBattle } from './combat';
+import {
+  armyUpkeepPerHour,
+  completeBuilds,
+  completePolicies,
+  completeRecruits,
+  hourlyProduction,
+  storageCapFor,
+} from './management';
 import type {
   BattleReport,
   Faction,
   GameState,
   Resources,
-  SquadUnit,
   Tile,
   LordSize,
 } from './types';
 
-export const STATE_VERSION = 1;
+export const STATE_VERSION = 2;
 export const PLAYER_ID = 'player';
 
 const AI_COLORS = ['#c0554a', '#a8763a', '#6b5ea8', '#3a8f7a', '#a83a78', '#4a6fc0'];
@@ -190,7 +197,14 @@ export function createGame(
     phase: 'choose-start',
     startCandidates,
     // 위키 확인: 게임 시작 시 장창 2마리를 준다.
-    army: [{ soldierId: 'long_spear', level: 1, count: difficulty.playerBonus.startSoldiers }],
+    army: [{ soldierId: 'long_spear', level: 1, count: difficulty.playerBonus.startSoldiers, heroId: null, equipmentIds: [] }],
+    reserve: [],
+    // 거점은 시작과 함께 Lv.1 로 서 있고, 나머지 건물은 미건설(0)이다.
+    buildings: specs.map.buildings.map((b) => ({ id: b.id, level: b.id === 'capital' ? 1 : 0, buildEndsAt: null })),
+    recruits: [],
+    heroes: [],
+    equipment: [],
+    policies: [],
     selectedTile: null,
     log: [{ at: 0, text: `${difficulty.name} 난이도로 새 대전을 시작했습니다. 시작 거점을 고르세요.`, kind: 'info' }],
     lastReport: null,
@@ -266,27 +280,16 @@ export function claimTile(state: GameState, index: number, seed = state.seed): {
 
   if (tile.beast) {
     const beastName = tile.beast.name;
-    const attackers = expandArmy(state.army, 'attacker');
-    const defenders = [
-      makeUnit('long_spear', 1, 'defender', `beast:${tile.index}`),
-    ].map((u) => ({
-      ...u,
-      name: tile.beast ? tile.beast.name : u.name,
-      hp: tile.beast ? tile.beast.hp : u.hp,
-      hpMax: tile.beast ? tile.beast.hp : u.hpMax,
-      atk: tile.beast ? tile.beast.atk : u.atk,
-      attackSpeed: 2,
-      rage: null,
-      rageMax: null,
-    }));
-    report = simulateBattle(attackers, defenders, specs.battle, mulberry32(seed + index));
-    state.lastReport = report;
-    // 아군 손실 반영
-    applyLosses(state, report.attackerLosses);
+    if (state.army.length === 0) {
+      state.log.push({ at: state.clockMinutes, text: '출전 부대가 없어 야수와 싸울 수 없습니다.', kind: 'error' });
+      return { state, report: null, claimed: false };
+    }
+    report = resolveBattle(state, tile, seed);
     if (!report.won) {
-      state.log.push({ at: state.clockMinutes, text: `${tile.beast.name}에게 패배했습니다. 부대를 재정비하세요.`, kind: 'battle' });
+      state.log.push({ at: state.clockMinutes, text: `${beastName}에게 패배했습니다. 부대를 재정비하세요.`, kind: 'battle' });
       return { state, report, claimed: false };
     }
+    report.rewards = addBeastRewards(state);
     tile.beast = null;
     state.log.push({ at: state.clockMinutes, text: `${beastName}를 몰아냈습니다.`, kind: 'battle' });
   }
@@ -295,6 +298,7 @@ export function claimTile(state: GameState, index: number, seed = state.seed): {
   state.resources.rewardPoint -= check.rewardCost;
   tile.owner = state.playerId;
   tile.protectionUntil = state.clockMinutes + specs.map.capture.protectionMinutesAfterCapture;
+  if (report) report.captured = true;
   state.log.push({
     at: state.clockMinutes,
     text: `${tile.plot ? plotName(tile) : '땅'} 점령 (${tile.x}, ${tile.y})`,
@@ -308,54 +312,6 @@ function plotName(tile: Tile): string {
   return def ? `${def.name} Lv.${tile.plot?.level}` : '땅';
 }
 
-function expandArmy(army: SquadUnit[], side: 'attacker' | 'defender') {
-  const units = [];
-  for (const squad of army) {
-    for (let i = 0; i < squad.count; i += 1) {
-      units.push(makeUnit(squad.soldierId, squad.level, side, `${squad.soldierId}-${i}`));
-    }
-  }
-  return units;
-}
-
-function applyLosses(state: GameState, losses: number): void {
-  let remaining = losses;
-  state.army = state.army
-    .map((squad) => {
-      if (remaining <= 0) return squad;
-      const take = Math.min(squad.count, remaining);
-      remaining -= take;
-      return { ...squad, count: squad.count - take };
-    })
-    .filter((squad) => squad.count > 0);
-}
-
-export function storageCap(mapSpec: MapSpec = specs.map): number {
-  return mapSpec.economy.storage.baseCap + mapSpec.economy.storage.capPerBuildingLevel * 1;
-}
-
-export interface ProductionRates {
-  food: number;
-  wood: number;
-  stone: number;
-  iron: number;
-}
-
-/** 점령한 자원지의 시간당 생산량(HUD 진행바의 `현재량 +/h` 표시용). 수치는 스펙에서만 온다. */
-export function hourlyProduction(state: GameState, mapSpec: MapSpec = specs.map): ProductionRates {
-  const rates: ProductionRates = { food: 0, wood: 0, stone: 0, iron: 0 };
-  for (const tile of ownedTiles(state)) {
-    if (!tile.plot) continue;
-    const def = mapSpec.plots.find((p) => p.id === tile.plot?.kind);
-    if (!def) continue;
-    const scale = mapSpec.plotLevelScale[String(tile.plot.level)] ?? 1;
-    const key = def.resource as keyof ProductionRates;
-    if (!(key in rates)) continue;
-    rates[key] += def.yieldPerHour * scale;
-  }
-  return rates;
-}
-
 /** 점령한 자원지 수(레벨별). HUD 목표 표시에 쓴다. */
 export function plotCounts(state: GameState): Record<string, number> {
   const out: Record<string, number> = {};
@@ -365,30 +321,44 @@ export function plotCounts(state: GameState): Record<string, number> {
   }
   return out;
 }
+/** 레벨 0 기준 저장 상한(건물 레벨별 상한은 `management.storageCapFor`). */
+export function storageCap(mapSpec: MapSpec = specs.map): number {
+  return mapSpec.economy.storage.baseCap;
+}
 
-/** 시간 경과: 자원 생산 → 식량 소비 → AI 성장. */
+export type ProductionRates = import('./management').ProductionRates;
+
+/** 점령한 자원지의 시간당 생산량(정책 보정 포함). 수치는 스펙에서만 온다. */
+export function hourlyProductionOf(state: GameState): ProductionRates {
+  return hourlyProduction(state);
+}
+
+export { hourlyProduction, armyUpkeepPerHour };
+
+/** 시간 경과: 건설·모집·정책 완료 → 자원 생산 → 식량 소비 → AI 성장. */
 export function advanceTime(state: GameState, minutes: number, mapSpec: MapSpec = specs.map): GameState {
-  const cap = storageCap(mapSpec);
-  const rates = hourlyProduction(state, mapSpec);
+  completeBuilds(state);
+  completeRecruits(state);
+  completePolicies(state);
+
+  const rates = hourlyProduction(state);
   const hours = minutes / 60;
   const upkeep = armyUpkeepPerHour(state) * hours;
-  state.resources.food = Math.min(cap, state.resources.food + rates.food * hours - upkeep);
-  state.resources.wood = Math.min(cap, state.resources.wood + rates.wood * hours);
-  state.resources.stone = Math.min(cap, state.resources.stone + rates.stone * hours);
-  state.resources.iron = Math.min(cap, state.resources.iron + rates.iron * hours);
+  const cap = (resource: string) => storageCapFor(state, resource);
+  state.resources.food = Math.min(cap('food'), state.resources.food + rates.food * hours - upkeep);
+  state.resources.wood = Math.min(cap('wood'), state.resources.wood + rates.wood * hours);
+  state.resources.stone = Math.min(cap('stone'), state.resources.stone + rates.stone * hours);
+  state.resources.iron = Math.min(cap('iron'), state.resources.iron + rates.iron * hours);
   if (state.resources.food < 0) state.resources.food = 0;
   state.clockMinutes += minutes;
 
+  // 시간이 흐르는 동안 끝난 건설·모집·정책도 반영한다(긴 턴에서도 완공이 밀리지 않게).
+  completeBuilds(state);
+  completeRecruits(state);
+  completePolicies(state);
+
   aiExpand(state, minutes, mapSpec);
   return state;
-}
-
-export function armyUpkeepPerHour(state: GameState): number {
-  return state.army.reduce((sum, squad) => {
-    const soldier = specs.soldiers.soldiers.find((s) => s.id === squad.soldierId);
-    const upkeep = soldier?.stats.foodUpkeep ?? 2;
-    return sum + upkeep * squad.count;
-  }, 0);
 }
 
 /** AI 세력은 시간이 지나면 인접 무주지로 조금씩 자란다(공격성·성장 배율 반영). */
