@@ -18,7 +18,7 @@
 | 플레이 규칙 | `src/core/` — 스펙을 읽어 계산만 한다(수치 하드코딩 금지) |
 | 저장 | `localStorage`(웹) / Capacitor Preferences(앱) — `StorageAdapter` 로 분리 |
 | CI | GitHub Actions → 웹 빌드 + 테스트 + Android APK/AAB (`docs/ci/ci.yml`) |
-| 현재 상태 | M1(스캐폴드·랜덤 맵·AI 영지·시작 거점 선택·기본 확장·Canvas·저장) 동작, 테스트 68개 통과 |
+| 현재 상태 | M1(스캐폴드·랜덤 맵·AI 영지·시작 거점 선택·기본 확장·Canvas·저장) 동작, 테스트 72개 통과 |
 
 ---
 
@@ -103,7 +103,7 @@ acres-game/
 │   │   └── steppe/       # 명칭·테마만 바꾼 예시 스킨
 │   ├── ui/               # app.ts, style.css
 │   └── main.ts
-├── tests/                # vitest 9파일 / 68 케이스
+├── tests/                # vitest 10파일 / 72 케이스
 ├── tools/                # fetch_wiki.py, build_specs.py, cap-preload.cjs
 ├── android/              # Capacitor Android 프로젝트 (cap add android 결과)
 ├── capacitor.config.ts · vite.config.ts · vitest.config.ts · eslint.config.js · tsconfig.json
@@ -235,8 +235,8 @@ displayName(skin, id, fallback) => skin.names[id] ?? fallback   // fallback = �
 ### M1 — 스캐폴드 + 코어 루프 (이번 커밋, **완료**)
 - Vite+TS+Capacitor 골격, 스펙 8종 JSON, 스킨 2종(기본·예시), Canvas 렌더러, 로컬 저장.
 - 랜덤 맵·자원지·중립 야수 생성, AI 영지 3등급 생성, 난이도별 시작 후보 선택, 인접 확장, MVP 오토배틀.
-- 테스트 68개·타입체크·린트·프로덕션 빌드 통과.
-- **수용 기준**: 새 게임 → 난이도 선택 → 후보 선택 → 인접 타일 점령 → 저장/복원이 브라우저에서 끊김 없이 동작.
+- 테스트 72개(코어 68 + jsdom UI 스모크 4)·타입체크·린트·프로덕션 빌드 통과.
+- **수용 기준**: 새 게임 → 난이도 선택 → 후보 선택 → 인접 타일 점령 → 저장/복원이 브라우저에서 끊김 없이 동작. (DOM 흐름은 `tests/ui-smoke.test.ts` 로 자동 검증, 실제 화면은 `npm run dev` 로 확인)
 
 ### M2 — 영지 경영 (거점·건물·자원 루프)
 - 거점/창고/식량 창고/군영/대장간/연구소 건설·업그레이드(비용·시간은 `map.json.buildings`).
@@ -308,12 +308,13 @@ cd android && ./gradlew bundleRelease     # AAB
 | 저장·경제 | 라운드트립, 버전 불일치, 상한 | `tests/economy-save.test.ts` |
 | 스킨·카메라 | 명칭 오버라이드, 폴백, 좌표 변환 | `tests/skin-view.test.ts` |
 | 렌더러 | 그리기 호출, 후보 표시, 스킨별 팔레트 | `tests/renderer.test.ts` |
+| UI 스모크 | jsdom 으로 난이도 선택→시작→확장→시간 보내기 | `tests/ui-smoke.test.ts` |
 
 **2026-12-12 실행 결과**
 ```
 tsc --noEmit      : 통과
 eslint .          : 통과 (0 problems)
-vitest run        : Test Files 9 passed (9) / Tests 68 passed (68)
+vitest run        : Test Files 10 passed (10) / Tests 72 passed (72)
 vite build        : ✓ built (dist ~280KB, gzip 42KB)
 ```
 
