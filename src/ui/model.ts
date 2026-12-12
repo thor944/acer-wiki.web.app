@@ -1,14 +1,21 @@
 import { specs } from '../spec';
-import { canClaim, hourlyProduction, ownedTiles, plotCounts, storageCap } from '../core/game';
+import { canClaim, ownedTiles, plotCounts } from '../core/game';
+import { activeBuilds, buildingDef, buildingLevel, hourlyProduction, storageCapFor } from '../core/management';
 import type { GameState, Tile } from '../core/types';
 import {
   SEASON_ORDER,
+  buildingName,
   fmtUntilChange,
+  monsterName,
+  plotName as skinPlotName,
+  resourceName,
   seasonAt,
   seasonGauge,
   seasonName,
   soldierName,
+  structureName,
   t,
+  terrainName,
   weatherAt,
   weatherGlyph,
   weatherName,
@@ -87,6 +94,8 @@ export interface ResourceBarModel {
   label: string;
   amount: number;
   perHour: number;
+  /** 그 자원의 저장 상한(식량 창고·창고 레벨 반영) */
+  cap: number;
   fraction: number;
 }
 
@@ -110,6 +119,9 @@ export interface BuildSlotModel {
   label: string;
   detail: string;
   idle: boolean;
+  /** 진행 중인 건설의 건물 id(누르면 그 건물 모달) */
+  buildingId?: string;
+  remainingMinutes?: number;
 }
 
 export interface HudIconModel {
@@ -154,10 +166,37 @@ export function questText(target: string, particle: string, condition: string, c
   return `[${target}]${particle} ${condition} (${Math.min(current, goal)}/${goal})`;
 }
 
-/** 실제 상태에서 계산되는 목표. (건물 레벨 시스템은 M2 이므로 영지·자원지 목표를 쓴다) */
+/** HUD 우하단 건설 슬롯 2개: 진행 중인 건설/업그레이드와 남은 시간. */
+export function buildSlotModels(skin: Skin, state: GameState): BuildSlotModel[] {
+  const slots = specs.management.build.slots;
+  const active = activeBuilds(state);
+  const out: BuildSlotModel[] = [];
+  for (let i = 0; i < slots; i += 1) {
+    const building = active[i];
+    if (!building) {
+      out.push({ id: `slot-${i + 1}`, label: t(skin, 'buildSlotIdle', '빈 슬롯'), detail: '—', idle: true });
+      continue;
+    }
+    const def = buildingDef(building.id);
+    const left = Math.max(0, Math.round((building.buildEndsAt ?? 0) - state.clockMinutes));
+    out.push({
+      id: `slot-${i + 1}`,
+      label: `${def ? buildingName(skin, def) : building.id} → Lv.${building.level + 1}`,
+      detail: left > 0 ? `${left}${t(skin, 'minutesShort', '분')}` : t(skin, 'ready', '완공'),
+      idle: false,
+      buildingId: building.id,
+      remainingMinutes: left,
+    });
+  }
+  return out;
+}
+
+/** 실제 상태에서 계산되는 목표(영지·자원지·건물·부대). */
 export function buildQuests(state: GameState): QuestModel[] {
   const tiles = ownedTiles(state).length;
   const plots = Object.values(plotCounts(state)).reduce((a, b) => a + b, 0);
+  const capital = buildingLevel(state, 'capital');
+  const soldiers = state.army.reduce((n, squad) => n + squad.count, 0);
   return [
     {
       id: 'territory',
@@ -173,6 +212,20 @@ export function buildQuests(state: GameState): QuestModel[] {
       goal: 3,
       done: plots >= 3,
     },
+    {
+      id: 'capital',
+      text: questText('거점', '을(를)', 'Lv.3로 업그레이드', capital, 3),
+      current: Math.min(capital, 3),
+      goal: 3,
+      done: capital >= 3,
+    },
+    {
+      id: 'army',
+      text: questText('부대', '를', '5기로 편성', soldiers, 5),
+      current: Math.min(soldiers, 5),
+      goal: 5,
+      done: soldiers >= 5,
+    },
   ];
 }
 
@@ -183,17 +236,24 @@ export function buildHudModel(
   viewMode: 'field' | 'interior',
 ): HudModel {
   const rates = hourlyProduction(state);
-  const cap = storageCap();
   const r = state.resources;
   const resources: ResourceBarModel[] = RESOURCE_ORDER.map((id) => {
     const amount = Math.round(r[id]);
     const perHour = Math.round(rates[id]);
-    return { id, label: t(skin, id, id), amount, perHour, fraction: cap > 0 ? Math.min(1, amount / cap) : 0 };
+    const cap = storageCapFor(state, id);
+    return {
+      id,
+      label: t(skin, id, id),
+      amount,
+      perHour,
+      cap,
+      fraction: cap > 0 ? Math.min(1, amount / cap) : 0,
+    };
   });
   const badges: BadgeModel[] = [
-    { id: 'iron', label: t(skin, 'iron', '철'), value: String(Math.round(r.iron)) },
-    { id: 'ingot', label: t(skin, 'badgeIngot', '위안바오'), value: String(r.ingot) },
-    { id: 'rewardPoint', label: t(skin, 'rewardPoint', '보상 포인트'), value: String(r.rewardPoint) },
+    { id: 'iron', label: resourceName(skin, 'iron', t(skin, 'iron', '철')), value: String(Math.round(r.iron)) },
+    { id: 'ingot', label: resourceName(skin, 'ingot', t(skin, 'badgeIngot', '위안바오')), value: String(r.ingot) },
+    { id: 'rewardPoint', label: resourceName(skin, 'rewardPoint', t(skin, 'rewardPoint', '보상 포인트')), value: String(r.rewardPoint) },
   ];
   return {
     skin,
@@ -220,11 +280,7 @@ export function buildHudModel(
       { id: 'event', label: t(skin, 'event', '이벤트'), glyph: '✦' },
       { id: 'archive', label: t(skin, 'archive', '보관함'), glyph: '▤' },
     ],
-    // 건설·제작 시스템은 M2 이므로 두 슬롯을 빈 상태로 보여준다(가짜 타이머를 만들지 않는다).
-    buildSlots: [
-      { id: 'slot-1', label: t(skin, 'buildSlotIdle', '빈 슬롯'), detail: '—', idle: true },
-      { id: 'slot-2', label: t(skin, 'buildSlotIdle', '빈 슬롯'), detail: '—', idle: true },
-    ],
+    buildSlots: buildSlotModels(skin, state),
     quests: buildQuests(state),
     territory: ownedTiles(state).length,
     viewMode,
@@ -271,11 +327,11 @@ export function tileInfo(skin: Skin, state: GameState, index: number | null): Ti
   const isCapital = state.factions.some((f) => f.capital === tile.index);
   const capitalFaction = state.factions.find((f) => f.capital === tile.index);
 
-  let title = terrain?.name ?? tile.terrain;
-  if (plot) title = `${plot.name}`;
-  if (tile.plot && plot) title = `${plot.name} Lv.${tile.plot.level}`;
-  if (structure) title = structure.name;
-  if (tile.beast) title = tile.beast.name;
+  let title = terrain ? terrainName(skin, terrain) : tile.terrain;
+  if (plot) title = skinPlotName(skin, plot);
+  if (tile.plot && plot) title = `${skinPlotName(skin, plot)} Lv.${tile.plot.level}`;
+  if (structure) title = structureName(skin, structure.id, structure.name);
+  if (tile.beast) title = monsterName(skin, tile.beast.name);
   if (isCapital) title = `${capitalFaction?.kind === 'player' ? '내' : capitalFaction?.name ?? '적'} 거점`;
 
   const hp = tile.beast ? String(tile.beast.hp) : plot ? String(plot.defenseBase) : '—';
@@ -302,10 +358,18 @@ export function tileInfo(skin: Skin, state: GameState, index: number | null): Ti
     actions.push({ id: 'enter', label: t(skin, 'enter', '진입'), primary: true });
   }
   if (tile.owner === state.playerId && !isCapital) {
-    actions.push({ id: 'march', label: t(skin, 'march', '행군'), disabled: true, reason: t(skin, 'pendingM2', '다음 단계에서 연결됩니다') });
+    actions.push({ id: 'march', label: t(skin, 'march', '행군'), disabled: true, reason: t(skin, 'marchPending', '행군은 M3에서 연결됩니다') });
   }
   if (enemy) {
-    actions.push({ id: 'attack', label: t(skin, 'attack', '공격'), disabled: true, reason: t(skin, 'pendingM2', '다음 단계에서 연결됩니다') });
+    const armyReady = state.army.length > 0;
+    const truce = tile.protectionUntil > state.clockMinutes;
+    actions.push({
+      id: 'attack',
+      label: t(skin, 'attack', '공격'),
+      primary: armyReady && !truce,
+      disabled: !armyReady || truce,
+      ...(armyReady && !truce ? {} : { reason: !armyReady ? t(skin, 'noArmy', '출전 부대 없음') : t(skin, 'truce', '휴전 중') }),
+    });
   }
   if (tile.owner === null && tile.beast === null) {
     actions.push({
