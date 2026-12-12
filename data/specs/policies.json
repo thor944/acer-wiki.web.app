@@ -1,0 +1,780 @@
+{
+  "specVersion": "1.0.0",
+  "provenance": "wiki",
+  "source": {
+    "site": "https://acer-wiki.web.app/",
+    "pages": "policies/list/001..051",
+    "retrievedAt": "2026-12-12"
+  },
+  "notes": [
+    "정책 51종. 효과 수치는 [1레벨/2레벨/3레벨] 순서이며 위키 표기를 그대로 보존했다.",
+    "정책 슬롯 수·해금 비용·연구소 연계 수치는 위키에 없어 map.json(설계값)에서 정의한다."
+  ],
+  "policies": [
+    {
+      "id": "policy_001",
+      "code": "001",
+      "name": "풍성한 수확",
+      "effectText": "1시간당 기본 생산량이 [100/150/200] 씩 증가한다.",
+      "levelValues": [
+        100,
+        150,
+        200
+      ],
+      "requires": "상세 팝업에 별도 조건 표시 없음",
+      "source": {
+        "page": "policies/list/001"
+      }
+    },
+    {
+      "id": "policy_002",
+      "code": "002",
+      "name": "산업 혁명",
+      "effectText": "건물 건설 시간 -[20/40/60]%",
+      "levelValues": [
+        20,
+        40,
+        60
+      ],
+      "requires": "상세 팝업에 별도 조건 표시 없음",
+      "source": {
+        "page": "policies/list/002"
+      }
+    },
+    {
+      "id": "policy_003",
+      "code": "003",
+      "name": "상무정신",
+      "effectText": "병사 모집 시간 -[10/20/30]%",
+      "levelValues": [
+        10,
+        20,
+        30
+      ],
+      "requires": "상세 팝업에 별도 조건 표시 없음",
+      "source": {
+        "page": "policies/list/003"
+      }
+    },
+    {
+      "id": "policy_004",
+      "code": "004",
+      "name": "급속 행군",
+      "effectText": "군대 행군 시간 -[10/20/30]%",
+      "levelValues": [
+        10,
+        20,
+        30
+      ],
+      "requires": "상세 팝업에 별도 조건 표시 없음",
+      "source": {
+        "page": "policies/list/004"
+      }
+    },
+    {
+      "id": "policy_005",
+      "code": "005",
+      "name": "부지런한 훈련",
+      "effectText": "병사 훈련 시간 -[30/45/60]%",
+      "levelValues": [
+        30,
+        45,
+        60
+      ],
+      "requires": "연병장 Lv.1",
+      "source": {
+        "page": "policies/list/005"
+      }
+    },
+    {
+      "id": "policy_006",
+      "code": "006",
+      "name": "도광양회",
+      "effectText": "레벨당 식량 창고 및 창고 수용량 +[500/1000/1500]",
+      "levelValues": [
+        500,
+        1000,
+        1500
+      ],
+      "requires": "식량 창고 Lv.1, 창고 Lv.1",
+      "source": {
+        "page": "policies/list/006"
+      }
+    },
+    {
+      "id": "policy_007",
+      "code": "007",
+      "name": "인재 모집",
+      "effectText": "[20/30/40]% 확률로 Lv.2 병사를 모집한다.",
+      "levelValues": [
+        20,
+        30,
+        40
+      ],
+      "requires": "상세 팝업에 별도 조건 표시 없음",
+      "source": {
+        "page": "policies/list/007"
+      }
+    },
+    {
+      "id": "policy_008",
+      "code": "008",
+      "name": "몸집 키우기",
+      "effectText": "군영의 모집 대기열 +[3/6/9]",
+      "levelValues": [
+        3,
+        6,
+        9
+      ],
+      "requires": "상세 팝업에 별도 조건 표시 없음",
+      "source": {
+        "page": "policies/list/008"
+      }
+    },
+    {
+      "id": "policy_009",
+      "code": "009",
+      "name": "무역 증시",
+      "effectText": "상인 1명당 운수량 +1000, 운송 시간 -[20/40/60]%",
+      "levelValues": [
+        20,
+        40,
+        60
+      ],
+      "requires": "상세 팝업에 별도 조건 표시 없음",
+      "source": {
+        "page": "policies/list/009"
+      }
+    },
+    {
+      "id": "policy_010",
+      "code": "010",
+      "name": "확장 협정",
+      "effectText": "군대 상한 +[1/2/3]",
+      "levelValues": [
+        1,
+        2,
+        3
+      ],
+      "requires": "상세 팝업에 별도 조건 표시 없음",
+      "source": {
+        "page": "policies/list/010"
+      }
+    },
+    {
+      "id": "policy_011",
+      "code": "011",
+      "name": "긴급 지원",
+      "effectText": "요새와 거점 사이에서의 행군 속도가 [4/5/6] 배로 향상된다.",
+      "levelValues": [
+        4,
+        5,
+        6
+      ],
+      "requires": "상세 팝업에 별도 조건 표시 없음",
+      "source": {
+        "page": "policies/list/011"
+      }
+    },
+    {
+      "id": "policy_012",
+      "code": "012",
+      "name": "완공 임박",
+      "effectText": "건물 건설/철거 시간 -[40/60/80]%",
+      "levelValues": [
+        40,
+        60,
+        80
+      ],
+      "requires": "상세 팝업에 별도 조건 표시 없음",
+      "source": {
+        "page": "policies/list/012"
+      }
+    },
+    {
+      "id": "policy_013",
+      "code": "013",
+      "name": "특급 보상",
+      "effectText": "보물상자를 통해 획득하는 기본 자원 보상 +[20/40/60]%",
+      "levelValues": [
+        20,
+        40,
+        60
+      ],
+      "requires": "상세 팝업에 별도 조건 표시 없음",
+      "source": {
+        "page": "policies/list/013"
+      }
+    },
+    {
+      "id": "policy_014",
+      "code": "014",
+      "name": "재점화",
+      "effectText": "장비 재제작 시 [20/30/40]% 확률로 무료로 1회 추가 재제작 가능",
+      "levelValues": [
+        20,
+        30,
+        40
+      ],
+      "requires": "대장간 Lv.1",
+      "source": {
+        "page": "policies/list/014"
+      }
+    },
+    {
+      "id": "policy_015",
+      "code": "015",
+      "name": "이자 벌이",
+      "effectText": "1일당 경험치 두루마리 및 철 획득량 +[2/4/8]%",
+      "levelValues": [
+        2,
+        4,
+        8
+      ],
+      "requires": "상세 팝업에 별도 조건 표시 없음",
+      "source": {
+        "page": "policies/list/015"
+      }
+    },
+    {
+      "id": "policy_016",
+      "code": "016",
+      "name": "넘치는 자원",
+      "effectText": "현재 경험치 두루마리/철 보유량이 100을 초과할 시, 1일당 획득량이 [5/10/15]% 증가한다.",
+      "levelValues": [
+        5,
+        10,
+        15
+      ],
+      "requires": "상세 팝업에 별도 조건 표시 없음",
+      "source": {
+        "page": "policies/list/016"
+      }
+    },
+    {
+      "id": "policy_017",
+      "code": "017",
+      "name": "넘치는 인재",
+      "effectText": "연병장의 훈련 대기열 +[3/6/9]",
+      "levelValues": [
+        3,
+        6,
+        9
+      ],
+      "requires": "연병장 Lv.1",
+      "source": {
+        "page": "policies/list/017"
+      }
+    },
+    {
+      "id": "policy_018",
+      "code": "018",
+      "name": "수호의 심장",
+      "effectText": "초소 레벨 +[3/6/9]",
+      "levelValues": [
+        3,
+        6,
+        9
+      ],
+      "requires": "상세 팝업에 별도 조건 표시 없음",
+      "source": {
+        "page": "policies/list/018"
+      }
+    },
+    {
+      "id": "policy_019",
+      "code": "019",
+      "name": "농사 달인",
+      "effectText": "농장에서 1시간당 [10/20/30]% 확률로 경험치 두루마리 또는 철광을 생산한다.",
+      "levelValues": [
+        10,
+        20,
+        30
+      ],
+      "requires": "상세 팝업에 별도 조건 표시 없음",
+      "source": {
+        "page": "policies/list/019"
+      }
+    },
+    {
+      "id": "policy_020",
+      "code": "020",
+      "name": "채석 달인",
+      "effectText": "채석장에서 1시간당 [10/20/30]% 확률로 철광을 생산한다.",
+      "levelValues": [
+        10,
+        20,
+        30
+      ],
+      "requires": "상세 팝업에 별도 조건 표시 없음",
+      "source": {
+        "page": "policies/list/020"
+      }
+    },
+    {
+      "id": "policy_021",
+      "code": "021",
+      "name": "벌목 달인",
+      "effectText": "벌목장에서 1시간당 [10/20/30]% 확률로 경험치 두루마리를 생산한다.",
+      "levelValues": [
+        10,
+        20,
+        30
+      ],
+      "requires": "상세 팝업에 별도 조건 표시 없음",
+      "source": {
+        "page": "policies/list/021"
+      }
+    },
+    {
+      "id": "policy_022",
+      "code": "022",
+      "name": "발달한 교통",
+      "effectText": "병원의 치료 대기열 +[3/6/9]",
+      "levelValues": [
+        3,
+        6,
+        9
+      ],
+      "requires": "병원 Lv.1",
+      "source": {
+        "page": "policies/list/022"
+      }
+    },
+    {
+      "id": "policy_023",
+      "code": "023",
+      "name": "장인 정신",
+      "effectText": "모든 지역의 건물 상한 +[2/3/4]",
+      "levelValues": [
+        2,
+        3,
+        4
+      ],
+      "requires": "상세 팝업에 별도 조건 표시 없음",
+      "source": {
+        "page": "policies/list/023"
+      }
+    },
+    {
+      "id": "policy_024",
+      "code": "024",
+      "name": "환상 할인",
+      "effectText": "1일당 대자연과의 교환 횟수 +1, 수수료 -[30/45/60]%",
+      "levelValues": [
+        30,
+        45,
+        60
+      ],
+      "requires": "상세 팝업에 별도 조건 표시 없음",
+      "source": {
+        "page": "policies/list/024"
+      }
+    },
+    {
+      "id": "policy_025",
+      "code": "025",
+      "name": "수비 전문가",
+      "effectText": "아군 영지에서 전투 시, 병사의 최대 HP +[15/20/30]%",
+      "levelValues": [
+        15,
+        20,
+        30
+      ],
+      "requires": "상세 팝업에 별도 조건 표시 없음",
+      "source": {
+        "page": "policies/list/025"
+      }
+    },
+    {
+      "id": "policy_026",
+      "code": "026",
+      "name": "진격의 나팔",
+      "effectText": "적군 영지에서 전투 시, 병사의 공격력 +[10/15/20]%",
+      "levelValues": [
+        10,
+        15,
+        20
+      ],
+      "requires": "상세 팝업에 별도 조건 표시 없음",
+      "source": {
+        "page": "policies/list/026"
+      }
+    },
+    {
+      "id": "policy_027",
+      "code": "027",
+      "name": "생존 정통",
+      "effectText": "전체 병사의 레벨별 최대 HP +[10/20/30]",
+      "levelValues": [
+        10,
+        20,
+        30
+      ],
+      "requires": "상세 팝업에 별도 조건 표시 없음",
+      "source": {
+        "page": "policies/list/027"
+      }
+    },
+    {
+      "id": "policy_028",
+      "code": "028",
+      "name": "무기 정통",
+      "effectText": "전체 병사의 레벨별 공격력 +[1/2/3]",
+      "levelValues": [
+        1,
+        2,
+        3
+      ],
+      "requires": "상세 팝업에 별도 조건 표시 없음",
+      "source": {
+        "page": "policies/list/028"
+      }
+    },
+    {
+      "id": "policy_029",
+      "code": "029",
+      "name": "신병의 힘",
+      "effectText": "전체 Lv.1 병사의 최대 HP 및 공격력 +[10/15/20]%",
+      "levelValues": [
+        10,
+        15,
+        20
+      ],
+      "requires": "상세 팝업에 별도 조건 표시 없음",
+      "source": {
+        "page": "policies/list/029"
+      }
+    },
+    {
+      "id": "policy_030",
+      "code": "030",
+      "name": "어부지리",
+      "effectText": "대전에서 10개의 거점이 함락될 시, [10/20/30] 개의 두루마리 또는 고정기를 획득한다.",
+      "levelValues": [
+        10,
+        20,
+        30
+      ],
+      "requires": "상세 팝업에 별도 조건 표시 없음",
+      "source": {
+        "page": "policies/list/030"
+      }
+    },
+    {
+      "id": "policy_031",
+      "code": "031",
+      "name": "자원 약탈",
+      "effectText": "한 플레이어의 거점을 함락시킬 시, 남은 자원의 [60/80/100]% 만큼 획득한다.",
+      "levelValues": [
+        60,
+        80,
+        100
+      ],
+      "requires": "상세 팝업에 별도 조건 표시 없음",
+      "source": {
+        "page": "policies/list/031"
+      }
+    },
+    {
+      "id": "policy_032",
+      "code": "032",
+      "name": "온화한 기후",
+      "effectText": "둔전 시간 -[20/40/60]%",
+      "levelValues": [
+        20,
+        40,
+        60
+      ],
+      "requires": "상세 팝업에 별도 조건 표시 없음",
+      "source": {
+        "page": "policies/list/032"
+      }
+    },
+    {
+      "id": "policy_033",
+      "code": "033",
+      "name": "하늘의 은총",
+      "effectText": "둔전 시 획득하는 보물상자 수량 +[1/2/3]",
+      "levelValues": [
+        1,
+        2,
+        3
+      ],
+      "requires": "상세 팝업에 별도 조건 표시 없음",
+      "source": {
+        "page": "policies/list/033"
+      }
+    },
+    {
+      "id": "policy_034",
+      "code": "034",
+      "name": "묘수회춘",
+      "effectText": "부상병 치료 시간 -[10/20/30]%",
+      "levelValues": [
+        10,
+        20,
+        30
+      ],
+      "requires": "병원 Lv.1",
+      "source": {
+        "page": "policies/list/034"
+      }
+    },
+    {
+      "id": "policy_035",
+      "code": "035",
+      "name": "뛰어난 의술",
+      "effectText": "무료 부상병 치료 횟수 [3/6/9] 회 획득",
+      "levelValues": [
+        3,
+        6,
+        9
+      ],
+      "requires": "병원 Lv.1",
+      "source": {
+        "page": "policies/list/035"
+      }
+    },
+    {
+      "id": "policy_036",
+      "code": "036",
+      "name": "천추백련",
+      "effectText": "무료 장비 제작/재제작 횟수 [3/6/9] 회 획득",
+      "levelValues": [
+        3,
+        6,
+        9
+      ],
+      "requires": "대장간 Lv.1",
+      "source": {
+        "page": "policies/list/036"
+      }
+    },
+    {
+      "id": "policy_037",
+      "code": "037",
+      "name": "전쟁 준비",
+      "effectText": "무료 병사 모집 횟수 [10/20/30] 회 획득",
+      "levelValues": [
+        10,
+        20,
+        30
+      ],
+      "requires": "상세 팝업에 별도 조건 표시 없음",
+      "source": {
+        "page": "policies/list/037"
+      }
+    },
+    {
+      "id": "policy_038",
+      "code": "038",
+      "name": "군웅 집결",
+      "effectText": "무료 병사 훈련 횟수 [10/20/30] 회 획득",
+      "levelValues": [
+        10,
+        20,
+        30
+      ],
+      "requires": "상세 팝업에 별도 조건 표시 없음",
+      "source": {
+        "page": "policies/list/038"
+      }
+    },
+    {
+      "id": "policy_039",
+      "code": "039",
+      "name": "일타쌍피",
+      "effectText": "즉시 3개의 두루마리를 획득하고, 각 계절이 시작될 때마다 [3/6/9] 개의 두루마리를 획득한다.",
+      "levelValues": [
+        3,
+        6,
+        9
+      ],
+      "requires": "상세 팝업에 별도 조건 표시 없음",
+      "source": {
+        "page": "policies/list/039"
+      }
+    },
+    {
+      "id": "policy_040",
+      "code": "040",
+      "name": "튼튼한 기틀",
+      "effectText": "즉시 3개의 고정기를 획득하고, 각 계절이 시작될 때마다 [3/6/9] 개의 고정기를 획득한다.",
+      "levelValues": [
+        3,
+        6,
+        9
+      ],
+      "requires": "상세 팝업에 별도 조건 표시 없음",
+      "source": {
+        "page": "policies/list/040"
+      }
+    },
+    {
+      "id": "policy_041",
+      "code": "041",
+      "name": "야외 정복자",
+      "effectText": "전체 병사가 야외 몬스터에게 주는 피해 +[20/30/50]%",
+      "levelValues": [
+        20,
+        30,
+        50
+      ],
+      "requires": "상세 팝업에 별도 조건 표시 없음",
+      "source": {
+        "page": "policies/list/041"
+      }
+    },
+    {
+      "id": "policy_042",
+      "code": "042",
+      "name": "공성의 달인",
+      "effectText": "[30/40/50]% 확률로 전체 병사가 건물에 주는 피해 +1",
+      "levelValues": [
+        30,
+        40,
+        50
+      ],
+      "requires": "상세 팝업에 별도 조건 표시 없음",
+      "source": {
+        "page": "policies/list/042"
+      }
+    },
+    {
+      "id": "policy_043",
+      "code": "043",
+      "name": "생생불식",
+      "effectText": "턴당 전체 병사가 [[1/2/3]*자신 레벨] 에 해당하는 HP를 회복한다.",
+      "levelValues": [
+        1,
+        2,
+        3
+      ],
+      "requires": "상세 팝업에 별도 조건 표시 없음",
+      "source": {
+        "page": "policies/list/043"
+      }
+    },
+    {
+      "id": "policy_044",
+      "code": "044",
+      "name": "약육강식",
+      "effectText": "전체 최대 레벨을 달성한 병사가 주는 피해 +[10/15/20]% , 받는 피해 -[10/15/20]%",
+      "levelValues": [
+        10,
+        15,
+        20
+      ],
+      "requires": "상세 팝업에 별도 조건 표시 없음",
+      "source": {
+        "page": "policies/list/044"
+      }
+    },
+    {
+      "id": "policy_045",
+      "code": "045",
+      "name": "파죽지세",
+      "effectText": "전체 병사가 자신보다 레벨이 낮은 적을 공격할 시 주는 피해가 [[10/15/20]*레벨 격차]% 만큼 증가한다.",
+      "levelValues": [
+        10,
+        15,
+        20
+      ],
+      "requires": "상세 팝업에 별도 조건 표시 없음",
+      "source": {
+        "page": "policies/list/045"
+      }
+    },
+    {
+      "id": "policy_046",
+      "code": "046",
+      "name": "공성악지",
+      "effectText": "즉시 투석차를 해제하며, 투석차가 이 건물에 주는 피해 +[1/2/3]",
+      "levelValues": [
+        1,
+        2,
+        3
+      ],
+      "requires": "상세 팝업에 별도 조건 표시 없음",
+      "source": {
+        "page": "policies/list/046"
+      }
+    },
+    {
+      "id": "policy_047",
+      "code": "047",
+      "name": "성루연봉",
+      "effectText": "성벽, 요새 및 초소가 동일한 대상을 연속 공격할 때마다 매회 피해량이 [4/8/12]% 증가한다(최대 20회 중첩 가능).",
+      "levelValues": [
+        4,
+        8,
+        12
+      ],
+      "requires": "상세 팝업에 별도 조건 표시 없음",
+      "source": {
+        "page": "policies/list/047"
+      }
+    },
+    {
+      "id": "policy_048",
+      "code": "048",
+      "name": "창병 정통",
+      "effectText": "모든 창병 흡혈 +[10/20/30]%",
+      "levelValues": [
+        10,
+        20,
+        30
+      ],
+      "requires": "상세 팝업에 별도 조건 표시 없음",
+      "source": {
+        "page": "policies/list/048"
+      }
+    },
+    {
+      "id": "policy_049",
+      "code": "049",
+      "name": "방패병 정통",
+      "effectText": "모든 방패병이 받는 피해 -[15/25/35]%",
+      "levelValues": [
+        15,
+        25,
+        35
+      ],
+      "requires": "상세 팝업에 별도 조건 표시 없음",
+      "source": {
+        "page": "policies/list/049"
+      }
+    },
+    {
+      "id": "policy_050",
+      "code": "050",
+      "name": "궁병 정통",
+      "effectText": "모든 궁병이 주는 피해 +[10/15/20]%",
+      "levelValues": [
+        10,
+        15,
+        20
+      ],
+      "requires": "상세 팝업에 별도 조건 표시 없음",
+      "source": {
+        "page": "policies/list/050"
+      }
+    },
+    {
+      "id": "policy_051",
+      "code": "051",
+      "name": "기병 정통",
+      "effectText": "모든 기병의 최대 HP 및 공격력 +[8/12/16]%",
+      "levelValues": [
+        8,
+        12,
+        16
+      ],
+      "requires": "상세 팝업에 별도 조건 표시 없음",
+      "source": {
+        "page": "policies/list/051"
+      }
+    }
+  ]
+}

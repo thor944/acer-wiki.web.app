@@ -1,0 +1,64 @@
+{
+  "id": "default",
+  "name": "기본 스킨 (9만 에이커 오마주)",
+  "version": "1.0.0",
+  "description": "원작 분위기의 황토·청록 팔레트. 명칭 오버라이드가 비어 있어 스펙의 원본 이름이 그대로 노출된다.",
+  "theme": {
+    "background": "#0f1317",
+    "board": "#1b2228",
+    "grid": "rgba(255,255,255,0.06)",
+    "gridStrong": "rgba(255,255,255,0.16)",
+    "text": "#e8eef2",
+    "textDim": "#93a2ad",
+    "accent": "#e0b154",
+    "panel": "#161c21",
+    "danger": "#d0533f",
+    "terrain": {
+      "plain": "#4a5b3c",
+      "forest": "#2f4630",
+      "hill": "#6b6247",
+      "water": "#1f3a4d",
+      "mountain": "#4b4a45"
+    },
+    "plot": {
+      "crop": "#d8b44a",
+      "wood": "#8a6a3a",
+      "stone": "#9aa0a6",
+      "iron": "#7fa7c4"
+    },
+    "beast": "#c0554a",
+    "structure": "#b8a06a",
+    "candidate": "#6fd1a8",
+    "protection": "rgba(111,209,168,0.35)"
+  },
+  "glyphs": {
+    "playerCapital": "★",
+    "playerTile": "◆",
+    "aiTile": "▲",
+    "aiCapital": "☆",
+    "beast": "!",
+    "ruin": "R",
+    "fortress": "F",
+    "watchtower": "W"
+  },
+  "strings": {
+    "title": "영지 쟁탈 · 9만 에이커",
+    "chooseDifficulty": "난이도를 고르세요",
+    "chooseStart": "시작 거점을 고르세요",
+    "chooseStartHint": "초록색 후보 중 하나를 눌러 거점을 세웁니다.",
+    "claim": "인접한 무주지로 확장",
+    "endTurn": "시간 보내기 (30분)",
+    "save": "저장",
+    "load": "불러오기",
+    "newGame": "새 게임",
+    "food": "식량",
+    "wood": "목재",
+    "stone": "석재",
+    "iron": "철",
+    "rewardPoint": "보상 포인트",
+    "army": "부대",
+    "territory": "영지",
+    "time": "시각"
+  },
+  "names": {}
+}

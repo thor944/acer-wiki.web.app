@@ -1,0 +1,27 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://github.com/thor944/acer-wiki.web.app/data/schema/policies.schema.json",
+  "title": "policies.json — 정책 스펙",
+  "type": "object",
+  "required": ["specVersion", "policies"],
+  "properties": {
+    "specVersion": { "type": "string" },
+    "provenance": { "enum": ["wiki", "secondary", "design"] },
+    "policies": {
+      "type": "array",
+      "minItems": 51,
+      "items": {
+        "type": "object",
+        "required": ["id", "code", "name", "effectText"],
+        "properties": {
+          "id": { "type": "string", "pattern": "^policy_[0-9]{3}$" },
+          "code": { "type": "string", "pattern": "^[0-9]{3}$" },
+          "name": { "type": "string" },
+          "effectText": { "type": "string" },
+          "levelValues": { "type": ["array", "null"], "items": { "type": ["number", "string"] } },
+          "requires": { "type": "string" }
+        }
+      }
+    }
+  }
+}

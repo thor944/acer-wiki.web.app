@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">영지 쟁탈: 9만 에이커</string>
+    <string name="title_activity_main">영지 쟁탈: 9만 에이커</string>
+    <string name="package_name">kr.acres.game</string>
+    <string name="custom_url_scheme">kr.acres.game</string>
+</resources>

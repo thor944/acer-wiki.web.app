@@ -1,0 +1,58 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://github.com/thor944/acer-wiki.web.app/data/schema/equipment.schema.json",
+  "title": "equipment.json — 장비 스펙",
+  "type": "object",
+  "required": ["specVersion", "counts", "equipment"],
+  "properties": {
+    "specVersion": { "type": "string" },
+    "provenance": { "enum": ["wiki", "secondary", "design"] },
+    "counts": {
+      "type": "object",
+      "required": ["general", "exclusive"],
+      "properties": {
+        "general": { "type": "integer", "const": 42 },
+        "exclusive": { "type": "integer", "const": 24 }
+      }
+    },
+    "equipment": {
+      "type": "array",
+      "minItems": 66,
+      "items": {
+        "type": "object",
+        "required": ["id", "name", "kind", "slot", "stats", "effectText"],
+        "properties": {
+          "id": { "type": "string", "pattern": "^(eq|ex)_[0-9]{3}$" },
+          "name": { "type": "string" },
+          "kind": { "enum": ["general", "exclusive"] },
+          "slot": { "type": "string" },
+          "forSoldierId": { "type": ["string", "null"] },
+          "unlock": {
+            "type": "object",
+            "properties": {
+              "smithyLevel": { "type": ["integer", "null"] },
+              "note": { "type": ["string", "null"] }
+            }
+          },
+          "stats": {
+            "type": "object",
+            "properties": {
+              "hp": {
+                "type": ["object", "null"],
+                "required": ["min", "max"],
+                "properties": { "min": { "type": "number" }, "max": { "type": "number" } }
+              },
+              "atk": {
+                "type": ["object", "null"],
+                "required": ["min", "max"],
+                "properties": { "min": { "type": "number" }, "max": { "type": "number" } }
+              }
+            }
+          },
+          "effectText": { "type": "string" },
+          "effectRanges": { "type": "array" }
+        }
+      }
+    }
+  }
+}

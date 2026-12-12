@@ -1,0 +1,88 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://github.com/thor944/acer-wiki.web.app/data/schema/soldiers.schema.json",
+  "title": "soldiers.json — 병종 스펙",
+  "type": "object",
+  "required": ["specVersion", "classes", "soldiers"],
+  "additionalProperties": true,
+  "properties": {
+    "specVersion": { "type": "string" },
+    "provenance": { "enum": ["wiki", "secondary", "design"] },
+    "source": { "type": "object" },
+    "notes": { "type": "array", "items": { "type": "string" } },
+    "classes": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["id", "name", "marchSpeed"],
+        "properties": {
+          "id": { "type": "string", "pattern": "^[a-z_]+$" },
+          "name": { "type": "string" },
+          "marchSpeed": { "type": "number", "exclusiveMinimum": 0 },
+          "description": { "type": "string" }
+        }
+      }
+    },
+    "soldiers": {
+      "type": "array",
+      "minItems": 26,
+      "items": {
+        "type": "object",
+        "required": ["id", "name", "classId", "stats", "levels", "skills"],
+        "properties": {
+          "id": { "type": "string", "pattern": "^[a-z0-9_]+$" },
+          "name": { "type": "string", "minLength": 1 },
+          "classId": { "type": "string" },
+          "className": { "type": "string" },
+          "isSiege": { "type": "boolean" },
+          "levelsFixed": { "type": "boolean", "description": "병기처럼 훈련·레벨업이 없어 고정 능력치인 병종" },
+          "stats": {
+            "type": "object",
+            "required": ["moveRange", "attackRange", "attackSpeed", "marchSpeed"],
+            "properties": {
+              "rageStart": { "type": ["integer", "null"], "minimum": 0 },
+              "rageMax": { "type": ["integer", "null"], "minimum": 0 },
+              "moveRange": { "type": ["integer", "null"], "minimum": 0 },
+              "attackRange": { "type": ["integer", "null"], "minimum": 0 },
+              "attackSpeed": { "type": ["integer", "null"], "minimum": 1 },
+              "marchSpeed": { "type": ["integer", "null"], "minimum": 0 },
+              "foodUpkeep": { "type": ["integer", "null"], "minimum": 0 }
+            }
+          },
+          "levels": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "required": ["level", "hp", "atk"],
+              "properties": {
+                "level": { "type": "integer", "minimum": 1 },
+                "hp": { "type": "number", "exclusiveMinimum": 0 },
+                "atk": { "type": "number", "exclusiveMinimum": 0 }
+              }
+            }
+          },
+          "skills": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["id", "name", "type"],
+              "properties": {
+                "id": { "type": "string" },
+                "name": { "type": "string" },
+                "type": { "type": "string" },
+                "description": { "type": "string" },
+                "notes": { "type": "array", "items": { "type": "string" } },
+                "levels": { "type": ["array", "null"], "items": { "type": "object" } },
+                "raw_text": { "type": "string" }
+              }
+            }
+          },
+          "heroesAllowed": { "type": "array", "items": { "type": "string" } },
+          "exclusiveWeaponName": { "type": "string" }
+        }
+      }
+    }
+  }
+}
