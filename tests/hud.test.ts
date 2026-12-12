@@ -165,3 +165,18 @@ describe('HUD DOM', () => {
     expect(action).toHaveBeenCalledWith('open:shop');
   });
 });
+
+describe('구조물 타일 정보', () => {
+  it('봉수대 타일도 스펙 이름과 진입 액션을 준다', () => {
+    // 구조물 id 는 타일('watchtower')과 스펙('watchtowerStructure')이 다르다 — 둘 다 해석돼야 한다.
+    const state = playingState();
+    // 야수가 함께 있는 타일은 이름이 야수로 표시되므로, 구조물만 있는 타일을 고른다.
+    const tile = state.tiles.find((t) => t.structure !== null && t.beast === null);
+    if (!tile) return; // 이 시드에 구조물이 없으면 통과(다른 테스트가 지도 생성을 검증)
+    const info = tileInfo(skin, state, tile.index);
+    expect(info).not.toBeNull();
+    if (!info) return;
+    expect(info.title).toMatch(/유적|요새|감시탑/);
+    expect(info.actions.some((a) => a.id === 'enter')).toBe(true);
+  });
+});

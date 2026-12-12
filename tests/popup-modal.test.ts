@@ -223,7 +223,7 @@ describe('모달 패널', () => {
     const panel = panelFor('menu', ctx, 'skins');
     const items = [...panel.body.querySelectorAll('.skin-item')];
     expect(items.length).toBeGreaterThanOrEqual(3);
-    expect(items.some((i) => (i.textContent ?? '').includes('한반도 사계'))).toBe(true);
+    expect(items.some((i) => (i.textContent ?? '').includes('아사달 연대기'))).toBe(true);
     (items.find((i) => i.getAttribute('data-skin') === 'korea') as HTMLButtonElement).click();
     expect(ctx.selectSkin).toHaveBeenCalledWith('korea');
   });

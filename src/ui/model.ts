@@ -263,7 +263,11 @@ export function tileInfo(skin: Skin, state: GameState, index: number | null): Ti
   if (!tile) return null;
   const terrain = specs.map.terrain.find((x) => x.id === tile.terrain);
   const plot = tile.plot ? specs.map.plots.find((p) => p.id === tile.plot?.kind) : undefined;
-  const structure = tile.structure ? specs.map.structures.find((s) => s.id === tile.structure) : undefined;
+  // 타일의 구조물 id(`watchtower`)와 스펙 id(`watchtowerStructure`)가 달라 둘 다 찾는다.
+  const structure = tile.structure
+    ? (specs.map.structures.find((s) => s.id === tile.structure) ??
+      specs.map.structures.find((s) => s.id === `${tile.structure}Structure`))
+    : undefined;
   const isCapital = state.factions.some((f) => f.capital === tile.index);
   const capitalFaction = state.factions.find((f) => f.capital === tile.index);
 

@@ -74,6 +74,11 @@ export class App {
   constructor(root: HTMLElement) {
     this.root = root;
     this.settings = this.readSettings();
+    if (typeof document !== 'undefined') {
+      document.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape' && this.panel) this.closePanel();
+      });
+    }
   }
 
   async start(): Promise<void> {
@@ -115,9 +120,11 @@ export class App {
   // ── 제목 화면
   private renderTitle(hasSaved: boolean): void {
     this.root.replaceChildren();
+    // 정식 타이틀은 스킨 문자열이 정한다(브라우저 탭·앱 이름도 같은 값으로 맞춘다).
+    if (typeof document !== 'undefined') document.title = t(this.skin, 'title', '아사달 연대기');
     const screen = el('div', { className: 'screen' });
     screen.append(
-      el('h1', { textContent: t(this.skin, 'title', '영지 쟁탈') }),
+      el('h1', { textContent: t(this.skin, 'title', '아사달 연대기') }),
       el('p', {
         className: 'hint',
         textContent: `${t(this.skin, 'chooseDifficulty')} · 스펙 ${specs.soldiers.specVersion} · 병종 ${specs.soldiers.soldiers.length}종 · 영웅 ${specs.heroes.heroes.length}명 · 장비 ${specs.equipment.equipment.length}종 · 정책 ${specs.policies.policies.length}종`,
@@ -169,6 +176,7 @@ export class App {
     if (cap !== undefined) this.camera = { x: this.state.tiles[cap].x, y: this.state.tiles[cap].y, zoom: 1.2 };
     this.viewMode = 'field';
     this.panel = null;
+    this.panelHistory = [];
     this.renderGame();
   }
 
@@ -179,6 +187,8 @@ export class App {
       return;
     }
     this.state = loaded;
+    this.panel = null;
+    this.panelHistory = [];
     const cap = loaded.factions.find((f) => f.id === loaded.playerId)?.capital ?? 0;
     if (cap >= 0) this.camera = { x: loaded.tiles[cap].x, y: loaded.tiles[cap].y, zoom: 1.2 };
     this.renderGame();
@@ -293,7 +303,6 @@ export class App {
         return;
       }
       this.dragging = { x: e.clientX, y: e.clientY, camX: this.camera.x, camY: this.camera.y, moved: 0 };
-      if (idx !== null) this.selectTile(idx);
     });
 
     canvas.addEventListener('pointermove', (e) => {
@@ -310,12 +319,21 @@ export class App {
           specs.map.grid.mvpHeight,
           specs.map.grid.tilePx,
         );
+        // 지도를 끌고 있는 동안에는 선택 팝업을 띄우지 않는다(손가락을 떼면 그 자리를 다시 고른다).
+        this.stage?.querySelector('.popup')?.remove();
         this.draw();
       }
     });
 
-    canvas.addEventListener('pointerup', () => {
+    canvas.addEventListener('pointerup', (e) => {
+      const wasDrag = (this.dragging?.moved ?? 0) > 6;
       this.dragging = null;
+      if (wasDrag || !this.state || this.state.phase === 'choose-start') return;
+      // 탭: 손을 뗀 지점의 타일을 고른다.
+      const { x, y } = this.eventPoint(canvas, e);
+      const tile = screenToTile(x, y, this.camera, this.viewport(canvas), specs.map.grid.tilePx);
+      const idx = this.tileIndex(tile.x, tile.y);
+      if (idx !== null) this.selectTile(idx);
     });
 
     canvas.addEventListener('pointerleave', () => {

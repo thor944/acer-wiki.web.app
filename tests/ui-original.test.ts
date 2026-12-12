@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../src/ui/app';
 import { chooseStart, createGame } from '../src/core/game';
 import { BrowserStorage, saveGame } from '../src/core/save';
+import { skins } from '../src/skins';
 
 /**
  * 원작 인터페이스 통합 스모크(jsdom).
@@ -58,6 +59,7 @@ describe('게임 화면 구성', () => {
     const rect = { width: 390, height: 693, left: 0, top: 0, right: 390, bottom: 693, x: 0, y: 0, toJSON: () => ({}) };
     canvas.getBoundingClientRect = () => rect as DOMRect;
     canvas.dispatchEvent(new MouseEvent('pointerdown', { clientX: 195, clientY: 346.5, bubbles: true }));
+    canvas.dispatchEvent(new MouseEvent('pointerup', { clientX: 195, clientY: 346.5, bubbles: true }));
 
     await vi.waitFor(() => {
       expect(root.querySelector('.popup')).toBeTruthy();
@@ -66,6 +68,25 @@ describe('게임 화면 구성', () => {
     expect(root.querySelectorAll('.popup .popup-row')).toHaveLength(5);
     (root.querySelector('.popup-close') as HTMLButtonElement).click();
     expect(root.querySelector('.popup')).toBeNull();
+  });
+
+  it('지도를 끌면(드래그) 팝업 없이 화면만 이동한다', async () => {
+    const { root } = await loadApp();
+    const canvas = root.querySelector('.map-canvas') as HTMLCanvasElement;
+    const rect = { width: 390, height: 693, left: 0, top: 0, right: 390, bottom: 693, x: 0, y: 0, toJSON: () => ({}) };
+    canvas.getBoundingClientRect = () => rect as DOMRect;
+    canvas.dispatchEvent(new MouseEvent('pointerdown', { clientX: 195, clientY: 346.5, bubbles: true }));
+    canvas.dispatchEvent(new MouseEvent('pointermove', { clientX: 235, clientY: 300, bubbles: true }));
+    canvas.dispatchEvent(new MouseEvent('pointerup', { clientX: 235, clientY: 300, bubbles: true }));
+    expect(root.querySelector('.popup')).toBeNull();
+  });
+
+  it('Esc 로 모달을 닫는다', async () => {
+    const { root } = await loadApp();
+    (root.querySelector('[data-action="open:help"]') as HTMLButtonElement).click();
+    expect(root.querySelector('[data-panel="help"]')).toBeTruthy();
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    expect(root.querySelector('[data-panel="help"]')).toBeNull();
   });
 });
 
@@ -141,5 +162,23 @@ describe('내성 화면', () => {
     (root.querySelector('.interior-back') as HTMLButtonElement).click();
     expect(root.querySelector('.interior')).toBeNull();
     expect((root.querySelector('.stage') as HTMLElement).dataset.view).toBe('field');
+  });
+});
+
+describe('정식 타이틀', () => {
+  it('제목 화면과 브라우저 탭에 《아사달 연대기》가 나온다', async () => {
+    localStorage.clear();
+    const root = document.getElementById('app') as HTMLElement;
+    const app = new App(root);
+    await app.start();
+    expect(root.querySelector('h1')?.textContent).toBe('아사달 연대기');
+    expect(document.title).toBe('아사달 연대기');
+  });
+
+  it('한국사 스킨의 이름·타이틀도 정식 타이틀을 쓴다', () => {
+    const korea = skins.korea;
+    expect(korea.name).toContain('아사달 연대기');
+    expect(korea.strings.title).toBe('아사달 연대기');
+    expect(skins.default.strings.title).toBe('아사달 연대기');
   });
 });
