@@ -238,6 +238,18 @@ describe('거점 함락과 영지 전체 획득', () => {
     faction.capital = enemyCapital;
     faction.troops = 0;
     state.army = [{ soldierId: 'long_spear', level: 6, count: 20, heroId: null, equipmentIds: [] }];
+    // 함락 전에 이 세력이 보낸 침공이 남아 있어도 함께 취소되어야 한다.
+    state.invasion.threats.push({
+      id: 5,
+      factionId: faction.id,
+      targetIndex: state.tiles.find((t) => t.owner === state.playerId)!.index,
+      troops: 6,
+      createdAt: 0,
+      detectedAt: 0,
+      arrivesAt: 60,
+      against: 'player',
+      alerted: true,
+    });
 
     const result = attackTile(state, enemyCapital);
     expect(result.ok).toBe(true);
@@ -245,6 +257,7 @@ describe('거점 함락과 영지 전체 획득', () => {
     expect(result.report?.capitalCaptured).toBe(true);
     expect(state.tiles[enemyCapital].owner).toBe(state.playerId);
     expect(state.tiles.filter((t) => t.owner === faction.id)).toEqual([]);
+    expect(state.invasion.threats).toEqual([]);
     expect(state.log.some((l) => l.text.includes('영지') && l.text.includes('모두 얻었습니다'))).toBe(true);
   });
 });

@@ -248,6 +248,8 @@ export function attackTile(state: GameState, index: number, seed = state.seed): 
       owned.owner = state.playerId;
       owned.protectionUntil = state.clockMinutes + specs.map.capture.protectionMinutesAfterCapture;
     }
+    // 함락된 세력이 보내 둔 침공도 함께 취소한다.
+    state.invasion.threats = state.invasion.threats.filter((threat) => threat.factionId !== previousOwner);
     if (faction) {
       faction.troops = 0;
       faction.food = 0;

@@ -265,6 +265,8 @@ function resolvePlayerInvasion(state: GameState, threat: PendingInvasion): void 
   const faction = state.factions.find((f) => f.id === threat.factionId);
   const tile = state.tiles[threat.targetIndex];
   if (!faction) return;
+  // 영지가 모두 사라진 세력의 침공은 취소된다.
+  if (territoryCount(state, faction.id) === 0) return;
   if (!tile || tile.owner !== state.playerId || tile.protectionUntil > state.clockMinutes) {
     // 계획과 도착 사이에 대상이 바뀌었다 — 병력은 돌아온다.
     return;
