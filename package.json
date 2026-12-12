@@ -1,8 +1,8 @@
 {
   "name": "acres-game",
   "private": true,
-  "version": "0.1.0",
-  "description": "《9만 에이커》 스타일 싱글모드 영토 쟁탈·오토배틀 게임 (스펙/스킨 분리 아키텍처)",
+  "version": "0.2.0",
+  "description": "《아사달 연대기》 스타일의 싱글모드 영토 쟁탈·오토배틀 게임 (스펙/스킨 분리 아키텍처, M2 영지 경영)",
   "type": "module",
   "scripts": {
     "dev": "vite",

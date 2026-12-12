@@ -58,7 +58,7 @@ describe('턴제 오토배틀 (MVP 규칙)', () => {
     expect(report.lines[0].attacker).toBe('cavalry_saber#fast');
   });
 
-  it('창병은 기병에게 추가 피해를 준다 (기병 압도 +40%)', () => {
+  it('창병은 기병에게 +40%, 기병이 창병을 때릴 때는 -40% (기병 압도)', () => {
     expect(affinityMul(specs.battle, 'spear', 'cavalry')).toBeCloseTo(1.4);
     expect(affinityMul(specs.battle, 'spear', 'spear')).toBe(1);
     const spear = makeUnit('long_spear', 1, 'attacker', 's');
@@ -66,9 +66,9 @@ describe('턴제 오토배틀 (MVP 규칙)', () => {
     const report = simulateBattle([spear], [cav], specs.battle, rng());
     const spearHit = report.lines.find((l) => l.attacker === 'long_spear#s')!;
     expect(spearHit.damage).toBe(Math.round(spear.atk * 1.4));
-    // 기병이 창병을 때릴 때는 상성 배율이 없다
+    // 위키: "기병에게 공격받을 시 공격자의 공격력 -40%" — 창병을 때리는 기병은 60%만 낸다.
     const cavHit = report.lines.find((l) => l.attacker === 'cavalry_spear#c')!;
-    expect(cavHit.damage).toBe(cav.atk);
+    expect(cavHit.damage).toBe(Math.round(cav.atk * 0.6));
   });
 
   it('최대 턴을 넘기면 무승부(won=false)로 끝난다', () => {

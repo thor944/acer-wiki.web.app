@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../src/ui/app';
+import { getSkin } from '../src/skins';
 
 /**
  * UI 스모크 테스트: 제목 화면 → 난이도 선택 → 시작 후보 선택 → 확장 → 저장 버튼이
@@ -34,7 +35,7 @@ describe('UI 흐름 (jsdom 스모크)', () => {
       expect(root.querySelector('canvas')).toBeTruthy();
     });
     expect(root.textContent).toContain('시작 거점');
-    expect(root.querySelector('.hud')?.textContent).toContain('식량');
+    expect(root.querySelector('.hud')?.textContent).toContain(getSkin().strings.food);
     expect(root.querySelector('.log')?.textContent).toContain('시작 거점을');
   });
 
