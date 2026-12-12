@@ -70,6 +70,29 @@ describe('로컬 저장 (싱글모드 오프라인)', () => {
     expect(await loadGame(storage)).toBeNull();
   });
 
+  it('M1.5(v1) 세이브는 M2(v2)로 마이그레이션되어 이어진다', async () => {
+    const storage = new MemoryStorage();
+    const state = started();
+    const legacy = JSON.parse(JSON.stringify(state)) as Record<string, unknown>;
+    legacy.version = 1;
+    delete legacy.buildings;
+    delete legacy.recruits;
+    delete legacy.heroes;
+    delete legacy.equipment;
+    delete legacy.policies;
+    delete legacy.reserve;
+    storage.setItem(SAVE_KEY, JSON.stringify(legacy));
+    const loaded = await loadGame(storage);
+    expect(loaded).not.toBeNull();
+    expect(loaded!.version).toBe(2);
+    expect(loaded!.buildings.find((b) => b.id === 'capital')?.level).toBe(1);
+    expect(loaded!.recruits).toEqual([]);
+    expect(loaded!.heroes).toEqual([]);
+    expect(loaded!.policies).toEqual([]);
+    expect(loaded!.army[0].heroId).toBeNull();
+    expect(loaded!.army[0].equipmentIds).toEqual([]);
+  });
+
   it('저장을 지울 수 있다', async () => {
     const storage = new MemoryStorage();
     await saveGame(started(), storage);
