@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="32" height="32" shape-rendering="crispEdges">
+  <!-- 한지 톤 성곽(거점) 예시: 기와지붕 + 단청 기둥 -->
+  <rect x="5" y="16" width="22" height="12" fill="#EDE2C6"/>
+  <rect x="3" y="12" width="26" height="4" fill="#3E3229"/>
+  <rect x="7" y="8" width="18" height="4" fill="#2F6B4F"/>
+  <rect x="9" y="11" width="14" height="2" fill="#B23A2E"/>
+  <rect x="13" y="20" width="6" height="8" fill="#6B4E38"/>
+  <rect x="6" y="19" width="2" height="9" fill="#B23A2E"/>
+  <rect x="24" y="19" width="2" height="9" fill="#B23A2E"/>
+</svg>

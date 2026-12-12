@@ -6,6 +6,7 @@ TypeScript + HTML5 Canvas + Vite + Capacitor 로 만들고, **스펙(수치·명
 
 - 기획·설계 문서: [`docs/PLAN.md`](docs/PLAN.md)
 - 스펙 조사 보고서(확인값/설계값 구분): [`docs/SPEC-RESEARCH.md`](docs/SPEC-RESEARCH.md)
+- 스킨·에셋·사계절 날씨 가이드(한국사 테마): [`docs/SKIN-KOREA.md`](docs/SKIN-KOREA.md)
 - CI 워크플로 초안: [`docs/ci/ci.yml`](docs/ci/ci.yml)
 
 ## 빠른 시작
@@ -19,21 +20,25 @@ npx cap sync android
 cd android && ./gradlew assembleDebug   # APK
 ```
 
-## 현재 상태 (1단계 MVP)
+## 현재 상태 (M1 + M1.5)
 
 - 랜덤 맵 생성(지형·자원지·중립 야수), 소형~대형 AI 적군 영지 생성
 - 난이도 4단계(쉬움 5 / 보통 3 / 어려움 2 / 매우 어려움 1 후보) 시작 거점 직접 선택
 - 인접 영토 확장 + 오토배틀(분노 → 액티브 스킬 규칙), 자원 생산·식량 소비
 - Canvas 렌더러(카메라 팬·줌), localStorage 저장/복원
-- 테스트 72개(코어 68 + jsdom UI 스모크 4) · 타입체크 · 린트 · 프로덕션 빌드 통과
+- **원작 인터페이스**: 세로 9:16 풀스크린 무대, 양피지 HUD(자원 진행바·골드·날씨/계절 4칸·아이콘 바·건설 슬롯·퀘스트 바·버튼 3+4), 타일 선택 팝업, 붉은 깃발 모달(탭 4개·되돌리기·노란 CTA)
+- **스킨 레이어**: PNG/SVG 스프라이트 매핑 레지스트리 + 실패를 기억하는 로더(미로드 시 벡터 폴백), 계절별 타일 3변형
+- **사계절·날씨**: 시계 기반 계절/날씨 결정 + 비·눈·낙엽·벚꽃·바람 파티클 오버레이, 설정에서 끄기/미리보기
+- 테스트 131개(16파일) · 타입체크 · 린트 · 프로덕션 빌드 · `cap sync` 통과
 
 ## 구조
 
 ```
 data/specs/    병종 26 · 영웅 59 · 장비 66 · 정책 51 · 몹 21 · 전투/맵/난이도 수치 (JSON)
 src/core/      규칙·계산 (스킨을 모른다)
-src/skins/     테마·글리프·문자열·명칭 오버라이드 (default, steppe)
-src/ui/        화면·입력
+src/skins/     테마·글리프·문자열·명칭 오버라이드 (default, steppe, korea) + assets/(스프라이트) + season/(계절·날씨)
+src/ui/        화면·입력 (app·hud·popup·modal·panels·model)
+public/sprites/ 스킨 PNG/SVG (없으면 벡터 폴백)
 tools/         위키 수집·스펙 생성 스크립트
 ```
 

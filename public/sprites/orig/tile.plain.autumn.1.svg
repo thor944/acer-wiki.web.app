@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="32" height="32" shape-rendering="crispEdges">
+  <!-- 계절 타일 예시(픽셀풍). 실제 PNG/SVG 로 교체해도 경로만 맞으면 그대로 쓰인다. -->
+  <rect width="32" height="32" fill="#D3B96F"/>
+  <rect x="0" y="26" width="32" height="6" fill="#B79A4F" opacity="0.35"/>
+  <rect x="6" y="9" width="3" height="2" fill="#C9772F"/><rect x="20" y="18" width="3" height="2" fill="#C9772F"/><rect x="13" y="23" width="2" height="2" fill="#B2602A"/></svg>

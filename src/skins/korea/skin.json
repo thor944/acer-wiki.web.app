@@ -1,0 +1,157 @@
+{
+  "id": "korea",
+  "name": "스킨 예시: 한반도 사계 (삼국~조선)",
+  "version": "0.1.0",
+  "description": "한국사(삼국시대~조선) 배경 프리셋. 규칙·수치는 스펙 그대로 두고, 명칭·한지/단청 팔레트·사계절 한반도 타일맵·날씨만 바꾼다. 대부분의 명칭은 비워 두었으므로 채우면 그대로 노출된다.",
+  "theme": {
+    "background": "#D9CDB0",
+    "board": "#F6EFDD",
+    "grid": "rgba(62,50,41,0.10)",
+    "gridStrong": "rgba(62,50,41,0.22)",
+    "text": "#3E3229",
+    "textDim": "#7C6A55",
+    "accent": "#B23A2E",
+    "panel": "#F6EFDD",
+    "danger": "#B23A2E",
+    "terrain": {
+      "plain": "#B7CE86",
+      "forest": "#6F9354",
+      "hill": "#C4B383",
+      "water": "#8FAFC6",
+      "mountain": "#AEA898"
+    },
+    "plot": {
+      "crop": "#D9A63C",
+      "wood": "#9C6B3C",
+      "stone": "#9AA0A6",
+      "iron": "#63798C"
+    },
+    "beast": "#A4372C",
+    "structure": "#6B4E38",
+    "candidate": "#2F6B4F",
+    "protection": "rgba(227,178,60,0.45)"
+  },
+  "ui": {
+    "parchment": "#F6EFDD",
+    "parchmentDeep": "#EDE2C6",
+    "parchmentLine": "#DCCDA6",
+    "ink": "#3E3229",
+    "inkSoft": "#7C6A55",
+    "wood": "#9B7A54",
+    "woodDark": "#6B4E38",
+    "woodLight": "#C0A37E",
+    "cta": "#E3B23C",
+    "ctaText": "#3E3229",
+    "flag": "#B23A2E",
+    "flagDark": "#7E2A22",
+    "olive": "#2F6B4F",
+    "alert": "#B23A2E",
+    "shadow": "rgba(62,50,41,0.28)"
+  },
+  "seasons": {
+    "spring": {
+      "label": "봄",
+      "particleTint": "#F4BBD0",
+      "weather": ["blossom", "rain", "wind"],
+      "tile": { "plain": "#B7CE86", "forest": "#7FA35F", "hill": "#C9BB8C", "water": "#9BC0D4", "mountain": "#B4AFA0" }
+    },
+    "summer": {
+      "label": "여름",
+      "particleTint": "#8FC3E8",
+      "weather": ["storm", "rain", "clear"],
+      "tile": { "plain": "#8FB35A", "forest": "#4F7A3D", "hill": "#B7A469", "water": "#6FA5C8", "mountain": "#9C9787" }
+    },
+    "autumn": {
+      "label": "가을",
+      "particleTint": "#DE8A3E",
+      "weather": ["leaves", "wind", "clear"],
+      "tile": { "plain": "#D2B366", "forest": "#8E6C36", "hill": "#C6A259", "water": "#87A9BE", "mountain": "#A79D89" }
+    },
+    "winter": {
+      "label": "겨울",
+      "particleTint": "#FFFFFF",
+      "weather": ["snow", "wind", "clear"],
+      "tile": { "plain": "#E4E9DE", "forest": "#93A68D", "hill": "#D5D9CA", "water": "#A8C4D6", "mountain": "#CBCEC9" }
+    }
+  },
+  "glyphs": {
+    "playerCapital": "★",
+    "playerTile": "◆",
+    "aiTile": "▲",
+    "aiCapital": "☆",
+    "beast": "!",
+    "ruin": "R",
+    "fortress": "F",
+    "watchtower": "W"
+  },
+  "weatherGlyphs": {
+    "clear": "☀",
+    "rain": "☂",
+    "storm": "⛈",
+    "snow": "❄",
+    "leaves": "❦",
+    "blossom": "✿",
+    "wind": "≋"
+  },
+  "strings": {
+    "title": "한반도 영지전 · 삼국~조선",
+    "food": "곡물",
+    "wood": "목재",
+    "stone": "석재",
+    "iron": "철",
+    "gold": "금화",
+    "rewardPoint": "공훈",
+    "army": "군대",
+    "territory": "영토",
+    "season.spring": "봄",
+    "season.summer": "여름",
+    "season.autumn": "가을",
+    "season.winter": "겨울"
+  },
+  "names": {
+    "long_spear": "신라 보병",
+    "long_pike": "고구려 창병",
+    "ji_halberd": "백제 장과병",
+    "mo_dao": "조선 맥도병",
+    "long_sword": "삼국 장검병",
+    "twin_spear": "가야 쌍창병",
+    "sword_shield": "조선 수군 방패병",
+    "heavy_shield": "고려 중갑보병",
+    "spear_shield": "신라 창방패병",
+    "longbow": "고구려 궁병",
+    "crossbow": "조선 쇠뇌병",
+    "poison_bow": "백제 독궁병",
+    "hunter": "산성 사냥꾼",
+    "cavalry_spear": "고구려 기병",
+    "cavalry_sword": "신라 기마병",
+    "cavalry_bow": "조선 기마궁수",
+    "heavy_cavalry": "고려 철기병",
+    "catapult": "투석차",
+    "hero_002": "을지문덕",
+    "hero_003": "계백",
+    "hero_004": "김유신",
+    "hero_007": "강감찬",
+    "hero_008": "척준경",
+    "hero_012": "이순신",
+    "policy_001": "농사 장려",
+    "policy_002": "수공업 진흥",
+    "policy_003": "상무 정신",
+    "policy_004": "야간 행군",
+    "policy_005": "훈련 강화"
+  },
+  "assets": {
+    "id": "korea-hanji",
+    "basePath": "sprites/korea",
+    "sprites": {
+      "tile.plain.spring": [
+        { "src": "tile.plain.spring.1.svg" },
+        { "src": "tile.plain.spring.2.svg" },
+        { "src": "tile.plain.spring.3.svg" }
+      ],
+      "tile.forest.summer": { "src": "tile.forest.summer.1.svg" },
+      "tile.plain.autumn": { "src": "tile.plain.autumn.1.svg" },
+      "tile.plain.winter": { "src": "tile.plain.winter.1.svg" },
+      "building.capital": { "src": "building.capital.svg" }
+    }
+  }
+}

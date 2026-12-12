@@ -87,3 +87,133 @@ describe('Canvas 렌더러 (기본 스킨)', () => {
     expect(a.ctx.fillStyle).not.toBe(b.ctx.fillStyle);
   });
 });
+
+describe('계절 타일맵 · 스프라이트 경로', () => {
+  /** drawImage 까지 기록하는 컨텍스트(스프라이트 경로 검증용). */
+  function spriteContext() {
+    const calls: { op: string; args: unknown[] }[] = [];
+    const record = (op: string) => (...args: unknown[]) => {
+      calls.push({ op, args });
+    };
+    const ctx = {
+      save: record('save'),
+      restore: record('restore'),
+      fillRect: record('fillRect'),
+      strokeRect: record('strokeRect'),
+      beginPath: record('beginPath'),
+      arc: record('arc'),
+      fill: record('fill'),
+      stroke: record('stroke'),
+      moveTo: record('moveTo'),
+      lineTo: record('lineTo'),
+      fillText: record('fillText'),
+      drawImage: record('drawImage'),
+      setTransform: record('setTransform'),
+      imageSmoothingEnabled: true,
+      fillStyle: '',
+      strokeStyle: '',
+      lineWidth: 1,
+      font: '',
+      textAlign: 'left',
+      textBaseline: 'alphabetic',
+    } as unknown as CanvasRenderingContext2D;
+    return { ctx, calls };
+  }
+
+  const image = { src: 'sprites/orig/tile.plain.spring.1.svg', naturalWidth: 32, complete: true };
+
+  /** fillRect 시점의 fillStyle 을 함께 기록한다. */
+  function styleContext() {
+    type Call = { op: string; args: unknown[]; style?: string };
+    const calls: Call[] = [];
+    const ctx = {
+      save: () => calls.push({ op: 'save', args: [] }),
+      restore: () => calls.push({ op: 'restore', args: [] }),
+      fillRect: (...args: unknown[]) => calls.push({ op: 'fillRect', args, style: String(ctx.fillStyle) }),
+      strokeRect: (...args: unknown[]) => calls.push({ op: 'strokeRect', args }),
+      beginPath: () => {},
+      arc: () => {},
+      fill: () => {},
+      stroke: () => {},
+      moveTo: () => {},
+      lineTo: () => {},
+      fillText: () => {},
+      setTransform: () => {},
+      imageSmoothingEnabled: true,
+      fillStyle: '',
+      strokeStyle: '',
+      lineWidth: 1,
+      font: '',
+      textAlign: 'left',
+      textBaseline: 'alphabetic',
+    } as unknown as CanvasRenderingContext2D;
+    return { ctx, calls };
+  }
+
+  it('시즌이 주어지면 계절 타일 색으로 그린다', () => {
+    const state = createGame('easy', 99);
+    const a = styleContext();
+    renderMap(a.ctx, state, getSkin('default'), {
+      camera: { x: 24, y: 24, zoom: 1 },
+      viewport: { width: 800, height: 600 },
+      tilePx: specs.map.grid.tilePx,
+      selected: null,
+      season: 'winter',
+    });
+    const winter = getSkin('default').seasons?.winter?.tile?.plain as string;
+    expect(a.calls.some((c) => c.op === 'fillRect' && c.style === winter)).toBe(true);
+    const b = styleContext();
+    renderMap(b.ctx, state, getSkin('default'), {
+      camera: { x: 24, y: 24, zoom: 1 },
+      viewport: { width: 800, height: 600 },
+      tilePx: specs.map.grid.tilePx,
+      selected: null,
+      season: 'autumn',
+    });
+    expect(a.calls.length).toBe(b.calls.length);
+    // 계절이 다르면 팔레트도 다르다(마지막으로 지정된 fillStyle 비교)
+    expect(a.ctx.fillStyle).not.toBe(b.ctx.fillStyle);
+  });
+
+  it('스프라이트가 준비되면 이미지로, 없으면 벡터로 그린다', () => {
+    const state = createGame('easy', 5);
+    chooseStart(state, state.startCandidates[0]);
+    const withSprites = spriteContext();
+    const sprites = { image: () => image, asset: () => ({ src: image.src }) };
+    renderMap(withSprites.ctx, state, getSkin('default'), {
+      camera: { x: state.tiles[state.startCandidates[0]].x, y: state.tiles[state.startCandidates[0]].y, zoom: 1.2 },
+      viewport: { width: 800, height: 600 },
+      tilePx: specs.map.grid.tilePx,
+      selected: null,
+      season: 'spring',
+      sprites,
+    });
+    expect(withSprites.calls.filter((c) => c.op === 'drawImage').length).toBeGreaterThan(0);
+
+    const without = spriteContext();
+    renderMap(without.ctx, state, getSkin('default'), {
+      camera: { x: state.tiles[state.startCandidates[0]].x, y: state.tiles[state.startCandidates[0]].y, zoom: 1.2 },
+      viewport: { width: 800, height: 600 },
+      tilePx: specs.map.grid.tilePx,
+      selected: null,
+      season: 'spring',
+      sprites: { image: () => null },
+    });
+    expect(without.calls.filter((c) => c.op === 'drawImage').length).toBe(0);
+    expect(without.calls.filter((c) => c.op === 'fillRect').length).toBeGreaterThan(100);
+  });
+
+  it('로드되지 않은 이미지(naturalWidth 0)는 폴백한다', () => {
+    const state = createGame('easy', 6);
+    const ctx = spriteContext();
+    renderMap(ctx.ctx, state, getSkin('default'), {
+      camera: { x: 24, y: 24, zoom: 1 },
+      viewport: { width: 800, height: 600 },
+      tilePx: specs.map.grid.tilePx,
+      selected: null,
+      season: 'spring',
+      sprites: { image: () => ({ src: 'x.svg', naturalWidth: 0 }) },
+    });
+    expect(ctx.calls.filter((c) => c.op === 'drawImage').length).toBe(0);
+  });
+});

@@ -1,27 +1,79 @@
 import { specs } from '../spec';
-import { createGame, chooseStart, claimTile, advanceTime, canClaim, factionTerritoryCount, ownedTiles } from '../core/game';
-import { clampCamera, screenToTile, type Camera, type Viewport } from '../core/view';
-import { BrowserStorage, loadGame, saveGame, hasSave } from '../core/save';
-import { displayName, getSkin, skins, t, difficultyName, soldierName } from '../skins';
+import { advanceTime, canClaim, chooseStart, claimTile, createGame, factionTerritoryCount } from '../core/game';
+import { clampCamera, screenToTile, tileToScreen, type Camera, type Viewport } from '../core/view';
+import { BrowserStorage, hasSave, loadGame, saveGame } from '../core/save';
+import {
+  ManifestSprites,
+  SpriteLoader,
+  drawWeatherLayer,
+  difficultyName,
+  displayName,
+  getSkin,
+  seasonTheme,
+  skins,
+  stepParticles,
+  t,
+  uiTheme,
+  weatherParticles,
+  type Particle,
+  type ParticlePreset,
+  type SeasonId,
+  type Skin,
+} from '../skins';
 import { renderMap } from '../skins/default/renderer';
-import type { Skin } from '../skins/types';
 import type { GameState } from '../core/types';
+import { buildHud, paletteVars } from './hud';
+import { buildModal, type ModalHandlers, type ModalModel } from './modal';
+import { button, el, span } from './dom';
+import {
+  DEFAULT_UI_SETTINGS,
+  buildHudModel,
+  fmtClock,
+  normalizeSettings,
+  tileInfo,
+  weatherView,
+  type UiSettings,
+} from './model';
+import { panelFor, type PanelContext, type PanelId } from './panels';
+import { buildTilePopup } from './popup';
 
 const storage = new BrowserStorage();
+const SETTINGS_KEY = 'acres-game.ui';
 
+/**
+ * 화면 오케스트레이터.
+ * - 게임 규칙은 `src/core` 에만 있다(이 클래스는 함수를 호출할 뿐 계산하지 않는다).
+ * - 보이는 것은 `src/skins` 에서 온다(테마·계절·날씨·스프라이트·명칭).
+ * - 세로 9:16 무대 위에 캔버스 → 날씨 레이어 → HUD → 팝업 → 모달 순으로 겹친다.
+ */
 export class App {
   private root: HTMLElement;
   private skin: Skin = getSkin('default');
+  private skinId = 'default';
   private state: GameState | null = null;
   private camera: Camera = { x: 24, y: 24, zoom: 1 };
   private canvas: HTMLCanvasElement | null = null;
   private ctx: CanvasRenderingContext2D | null = null;
+  private weatherCanvas: HTMLCanvasElement | null = null;
+  private weatherCtx: CanvasRenderingContext2D | null = null;
   private toastText = '';
   private toastTimer: number | null = null;
-  private dragging: { x: number; y: number; camX: number; camY: number } | null = null;
+  private dragging: { x: number; y: number; camX: number; camY: number; moved: number } | null = null;
+  private settings: UiSettings = DEFAULT_UI_SETTINGS;
+  private viewMode: 'field' | 'interior' = 'field';
+  private panel: { id: PanelId; tab?: string } | null = null;
+  private panelHistory: { id: PanelId; tab?: string }[] = [];
+  private readonly loader = new SpriteLoader({ onReady: () => this.draw() });
+  private particles: Particle[] = [];
+  private preset: ParticlePreset | null = null;
+  private particleKey = '';
+  private frameId: number | null = null;
+  private lastFrameTime = 0;
+  private stage: HTMLElement | null = null;
 
   constructor(root: HTMLElement) {
     this.root = root;
+    this.settings = this.readSettings();
   }
 
   async start(): Promise<void> {
@@ -29,26 +81,54 @@ export class App {
     this.renderTitle(saved);
   }
 
-  private el<K extends keyof HTMLElementTagNameMap>(tag: K, props: Partial<HTMLElementTagNameMap[K]> = {}, children: (Node | string)[] = []): HTMLElementTagNameMap[K] {
-    const node = document.createElement(tag);
-    Object.assign(node, props);
-    for (const child of children) node.append(child);
-    return node;
+  // ── 설정 저장(UI 전용, 세이브와 분리)
+  private readSettings(): UiSettings {
+    try {
+      const raw = globalThis.localStorage?.getItem(SETTINGS_KEY);
+      return normalizeSettings(raw ? JSON.parse(raw) : null);
+    } catch {
+      return DEFAULT_UI_SETTINGS;
+    }
   }
 
+  private writeSettings(): void {
+    try {
+      globalThis.localStorage?.setItem(SETTINGS_KEY, JSON.stringify(this.settings));
+    } catch {
+      // 저장할 수 없는 환경(사생활 보호 모드 등)에서는 조용히 넘어간다.
+    }
+  }
+
+  private updateSettings(patch: Partial<UiSettings>): void {
+    this.settings = { ...this.settings, ...patch };
+    this.writeSettings();
+    this.renderGame();
+  }
+
+  private selectSkin(id: string): void {
+    this.skin = getSkin(id);
+    this.skinId = this.skin.id;
+    this.loader.clear();
+    this.renderGame();
+  }
+
+  // ── 제목 화면
   private renderTitle(hasSaved: boolean): void {
     this.root.replaceChildren();
-    const screen = this.el('div', { className: 'screen' });
+    const screen = el('div', { className: 'screen' });
     screen.append(
-      this.el('h1', { textContent: t(this.skin, 'title', '영지 쟁탈') }),
-      this.el('p', { className: 'hint', textContent: `${t(this.skin, 'chooseDifficulty')} · 스펙 ${specs.soldiers.specVersion} · 병종 ${specs.soldiers.soldiers.length}종 · 영웅 ${specs.heroes.heroes.length}명 · 장비 ${specs.equipment.equipment.length}종 · 정책 ${specs.policies.policies.length}종` }),
+      el('h1', { textContent: t(this.skin, 'title', '영지 쟁탈') }),
+      el('p', {
+        className: 'hint',
+        textContent: `${t(this.skin, 'chooseDifficulty')} · 스펙 ${specs.soldiers.specVersion} · 병종 ${specs.soldiers.soldiers.length}종 · 영웅 ${specs.heroes.heroes.length}명 · 장비 ${specs.equipment.equipment.length}종 · 정책 ${specs.policies.policies.length}종`,
+      }),
     );
 
-    const list = this.el('div', { className: 'difficulty-list' });
+    const list = el('div', { className: 'difficulty-list' });
     for (const d of specs.difficulty.difficulties) {
-      const btn = this.el('button', {}, [
+      const btn = el('button', {}, [
         document.createTextNode(difficultyName(this.skin, d)),
-        this.el('small', {
+        el('small', {
           textContent: `시작 후보 ${d.startCandidates}곳 · AI 세력 소형 ${d.aiLordCount.small}/중형 ${d.aiLordCount.medium}/대형 ${d.aiLordCount.large} · AI 공격성 ×${d.aiAggression.toFixed(2)} · 성장 ×${d.aiGrowthPerHour}`,
         }),
       ]);
@@ -58,19 +138,20 @@ export class App {
     screen.append(list);
 
     if (hasSaved) {
-      const loadBtn = this.el('button', { className: 'primary', textContent: t(this.skin, 'load', '불러오기') });
-      loadBtn.addEventListener('click', () => void this.continueGame());
+      const loadBtn = button(t(this.skin, 'load', '불러오기'), () => void this.continueGame(), { class: 'primary' });
       screen.append(loadBtn);
     }
 
-    const skinRow = this.el('div', { className: 'controls' });
-    for (const key of Object.keys(skins)) {
-      const b = this.el('button', { textContent: `스킨: ${skins[key].name}` });
-      b.addEventListener('click', () => {
-        this.skin = skins[key];
-        this.restartView(hasSaved);
-      });
-      skinRow.append(b);
+    const skinRow = el('div', { className: 'controls' });
+    for (const [id, skin] of Object.entries(skins)) {
+      skinRow.append(
+        button(`스킨: ${skin.name}`, () => {
+          this.skin = skin;
+          this.skinId = id;
+          this.loader.clear();
+          this.restartView(hasSaved);
+        }, { class: id === this.skinId ? 'primary' : '' }),
+      );
     }
     screen.append(skinRow);
     this.root.append(screen);
@@ -85,9 +166,9 @@ export class App {
     const seed = (Date.now() ^ Math.floor(Math.random() * 0x7fffffff)) >>> 0;
     this.state = createGame(difficultyId, seed);
     const cap = this.state.startCandidates[0];
-    if (cap !== undefined) {
-      this.camera = { x: this.state.tiles[cap].x, y: this.state.tiles[cap].y, zoom: 1.2 };
-    }
+    if (cap !== undefined) this.camera = { x: this.state.tiles[cap].x, y: this.state.tiles[cap].y, zoom: 1.2 };
+    this.viewMode = 'field';
+    this.panel = null;
     this.renderGame();
   }
 
@@ -103,87 +184,100 @@ export class App {
     this.renderGame();
   }
 
+  // ── 게임 화면
   private renderGame(): void {
     const state = this.state;
     if (!state) return;
+    this.stopWeather();
     this.root.replaceChildren();
-    const wrap = this.el('div', { className: 'game' });
 
-    // HUD
-    const hud = this.el('div', { className: 'hud' });
-    const r = state.resources;
-    hud.append(
-      this.el('span', {}, [document.createTextNode(`${t(this.skin, 'food', '식량')} `), this.el('b', { textContent: Math.round(r.food).toString() })]),
-      this.el('span', {}, [document.createTextNode(`${t(this.skin, 'wood', '목재')} `), this.el('b', { textContent: Math.round(r.wood).toString() })]),
-      this.el('span', {}, [document.createTextNode(`${t(this.skin, 'stone', '석재')} `), this.el('b', { textContent: Math.round(r.stone).toString() })]),
-      this.el('span', {}, [document.createTextNode(`${t(this.skin, 'iron', '철')} `), this.el('b', { textContent: Math.round(r.iron).toString() })]),
-      this.el('span', {}, [document.createTextNode(`${t(this.skin, 'rewardPoint', '보상 포인트')} `), this.el('b', { textContent: String(r.rewardPoint) })]),
-      this.el('span', {}, [document.createTextNode(`${t(this.skin, 'territory', '영지')} `), this.el('b', { textContent: `${ownedTiles(state).length}` })]),
-      this.el('span', {}, [document.createTextNode(`${t(this.skin, 'time', '시각')} `), this.el('b', { textContent: fmtClock(state.clockMinutes) })]),
-      this.el('span', {}, [
-        document.createTextNode(`${t(this.skin, 'army', '부대')} `),
-        this.el('b', {
-          textContent: state.army.length
-            ? state.army
-                .map((s) => `${soldierName(this.skin, specs.soldiers.soldiers.find((x) => x.id === s.soldierId)!)} ×${s.count}(Lv${s.level})`)
-                .join(', ')
-            : '없음',
-        }),
-      ]),
-    );
-    wrap.append(hud);
+    const view = weatherView(this.skin, state, this.settings);
+    const model = buildHudModel(this.skin, state, view, this.viewMode);
 
-    // 보드
-    const boardWrap = this.el('div', { className: 'board-wrap' });
-    const canvas = this.el('canvas');
-    boardWrap.append(canvas);
-    wrap.append(boardWrap);
+    const wrap = el('div', { className: 'game' });
+    wrap.setAttribute('style', paletteVars(uiTheme(this.skin)));
+    const stage = el('div', { className: 'stage' });
+    stage.dataset.season = view.season.id;
+    stage.dataset.weather = view.weather.id;
+    stage.dataset.view = this.viewMode;
+    this.stage = stage;
+
+    const canvas = el('canvas', { className: 'map-canvas' });
+    const weatherCanvas = el('canvas', { className: 'weather-canvas' });
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d');
+    this.weatherCanvas = weatherCanvas;
+    this.weatherCtx = weatherCanvas.getContext('2d');
 
-    // 컨트롤
-    const controls = this.el('div', { className: 'controls' });
-    const claimBtn = this.el('button', { className: 'primary', textContent: t(this.skin, 'claim', '확장') });
-    claimBtn.addEventListener('click', () => this.onClaim());
-    const timeBtn = this.el('button', { textContent: t(this.skin, 'endTurn', '시간 보내기') });
-    timeBtn.addEventListener('click', () => {
+    const hud = buildHud(model, uiTheme(this.skin), { action: (id) => this.onHudAction(id) });
+
+    const log = el('div', { className: 'log' });
+    for (const entry of state.log.slice(-4)) {
+      log.append(el('div', { className: entry.kind, textContent: `[${fmtClock(entry.at)}] ${entry.text}` }));
+    }
+
+    const controls = el('div', { className: 'controls' });
+    const claimBtn = button(t(this.skin, 'claim', '확장'), () => this.onClaim(), { class: 'primary' });
+    const timeBtn = button(t(this.skin, 'endTurn', '시간 보내기'), () => {
       advanceTime(state, 30);
       void saveGame(state, storage);
       this.renderGame();
     });
-    const saveBtn = this.el('button', { textContent: t(this.skin, 'save', '저장') });
-    saveBtn.addEventListener('click', () => {
+    const saveBtn = button(t(this.skin, 'save', '저장'), () => {
       void saveGame(state, storage).then(() => this.showToast('저장했습니다.'));
     });
-    const newBtn = this.el('button', { textContent: t(this.skin, 'newGame', '새 게임') });
-    newBtn.addEventListener('click', () => {
+    const newBtn = button(t(this.skin, 'newGame', '새 게임'), () => {
       this.state = null;
+      this.panel = null;
       void this.start();
     });
     controls.append(claimBtn, timeBtn, saveBtn, newBtn);
-
     if (state.phase === 'choose-start') {
-      controls.prepend(
-        this.el('span', { textContent: t(this.skin, 'chooseStartHint', '후보를 눌러 거점을 세우세요.'), className: 'hint' }),
-      );
+      controls.prepend(span(t(this.skin, 'chooseStartHint', '후보를 눌러 거점을 세우세요.'), 'hint'));
     }
-    wrap.append(controls);
 
-    // 로그
-    const log = this.el('div', { className: 'log' });
-    for (const entry of state.log.slice(-6)) {
-      log.append(this.el('div', { className: entry.kind, textContent: `[${fmtClock(entry.at)}] ${entry.text}` }));
-    }
-    wrap.append(log);
+    stage.append(canvas, weatherCanvas, hud, log, controls);
+    if (this.viewMode === 'interior') stage.append(this.buildInterior());
+    if (this.toastText) stage.append(el('div', { className: 'toast', textContent: this.toastText }));
 
+    wrap.append(stage);
+    if (this.panel) wrap.append(this.buildModalNode());
     this.root.append(wrap);
+
     this.attachCanvasEvents(canvas);
     this.resize();
     window.addEventListener('resize', () => this.resize(), { once: true });
     this.draw();
+    this.drawPopup();
+    this.syncWeather(true);
     if (this.toastText) this.showToast(this.toastText, true);
   }
 
+  private buildInterior(): HTMLElement {
+    const panel = el('div', { className: 'interior' });
+    panel.append(el('h3', { textContent: t(this.skin, 'interiorMode', '내성') }));
+    const grid = el('div', { className: 'interior-grid' });
+    for (const building of specs.map.buildings) {
+      grid.append(
+        button(building.name, () => this.openPanel('building', 'interior'), {
+          class: 'interior-building',
+          title: building.effect,
+          dataset: { building: building.id },
+        }),
+      );
+    }
+    panel.append(grid, el('p', { className: 'interior-note', textContent: t(this.skin, 'pendingM2', '다음 단계(M2)에서 연결됩니다') }));
+    panel.append(button(t(this.skin, 'fieldMode', '필드'), () => this.setView('field'), { class: 'interior-back' }));
+    return panel;
+  }
+
+  private setView(mode: 'field' | 'interior'): void {
+    this.viewMode = mode;
+    if (this.state) this.state.selectedTile = null;
+    this.renderGame();
+  }
+
+  // ── 캔버스 상호작용
   private attachCanvasEvents(canvas: HTMLCanvasElement): void {
     canvas.addEventListener('pointerdown', (e) => {
       if (!this.state) return;
@@ -198,9 +292,8 @@ export class App {
         }
         return;
       }
-      this.dragging = { x: e.clientX, y: e.clientY, camX: this.camera.x, camY: this.camera.y };
-      this.state.selectedTile = idx;
-      this.draw();
+      this.dragging = { x: e.clientX, y: e.clientY, camX: this.camera.x, camY: this.camera.y, moved: 0 };
+      if (idx !== null) this.selectTile(idx);
     });
 
     canvas.addEventListener('pointermove', (e) => {
@@ -208,9 +301,15 @@ export class App {
       const scale = specs.map.grid.tilePx * this.camera.zoom;
       const dx = (e.clientX - this.dragging.x) / scale;
       const dy = (e.clientY - this.dragging.y) / scale;
-      const moved = Math.abs(e.clientX - this.dragging.x) + Math.abs(e.clientY - this.dragging.y);
-      if (moved > 6) {
-        this.camera = clampCamera({ ...this.camera, x: this.dragging.camX - dx, y: this.dragging.camY - dy }, this.viewport(canvas), specs.map.grid.mvpWidth, specs.map.grid.mvpHeight, specs.map.grid.tilePx);
+      this.dragging.moved = Math.abs(e.clientX - this.dragging.x) + Math.abs(e.clientY - this.dragging.y);
+      if (this.dragging.moved > 6) {
+        this.camera = clampCamera(
+          { ...this.camera, x: this.dragging.camX - dx, y: this.dragging.camY - dy },
+          this.viewport(canvas),
+          specs.map.grid.mvpWidth,
+          specs.map.grid.mvpHeight,
+          specs.map.grid.tilePx,
+        );
         this.draw();
       }
     });
@@ -219,67 +318,81 @@ export class App {
       this.dragging = null;
     });
 
+    canvas.addEventListener('pointerleave', () => {
+      this.dragging = null;
+    });
+
     canvas.addEventListener('wheel', (e) => {
       e.preventDefault();
       const factor = e.deltaY < 0 ? 1.1 : 0.9;
-      this.camera = clampCamera({ ...this.camera, zoom: this.camera.zoom * factor }, this.viewport(canvas), specs.map.grid.mvpWidth, specs.map.grid.mvpHeight, specs.map.grid.tilePx);
+      this.camera = clampCamera(
+        { ...this.camera, zoom: this.camera.zoom * factor },
+        this.viewport(canvas),
+        specs.map.grid.mvpWidth,
+        specs.map.grid.mvpHeight,
+        specs.map.grid.tilePx,
+      );
       this.draw();
     }, { passive: false });
   }
 
-  private eventPoint(canvas: HTMLCanvasElement, e: PointerEvent | WheelEvent): { x: number; y: number } {
-    const rect = canvas.getBoundingClientRect();
-    return { x: e.clientX - rect.left, y: e.clientY - rect.top };
+  private selectTile(index: number): void {
+    if (!this.state) return;
+    this.state.selectedTile = index;
+    this.draw();
+    this.drawPopup();
   }
 
-  private viewport(canvas: HTMLCanvasElement): Viewport {
-    const rect = canvas.getBoundingClientRect();
-    return { width: Math.max(1, rect.width), height: Math.max(1, rect.height) };
-  }
-
-  private tileIndex(x: number, y: number): number | null {
-    const w = specs.map.grid.mvpWidth;
-    const h = specs.map.grid.mvpHeight;
-    if (x < 0 || y < 0 || x >= w || y >= h) return null;
-    return y * w + x;
-  }
-
-  private resize(): void {
-    const canvas = this.canvas;
-    if (!canvas) return;
-    const rect = canvas.getBoundingClientRect();
-    const dpr = window.devicePixelRatio || 1;
-    canvas.width = Math.max(1, Math.floor(rect.width * dpr));
-    canvas.height = Math.max(1, Math.floor(rect.height * dpr));
-    if (this.ctx) this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  private closePopup(): void {
+    if (this.state) this.state.selectedTile = null;
+    this.stage?.querySelector('.popup')?.remove();
     this.draw();
   }
 
-  private draw(): void {
-    const canvas = this.canvas;
-    const ctx = this.ctx;
+  /** 선택 타일 팝업만 다시 그린다(지도·HUD 는 그대로 둔다). */
+  private drawPopup(): void {
+    const stage = this.stage;
     const state = this.state;
-    if (!canvas || !ctx || !state) return;
-    const view = this.viewport(canvas);
-    this.camera = clampCamera(this.camera, view, specs.map.grid.mvpWidth, specs.map.grid.mvpHeight, specs.map.grid.tilePx);
-    renderMap(ctx, state, this.skin, {
-      camera: this.camera,
-      viewport: view,
-      tilePx: specs.map.grid.tilePx,
-      selected: state.selectedTile,
-      candidates: state.phase === 'choose-start' ? state.startCandidates : [],
-    });
+    if (!stage || !state) return;
+    stage.querySelector('.popup')?.remove();
+    const info = tileInfo(this.skin, state, state.selectedTile);
+    if (!info) return;
+    const tile = state.tiles[info.index];
+    const screen = tileToScreen(tile.x, tile.y, this.camera, this.viewport(stage), specs.map.grid.tilePx);
+    const popup = buildTilePopup(
+      info,
+      { x: screen.x, y: screen.y, below: screen.y < 210 },
+      {
+        action: (id, index) => this.onTileAction(id, index),
+        close: () => this.closePopup(),
+      },
+    );
+    stage.append(popup);
   }
 
-  private onClaim(): void {
+  private onTileAction(id: string, index: number): void {
+    const state = this.state;
+    if (!state) return;
+    if (id === 'expand') {
+      this.onClaim(index);
+      return;
+    }
+    if (id === 'enter') {
+      this.openPanel('building', 'building');
+      return;
+    }
+    this.showToast(t(this.skin, 'pendingM2', '다음 단계(M2)에서 연결됩니다'));
+  }
+
+  private onClaim(target?: number): void {
     const state = this.state;
     if (!state) return;
     if (state.phase === 'choose-start') {
       this.showToast('먼저 시작 거점을 고르세요.');
       return;
     }
-    const idx = state.selectedTile;
-    if (idx === null) {
+    const idx = target ?? state.selectedTile;
+    if (idx === null || idx === undefined) {
       this.showToast('확장할 인접 타일을 먼저 선택하세요.');
       return;
     }
@@ -300,31 +413,260 @@ export class App {
     } else if (result.claimed) {
       this.showToast(`점령 완료 · 식량 -${check.foodCost}`);
     }
+    state.selectedTile = null;
     void saveGame(state, storage);
     this.renderGame();
   }
 
+  // ── HUD 액션
+  private onHudAction(action: string): void {
+    if (action.startsWith('open:')) {
+      this.openPanel(action.slice(5) as PanelId);
+      return;
+    }
+    if (action === 'toggle-view') {
+      this.setView(this.viewMode === 'field' ? 'interior' : 'field');
+      return;
+    }
+    if (action === 'jump-capital') {
+      const state = this.state;
+      if (!state) return;
+      const capital = state.factions.find((f) => f.id === state.playerId)?.capital ?? -1;
+      if (capital < 0) {
+        this.showToast('아직 거점이 없습니다.');
+        return;
+      }
+      this.camera = { x: state.tiles[capital].x, y: state.tiles[capital].y, zoom: 1.3 };
+      this.draw();
+      this.showToast('내 거점으로 이동했습니다.');
+      return;
+    }
+    if (action === 'close-modal') {
+      this.closePanel();
+    }
+  }
+
+  // ── 모달
+  private panelContext(): PanelContext {
+    const state = this.state;
+    if (!state) throw new Error('no state');
+    return {
+      skin: this.skin,
+      state,
+      settings: this.settings,
+      skinId: this.skinId,
+      updateSettings: (patch) => this.updateSettings(patch),
+      selectSkin: (id) => this.selectSkin(id),
+      focusTile: (index) => this.focusTile(index),
+    };
+  }
+
+  private focusTile(index: number): void {
+    const state = this.state;
+    if (!state) return;
+    const tile = state.tiles[index];
+    if (!tile) return;
+    this.camera = { x: tile.x, y: tile.y, zoom: Math.max(1.1, this.camera.zoom) };
+    this.panel = null;
+    if (state.phase !== 'choose-start') state.selectedTile = index;
+    this.renderGame();
+  }
+
+  private openPanel(id: PanelId, tab?: string): void {
+    if (this.panel) this.panelHistory.push({ ...this.panel });
+    this.panel = tab ? { id, tab } : { id };
+    this.renderGame();
+  }
+
+  private closePanel(): void {
+    this.panel = null;
+    this.renderGame();
+  }
+
+  private buildModalNode(): HTMLElement {
+    const panel = this.panel;
+    if (!panel) return el('div');
+    const result = panelFor(panel.id, this.panelContext(), panel.tab);
+    const model: ModalModel = {
+      panelId: panel.id,
+      title: result.title,
+      ...(result.subtitle ? { subtitle: result.subtitle } : {}),
+      tabs: result.tabs,
+      activeTab: result.activeTab,
+      body: result.body,
+      undoLabel: t(this.skin, 'undo', '되돌리기'),
+      undoDisabled: this.panelHistory.length === 0,
+      ...(result.cta ? { cta: result.cta } : {}),
+      ...(result.note ? { note: result.note } : {}),
+    };
+    const handlers: ModalHandlers = {
+      selectTab: (tabId) => {
+        this.panel = { id: panel.id, tab: tabId };
+        this.renderGame();
+      },
+      action: (actionId) => this.onModalAction(actionId),
+      close: () => this.closePanel(),
+    };
+    return buildModal(model, handlers);
+  }
+
+  private onModalAction(actionId: string): void {
+    if (actionId === 'undo') {
+      const prev = this.panelHistory.pop();
+      if (!prev) {
+        this.showToast('되돌릴 단계가 없습니다.');
+        return;
+      }
+      this.panel = prev;
+      this.renderGame();
+      return;
+    }
+    if (actionId === 'cta') {
+      this.showToast(t(this.skin, 'pendingM2', '다음 단계(M2)에서 연결됩니다'));
+    }
+  }
+
+  // ── 렌더
+  private eventPoint(canvas: HTMLCanvasElement, e: PointerEvent | WheelEvent): { x: number; y: number } {
+    const rect = canvas.getBoundingClientRect();
+    return { x: e.clientX - rect.left, y: e.clientY - rect.top };
+  }
+
+  private viewport(canvas: HTMLElement): Viewport {
+    const rect = canvas.getBoundingClientRect();
+    return { width: Math.max(1, rect.width), height: Math.max(1, rect.height) };
+  }
+
+  private tileIndex(x: number, y: number): number | null {
+    const w = specs.map.grid.mvpWidth;
+    const h = specs.map.grid.mvpHeight;
+    if (x < 0 || y < 0 || x >= w || y >= h) return null;
+    return y * w + x;
+  }
+
+  private season(): SeasonId {
+    if (!this.state) return 'spring';
+    return weatherView(this.skin, this.state, this.settings).season.id;
+  }
+
+  private resize(): void {
+    const canvas = this.canvas;
+    if (!canvas) return;
+    const dpr = window.devicePixelRatio || 1;
+    for (const target of [this.canvas, this.weatherCanvas]) {
+      if (!target) continue;
+      const rect = target.getBoundingClientRect();
+      target.width = Math.max(1, Math.floor(rect.width * dpr));
+      target.height = Math.max(1, Math.floor(rect.height * dpr));
+      const ctx = target.getContext('2d');
+      if (ctx) {
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.clearRect(0, 0, target.width, target.height);
+      }
+    }
+    this.weatherCtx = this.weatherCanvas?.getContext('2d') ?? null;
+    this.draw();
+    this.syncWeather(true);
+  }
+
+  private draw(): void {
+    const canvas = this.canvas;
+    const ctx = this.ctx;
+    const state = this.state;
+    if (!canvas || !ctx || !state) return;
+    const view = this.viewport(canvas);
+    this.camera = clampCamera(this.camera, view, specs.map.grid.mvpWidth, specs.map.grid.mvpHeight, specs.map.grid.tilePx);
+    const season = this.season();
+    renderMap(ctx, state, this.skin, {
+      camera: this.camera,
+      viewport: view,
+      tilePx: specs.map.grid.tilePx,
+      selected: state.selectedTile,
+      candidates: state.phase === 'choose-start' ? state.startCandidates : [],
+      season,
+      sprites: new ManifestSprites(this.skin.assets, this.loader, season),
+    });
+  }
+
+  /** 날씨 레이어: 날씨/계절/설정이 바뀔 때만 파티클을 다시 만들고, 프레임마다 진행시킨다. */
+  private syncWeather(force = false): void {
+    const canvas = this.weatherCanvas;
+    const ctx = this.weatherCtx;
+    const state = this.state;
+    if (!canvas || !state) return;
+    const view = weatherView(this.skin, state, this.settings);
+    const key = `${view.weather.id}|${view.season.id}|${view.enabled ? 'on' : 'off'}`;
+    const viewport = this.viewport(canvas);
+    if (force || key !== this.particleKey) {
+      this.particleKey = key;
+      this.stopWeather();
+      if (!ctx || !view.enabled) {
+        this.preset = null;
+        this.particles = [];
+        return;
+      }
+      const made = weatherParticles(view.weather.id, viewport, state.seed + view.weather.slot);
+      this.preset = made.preset;
+      this.particles = made.particles;
+      this.drawWeather();
+      this.startWeather();
+    }
+  }
+
+  private drawWeather(): void {
+    const ctx = this.weatherCtx;
+    const canvas = this.weatherCanvas;
+    if (!ctx || !canvas) return;
+    const viewport = this.viewport(canvas);
+    ctx.clearRect(0, 0, viewport.width, viewport.height);
+    if (!this.preset || this.particles.length === 0) return;
+    const season = this.season();
+    drawWeatherLayer(ctx, this.particles, this.preset, {
+      width: viewport.width,
+      height: viewport.height,
+      tint: seasonTheme(this.skin, season).particleTint,
+      intensity: 1,
+    });
+  }
+
+  private startWeather(): void {
+    if (typeof window === 'undefined' || typeof window.requestAnimationFrame !== 'function') return;
+    if (typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    this.lastFrameTime = 0;
+    const frame = (now: number) => {
+      if (!this.preset) return;
+      const dt = this.lastFrameTime === 0 ? 0.016 : (now - this.lastFrameTime) / 1000;
+      this.lastFrameTime = now;
+      const canvas = this.weatherCanvas;
+      if (!canvas) return;
+      stepParticles(this.particles, this.preset, this.viewport(canvas), dt, Math.random);
+      this.drawWeather();
+      this.frameId = window.requestAnimationFrame(frame);
+    };
+    this.frameId = window.requestAnimationFrame(frame);
+  }
+
+  private stopWeather(): void {
+    if (this.frameId !== null && typeof window !== 'undefined') {
+      window.cancelAnimationFrame?.(this.frameId);
+    }
+    this.frameId = null;
+  }
+
   private showToast(text: string, keep = false): void {
     this.toastText = text;
-    const wrap = this.root.querySelector('.board-wrap');
-    if (!wrap) return;
-    wrap.querySelector('.toast')?.remove();
-    wrap.append(this.el('div', { className: 'toast', textContent: text }));
+    const stage = this.stage;
+    if (!stage) return;
+    stage.querySelector('.toast')?.remove();
+    stage.append(el('div', { className: 'toast', textContent: text }));
     if (this.toastTimer) window.clearTimeout(this.toastTimer);
     if (!keep) {
       this.toastTimer = window.setTimeout(() => {
         this.toastText = '';
-        wrap.querySelector('.toast')?.remove();
+        stage.querySelector('.toast')?.remove();
       }, 2600);
     }
   }
-}
-
-function fmtClock(minutes: number): string {
-  const day = 1 + Math.floor(minutes / 1440);
-  const hh = Math.floor((minutes % 1440) / 60);
-  const mm = minutes % 60;
-  return `${day}일 ${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
 }
 
 export { factionTerritoryCount, displayName };

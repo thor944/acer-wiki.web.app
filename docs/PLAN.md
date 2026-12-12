@@ -1,6 +1,6 @@
 # 《9만 에이커》 스타일 싱글모드 영토 쟁탈·오토배틀 게임 — 기획·설계서 (PLAN)
 
-> 저장소: `thor944/acer-wiki.web.app` (비공개) · 문서 버전 0.1 · 작성 2026-12-12
+> 저장소: `thor944/acer-wiki.web.app` (비공개) · 문서 버전 0.2 · 작성 2026-12-12 (M1.5 갱신)
 > 대상 플랫폼: Android (Capacitor APK/AAB) · 웹 브라우저에서 즉시 플레이 가능
 > 이 문서는 1단계 MVP 코드와 함께 커밋되며, 이후 마일스톤마다 갱신한다.
 
@@ -14,11 +14,11 @@
 | 모드 | **완전 싱글모드 / 100% 오프라인** (멀티 서버·계정·결제 없음) |
 | 스택 | TypeScript · HTML5 Canvas · Vite · Capacitor 6 |
 | 데이터 | `data/specs/*.json` — 병종·영웅·스킬·장비·정책·몹 수치/명칭 전부 |
-| 표현 | `src/skins/` — 그래픽·테마·아이콘·명칭 오버라이드 (로직 무수정 교체) |
+| 표현 | `src/skins/` — 그래픽·테마·아이콘·명칭 오버라이드 + 스프라이트 매핑 + 계절·날씨 (로직 무수정 교체) |
 | 플레이 규칙 | `src/core/` — 스펙을 읽어 계산만 한다(수치 하드코딩 금지) |
 | 저장 | `localStorage`(웹) / Capacitor Preferences(앱) — `StorageAdapter` 로 분리 |
 | CI | GitHub Actions → 웹 빌드 + 테스트 + Android APK/AAB (`docs/ci/ci.yml`) |
-| 현재 상태 | M1(스캐폴드·랜덤 맵·AI 영지·시작 거점 선택·기본 확장·Canvas·저장) 동작, 테스트 72개 통과 |
+| 현재 상태 | M1(스캐폴드·랜덤 맵·AI 영지·시작 거점 선택·기본 확장·Canvas·저장) + **M1.5(원작 HUD·팝업·모달, 스킨 스프라이트 레지스트리, 사계절·날씨 파티클)** 동작, 테스트 131개 통과 |
 
 ---
 
@@ -94,16 +94,22 @@ acres-game/
 ├── docs/
 │   ├── PLAN.md           # 이 문서
 │   ├── SPEC-RESEARCH.md  # 스펙 조사 상세
+│   ├── SKIN-KOREA.md     # 한국사(삼국~조선) 스킨·에셋·사계절 날씨 가이드
 │   └── ci/ci.yml         # GitHub Actions 워크플로 초안(권한 문제 대비)
+├── public/
+│   └── sprites/          # 스킨 스프라이트(PNG/SVG). orig=기본 예시, korea=한국사 예시
 ├── src/
 │   ├── core/             # rng, types, mapgen, game, battle, save, view
 │   ├── spec/             # JSON 로더·타입·수치 해석 헬퍼
 │   ├── skins/
 │   │   ├── default/      # skin.json + Canvas 렌더러
-│   │   └── steppe/       # 명칭·테마만 바꾼 예시 스킨
-│   ├── ui/               # app.ts, style.css
+│   │   ├── steppe/       # 명칭·테마만 바꾼 예시 스킨
+│   │   ├── korea/        # 한국사(삼국~조선) 프리셋 예시
+│   │   ├── assets/       # 스프라이트 매핑 레지스트리(registry) + 안전한 로더(loader)
+│   │   └── season/       # 계절·날씨 시간 계산, 파티클 모델, Canvas 오버레이
+│   ├── ui/               # app.ts(오케스트레이터) · hud.ts · popup.ts · modal.ts · panels.ts · model.ts · dom.ts · style.css
 │   └── main.ts
-├── tests/                # vitest 10파일 / 72 케이스
+├── tests/                # vitest 16파일 / 131 케이스
 ├── tools/                # fetch_wiki.py, build_specs.py, cap-preload.cjs
 ├── android/              # Capacitor Android 프로젝트 (cap add android 결과)
 ├── capacitor.config.ts · vite.config.ts · vitest.config.ts · eslint.config.js · tsconfig.json
@@ -139,9 +145,13 @@ interface Skin {
   id: string; name: string; version: string; description: string;
   theme: { background, board, grid, text, accent, panel, danger,
            terrain: Record<TerrainId,string>, plot: Record<PlotId,string>, ... };
+  ui?: Partial<SkinUiTheme>;                          // 양피지·우드 탭·노란 CTA·붉은 깃발 (HUD/팝업/모달)
+  seasons?: Partial<Record<SeasonId, Partial<SeasonTheme>>>; // 계절별 타일맵 색·날씨·파티클 색
   glyphs: { playerCapital, playerTile, aiTile, aiCapital, beast, ruin, ... };
+  weatherGlyphs?: Partial<Record<WeatherId, string>>; // 날씨 아이콘
   strings: { title, food, claim, chooseStart, ... };   // UI 문구
   names: Record<string, string>;                      // 스펙 id → 표시 이름 (오버라이드)
+  assets?: AssetManifest;                             // PNG/SVG 스프라이트 매핑(없으면 벡터 폴백)
 }
 ```
 
@@ -152,15 +162,52 @@ displayName(skin, id, fallback) => skin.names[id] ?? fallback   // fallback = �
 ```
 
 예시 스킨 `steppe` 는 `long_spear` → "초원 창병", `policy_001` → "풍요로운 목초지" 로 바꾸고 테마 색을 전부 교체했다. 그런데 **병종 수치(135 HP 등)와 전투 결과는 하나도 변하지 않는다** — `tests/skin-view.test.ts` 가 이를 검증한다.
+`korea` 는 최종 배경 컨셉(한국사 삼국~조선)에 맞춘 프리셋 예시다. 상세는 [`SKIN-KOREA.md`](./SKIN-KOREA.md).
 
-### 4.3 스토어 배포 시 교체 절차 (로직 무수정)
+### 4.3 원작 인터페이스 (M1.5, `src/ui`)
+
+세로 9:16 무대(`.stage`) 위에 **캔버스(맵) → 캔버스(날씨) → HUD → 팝업 → 모달** 순으로 겹친다.
+HUD 는 `pointer-events: none` 오버레이이고 버튼만 입력을 받는다. 세이프에어리어(`env(safe-area-inset-*)`)를 존중한다.
+
+| 위치 | 요소 | 구현 |
+|---|---|---|
+| 좌상단 | 자원 3종 진행바(현재량 + `/h`)·보조 재화 배지 3개·골드(`수량 +`)·시각 | `hud.ts` `.res-panel` |
+| 좌상단 아래 | 날씨 아이콘 + 봄/여름/가을/겨울 4칸 계절 게이지(지난 계절 1, 현재 진행도) | `.weather-bar` `.season-cell` |
+| 우상단 | 세로 반투명 알약형 아이콘 바 5개(메뉴·연맹/세력·도움말·알림·랭킹) + 이벤트·보관함 2개 | `.side-icons` `.event-icons` |
+| 우하단 | 건설·제작 타이머 슬롯 2개(현재는 M2 전이라 빈 슬롯) + 퀘스트 바 + 두루마리 버튼 | `.quest-block` |
+| 좌하단 | 세로 사각 버튼 3개(거점 점프·로그/메시지·내성↔필드) | `.hud-left` |
+| 최하단 | 가로 사각 버튼 4개(영웅·상점/내정·지도·부대 편성) | `.hud-right` |
+| 하단 티커 | 최근 로그 1줄 + 고속 조작(확장·시간 보내기·저장·새 게임) | `.log` `.controls` |
+
+* **타일 선택 팝업**: 선택 타일 위 `이름 · (x,y)` 말풍선 + 정보 카드(체력·레벨·소속·휴전 타이머·주둔 팀) + 액션(진입·행군·공격·확장). 무대 위쪽 여유가 없으면 아래로 뒤집는다(`.popup.below`).
+* **모달 창**: 상단 붉은 깃발 3개 + 갈색 프레임, 우드 탭(건물 정보·내정·장비·전용), 하단 `되돌리기`(패널 이동 기록) + 노란 CTA(`건설`·`반포`·`재제작`). 건설·모집·전투처럼 아직 없는 시스템의 CTA 는 감추지 않고 비활성 + "다음 단계(M2)에서 연결됩니다" 로 표시한다.
+* **퀘스트 문장**은 `[영지]을(를) 10칸으로 확장 (3/10)` 형식이며 값은 실제 영지·자원지 수에서 계산한다(가짜 진행률 금지).
+* 화면 모델은 `src/ui/model.ts` 가 만들고, `hud/popup/modal/panels` 는 그 값만 받아 DOM 을 만든다(테스트 가능).
+
+### 4.4 스프라이트 매핑 레지스트리 (`src/skins/assets/`)
+
+* 키: `tile.<terrain>.<season>.<variant>` · `plot.<plot>.<season>.<variant>` · `structure.<id>` · `building.<id>` · `soldier.<id>` · `hero.<id>` · `ui.<name>`
+* 해석: 정확한 키 → 계절 키 → 기본 지형 키 → `null`(벡터 폴백). `fallbackKey` 사슬 지원.
+* 변형 번호는 `tileVariant(seed, x, y, season)` 으로 결정론적(1~3) — 계절마다 3변형까지 자연스럽게 섞인다.
+* 로더는 **한 번 실패한 경로를 기억**해 매 프레임 404 를 만들지 않고, 이미지가 준비되면 콜백으로 다시 그린다. DOM 이 없는 환경(vitest node)에서는 조용히 `null` 만 준다.
+* 파일은 `public/sprites/<스킨>/` 에 두고 `assets.basePath` 로 가리킨다(빌드 시 `dist/sprites` 로 복사, Capacitor 앱에도 포함).
+
+### 4.5 계절·날씨 (`src/skins/season/`)
+
+* 시계: 하루 1440분 · 한 계절 10일(1년 40일) · 날씨 슬롯 180분. `seasonAt()` · `weatherAt(seed, clock, skin)` 은 결정론적이다.
+* 계절 테마: 지형별 타일 색 + 그 계절에 나올 날씨 + 파티클 색. 스킨이 일부만 지정해도 기본값으로 채워진다.
+* 파티클: 비·폭우(선) · 눈(점) · 낙엽(회전 조각) · 벚꽃 · 바람. 개수는 화면 넓이에 비례하고 시드로 재현된다. `stepParticles` 는 배열을 제자리 갱신(프레임당 할당 없음).
+* 설정(`전체 메뉴 → 설정`): `날씨 효과` 토글, `계절 미리보기`, `날씨 미리보기`. 이 값은 `localStorage:acres-game.ui` 에만 저장되고 **세이브·게임 상태에는 쓰지 않는다**(규칙 불변). `prefers-reduced-motion` 이면 애니메이션을 켜지 않는다.
+
+### 4.6 스토어 배포 시 교체 절차 (로직 무수정)
 
 1. `src/skins/<new-skin>/skin.json` 작성: 테마 색, 글리프, UI 문구.
 2. `names` 에 원작 명칭을 쓸 항목의 새 이름을 채운다(비우면 원작 이름이 노출되므로 배포 전 전수 확인).
 3. 렌더러를 바꾸려면 `renderer.ts` 를 같은 시그니처로 복제(`renderMap(ctx, state, skin, opts)`).
 4. `src/skins/index.ts` 의 `skins` 레지스트리에 등록하고 `DEFAULT_SKIN_ID` 를 바꾼다.
 5. `capacitor.config.ts` 의 `appId`/`appName`, 아이콘·스플래시만 교체 → `npm run build && npx cap sync android`.
-6. **검증**: `npm run check` (타입·린트·테스트) 통과 + `docs/DISTRIBUTION-CHECKLIST.md`(M5에서 작성) 명칭 전수 스캔.
+6. 스프라이트는 `public/sprites/<new-skin>/` 에 넣고 `assets.basePath` 로 연결한다(없으면 벡터 폴백이 그대로 동작).
+7. **검증**: `npm run check` (타입·린트·테스트) 통과 + `docs/DISTRIBUTION-CHECKLIST.md`(M5에서 작성) 명칭 전수 스캔.
 
 ---
 
@@ -238,6 +285,14 @@ displayName(skin, id, fallback) => skin.names[id] ?? fallback   // fallback = �
 - 테스트 72개(코어 68 + jsdom UI 스모크 4)·타입체크·린트·프로덕션 빌드 통과.
 - **수용 기준**: 새 게임 → 난이도 선택 → 후보 선택 → 인접 타일 점령 → 저장/복원이 브라우저에서 끊김 없이 동작. (DOM 흐름은 `tests/ui-smoke.test.ts` 로 자동 검증, 실제 화면은 `npm run dev` 로 확인)
 
+### M1.5 — 원작 인터페이스 + 스킨/날씨 레이어 (**완료**)
+- 세로 9:16 풀스크린 무대 + 양피지 UI: 자원 진행바·보조 재화 배지·골드·날씨/계절 4칸 게이지·세로 아이콘 바·건설 슬롯 2개·퀘스트 바·좌하단 3버튼·최하단 4버튼.
+- 타일/거점 선택 팝업(말풍선 + 정보 카드 + 액션)과 모달 창(붉은 깃발·우드 탭 4개·되돌리기·노란 CTA).
+- `src/skins/assets` 스프라이트 매핑 레지스트리 + 실패를 기억하는 로더(미로드 시 벡터 폴백), 계절별 타일 3변형.
+- `src/skins/season` 계절·날씨 시간 계산 + 비·눈·낙엽·벚꽃·바람 파티클 오버레이, 설정·HUD 연동.
+- 한국사(삼국~조선) 프리셋 예시 `korea` + [`SKIN-KOREA.md`](./SKIN-KOREA.md) 가이드.
+- **수용 기준**: 계절·날씨 전환이 결정론적이고 `GameState`·세이브를 바꾸지 않는다(테스트로 고정), 스프라이트가 없어도 화면이 그대로 뜬다, HUD/팝업/모달 요소가 DOM 으로 검증된다.
+
 ### M2 — 영지 경영 (거점·건물·자원 루프)
 - 거점/창고/식량 창고/군영/대장간/연구소 건설·업그레이드(비용·시간은 `map.json.buildings`).
 - 건물 레벨 → 저장 상한·병사 레벨 해금(군영 5/10/15/20 → 3/4/5/6), 대장간 레벨 → 장비 해금.
@@ -274,8 +329,10 @@ displayName(skin, id, fallback) => skin.names[id] ?? fallback   // fallback = �
 npm install
 npm run dev        # 웹에서 즉시 플레이 (http://127.0.0.1:5173)
 npm run check      # 타입체크 + 린트 + 테스트
-npm run build      # tsc --noEmit + vite build → dist/
+npm run build      # tsc --noEmit + vite build → dist/ (public/sprites 도 함께 복사)
 npx cap sync android
+#   컨테이너/CI 에 /etc/passwd 항목이 없어 ENOENT 가 나면:
+NODE_OPTIONS=--require ./tools/cap-preload.cjs npx cap sync android
 cd android && ./gradlew assembleDebug     # APK
 cd android && ./gradlew bundleRelease     # AAB
 ```
@@ -309,13 +366,20 @@ cd android && ./gradlew bundleRelease     # AAB
 | 스킨·카메라 | 명칭 오버라이드, 폴백, 좌표 변환 | `tests/skin-view.test.ts` |
 | 렌더러 | 그리기 호출, 후보 표시, 스킨별 팔레트 | `tests/renderer.test.ts` |
 | UI 스모크 | jsdom 으로 난이도 선택→시작→확장→시간 보내기 | `tests/ui-smoke.test.ts` |
+| HUD | 자원 진행바·배지·골드·계절 4칸·아이콘 바·건설 슬롯·퀘스트 형식·버튼 3+4 | `tests/hud.test.ts` |
+| 팝업·모달 | 말풍선·정보 카드·액션 사유 / 깃발·탭 4개·되돌리기·CTA / 설정·세력·랭킹·지도·스킨 패널 | `tests/popup-modal.test.ts` |
+| 원작 UI 통합 | 저장 불러오기 → 무대·HUD·팝업·설정 모달·내성 화면 흐름 | `tests/ui-original.test.ts` |
+| 레이어 의존 | core→skins 금지, spec→상위 금지, skins→core 타입만 | `tests/layering.test.ts` |
+| 에셋 레지스트리 | 키 규칙, 폴백 사슬, basePath, 매니페스트 점검, 로더 실패 기억 | `tests/assets.test.ts` |
+| 계절·날씨 | 계절 경계·게이지, 날씨 결정론, 파티클 낙하·재생성, 오버레이 드로잉 | `tests/season-weather.test.ts` |
 
-**2026-12-12 실행 결과**
+**2026-12-12 실행 결과 (M1.5)**
 ```
 tsc --noEmit      : 통과
 eslint .          : 통과 (0 problems)
-vitest run        : Test Files 10 passed (10) / Tests 72 passed (72)
-vite build        : ✓ built (dist ~280KB, gzip 42KB)
+vitest run        : Test Files 16 passed (16) / Tests 131 passed (131)
+vite build        : ✓ built (dist JS ~326KB, gzip 57KB / CSS 16KB)
+npx cap sync      : ✔ copy + update android (public/sprites 포함)
 ```
 
 ---
@@ -323,18 +387,21 @@ vite build        : ✓ built (dist ~280KB, gzip 42KB)
 ## 10. 리스크·법적 고지·미확인 사항
 
 1. **명칭·텍스트**: 원작 병종·영웅·정책 이름과 스킬 설명 문구는 조사·구현 참고용으로 스펙에 보존했다. **스토어 배포 전 전부 자체 명칭으로 교체**해야 한다(스킨 `names` 레이어가 그 장치다). 게임 규칙·수치 자체는 저작권 보호 대상이 아니라는 일반 해석을 따르지만, 최종 판단은 배포 전 법률 검토 대상이다.
-2. **에셋**: 원작 이미지·사운드는 일절 사용하지 않는다. 우리 렌더러는 도형·글리프만 쓴다.
+2. **에셋**: 원작 이미지·사운드는 일절 사용하지 않는다. 기본 상태는 도형·글리프 벡터 드로잉이며, `public/sprites` 의 예시 SVG 는 우리가 직접 그린 자리표시자다(원작 아트 아님).
 3. **미확인 수치**: 전용 무기 24종 중 10종은 담당 병종 대응이 공개 자료에 없어 `forSoldierId: null`. 영웅 스킬 일부는 문장에 범위만 있고 정확한 발동 조건이 없다.
 4. **2차 출처**: 몹 21종·식량 소비·전장 승리 조건은 나무위키 미러 기반(`provenance: secondary`)이라 원작 패치로 달라졌을 수 있다.
 5. **전투 수식**: 원작 피해 공식은 비공개. 우리 식(§5.5)은 근사이며 M3 에서 밸런싱 대상.
-6. **성능**: 96×96 + 대량 유닛은 M5 과제. 현재 렌더러는 보이는 타일만 그린다.
+6. **성능**: 96×96 + 대량 유닛은 M5 과제. 현재 렌더러는 보이는 타일만 그린다. 날씨 파티클은 화면 넓이 비례로 개수를 정하고 0.1초 상한 dt 로 진행한다.
+7. **인터페이스 검증 한계**: 이번 작업 환경에는 브라우저/실기기가 없어 **9:16 레이아웃·세이프에어리어·터치 영역을 눈으로 확인하지 못했다.** DOM 구조·상태 전환은 jsdom 테스트로 고정했고, 픽셀 배치는 `npm run dev` / APK 실기기에서 한 번 확인이 필요하다.
+8. **계절·날씨는 표시 전용**: 겨울 결산 같은 실제 계절 규칙(원작 §7)은 M5 과제이며, 지금의 계절은 시계 파생값이라 세이브에 저장되지 않는다.
 
 ---
 
 ## 11. 다음 작업 (이번 커밋 이후)
 
 - [ ] 대표님/총괄 피드백 반영(맵 크기, 난이도 난이도 곡선, 시작 후보 수).
-- [ ] M2 착수: 건물·자원 루프, 모집/해산.
+- [ ] M1.5 화면 실기기 확인(세로 9:16 HUD 겹침·터치 영역·스프라이트 로드).
+- [ ] M2 착수: 건물·자원 루프, 모집/해산 — 건설 슬롯·모달 CTA·퀘스트를 실제 데이터로 연결.
 - [ ] `.github/workflows/ci.yml` 푸시(권한 필요) 및 첫 APK 아티팩트 확인.
 - [ ] 실기기(안드로이드)에서 APK 설치·플레이 확인.
 - [ ] 배포용 스킨 1차 명칭 세트 확정.
