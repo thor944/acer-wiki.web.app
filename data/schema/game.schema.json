@@ -1,0 +1,124 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://github.com/thor944/acer-wiki.web.app/data/schema/game.schema.json",
+  "title": "map / battle / difficulty / monsters — 규칙 스펙 (일부는 설계값)",
+  "definitions": {
+    "map": {
+      "type": "object",
+      "required": ["specVersion", "grid", "terrain", "plots", "resources", "buildings", "economy"],
+      "properties": {
+        "grid": {
+          "type": "object",
+          "required": ["width", "height", "mvpWidth", "mvpHeight", "tilePx"],
+          "properties": {
+            "width": { "type": "integer" },
+            "height": { "type": "integer" },
+            "mvpWidth": { "type": "integer", "minimum": 16 },
+            "mvpHeight": { "type": "integer", "minimum": 16 },
+            "tilePx": { "type": "integer", "minimum": 8 }
+          }
+        },
+        "terrain": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["id", "name", "moveCost", "passable"],
+            "properties": {
+              "id": { "enum": ["plain", "forest", "hill", "water", "mountain"] },
+              "moveCost": { "type": "number" },
+              "passable": { "type": "boolean" },
+              "defenseMod": { "type": "number" }
+            }
+          }
+        },
+        "plots": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["id", "resource", "yieldPerHour", "levels"],
+            "properties": {
+              "id": { "enum": ["crop", "wood", "stone", "iron"] },
+              "resource": { "type": "string" },
+              "yieldPerHour": { "type": "number" },
+              "levels": { "type": "array", "items": { "type": "integer" } }
+            }
+          }
+        },
+        "economy": {
+          "type": "object",
+          "required": ["startResources", "tickMinutes", "storage", "claimCost"],
+          "properties": {
+            "storage": {
+              "type": "object",
+              "required": ["baseCap", "capPerBuildingLevel"],
+              "properties": { "baseCap": { "type": "number" }, "capPerBuildingLevel": { "type": "number" } }
+            },
+            "claimCost": {
+              "type": "object",
+              "required": ["foodPerTile", "foodPerPlotLevel", "foodPerStructure"]
+            }
+          }
+        }
+      }
+    },
+    "battle": {
+      "type": "object",
+      "required": ["verified", "design"],
+      "properties": {
+        "verified": {
+          "type": "object",
+          "required": ["rageGainOnAttack", "rageGainOnHit", "activeAtRageMax", "unitsWithoutRage"]
+        },
+        "design": {
+          "type": "object",
+          "required": ["damage", "turnOrder", "affinity"],
+          "properties": {
+            "damage": { "type": "object", "required": ["formula", "minDamage"] },
+            "turnOrder": { "type": "object", "required": ["by"] },
+            "affinity": { "type": "object" }
+          }
+        }
+      }
+    },
+    "difficulty": {
+      "type": "object",
+      "required": ["difficulties", "aiLords"],
+      "properties": {
+        "difficulties": {
+          "type": "array",
+          "minItems": 3,
+          "items": {
+            "type": "object",
+            "required": ["id", "name", "startCandidates", "aiLordCount", "aiAggression", "aiGrowthPerHour"],
+            "properties": {
+              "startCandidates": { "type": "integer", "minimum": 1 },
+              "aiLordCount": {
+                "type": "object",
+                "required": ["small", "medium", "large"]
+              }
+            }
+          }
+        }
+      }
+    },
+    "monsters": {
+      "type": "object",
+      "required": ["monsters"],
+      "properties": {
+        "monsters": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["name"],
+            "properties": {
+              "name": { "type": "string" },
+              "moveRange": { "type": "integer" },
+              "attackRange": { "type": "integer" },
+              "traits": { "type": "array", "items": { "type": "string" } }
+            }
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,70 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://github.com/thor944/acer-wiki.web.app/data/schema/heroes.schema.json",
+  "title": "heroes.json — 영웅 스펙",
+  "type": "object",
+  "required": ["specVersion", "heroes"],
+  "properties": {
+    "specVersion": { "type": "string" },
+    "provenance": { "enum": ["wiki", "secondary", "design"] },
+    "heroes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "name", "boundSoldierId", "stats", "skill", "talents"],
+        "properties": {
+          "id": { "type": "string" },
+          "name": { "type": "string" },
+          "boundSoldierName": { "type": ["string", "null"] },
+          "boundSoldierId": { "type": ["string", "null"], "description": "soldiers.json 의 id" },
+          "stats": {
+            "type": "object",
+            "properties": {
+              "hp": { "$ref": "#/definitions/rangeOrNull" },
+              "atk": { "$ref": "#/definitions/rangeOrNull" }
+            }
+          },
+          "skill": {
+            "type": ["object", "null"],
+            "required": ["name", "description"],
+            "properties": {
+              "name": { "type": "string" },
+              "description": { "type": "string" },
+              "ranges": { "type": "array", "items": { "$ref": "#/definitions/rangeOrNull" } }
+            }
+          },
+          "talents": {
+            "type": "object",
+            "required": ["basic", "intermediate", "advanced"],
+            "properties": {
+              "basic": { "$ref": "#/definitions/talents" },
+              "intermediate": { "$ref": "#/definitions/talents" },
+              "advanced": { "$ref": "#/definitions/talents" }
+            }
+          }
+        }
+      }
+    }
+  },
+  "definitions": {
+    "rangeOrNull": {
+      "type": ["object", "null"],
+      "required": ["min", "max"],
+      "properties": {
+        "min": { "type": "number" },
+        "max": { "type": "number" }
+      }
+    },
+    "talents": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["text"],
+        "properties": {
+          "text": { "type": "string" },
+          "maxStack": { "type": ["integer", "null"], "minimum": 1 }
+        }
+      }
+    }
+  }
+}

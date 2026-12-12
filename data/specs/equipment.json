@@ -1,0 +1,1840 @@
+{
+  "specVersion": "1.0.0",
+  "provenance": "wiki",
+  "source": {
+    "site": "https://acer-wiki.web.app/",
+    "pages": "equipment/*",
+    "retrievedAt": "2026-12-12"
+  },
+  "notes": [
+    "일반 장비 42종·전용 무기 24종. 능력치는 위키 표기 범위를 그대로 쓴다.",
+    "위키 기준 스펙은 범위(랜덤)이며, 실제 제작 시 범위 안에서 무작위로 결정된다(나무위키 장비 문서)."
+  ],
+  "counts": {
+    "general": 42,
+    "exclusive": 24
+  },
+  "equipment": [
+    {
+      "id": "eq_001",
+      "name": "가시공",
+      "kind": "general",
+      "slot": "general",
+      "forSoldierId": null,
+      "unlock": {
+        "smithyLevel": 12
+      },
+      "stats": {
+        "hp": null,
+        "atk": {
+          "min": 2,
+          "max": 8
+        }
+      },
+      "effectText": "대상을 처치할 시, 대상 주변 2칸 범위 내 최대 8명의 적에게 [[50-100]%*공격력]에 해당하는 추가 고정 피해를 입힌다.",
+      "effectRanges": [
+        {
+          "min": 50,
+          "max": 100
+        }
+      ],
+      "source": {
+        "page": "equipment/가시공"
+      }
+    },
+    {
+      "id": "eq_002",
+      "name": "갈고리검",
+      "kind": "general",
+      "slot": "general",
+      "forSoldierId": null,
+      "unlock": {
+        "smithyLevel": 12
+      },
+      "stats": {
+        "hp": null,
+        "atk": {
+          "min": 2,
+          "max": 8
+        }
+      },
+      "effectText": "[15-35]% 확률로 대상 최대 HP의 (2+자신 레벨)%에 해당하는 고정 피해를 입히며, 원거리 대상일 경우, 해당 비율은 (1+자신 레벨)%로 변경된다.",
+      "effectRanges": [
+        {
+          "min": 15,
+          "max": 35
+        }
+      ],
+      "source": {
+        "page": "equipment/갈고리검"
+      }
+    },
+    {
+      "id": "ex_003",
+      "name": "강화 쇠뇌",
+      "kind": "exclusive",
+      "slot": "exclusive_weapon",
+      "forSoldierId": "heavy_crossbow",
+      "unlock": {
+        "smithyLevel": null,
+        "note": "전용 무기: 대장간 Lv.10·18에 해금(나무위키)"
+      },
+      "stats": {
+        "hp": {
+          "min": 10,
+          "max": 20
+        },
+        "atk": {
+          "min": 2,
+          "max": 10
+        }
+      },
+      "effectText": "끝까지 당기기 : 최대 사거리 내에 있는 대상을 1칸 격퇴시킨다. (방어 자세 상태의 대상 및 병기 제외)",
+      "effectRanges": [],
+      "source": {
+        "page": "equipment/강화_쇠뇌"
+      }
+    },
+    {
+      "id": "ex_004",
+      "name": "개산부",
+      "kind": "exclusive",
+      "slot": "exclusive_weapon",
+      "forSoldierId": null,
+      "unlock": {
+        "smithyLevel": null,
+        "note": "전용 무기: 대장간 Lv.10·18에 해금(나무위키)"
+      },
+      "stats": {
+        "hp": {
+          "min": 35,
+          "max": 65
+        },
+        "atk": {
+          "min": 4,
+          "max": 10
+        }
+      },
+      "effectText": "절단 : 절단 발동 시, 대상 1명 적중할 때마다 보호막을 6 획득하며, 적중 대상이 없을 경우 피해가 30% 증가한다.",
+      "effectRanges": [],
+      "source": {
+        "page": "equipment/개산부"
+      }
+    },
+    {
+      "id": "eq_005",
+      "name": "건곤도",
+      "kind": "general",
+      "slot": "general",
+      "forSoldierId": null,
+      "unlock": {
+        "smithyLevel": 7
+      },
+      "stats": {
+        "hp": null,
+        "atk": {
+          "min": 2,
+          "max": 8
+        }
+      },
+      "effectText": "일반 공격 시, 대상 주변 1칸 범위 내 최대 4병의 적군에게 공격력의 [30-60]%에 해당하는 추가 고정 피해를 입힌다.",
+      "effectRanges": [
+        {
+          "min": 30,
+          "max": 60
+        }
+      ],
+      "source": {
+        "page": "equipment/건곤도"
+      }
+    },
+    {
+      "id": "ex_006",
+      "name": "검&방패",
+      "kind": "exclusive",
+      "slot": "exclusive_weapon",
+      "forSoldierId": "greatsword_shield",
+      "unlock": {
+        "smithyLevel": null,
+        "note": "전용 무기: 대장간 Lv.10·18에 해금(나무위키)"
+      },
+      "stats": {
+        "hp": {
+          "min": 30,
+          "max": 70
+        },
+        "atk": {
+          "min": 2,
+          "max": 6
+        }
+      },
+      "effectText": "수호의 검 : 자신 이외의 턴에서 피해를 받을 때마다 다음 공격으로 주는 피해 +3%",
+      "effectRanges": [],
+      "source": {
+        "page": "equipment/검&방패"
+      }
+    },
+    {
+      "id": "ex_007",
+      "name": "곡궁",
+      "kind": "exclusive",
+      "slot": "exclusive_weapon",
+      "forSoldierId": null,
+      "unlock": {
+        "smithyLevel": null,
+        "note": "전용 무기: 대장간 Lv.10·18에 해금(나무위키)"
+      },
+      "stats": {
+        "hp": {
+          "min": 15,
+          "max": 25
+        },
+        "atk": {
+          "min": 2,
+          "max": 8
+        }
+      },
+      "effectText": "게릴라 : 근접 대상을 상대할 시 공격력 +20%",
+      "effectRanges": [],
+      "source": {
+        "page": "equipment/곡궁"
+      }
+    },
+    {
+      "id": "eq_008",
+      "name": "구겸",
+      "kind": "general",
+      "slot": "general",
+      "forSoldierId": null,
+      "unlock": {
+        "smithyLevel": 12
+      },
+      "stats": {
+        "hp": null,
+        "atk": {
+          "min": 2,
+          "max": 8
+        }
+      },
+      "effectText": "([4-8]*자신 레벨)%*대상 공격력에 해당하는 피해를 입힌다.",
+      "effectRanges": [
+        {
+          "min": 4,
+          "max": 8
+        }
+      ],
+      "source": {
+        "page": "equipment/구겸"
+      }
+    },
+    {
+      "id": "eq_009",
+      "name": "구리 방패",
+      "kind": "general",
+      "slot": "general",
+      "forSoldierId": null,
+      "unlock": {
+        "smithyLevel": 3
+      },
+      "stats": {
+        "hp": {
+          "min": 20,
+          "max": 60
+        },
+        "atk": null
+      },
+      "effectText": "HP가 처음 50% 미만으로 떨어질 시 자신의 최대 HP [5-15]%에 해당하는 보호막을 획득하고 최대 HP의 30%에 해당하는 HP를 회복한다.",
+      "effectRanges": [
+        {
+          "min": 5,
+          "max": 15
+        }
+      ],
+      "source": {
+        "page": "equipment/구리_방패"
+      }
+    },
+    {
+      "id": "eq_010",
+      "name": "군기",
+      "kind": "general",
+      "slot": "general",
+      "forSoldierId": null,
+      "unlock": {
+        "smithyLevel": 7
+      },
+      "stats": {
+        "hp": {
+          "min": 20,
+          "max": 50
+        },
+        "atk": null
+      },
+      "effectText": "전사 시, [2-4]의 HP를 가진 군기가 드롭된다. 주변 2칸 범위 내 아군이 부여하는 피해 +20%, 적이 부여하는 피해 -20%, 한 위치에는 군기 하나만 존재 할 수 있다.",
+      "effectRanges": [
+        {
+          "min": 2,
+          "max": 4
+        }
+      ],
+      "source": {
+        "page": "equipment/군기"
+      }
+    },
+    {
+      "id": "eq_011",
+      "name": "금 사슬갑옷",
+      "kind": "general",
+      "slot": "general",
+      "forSoldierId": null,
+      "unlock": {
+        "smithyLevel": 12
+      },
+      "stats": {
+        "hp": {
+          "min": 20,
+          "max": 80
+        },
+        "atk": null
+      },
+      "effectText": "받는 피해가 [15-30]을(를) 초과하지 않고, 초과분 피해는 이어지는 몇 턴 동안 지속적으로 계산된다(턴당 [50%*초과분 피해]만큼 HP 감소, [15-30] 미만일 경우, 한꺼번에 전부 계산).",
+      "effectRanges": [
+        {
+          "min": 15,
+          "max": 30
+        },
+        {
+          "min": 50,
+          "max": 50
+        },
+        {
+          "min": 15,
+          "max": 30
+        }
+      ],
+      "source": {
+        "page": "equipment/금_사슬갑옷"
+      }
+    },
+    {
+      "id": "ex_012",
+      "name": "긴창",
+      "kind": "exclusive",
+      "slot": "exclusive_weapon",
+      "forSoldierId": "long_pike",
+      "unlock": {
+        "smithyLevel": null,
+        "note": "전용 무기: 대장간 Lv.10·18에 해금(나무위키)"
+      },
+      "stats": {
+        "hp": {
+          "min": 20,
+          "max": 40
+        },
+        "atk": {
+          "min": 4,
+          "max": 13
+        }
+      },
+      "effectText": "투사 : 투사 시[아군 병사 수(최대40)* 자신레벨]에 해당하는 추가 피해를 입힌다.",
+      "effectRanges": [
+        {
+          "min": 40,
+          "max": 40
+        }
+      ],
+      "source": {
+        "page": "equipment/긴창"
+      }
+    },
+    {
+      "id": "ex_013",
+      "name": "나무 방패",
+      "kind": "exclusive",
+      "slot": "exclusive_weapon",
+      "forSoldierId": "sword_shield",
+      "unlock": {
+        "smithyLevel": null,
+        "note": "전용 무기: 대장간 Lv.10·18에 해금(나무위키)"
+      },
+      "stats": {
+        "hp": {
+          "min": 50,
+          "max": 100
+        },
+        "atk": {
+          "min": 1,
+          "max": 2
+        }
+      },
+      "effectText": "보호막 : 보호막 부여 시, 보호막 수치가 추가로 [자신 최대HP*5%]만큼 증가한다.",
+      "effectRanges": [
+        {
+          "min": 5,
+          "max": 5
+        }
+      ],
+      "source": {
+        "page": "equipment/나무_방패"
+      }
+    },
+    {
+      "id": "eq_014",
+      "name": "낭아봉",
+      "kind": "general",
+      "slot": "general",
+      "forSoldierId": null,
+      "unlock": {
+        "smithyLevel": 7
+      },
+      "stats": {
+        "hp": null,
+        "atk": {
+          "min": 2,
+          "max": 8
+        }
+      },
+      "effectText": "대상에게 현재 HP의 [1-5]%에 해당하는 추가 피해를 입힌다.",
+      "effectRanges": [
+        {
+          "min": 1,
+          "max": 5
+        }
+      ],
+      "source": {
+        "page": "equipment/낭아봉"
+      }
+    },
+    {
+      "id": "eq_015",
+      "name": "다트",
+      "kind": "general",
+      "slot": "general",
+      "forSoldierId": null,
+      "unlock": {
+        "smithyLevel": 7
+      },
+      "stats": {
+        "hp": null,
+        "atk": {
+          "min": 4,
+          "max": 14
+        }
+      },
+      "effectText": "준 피해의 [20-50]%가 고정 피해로 전환된다.",
+      "effectRanges": [
+        {
+          "min": 20,
+          "max": 50
+        }
+      ],
+      "source": {
+        "page": "equipment/다트"
+      }
+    },
+    {
+      "id": "ex_016",
+      "name": "대검",
+      "kind": "exclusive",
+      "slot": "exclusive_weapon",
+      "forSoldierId": "cavalry_sword",
+      "unlock": {
+        "smithyLevel": null,
+        "note": "전용 무기: 대장간 Lv.10·18에 해금(나무위키)"
+      },
+      "stats": {
+        "hp": {
+          "min": 20,
+          "max": 40
+        },
+        "atk": {
+          "min": 4,
+          "max": 13
+        }
+      },
+      "effectText": "도약 베기 : 도약 베기로 대상을 처치하면 85% 확률로 1번 추가 시전할 수 있다.",
+      "effectRanges": [],
+      "source": {
+        "page": "equipment/대검"
+      }
+    },
+    {
+      "id": "eq_017",
+      "name": "덩굴 방패",
+      "kind": "general",
+      "slot": "general",
+      "forSoldierId": null,
+      "unlock": {
+        "smithyLevel": 7
+      },
+      "stats": {
+        "hp": {
+          "min": 20,
+          "max": 60
+        },
+        "atk": null
+      },
+      "effectText": "원거리 피해 -[30-60]%, HP가 50% 미만일 경우 효과가 절반으로 감소.",
+      "effectRanges": [
+        {
+          "min": 30,
+          "max": 60
+        }
+      ],
+      "source": {
+        "page": "equipment/덩쿨_방패"
+      }
+    },
+    {
+      "id": "ex_018",
+      "name": "도끼&방패",
+      "kind": "exclusive",
+      "slot": "exclusive_weapon",
+      "forSoldierId": "axe_shield",
+      "unlock": {
+        "smithyLevel": null,
+        "note": "전용 무기: 대장간 Lv.10·18에 해금(나무위키)"
+      },
+      "stats": {
+        "hp": {
+          "min": 30,
+          "max": 70
+        },
+        "atk": {
+          "min": 2,
+          "max": 8
+        }
+      },
+      "effectText": "강화 : 손도끼 투척 시 손도끼가 추가로 2회 튕긴다. 방패 공격으로 대상을 기절시키는 확률이 20% 증가한다.",
+      "effectRanges": [],
+      "source": {
+        "page": "equipment/도끼&방패"
+      }
+    },
+    {
+      "id": "eq_019",
+      "name": "도끼",
+      "kind": "general",
+      "slot": "general",
+      "forSoldierId": null,
+      "unlock": {
+        "smithyLevel": 12
+      },
+      "stats": {
+        "hp": null,
+        "atk": {
+          "min": 2,
+          "max": 8
+        }
+      },
+      "effectText": "처음으로 HP가 50%로 떨어질 시 (3*자신 레벨)에 해당하는 공격력이 증가하며, [10-30]%의 흡혈 효과를 획득한다.",
+      "effectRanges": [
+        {
+          "min": 10,
+          "max": 30
+        }
+      ],
+      "source": {
+        "page": "equipment/도끼"
+      }
+    },
+    {
+      "id": "ex_020",
+      "name": "독궁",
+      "kind": "exclusive",
+      "slot": "exclusive_weapon",
+      "forSoldierId": "poison_bow",
+      "unlock": {
+        "smithyLevel": null,
+        "note": "전용 무기: 대장간 Lv.10·18에 해금(나무위키)"
+      },
+      "stats": {
+        "hp": {
+          "min": 10,
+          "max": 20
+        },
+        "atk": {
+          "min": 2,
+          "max": 8
+        }
+      },
+      "effectText": "독화살 : 독화살은[10*자신 레벨]% 확률로 대상을 1턴 동안 마비시켜 움직이거나 공격할 수 없게 만든다. 대상이 여러 번 연속으로 마비되면 취약 상태가 적용되어 받는 피해가 30% 증가한다.",
+      "effectRanges": [
+        {
+          "min": 10,
+          "max": 10
+        }
+      ],
+      "source": {
+        "page": "equipment/독궁"
+      }
+    },
+    {
+      "id": "ex_021",
+      "name": "망치",
+      "kind": "exclusive",
+      "slot": "exclusive_weapon",
+      "forSoldierId": null,
+      "unlock": {
+        "smithyLevel": null,
+        "note": "전용 무기: 대장간 Lv.10·18에 해금(나무위키)"
+      },
+      "stats": {
+        "hp": {
+          "min": 50,
+          "max": 100
+        },
+        "atk": {
+          "min": 2,
+          "max": 8
+        }
+      },
+      "effectText": "충돌 : 부딪친 대상을 1턴 동안 기절시킨다.",
+      "effectRanges": [],
+      "source": {
+        "page": "equipment/망치"
+      }
+    },
+    {
+      "id": "ex_022",
+      "name": "맥도",
+      "kind": "exclusive",
+      "slot": "exclusive_weapon",
+      "forSoldierId": "mo_dao",
+      "unlock": {
+        "smithyLevel": null,
+        "note": "전용 무기: 대장간 Lv.10·18에 해금(나무위키)"
+      },
+      "stats": {
+        "hp": {
+          "min": 20,
+          "max": 40
+        },
+        "atk": {
+          "min": 4,
+          "max": 15
+        }
+      },
+      "effectText": "안정 공격 : 처음 3번의 공격은 랜덤 범위내 최대 피해를 입히고, 대상 처치 후 다음 공격 시에도 최대 피해가 적용된다.",
+      "effectRanges": [],
+      "source": {
+        "page": "equipment/맥도"
+      }
+    },
+    {
+      "id": "eq_023",
+      "name": "명광 갑옷",
+      "kind": "general",
+      "slot": "general",
+      "forSoldierId": null,
+      "unlock": {
+        "smithyLevel": 5
+      },
+      "stats": {
+        "hp": {
+          "min": 10,
+          "max": 10
+        },
+        "atk": null
+      },
+      "effectText": "최대 HP +0%, 피해 감소율 +0%, 재제작 1회당 최대 HP, 피해 감소율 중 무작위로 1가지 속성 +1%(최대 50회 재제작 가능)",
+      "effectRanges": [],
+      "source": {
+        "page": "equipment/명광_갑옷"
+      }
+    },
+    {
+      "id": "eq_024",
+      "name": "모래시계",
+      "kind": "general",
+      "slot": "general",
+      "forSoldierId": null,
+      "unlock": {
+        "smithyLevel": 14
+      },
+      "stats": {
+        "hp": null,
+        "atk": {
+          "min": 2,
+          "max": 4
+        }
+      },
+      "effectText": "[5-25]% 확률로 2턴 동안 행동한다.",
+      "effectRanges": [
+        {
+          "min": 5,
+          "max": 25
+        }
+      ],
+      "source": {
+        "page": "equipment/모래시계"
+      }
+    },
+    {
+      "id": "ex_025",
+      "name": "무거운 방패",
+      "kind": "exclusive",
+      "slot": "exclusive_weapon",
+      "forSoldierId": "heavy_shield",
+      "unlock": {
+        "smithyLevel": null,
+        "note": "전용 무기: 대장간 Lv.10·18에 해금(나무위키)"
+      },
+      "stats": {
+        "hp": {
+          "min": 60,
+          "max": 120
+        },
+        "atk": {
+          "min": 1,
+          "max": 2
+        }
+      },
+      "effectText": "방어 자세 : 시전 시 주위의 적 1명당 받는 피해 -5%",
+      "effectRanges": [],
+      "source": {
+        "page": "equipment/무거운_방패"
+      }
+    },
+    {
+      "id": "eq_026",
+      "name": "무쇠 방패",
+      "kind": "general",
+      "slot": "general",
+      "forSoldierId": null,
+      "unlock": {
+        "smithyLevel": 3
+      },
+      "stats": {
+        "hp": {
+          "min": 20,
+          "max": 70
+        },
+        "atk": null
+      },
+      "effectText": "근접 피해 -[10-35]%, HP가 50% 미만일 경우, 효과가 두 배로 증가 된다.",
+      "effectRanges": [
+        {
+          "min": 10,
+          "max": 35
+        }
+      ],
+      "source": {
+        "page": "equipment/무쇠_방패"
+      }
+    },
+    {
+      "id": "ex_027",
+      "name": "무쇠망치",
+      "kind": "exclusive",
+      "slot": "exclusive_weapon",
+      "forSoldierId": null,
+      "unlock": {
+        "smithyLevel": null,
+        "note": "전용 무기: 대장간 Lv.10·18에 해금(나무위키)"
+      },
+      "stats": {
+        "hp": {
+          "min": 40,
+          "max": 80
+        },
+        "atk": {
+          "min": 1,
+          "max": 2
+        }
+      },
+      "effectText": "지진 해머 : 범위 내 분노가 절반 미만인 아군에게 분노치를 1 증가시킨다.",
+      "effectRanges": [],
+      "source": {
+        "page": "equipment/무쇠망치"
+      }
+    },
+    {
+      "id": "eq_028",
+      "name": "백사 채찍",
+      "kind": "general",
+      "slot": "general",
+      "forSoldierId": null,
+      "unlock": {
+        "smithyLevel": 7
+      },
+      "stats": {
+        "hp": null,
+        "atk": {
+          "min": 2,
+          "max": 10
+        }
+      },
+      "effectText": "일반 공격 시, 공격 대상을 무작위로 공격 범위 내의 가장 가까운 대상으로 선택하고, 새로운 목표일 경우 입히는 피해가 [20-50]% 증가한다.",
+      "effectRanges": [
+        {
+          "min": 20,
+          "max": 50
+        }
+      ],
+      "source": {
+        "page": "equipment/백사_채찍"
+      }
+    },
+    {
+      "id": "eq_029",
+      "name": "백참도",
+      "kind": "general",
+      "slot": "general",
+      "forSoldierId": null,
+      "unlock": {
+        "smithyLevel": 5
+      },
+      "stats": {
+        "hp": null,
+        "atk": {
+          "min": 1,
+          "max": 1
+        }
+      },
+      "effectText": "공격력 +0%, 흡혈률 +0%, 재제작 1회당 공격력, 흡혈률 중 무작위로 1가지 속성 +1%(최대 50회 재제작 가능)",
+      "effectRanges": [],
+      "source": {
+        "page": "equipment/백참도"
+      }
+    },
+    {
+      "id": "eq_030",
+      "name": "분노의 허리띠",
+      "kind": "general",
+      "slot": "general",
+      "forSoldierId": null,
+      "unlock": {
+        "smithyLevel": 12
+      },
+      "stats": {
+        "hp": {
+          "min": 20,
+          "max": 50
+        },
+        "atk": null
+      },
+      "effectText": "스킬 시전 후 최대 HP 4%와 공격력 40%의 합에 해당하는 HP를 회복하고, 공격 피해를 입을 때마다 [30-50]% 확률로 분노치가 1 추가 증가한다.",
+      "effectRanges": [
+        {
+          "min": 30,
+          "max": 50
+        }
+      ],
+      "source": {
+        "page": "equipment/분노의_허리띠"
+      }
+    },
+    {
+      "id": "eq_031",
+      "name": "분심계",
+      "kind": "general",
+      "slot": "general",
+      "forSoldierId": null,
+      "unlock": {
+        "smithyLevel": 12
+      },
+      "stats": {
+        "hp": null,
+        "atk": {
+          "min": 2,
+          "max": 6
+        }
+      },
+      "effectText": "스킬이 대상 명중 시 50% 확률로 분심을 부여하여, 매 턴 공격력 [20-40]%의 추가 고정 피해를 준다. 또한 턴 내에 받은 고정 피해가 1칸 내 최대 4명의 적에게 (자신의 레벨x10)% 확산되며 3턴간 지속된다.",
+      "effectRanges": [
+        {
+          "min": 20,
+          "max": 40
+        }
+      ],
+      "source": {
+        "page": "equipment/분심계"
+      }
+    },
+    {
+      "id": "ex_032",
+      "name": "사냥활",
+      "kind": "exclusive",
+      "slot": "exclusive_weapon",
+      "forSoldierId": null,
+      "unlock": {
+        "smithyLevel": null,
+        "note": "전용 무기: 대장간 Lv.10·18에 해금(나무위키)"
+      },
+      "stats": {
+        "hp": {
+          "min": 10,
+          "max": 20
+        },
+        "atk": {
+          "min": 2,
+          "max": 8
+        }
+      },
+      "effectText": "격려 : 모든 아군의 HP를 추가로 [1+자신의 레벨]만큼 회복시킨다.",
+      "effectRanges": [
+        {
+          "min": 1,
+          "max": 1
+        }
+      ],
+      "source": {
+        "page": "equipment/사냥활"
+      }
+    },
+    {
+      "id": "eq_033",
+      "name": "사슬갑옷",
+      "kind": "general",
+      "slot": "general",
+      "forSoldierId": null,
+      "unlock": {
+        "smithyLevel": 3
+      },
+      "stats": {
+        "hp": {
+          "min": 20,
+          "max": 70
+        },
+        "atk": null
+      },
+      "effectText": "받는 피해가 5 감소하고, 유효 공격을 받을 때마다 [5-20]% 확률로 받는 피해가 1씩 감소한다. 또한, 자신의 HP 속성에 따라, 50당 해당 효과의 중첩 가능 횟수가 1씩 증가한다.",
+      "effectRanges": [
+        {
+          "min": 5,
+          "max": 20
+        }
+      ],
+      "source": {
+        "page": "equipment/사슬갑옷"
+      }
+    },
+    {
+      "id": "ex_034",
+      "name": "삭",
+      "kind": "exclusive",
+      "slot": "exclusive_weapon",
+      "forSoldierId": null,
+      "unlock": {
+        "smithyLevel": null,
+        "note": "전용 무기: 대장간 Lv.10·18에 해금(나무위키)"
+      },
+      "stats": {
+        "hp": {
+          "min": 45,
+          "max": 90
+        },
+        "atk": {
+          "min": 1,
+          "max": 4
+        }
+      },
+      "effectText": "돌격 : 돌격 시 대상에게[자신의 최대HP*5%]에 해당하는 추가 피해를 입힌다.",
+      "effectRanges": [
+        {
+          "min": 5,
+          "max": 5
+        }
+      ],
+      "source": {
+        "page": "equipment/삭"
+      }
+    },
+    {
+      "id": "ex_035",
+      "name": "쇠뇌",
+      "kind": "exclusive",
+      "slot": "exclusive_weapon",
+      "forSoldierId": "crossbow",
+      "unlock": {
+        "smithyLevel": null,
+        "note": "전용 무기: 대장간 Lv.10·18에 해금(나무위키)"
+      },
+      "stats": {
+        "hp": {
+          "min": 10,
+          "max": 20
+        },
+        "atk": {
+          "min": 2,
+          "max": 8
+        }
+      },
+      "effectText": "민첩 : 피격 시 30% 확률로 회피하는데, 공격자와 거리에 따라 1칸당 회피 확률이 10% 감소한다.",
+      "effectRanges": [],
+      "source": {
+        "page": "equipment/쇠뇌"
+      }
+    },
+    {
+      "id": "eq_036",
+      "name": "술 조롱박",
+      "kind": "general",
+      "slot": "general",
+      "forSoldierId": null,
+      "unlock": {
+        "smithyLevel": 3
+      },
+      "stats": {
+        "hp": {
+          "min": 20,
+          "max": 50
+        },
+        "atk": null
+      },
+      "effectText": "턴이 시작될 때마다 최대 HP의 [1-4]%에 해당하는 HP를 회복한다",
+      "effectRanges": [
+        {
+          "min": 1,
+          "max": 4
+        }
+      ],
+      "source": {
+        "page": "equipment/술_조롱박"
+      }
+    },
+    {
+      "id": "eq_037",
+      "name": "시간 깃발",
+      "kind": "general",
+      "slot": "general",
+      "forSoldierId": null,
+      "unlock": {
+        "smithyLevel": 14
+      },
+      "stats": {
+        "hp": {
+          "min": 30,
+          "max": 30
+        },
+        "atk": {
+          "min": 3,
+          "max": 3
+        }
+      },
+      "effectText": "다음 중 무작위로 1개 출현 HP만 제공하며, 계절당 HP가 [(3+자신 레벨)*10]만큼 증가한다. 공격력만 제공하며, 계절당 공격력이 [3+자신 레벨]만큼 증가한다.",
+      "effectRanges": [
+        {
+          "min": 3,
+          "max": 3
+        },
+        {
+          "min": 3,
+          "max": 3
+        }
+      ],
+      "source": {
+        "page": "equipment/시간_깃발"
+      }
+    },
+    {
+      "id": "ex_038",
+      "name": "쌍극",
+      "kind": "exclusive",
+      "slot": "exclusive_weapon",
+      "forSoldierId": null,
+      "unlock": {
+        "smithyLevel": null,
+        "note": "전용 무기: 대장간 Lv.10·18에 해금(나무위키)"
+      },
+      "stats": {
+        "hp": {
+          "min": 20,
+          "max": 40
+        },
+        "atk": {
+          "min": 4,
+          "max": 12
+        }
+      },
+      "effectText": "난무 : 난무 시전 후 [받아넘기기] 지속시간 +1턴",
+      "effectRanges": [
+        null
+      ],
+      "source": {
+        "page": "equipment/쌍극"
+      }
+    },
+    {
+      "id": "eq_039",
+      "name": "쌍도끼",
+      "kind": "general",
+      "slot": "general",
+      "forSoldierId": null,
+      "unlock": {
+        "smithyLevel": 1
+      },
+      "stats": {
+        "hp": null,
+        "atk": {
+          "min": 2,
+          "max": 10
+        }
+      },
+      "effectText": "공격할 때마다 분노치 1 추가 획득. 스킬 시전 후 [20-50]% 확률로 분노를 50% 추가 획득한다.",
+      "effectRanges": [
+        {
+          "min": 20,
+          "max": 50
+        }
+      ],
+      "source": {
+        "page": "equipment/쌍도끼"
+      }
+    },
+    {
+      "id": "ex_040",
+      "name": "양손검",
+      "kind": "exclusive",
+      "slot": "exclusive_weapon",
+      "forSoldierId": null,
+      "unlock": {
+        "smithyLevel": null,
+        "note": "전용 무기: 대장간 Lv.10·18에 해금(나무위키)"
+      },
+      "stats": {
+        "hp": {
+          "min": 25,
+          "max": 45
+        },
+        "atk": {
+          "min": 4,
+          "max": 10
+        }
+      },
+      "effectText": "폭풍참 : 2칸 내 적에게 부여된 출혈 효과가 발동될 시, 자신은 해당 출혈 피해의 40%에 해당하는 HP를 회복한다.",
+      "effectRanges": [],
+      "source": {
+        "page": "equipment/양손검"
+      }
+    },
+    {
+      "id": "ex_041",
+      "name": "언월도",
+      "kind": "exclusive",
+      "slot": "exclusive_weapon",
+      "forSoldierId": null,
+      "unlock": {
+        "smithyLevel": null,
+        "note": "전용 무기: 대장간 Lv.10·18에 해금(나무위키)"
+      },
+      "stats": {
+        "hp": {
+          "min": 20,
+          "max": 40
+        },
+        "atk": {
+          "min": 4,
+          "max": 15
+        }
+      },
+      "effectText": "찍기 : 대상을 변경할 시 중첩된 피해의 50%를 비축한다.",
+      "effectRanges": [],
+      "source": {
+        "page": "equipment/언월도"
+      }
+    },
+    {
+      "id": "eq_042",
+      "name": "옥패",
+      "kind": "general",
+      "slot": "general",
+      "forSoldierId": null,
+      "unlock": {
+        "smithyLevel": 12
+      },
+      "stats": {
+        "hp": {
+          "min": 20,
+          "max": 50
+        },
+        "atk": null
+      },
+      "effectText": "첫 턴이 시작될 시 가장 가까운 3명의 아군에게 자신 최대 HP의 [5-10]%에 해당하는 보호막을 부여하는 동시에, 액티브 스킬 공격을 1회 막아낸다. (10턴간 지속)",
+      "effectRanges": [
+        {
+          "min": 5,
+          "max": 10
+        }
+      ],
+      "source": {
+        "page": "equipment/옥패"
+      }
+    },
+    {
+      "id": "eq_043",
+      "name": "용연검",
+      "kind": "general",
+      "slot": "general",
+      "forSoldierId": null,
+      "unlock": {
+        "smithyLevel": 1
+      },
+      "stats": {
+        "hp": null,
+        "atk": {
+          "min": 2,
+          "max": 8
+        }
+      },
+      "effectText": "공격력 +[10-20]%. 매 턴 첫 공격 후 30% 확률로 공격력이 1%씩 추가 증가한다(무한 중첩 가능).",
+      "effectRanges": [
+        {
+          "min": 10,
+          "max": 20
+        }
+      ],
+      "source": {
+        "page": "equipment/용연검"
+      }
+    },
+    {
+      "id": "eq_044",
+      "name": "월아도",
+      "kind": "general",
+      "slot": "general",
+      "forSoldierId": null,
+      "unlock": {
+        "smithyLevel": 1
+      },
+      "stats": {
+        "hp": null,
+        "atk": {
+          "min": 2,
+          "max": 8
+        }
+      },
+      "effectText": "주는 피해가 [20-50]% 증가하고, 피해 감소율을 20% 무시하며, 받는 피해가 100% 증가한다.",
+      "effectRanges": [
+        {
+          "min": 20,
+          "max": 50
+        }
+      ],
+      "source": {
+        "page": "equipment/월아도"
+      }
+    },
+    {
+      "id": "eq_045",
+      "name": "유성추",
+      "kind": "general",
+      "slot": "general",
+      "forSoldierId": null,
+      "unlock": {
+        "smithyLevel": 1
+      },
+      "stats": {
+        "hp": null,
+        "atk": {
+          "min": 2,
+          "max": 10
+        }
+      },
+      "effectText": "공격 범위 +1. 공격 시 대상의 [30-70]% 회피 무시.",
+      "effectRanges": [
+        {
+          "min": 30,
+          "max": 70
+        }
+      ],
+      "source": {
+        "page": "equipment/유성추"
+      }
+    },
+    {
+      "id": "ex_046",
+      "name": "장과",
+      "kind": "exclusive",
+      "slot": "exclusive_weapon",
+      "forSoldierId": "ji_halberd",
+      "unlock": {
+        "smithyLevel": null,
+        "note": "전용 무기: 대장간 Lv.10·18에 해금(나무위키)"
+      },
+      "stats": {
+        "hp": {
+          "min": 20,
+          "max": 40
+        },
+        "atk": {
+          "min": 4,
+          "max": 10
+        }
+      },
+      "effectText": "무장해제 : 대상주변 1칸 내에 있는 최대 4명의 적을 무장 해제시킨다.",
+      "effectRanges": [],
+      "source": {
+        "page": "equipment/장과"
+      }
+    },
+    {
+      "id": "ex_047",
+      "name": "장궁",
+      "kind": "exclusive",
+      "slot": "exclusive_weapon",
+      "forSoldierId": "longbow",
+      "unlock": {
+        "smithyLevel": null,
+        "note": "전용 무기: 대장간 Lv.10·18에 해금(나무위키)"
+      },
+      "stats": {
+        "hp": {
+          "min": 10,
+          "max": 20
+        },
+        "atk": {
+          "min": 2,
+          "max": 10
+        }
+      },
+      "effectText": "분산 사격 : 추가 공격의 대상이 4명으로 변경된다.",
+      "effectRanges": [],
+      "source": {
+        "page": "equipment/장궁"
+      }
+    },
+    {
+      "id": "ex_048",
+      "name": "장극",
+      "kind": "exclusive",
+      "slot": "exclusive_weapon",
+      "forSoldierId": null,
+      "unlock": {
+        "smithyLevel": null,
+        "note": "전용 무기: 대장간 Lv.10·18에 해금(나무위키)"
+      },
+      "stats": {
+        "hp": {
+          "min": 30,
+          "max": 60
+        },
+        "atk": {
+          "min": 4,
+          "max": 10
+        }
+      },
+      "effectText": "스위프 : 스위프 시 20%의 흡혈률이 추가 적용된다.",
+      "effectRanges": [],
+      "source": {
+        "page": "equipment/장극"
+      }
+    },
+    {
+      "id": "ex_049",
+      "name": "장창",
+      "kind": "exclusive",
+      "slot": "exclusive_weapon",
+      "forSoldierId": "long_spear",
+      "unlock": {
+        "smithyLevel": null,
+        "note": "전용 무기: 대장간 Lv.10·18에 해금(나무위키)"
+      },
+      "stats": {
+        "hp": {
+          "min": 20,
+          "max": 40
+        },
+        "atk": {
+          "min": 4,
+          "max": 12
+        }
+      },
+      "effectText": "찌르기 : 목표방향으로 찌르는 칸수 +1. 또한, 하나의 대상을 적중할 때마다 3턴간 회피율 + 15%",
+      "effectRanges": [],
+      "source": {
+        "page": "equipment/장창"
+      }
+    },
+    {
+      "id": "eq_050",
+      "name": "적금순",
+      "kind": "general",
+      "slot": "general",
+      "forSoldierId": null,
+      "unlock": {
+        "smithyLevel": 7
+      },
+      "stats": {
+        "hp": {
+          "min": 20,
+          "max": 50
+        },
+        "atk": null
+      },
+      "effectText": "3턴마다 [4%*최대 HP]에 해당하는 보호막을 획득하고, 보유 중인 임의 보호막 효과가 [20-50]% 증가한다.",
+      "effectRanges": [
+        {
+          "min": 4,
+          "max": 4
+        },
+        {
+          "min": 20,
+          "max": 50
+        }
+      ],
+      "source": {
+        "page": "equipment/적금순"
+      }
+    },
+    {
+      "id": "eq_051",
+      "name": "정심회",
+      "kind": "general",
+      "slot": "general",
+      "forSoldierId": null,
+      "unlock": {
+        "smithyLevel": 7
+      },
+      "stats": {
+        "hp": {
+          "min": 20,
+          "max": 50
+        },
+        "atk": null
+      },
+      "effectText": "최대 HP +[10-20]%, 5턴마다 자신 및 주변 최대 4명의 아군에게 각자 잃은 HP의 20%에 해당하는 HP를 회복시킨다.",
+      "effectRanges": [
+        {
+          "min": 10,
+          "max": 20
+        }
+      ],
+      "source": {
+        "page": "equipment/정심회"
+      }
+    },
+    {
+      "id": "eq_052",
+      "name": "천기산",
+      "kind": "general",
+      "slot": "general",
+      "forSoldierId": null,
+      "unlock": {
+        "smithyLevel": 12
+      },
+      "stats": {
+        "hp": {
+          "min": 20,
+          "max": 40
+        },
+        "atk": {
+          "min": 2,
+          "max": 6
+        }
+      },
+      "effectText": "전투 시작 시 공격력 +[5-15]%, 받는 피해 -[5-15]%. 또한, 두 효과 중 무작위로 한 효과를 2배로 강화시킨다.",
+      "effectRanges": [
+        {
+          "min": 5,
+          "max": 15
+        },
+        {
+          "min": 5,
+          "max": 15
+        }
+      ],
+      "source": {
+        "page": "equipment/천기산"
+      }
+    },
+    {
+      "id": "eq_053",
+      "name": "치료검",
+      "kind": "general",
+      "slot": "general",
+      "forSoldierId": null,
+      "unlock": {
+        "smithyLevel": 1
+      },
+      "stats": {
+        "hp": null,
+        "atk": {
+          "min": 1,
+          "max": 5
+        }
+      },
+      "effectText": "공격 시 유효 피해를 입히면 HP를 [4-10] 회복하며, 40% 확률로 5칸 내 HP(%)가 가장 낮은 아군 1명에게 동일한 HP를 회복시킨다. 해당 효과로 병기를 회복시킬 수는 없으며, 공격 범위가 2보다 높을 경우, 회복량이 절반으로 감소한다.",
+      "effectRanges": [
+        {
+          "min": 4,
+          "max": 10
+        }
+      ],
+      "source": {
+        "page": "equipment/치료검"
+      }
+    },
+    {
+      "id": "eq_054",
+      "name": "태양 갑옷",
+      "kind": "general",
+      "slot": "general",
+      "forSoldierId": null,
+      "unlock": {
+        "smithyLevel": 7
+      },
+      "stats": {
+        "hp": {
+          "min": 20,
+          "max": 60
+        },
+        "atk": null
+      },
+      "effectText": "턴 시작 시마다 [20-50]% 확률로 1칸 범위 내 최대 4명의 적에게 (자신의 최대 HP*4%)에 해당하는 고정 피해를 입힌다.",
+      "effectRanges": [
+        {
+          "min": 20,
+          "max": 50
+        }
+      ],
+      "source": {
+        "page": "equipment/태양_갑옷"
+      }
+    },
+    {
+      "id": "eq_055",
+      "name": "피해 반사 갑옷",
+      "kind": "general",
+      "slot": "general",
+      "forSoldierId": null,
+      "unlock": {
+        "smithyLevel": 3
+      },
+      "stats": {
+        "hp": {
+          "min": 20,
+          "max": 80
+        },
+        "atk": null
+      },
+      "effectText": "피격 시 [20-40]% 확률로 공격자에게 고정 피해를 5 반사하며, 자신의 최대 HP 속성에 따라, 50당 반사하는 피해가 1씩 증가한다.",
+      "effectRanges": [
+        {
+          "min": 20,
+          "max": 40
+        }
+      ],
+      "source": {
+        "page": "equipment/피해_반사_갑옷"
+      }
+    },
+    {
+      "id": "eq_056",
+      "name": "현목 영락",
+      "kind": "general",
+      "slot": "general",
+      "forSoldierId": null,
+      "unlock": {
+        "smithyLevel": 14
+      },
+      "stats": {
+        "hp": {
+          "min": 20,
+          "max": 50
+        },
+        "atk": null
+      },
+      "effectText": "피격당해 고정 피해를 받을 시, [10-35]% 확률로 공격자를 1턴간 기절시킨다.",
+      "effectRanges": [
+        {
+          "min": 10,
+          "max": 35
+        }
+      ],
+      "source": {
+        "page": "equipment/현목_영락"
+      }
+    },
+    {
+      "id": "eq_057",
+      "name": "현철 지팡이",
+      "kind": "general",
+      "slot": "general",
+      "forSoldierId": null,
+      "unlock": {
+        "smithyLevel": 14
+      },
+      "stats": {
+        "hp": {
+          "min": 20,
+          "max": 40
+        },
+        "atk": {
+          "min": 2,
+          "max": 6
+        }
+      },
+      "effectText": "새로운 대상을 공격할 때마다 해당 대상 최대 HP의 [10-25]%에 해당하는 추가 고정 피해를 입히고, 피해량의 40%에 해당하는 보호막을 획득한다. 단, 각 대상을 상대로 해당 효과를 최대 1회씩 발동시킬 수 있다.",
+      "effectRanges": [
+        {
+          "min": 10,
+          "max": 25
+        }
+      ],
+      "source": {
+        "page": "equipment/현철_지팡이"
+      }
+    },
+    {
+      "id": "eq_058",
+      "name": "혈적자",
+      "kind": "general",
+      "slot": "general",
+      "forSoldierId": null,
+      "unlock": {
+        "smithyLevel": 14
+      },
+      "stats": {
+        "hp": null,
+        "atk": {
+          "min": 2,
+          "max": 8
+        }
+      },
+      "effectText": "대상의 HP가 [5-20]% 미만일 경우 즉시 처치하고, 공격력 +1(전투가 종료될 때까지 지속)",
+      "effectRanges": [
+        {
+          "min": 5,
+          "max": 20
+        }
+      ],
+      "source": {
+        "page": "equipment/혈적자"
+      }
+    },
+    {
+      "id": "eq_059",
+      "name": "호심경",
+      "kind": "general",
+      "slot": "general",
+      "forSoldierId": null,
+      "unlock": {
+        "smithyLevel": 12
+      },
+      "stats": {
+        "hp": {
+          "min": 20,
+          "max": 70
+        },
+        "atk": null
+      },
+      "effectText": "다른 대상의 공격을 받을 시, 피해 감소율 4% 획득, 최대 [10-15]회 중첩된다. 8회 중첩 시 최대 HP+10%",
+      "effectRanges": [
+        {
+          "min": 10,
+          "max": 15
+        }
+      ],
+      "source": {
+        "page": "equipment/호심경"
+      }
+    },
+    {
+      "id": "ex_060",
+      "name": "화궁",
+      "kind": "exclusive",
+      "slot": "exclusive_weapon",
+      "forSoldierId": "fire_bow",
+      "unlock": {
+        "smithyLevel": null,
+        "note": "전용 무기: 대장간 Lv.10·18에 해금(나무위키)"
+      },
+      "stats": {
+        "hp": {
+          "min": 10,
+          "max": 20
+        },
+        "atk": {
+          "min": 2,
+          "max": 8
+        }
+      },
+      "effectText": "요원 : 화염 발동 시 추가로 주변 아군의 화염을 추가 발동시킨다. 1회 추가 발동 될 때마다 해당 회차의 화염 피해가 20% 증가한다.",
+      "effectRanges": [],
+      "source": {
+        "page": "equipment/화궁"
+      }
+    },
+    {
+      "id": "eq_061",
+      "name": "환도",
+      "kind": "general",
+      "slot": "general",
+      "forSoldierId": null,
+      "unlock": {
+        "smithyLevel": 5
+      },
+      "stats": {
+        "hp": {
+          "min": 20,
+          "max": 40
+        },
+        "atk": {
+          "min": 2,
+          "max": 10
+        }
+      },
+      "effectText": "공격을 받을 때마다 다음 공격 시의 흡혈률 +[4-10]% (최대 60%까지 중첩 가능), 30%까지 중첩될 시, 다음 공격으로 주는 피해 +30%",
+      "effectRanges": [
+        {
+          "min": 4,
+          "max": 10
+        }
+      ],
+      "source": {
+        "page": "equipment/환도"
+      }
+    },
+    {
+      "id": "eq_062",
+      "name": "황월",
+      "kind": "general",
+      "slot": "general",
+      "forSoldierId": null,
+      "unlock": {
+        "smithyLevel": 3
+      },
+      "stats": {
+        "hp": {
+          "min": 20,
+          "max": 40
+        },
+        "atk": {
+          "min": 1,
+          "max": 5
+        }
+      },
+      "effectText": "대상에게 유효 피해를 입힐 시 [50-80]% 확률로 대상 최대 HP(4+자신 레벨)의 %에 해당하는 보호막을 획득한다(중첩 불가).",
+      "effectRanges": [
+        {
+          "min": 50,
+          "max": 80
+        }
+      ],
+      "source": {
+        "page": "equipment/황월"
+      }
+    },
+    {
+      "id": "eq_063",
+      "name": "회심검",
+      "kind": "general",
+      "slot": "general",
+      "forSoldierId": null,
+      "unlock": {
+        "smithyLevel": 1
+      },
+      "stats": {
+        "hp": null,
+        "atk": {
+          "min": 2,
+          "max": 10
+        }
+      },
+      "effectText": "[20-40]% 확률로 [150-180]%의 치명타 피해를 입힌다.",
+      "effectRanges": [
+        {
+          "min": 20,
+          "max": 40
+        },
+        {
+          "min": 150,
+          "max": 180
+        }
+      ],
+      "source": {
+        "page": "equipment/회심검"
+      }
+    },
+    {
+      "id": "eq_064",
+      "name": "회피 신발",
+      "kind": "general",
+      "slot": "general",
+      "forSoldierId": null,
+      "unlock": {
+        "smithyLevel": 14
+      },
+      "stats": {
+        "hp": {
+          "min": 20,
+          "max": 50
+        },
+        "atk": null
+      },
+      "effectText": "[10-35]% 확률로 모든 피해를 회피한다.",
+      "effectRanges": [
+        {
+          "min": 10,
+          "max": 35
+        }
+      ],
+      "source": {
+        "page": "equipment/회피_신발"
+      }
+    },
+    {
+      "id": "eq_065",
+      "name": "흑요석 갑옷",
+      "kind": "general",
+      "slot": "general",
+      "forSoldierId": null,
+      "unlock": {
+        "smithyLevel": 5
+      },
+      "stats": {
+        "hp": {
+          "min": 20,
+          "max": 50
+        },
+        "atk": null
+      },
+      "effectText": "전투 시작 후 첫 5턴 동안 피해 감소율이 [40-80]% 증가하고, 6번째 턴부터 전투가 종료되기까지 받는 피해가 50% 증가 한다.",
+      "effectRanges": [
+        {
+          "min": 40,
+          "max": 80
+        }
+      ],
+      "source": {
+        "page": "equipment/흑요석_갑옷"
+      }
+    },
+    {
+      "id": "eq_066",
+      "name": "흡혈검",
+      "kind": "general",
+      "slot": "general",
+      "forSoldierId": null,
+      "unlock": {
+        "smithyLevel": 5
+      },
+      "stats": {
+        "hp": {
+          "min": 20,
+          "max": 40
+        },
+        "atk": {
+          "min": 2,
+          "max": 10
+        }
+      },
+      "effectText": "공격 시 피해량의 [10-50]%에 해당하는 HP를 회복하고 초과된 HP는 보호막으로 전환된다. (최대 [6*자신 레벨]에 해당하는 보호막 저장 가능)",
+      "effectRanges": [
+        {
+          "min": 10,
+          "max": 50
+        },
+        {
+          "min": 6,
+          "max": 6
+        }
+      ],
+      "source": {
+        "page": "equipment/흡혈검"
+      }
+    }
+  ]
+}
