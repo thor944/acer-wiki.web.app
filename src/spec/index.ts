@@ -8,16 +8,20 @@ import mapJson from '../../data/specs/map.json';
 import difficultyJson from '../../data/specs/difficulty.json';
 import managementJson from '../../data/specs/management.json';
 import policyEffectsJson from '../../data/specs/policy-effects.json';
+import heroEffectsJson from '../../data/specs/hero-effects.json';
+import invasionJson from '../../data/specs/invasion.json';
 import type {
   SpecSet,
   Soldier,
   Equipment,
   Policy,
   Hero,
+  HeroEffectEntry,
   DifficultyDef,
   Monster,
   BuildingRule,
   PolicyEffectDef,
+  InvasionSpec,
 } from './types';
 
 /**
@@ -36,6 +40,8 @@ export const specs: SpecSet = {
   difficulty: difficultyJson as unknown as SpecSet['difficulty'],
   management: managementJson as unknown as SpecSet['management'],
   policyEffects: policyEffectsJson as unknown as SpecSet['policyEffects'],
+  heroEffects: heroEffectsJson as unknown as SpecSet['heroEffects'],
+  invasion: invasionJson as unknown as SpecSet['invasion'],
 };
 
 export function soldierById(id: string): Soldier {
@@ -66,6 +72,16 @@ export function difficultyById(id: string): DifficultyDef {
   const found = specs.difficulty.difficulties.find((d) => d.id === id);
   if (!found) throw new Error(`unknown difficulty: ${id}`);
   return found;
+}
+
+/** 영웅 스킬 수치 효과 해석(hero-effects.json). 없으면 null. */
+export function heroEffectEntry(heroId: string): HeroEffectEntry | null {
+  return specs.heroEffects.heroes.find((h) => h.id === heroId) ?? null;
+}
+
+/** 난이도별 AI 침공 배율. 어떤 난이도든 normal 로 폴백한다. */
+export function invasionProfile(difficultyId: string): InvasionSpec['difficulty'][string] {
+  return specs.invasion.difficulty[difficultyId] ?? specs.invasion.difficulty.normal;
 }
 
 /** 병사의 레벨별 HP/공격력. 스펙에 없는 레벨은 마지막 값으로 클램프한다. */

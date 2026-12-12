@@ -276,9 +276,24 @@ export class App {
     const controls = el('div', { className: 'controls' });
     const claimBtn = button(t(this.skin, 'claim', '확장'), () => this.onClaim(), { class: 'primary' });
     const timeBtn = button(t(this.skin, 'endTurn', '시간 보내기'), () => {
+      const beforeThreats = state.invasion.threats.length;
+      const beforeRecords = state.invasion.records.length;
       advanceTime(state, 30);
       void saveGame(state, storage);
+      const record = state.invasion.records[0];
+      const defenseHappened = state.invasion.records.length > beforeRecords && record;
+      if (defenseHappened && state.lastReport?.defense) this.report = state.lastReport;
       this.renderGame();
+      if (defenseHappened && record) {
+        this.showToast(
+          record.won
+            ? `방어 성공 — ${state.factions.find((f) => f.id === record.factionId)?.name ?? record.factionId} 격퇴 (아군 손실 ${record.defenderLosses}기)`
+            : `영지 상실 — (${state.tiles[record.targetIndex]?.x ?? 0},${state.tiles[record.targetIndex]?.y ?? 0}) 함락`,
+        );
+      } else if (state.invasion.threats.length > beforeThreats) {
+        this.showToast('봉수대 경보: 적의 침공이 포착되었습니다.');
+      }
+      if (state.phase === 'defeat') this.showToast('거점이 함락되어 패배했습니다.');
     });
     const saveBtn = button(t(this.skin, 'save', '저장'), () => {
       void saveGame(state, storage).then(() => this.showToast('저장했습니다.'));
@@ -515,7 +530,7 @@ export class App {
       this.renderGame();
       return;
     }
-    this.showToast(t(this.skin, 'marchPending', '행군은 M3에서 연결됩니다'));
+    this.showToast(t(this.skin, 'marchPending', '행군은 다음 단계에서 연결됩니다'));
   }
 
   private onClaim(target?: number): void {

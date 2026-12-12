@@ -192,6 +192,24 @@ export function buildHud(model: HudModel, palette: SkinUiTheme, handlers: HudHan
     }),
   );
 
-  hud.append(resPanel, topRight, weatherBar, questBlock, left, right);
+  hud.append(resPanel, topRight, weatherBar);
+
+  // ── 상단 침공 경보(봉수대가 포착한 침공) — 누르면 세력·전황 패널
+  if (model.invasion) {
+    const alert = button('', () => handlers.action('open:alliance'), {
+      class: 'invasion-alert',
+      title: model.invasion.text,
+      aria: { 'aria-label': model.invasion.text },
+      dataset: { action: 'open:alliance', alert: 'invasion', count: String(model.invasion.count) },
+    });
+    alert.append(
+      span('⚑', 'invasion-glyph'),
+      span(model.invasion.text, 'invasion-text'),
+      span(`${model.invasion.minutesLeft}${skin.strings.minutesShort ?? '분'}`, 'invasion-count'),
+    );
+    hud.append(alert);
+  }
+
+  hud.append(questBlock, left, right);
   return hud;
 }

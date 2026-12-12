@@ -3,6 +3,7 @@ import type { DifficultyDef, MapSpec } from '../spec/types';
 import { generateMap, neighbors } from './mapgen';
 import { mulberry32, rint, shuffle, type Rng } from './rng';
 import { addBeastRewards, resolveBattle } from './combat';
+import { aiTick, emptyInvasionState } from './ai';
 import {
   armyUpkeepPerHour,
   completeBuilds,
@@ -20,7 +21,7 @@ import type {
   LordSize,
 } from './types';
 
-export const STATE_VERSION = 2;
+export const STATE_VERSION = 3;
 export const PLAYER_ID = 'player';
 
 const AI_COLORS = ['#c0554a', '#a8763a', '#6b5ea8', '#3a8f7a', '#a83a78', '#4a6fc0'];
@@ -133,6 +134,11 @@ export function createGame(
       hpMul: 1,
       atkMul: 1,
       color: '#4f9dde',
+      troops: 0,
+      food: 0,
+      truceUntil: 0,
+      nextInvasionAt: 0,
+      nextSkirmishAt: 0,
     },
   ];
   const tilesCopy = tiles.map((t) => ({ ...t }));
@@ -170,6 +176,12 @@ export function createGame(
       hpMul: range.hpMul,
       atkMul: range.atkMul,
       color: AI_COLORS[(lordNo - 1) % AI_COLORS.length],
+      // M3: 자기 영지 규모만큼 병력을 들고 시작하고, 난이도별 첫 침공 시각을 잡는다.
+      troops: Math.round(territory.length * specs.invasion.growth.troopCapPerTile * 0.4),
+      food: specs.invasion.growth.expansionFoodCost * 2,
+      truceUntil: 0,
+      nextInvasionAt: specs.invasion.invasion.firstInvasionMinutes + lordNo * 10,
+      nextSkirmishAt: specs.invasion.invasion.aiVsAiDelayMinutes + lordNo * 15,
     });
     lordNo += 1;
   }
@@ -209,6 +221,7 @@ export function createGame(
     log: [{ at: 0, text: `${difficulty.name} 난이도로 새 대전을 시작했습니다. 시작 거점을 고르세요.`, kind: 'info' }],
     lastReport: null,
     difficulty,
+    invasion: emptyInvasionState(),
   };
 }
 
@@ -336,7 +349,7 @@ export function hourlyProductionOf(state: GameState): ProductionRates {
 export { hourlyProduction, armyUpkeepPerHour };
 
 /** 시간 경과: 건설·모집·정책 완료 → 자원 생산 → 식량 소비 → AI 성장. */
-export function advanceTime(state: GameState, minutes: number, mapSpec: MapSpec = specs.map): GameState {
+export function advanceTime(state: GameState, minutes: number, _mapSpec: MapSpec = specs.map): GameState {
   completeBuilds(state);
   completeRecruits(state);
   completePolicies(state);
@@ -357,33 +370,11 @@ export function advanceTime(state: GameState, minutes: number, mapSpec: MapSpec 
   completeRecruits(state);
   completePolicies(state);
 
-  aiExpand(state, minutes, mapSpec);
+  aiTick(state, minutes);
   return state;
 }
 
-/** AI 세력은 시간이 지나면 인접 무주지로 조금씩 자란다(공격성·성장 배율 반영). */
-export function aiExpand(state: GameState, minutes: number, mapSpec: MapSpec = specs.map): void {
-  const width = mapSpec.grid.mvpWidth;
-  const height = mapSpec.grid.mvpHeight;
-  for (const faction of state.factions.filter((f) => f.kind === 'ai')) {
-    const gain = (faction.growthPerHour * (minutes / 60)) * (0.5 + faction.aggression);
-    if (gain < 1) continue;
-    const claimCount = Math.floor(gain);
-    for (let n = 0; n < claimCount; n += 1) {
-      const frontier: number[] = [];
-      for (const tile of state.tiles) {
-        if (tile.owner !== faction.id) continue;
-        for (const nb of neighbors(tile.index, width, height)) {
-          const t = state.tiles[nb];
-          if (t.owner === null && t.beast === null && passable(mapSpec, t)) frontier.push(nb);
-        }
-      }
-      if (frontier.length === 0) break;
-      const target = frontier[(state.clockMinutes + n) % frontier.length];
-      state.tiles[target].owner = faction.id;
-    }
-  }
-}
+export { aiTick };
 
 export function factionTerritoryCount(state: GameState, factionId: string): number {
   return state.tiles.filter((t) => t.owner === factionId).length;

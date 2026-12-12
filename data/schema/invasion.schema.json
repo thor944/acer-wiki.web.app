@@ -1,0 +1,71 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://github.com/thor944/acer-wiki.web.app/data/schema/invasion.schema.json",
+  "title": "invasion.json — AI 세력 성장·침공·방어 규칙 (설계값)",
+  "type": "object",
+  "required": ["specVersion", "provenance", "source", "growth", "invasion", "beacon", "difficulty"],
+  "properties": {
+    "specVersion": { "type": "string" },
+    "provenance": { "enum": ["wiki", "secondary", "design"] },
+    "source": {
+      "type": "object",
+      "required": ["derivedFrom"],
+      "properties": {
+        "derivedFrom": { "type": "array", "items": { "type": "string" }, "minItems": 1 },
+        "note": { "type": "string" }
+      }
+    },
+    "growth": {
+      "type": "object",
+      "required": ["troopsPerHourPerTile", "troopCapPerTile", "foodPerHourPerTile", "foodUpkeepPerTroopPerHour", "expansionFoodCost", "maxExpansionsPerTick", "starveTroopLossPct"],
+      "properties": {
+        "troopsPerHourPerTile": { "type": "number", "minimum": 0 },
+        "troopCapPerTile": { "type": "number", "minimum": 0 },
+        "foodPerHourPerTile": { "type": "number", "minimum": 0 },
+        "foodUpkeepPerTroopPerHour": { "type": "number", "minimum": 0 },
+        "expansionFoodCost": { "type": "number", "minimum": 0 },
+        "maxExpansionsPerTick": { "type": "integer", "minimum": 0 },
+        "starveTroopLossPct": { "type": "number", "minimum": 0, "maximum": 100 },
+        "note": { "type": "string" }
+      }
+    },
+    "invasion": {
+      "type": "object",
+      "required": ["firstInvasionMinutes", "intervalMinutes", "minTroops", "commitFraction", "maxInvaders", "travelMinutes", "defeatTruceMinutes", "captureProtectionMinutes", "aiVsAiDelayMinutes"],
+      "properties": {
+        "firstInvasionMinutes": { "type": "number", "minimum": 0 },
+        "intervalMinutes": { "type": "number", "minimum": 1 },
+        "minTroops": { "type": "integer", "minimum": 1 },
+        "commitFraction": { "type": "number", "minimum": 0, "maximum": 1 },
+        "maxInvaders": { "type": "integer", "minimum": 1 },
+        "travelMinutes": { "type": "number", "minimum": 0 },
+        "defeatTruceMinutes": { "type": "number", "minimum": 0 },
+        "captureProtectionMinutes": { "type": "number", "minimum": 0 },
+        "aiVsAiDelayMinutes": { "type": "number", "minimum": 1 },
+        "note": { "type": "string" }
+      }
+    },
+    "beacon": {
+      "type": "object",
+      "required": ["warnMinutesPerLevel", "maxWarnMinutes"],
+      "properties": {
+        "warnMinutesPerLevel": { "type": "number", "minimum": 0 },
+        "maxWarnMinutes": { "type": "number", "minimum": 0 },
+        "note": { "type": "string" }
+      }
+    },
+    "difficulty": {
+      "type": "object",
+      "required": ["easy", "normal", "hard", "brutal"],
+      "additionalProperties": {
+        "type": "object",
+        "required": ["troopsMul", "intervalMul", "truceMul"],
+        "properties": {
+          "troopsMul": { "type": "number", "minimum": 0 },
+          "intervalMul": { "type": "number", "minimum": 0 },
+          "truceMul": { "type": "number", "minimum": 0 }
+        }
+      }
+    }
+  }
+}

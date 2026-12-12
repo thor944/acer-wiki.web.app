@@ -1,5 +1,8 @@
 import type { GameState } from './types';
 import { STATE_VERSION } from './game';
+import { specs } from '../spec';
+
+const specsInvasion = specs.invasion;
 
 /** 저장소 추상화: 웹은 localStorage, 앱은 Capacitor Preferences/SQLite 를 끼워 넣는다. */
 export interface StorageAdapter {
@@ -59,12 +62,13 @@ export async function loadGame(storage: StorageAdapter): Promise<GameState | nul
 
 /**
  * 저장 포맷 마이그레이션.
- * v1(M1.5) 세이브에는 M2 의 건물·모집·영웅·장비·정책 필드가 없다.
- * 빈 값으로 채워 이어서 플레이할 수 있게 하고, 알 수 없는 버전은 버린다.
+ * v1(M1.5) 에는 M2 의 건물·모집·영웅·장비·정책 필드가 없고,
+ * v2(M2) 에는 M3 의 AI 병력·침공 상태가 없다. 빈 값으로 채워 이어서 플레이할 수 있게 한다.
+ * 알 수 없는 버전은 버린다.
  */
 export function migrate(state: GameState): GameState | null {
   if (state.version === STATE_VERSION) return normalize(state);
-  if (state.version !== 1) return null;
+  if (state.version !== 1 && state.version !== 2) return null;
   const upgraded: GameState = {
     ...state,
     version: STATE_VERSION,
@@ -90,6 +94,20 @@ function normalize(state: GameState): GameState {
   if (!state.buildings.some((b) => b.id === 'capital')) {
     state.buildings.push({ id: 'capital', level: 1, buildEndsAt: null });
   }
+  // M3: AI 세력 병력·침공 상태가 없는 세이브는 지금 영지 규모로 채운다.
+  const capPerTile = specsInvasion.growth.troopCapPerTile;
+  for (const faction of state.factions ?? []) {
+    const tiles = state.tiles.filter((t) => t.owner === faction.id).length;
+    faction.troops = typeof faction.troops === 'number' ? faction.troops : faction.kind === 'ai' ? Math.round(tiles * capPerTile * 0.4) : 0;
+    faction.food = typeof faction.food === 'number' ? faction.food : faction.kind === 'ai' ? specsInvasion.growth.expansionFoodCost * 2 : 0;
+    faction.truceUntil = typeof faction.truceUntil === 'number' ? faction.truceUntil : 0;
+    faction.nextInvasionAt = typeof faction.nextInvasionAt === 'number' ? faction.nextInvasionAt : state.clockMinutes + specsInvasion.invasion.firstInvasionMinutes;
+    faction.nextSkirmishAt = typeof faction.nextSkirmishAt === 'number' ? faction.nextSkirmishAt : state.clockMinutes + specsInvasion.invasion.aiVsAiDelayMinutes;
+  }
+  state.invasion = state.invasion ?? { threats: [], records: [], nextId: 1 };
+  state.invasion.threats = state.invasion.threats ?? [];
+  state.invasion.records = state.invasion.records ?? [];
+  state.invasion.nextId = state.invasion.nextId ?? 1;
   return state;
 }
 

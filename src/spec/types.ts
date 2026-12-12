@@ -321,6 +321,144 @@ export interface PolicyEffectsSpec {
   effects: Record<string, PolicyEffectDef>;
 }
 
+/* ── 영웅 스킬 수치 효과 해석표 (data/specs/hero-effects.json) ────────────── */
+
+/** 엔진이 계산하는 영웅 스킬 효과 종류(M3). */
+export type HeroEffectKind =
+  | 'atkPct'
+  | 'hpPct'
+  | 'atkFlat'
+  | 'hpFlat'
+  | 'damageReductionPct'
+  | 'damageDealtPct'
+  | 'damageTakenPct'
+  | 'lifestealPct'
+  | 'regenFlat'
+  | 'regenPctMaxHp'
+  | 'rangeBonus'
+  | 'shieldPct'
+  | 'shieldStartFlat'
+  | 'selfHpCostPct'
+  | 'rampOnHitTaken'
+  | 'hpPerHitTaken'
+  | 'atkPerKill'
+  | 'rampOnSkill'
+  | 'rampOnMove'
+  | 'rampOnRageGain'
+  | 'vulnerabilityOnHit'
+  | 'shredMaxHpOnHit'
+  | 'burstEvery'
+  | 'atkPctDecay'
+  | 'missingHpDamagePct'
+  | 'executeBelow'
+  | 'maxHpDamageOnHit'
+  | 'stunEvery'
+  | 'healEvery'
+  | 'aoeEvery'
+  | 'debuffEnemyAtkEvery';
+
+/** 언제 적용되는가. */
+export type HeroEffectTrigger =
+  | 'passive'
+  | 'battleStart'
+  | 'hpAbove'
+  | 'hpBelow'
+  | 'roundsBefore'
+  | 'afterRounds';
+
+/** 효과가 닿는 범위: self = 영웅이 빙의한 부대, squad = 같은 편 전체(대상 수 제한). */
+export type HeroEffectScope = 'self' | 'squad';
+
+export interface HeroEffectDef {
+  kind: HeroEffectKind;
+  trigger: HeroEffectTrigger;
+  scope: HeroEffectScope;
+  /** 해석한 대표 수치(범위는 중간값) */
+  value?: number;
+  /** 원문 범위 [min,max] */
+  range?: [number, number];
+  thresholdPct?: number;
+  rounds?: number;
+  everyRounds?: number;
+  durationRounds?: number;
+  maxStacks?: number;
+  chancePct?: number;
+  targets?: number;
+  /** burstEvery: 매 발동 시 잃는 최대 HP % */
+  selfHpCostPct?: number;
+  /** burstEvery: 다음 공격 피해 증가 % */
+  nextAttackPct?: number;
+  atkFlatPerStack?: number;
+  damageReductionPctPerStack?: number;
+  damageDealtPctPerStack?: number;
+  healLostHpPct?: number;
+  resetAtStacks?: boolean;
+  healPctOfDamage?: number;
+  healPctMaxHpAtMax?: number;
+  decayPerRoundPct?: number;
+  /** executeBelow: 즉시 처치 판정 대상 HP % */
+  hpPct?: number;
+  /** executeBelow: 그 아래에서는 확률 2배 */
+  doubleBelowPct?: number;
+  source?: string;
+  note?: string;
+}
+
+export interface HeroEffectEntry {
+  id: string;
+  name: string;
+  skillName: string | null;
+  effects: HeroEffectDef[];
+  notes: string[];
+}
+
+export interface HeroEffectsSpec {
+  specVersion: string;
+  provenance: string;
+  source: { derivedFrom: string[]; note?: string };
+  rangePolicy?: string;
+  heroes: HeroEffectEntry[];
+}
+
+/* ── AI 침공·방어 규칙 (data/specs/invasion.json) ─────────────────────────── */
+
+export interface InvasionSpec {
+  specVersion: string;
+  provenance: string;
+  source: { derivedFrom: string[]; note?: string };
+  growth: {
+    troopsPerHourPerTile: number;
+    troopCapPerTile: number;
+    foodPerHourPerTile: number;
+    foodUpkeepPerTroopPerHour: number;
+    expansionFoodCost: number;
+    maxExpansionsPerTick: number;
+    starveTroopLossPct: number;
+    note?: string;
+  };
+  invasion: {
+    firstInvasionMinutes: number;
+    intervalMinutes: number;
+    minTroops: number;
+    commitFraction: number;
+    maxInvaders: number;
+    travelMinutes: number;
+    defeatTruceMinutes: number;
+    captureProtectionMinutes: number;
+    aiVsAiDelayMinutes: number;
+    note?: string;
+  };
+  beacon: {
+    warnMinutesPerLevel: number;
+    maxWarnMinutes: number;
+    note?: string;
+  };
+  difficulty: Record<
+    string,
+    { troopsMul: number; intervalMul: number; truceMul: number }
+  >;
+}
+
 export interface SpecSet {
   soldiers: SoldiersSpec;
   heroes: HeroesSpec;
@@ -332,4 +470,6 @@ export interface SpecSet {
   difficulty: DifficultySpec;
   management: ManagementSpec;
   policyEffects: PolicyEffectsSpec;
+  heroEffects: HeroEffectsSpec;
+  invasion: InvasionSpec;
 }

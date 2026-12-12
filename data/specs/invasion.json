@@ -1,0 +1,46 @@
+{
+  "specVersion": "1.0.0",
+  "provenance": "design",
+  "source": {
+    "derivedFrom": [
+      "docs/PLAN.md §5.2 AI 적군 영지, §7 M3 AI 세력 부대 생성·침공·방어",
+      "difficulty.json aiAggression / aiGrowthPerHour / aiLords",
+      "management.json buildings.watchtower·frontier defensePerLevel",
+      "management.json battle.aiDefender (병종·레벨)"
+    ],
+    "note": "원작 위키에는 AI 세력의 자원·병력 생산, 침공 주기, 봉수대 경보 수치가 없다. 이 파일의 값은 M3 설계값이며, 난이도 배율(difficulty)만 difficulty.json 의 공격성·성장 배율과 곱해 쓴다."
+  },
+  "growth": {
+    "troopsPerHourPerTile": 0.35,
+    "troopCapPerTile": 3.0,
+    "foodPerHourPerTile": 1.5,
+    "foodUpkeepPerTroopPerHour": 0.25,
+    "expansionFoodCost": 12,
+    "maxExpansionsPerTick": 2,
+    "starveTroopLossPct": 10,
+    "note": "AI 병력 = 영지 칸 수 × troopCapPerTile 까지 자란다. 병력 1기당 시간당 foodUpkeepPerTroopPerHour 식량을 먹고, 식량이 바닥나면 병력의 starveTroopLossPct%를 잃는다. 인접 무주지 확장은 1칸당 expansionFoodCost 를 쓴다."
+  },
+  "invasion": {
+    "firstInvasionMinutes": 180,
+    "intervalMinutes": 240,
+    "minTroops": 4,
+    "commitFraction": 0.6,
+    "maxInvaders": 12,
+    "travelMinutes": 60,
+    "defeatTruceMinutes": 300,
+    "captureProtectionMinutes": 60,
+    "aiVsAiDelayMinutes": 480,
+    "note": "AI는 firstInvasionMinutes 뒤 첫 침공을 계획하고, 이후 intervalMinutes 마다(난이도 intervalMul) 계획한다. 병력의 commitFraction(최대 maxInvaders기)을 보내 travelMinutes 뒤 도착한다. 방어에 성공한 세력은 defeatTruceMinutes 동안 플레이어를 공격하지 못하고, 점령한 타일은 captureProtectionMinutes 동안 보호된다."
+  },
+  "beacon": {
+    "warnMinutesPerLevel": 20,
+    "maxWarnMinutes": 60,
+    "note": "봉수대 Lv.N 이면 침공 도착 warnMinutesPerLevel×N 분 전에 경보가 뜬다(최대 maxWarnMinutes). 봉수대가 없으면 도착 시점에야 알 수 있다. 봉수대·국경 수비대의 방어 수치는 management.json buildings.defensePerLevel 을 쓴다."
+  },
+  "difficulty": {
+    "easy": { "troopsMul": 0.7, "intervalMul": 1.5, "truceMul": 1.5 },
+    "normal": { "troopsMul": 1.0, "intervalMul": 1.0, "truceMul": 1.0 },
+    "hard": { "troopsMul": 1.3, "intervalMul": 0.8, "truceMul": 0.8 },
+    "brutal": { "troopsMul": 1.6, "intervalMul": 0.65, "truceMul": 0.6 }
+  }
+}
