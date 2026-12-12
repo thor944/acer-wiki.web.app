@@ -31,6 +31,49 @@
     "candidate": "#7fd4ff",
     "protection": "rgba(127,212,255,0.35)"
   },
+  "ui": {
+    "parchment": "#101a24",
+    "parchmentDeep": "#0c141c",
+    "parchmentLine": "#25404f",
+    "ink": "#eaf2ff",
+    "inkSoft": "#8ba0b8",
+    "wood": "#2b4356",
+    "woodDark": "#1b2c39",
+    "woodLight": "#3d5c73",
+    "cta": "#7fd4ff",
+    "ctaText": "#08131b",
+    "flag": "#ff7a6b",
+    "flagDark": "#a4433a",
+    "olive": "#6fbfa8",
+    "alert": "#ff7a6b",
+    "shadow": "rgba(0,0,0,0.5)"
+  },
+  "seasons": {
+    "spring": {
+      "label": "봄",
+      "particleTint": "#bfe0ff",
+      "weather": ["blossom", "rain", "wind"],
+      "tile": { "plain": "#6f9a74", "forest": "#3f6b57", "hill": "#7a8590", "water": "#2f5c78", "mountain": "#5c6672" }
+    },
+    "summer": {
+      "label": "여름",
+      "particleTint": "#9fd0f0",
+      "weather": ["rain", "storm", "clear"],
+      "tile": { "plain": "#5f8f63", "forest": "#2f5c4a", "hill": "#6f7a86", "water": "#28526c", "mountain": "#535d69" }
+    },
+    "autumn": {
+      "label": "가을",
+      "particleTint": "#e0a46a",
+      "weather": ["leaves", "wind", "clear"],
+      "tile": { "plain": "#8f8a5f", "forest": "#5c5a38", "hill": "#867a63", "water": "#2b5268", "mountain": "#5f5b53" }
+    },
+    "winter": {
+      "label": "겨울",
+      "particleTint": "#e8f6ff",
+      "weather": ["snow", "wind", "clear"],
+      "tile": { "plain": "#9fb0b8", "forest": "#6b7d80", "hill": "#93a0a8", "water": "#3c6a86", "mountain": "#8b959c" }
+    }
+  },
   "glyphs": {
     "playerCapital": "◉",
     "playerTile": "◈",

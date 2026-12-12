@@ -334,23 +334,48 @@ export function storageCap(mapSpec: MapSpec = specs.map): number {
   return mapSpec.economy.storage.baseCap + mapSpec.economy.storage.capPerBuildingLevel * 1;
 }
 
-/** 시간 경과: 자원 생산 → 식량 소비 → AI 성장. */
-export function advanceTime(state: GameState, minutes: number, mapSpec: MapSpec = specs.map): GameState {
-  const cap = storageCap(mapSpec);
-  const owned = ownedTiles(state);
-  const production: Record<string, number> = { food: 0, wood: 0, stone: 0, iron: 0 };
-  for (const tile of owned) {
+export interface ProductionRates {
+  food: number;
+  wood: number;
+  stone: number;
+  iron: number;
+}
+
+/** 점령한 자원지의 시간당 생산량(HUD 진행바의 `현재량 +/h` 표시용). 수치는 스펙에서만 온다. */
+export function hourlyProduction(state: GameState, mapSpec: MapSpec = specs.map): ProductionRates {
+  const rates: ProductionRates = { food: 0, wood: 0, stone: 0, iron: 0 };
+  for (const tile of ownedTiles(state)) {
     if (!tile.plot) continue;
     const def = mapSpec.plots.find((p) => p.id === tile.plot?.kind);
     if (!def) continue;
     const scale = mapSpec.plotLevelScale[String(tile.plot.level)] ?? 1;
-    production[def.resource] = (production[def.resource] ?? 0) + (def.yieldPerHour * scale * minutes) / 60;
+    const key = def.resource as keyof ProductionRates;
+    if (!(key in rates)) continue;
+    rates[key] += def.yieldPerHour * scale;
   }
-  const upkeep = armyUpkeepPerHour(state) * (minutes / 60);
-  state.resources.food = Math.min(cap, state.resources.food + production.food - upkeep);
-  state.resources.wood = Math.min(cap, state.resources.wood + production.wood);
-  state.resources.stone = Math.min(cap, state.resources.stone + production.stone);
-  state.resources.iron = Math.min(cap, state.resources.iron + production.iron);
+  return rates;
+}
+
+/** 점령한 자원지 수(레벨별). HUD 목표 표시에 쓴다. */
+export function plotCounts(state: GameState): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const tile of ownedTiles(state)) {
+    if (!tile.plot) continue;
+    out[tile.plot.kind] = (out[tile.plot.kind] ?? 0) + 1;
+  }
+  return out;
+}
+
+/** 시간 경과: 자원 생산 → 식량 소비 → AI 성장. */
+export function advanceTime(state: GameState, minutes: number, mapSpec: MapSpec = specs.map): GameState {
+  const cap = storageCap(mapSpec);
+  const rates = hourlyProduction(state, mapSpec);
+  const hours = minutes / 60;
+  const upkeep = armyUpkeepPerHour(state) * hours;
+  state.resources.food = Math.min(cap, state.resources.food + rates.food * hours - upkeep);
+  state.resources.wood = Math.min(cap, state.resources.wood + rates.wood * hours);
+  state.resources.stone = Math.min(cap, state.resources.stone + rates.stone * hours);
+  state.resources.iron = Math.min(cap, state.resources.iron + rates.iron * hours);
   if (state.resources.food < 0) state.resources.food = 0;
   state.clockMinutes += minutes;
 

@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="32" height="32" shape-rendering="crispEdges">
+  <!-- 병종(장창병) 예시 스프라이트 -->
+  <rect x="15" y="2" width="2" height="26" fill="#7A5A40"/>
+  <rect x="14" y="1" width="4" height="3" fill="#9AA0A6"/>
+  <rect x="11" y="12" width="10" height="8" fill="#B2402C"/>
+  <rect x="12" y="9" width="8" height="4" fill="#E8C9A0"/>
+  <rect x="11" y="20" width="3" height="8" fill="#4A3728"/>
+  <rect x="18" y="20" width="3" height="8" fill="#4A3728"/>
+</svg>
