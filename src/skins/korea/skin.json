@@ -1,8 +1,8 @@
 {
   "id": "korea",
   "name": "아사달 연대기 (한국사 스킨)",
-  "version": "0.1.0",
-  "description": "《아사달 연대기》 정식 타이틀의 한국사(삼국시대~조선) 스킨. 규칙·수치는 스펙 그대로 두고, 명칭·한지/단청 팔레트·사계절 한반도 타일맵·날씨만 바꾼다. 대부분의 명칭은 비워 두었으므로 채우면 그대로 노출된다.",
+  "version": "0.2.0",
+  "description": "《아사달 연대기》 정식 타이틀의 한국사(삼국시대~조선) 스킨. 규칙·수치는 스펙 그대로 두고, 명칭·한지/단청 팔레트·사계절 한반도 타일맵·날씨만 바꾼다. 확정 명칭 262키(병종 26·영웅 59·장비 66·정책 51·몹 21·지형 5·자원 7·자원지 4·건물 14·구조물 4·병과 5)를 names.json 에 전량 담았고, src/skins/index.ts 가 병합한다.",
   "theme": {
     "background": "#D9CDB0",
     "board": "#F6EFDD",
@@ -52,26 +52,66 @@
     "spring": {
       "label": "봄",
       "particleTint": "#F4BBD0",
-      "weather": ["blossom", "rain", "wind"],
-      "tile": { "plain": "#B7CE86", "forest": "#7FA35F", "hill": "#C9BB8C", "water": "#9BC0D4", "mountain": "#B4AFA0" }
+      "weather": [
+        "blossom",
+        "rain",
+        "wind"
+      ],
+      "tile": {
+        "plain": "#B7CE86",
+        "forest": "#7FA35F",
+        "hill": "#C9BB8C",
+        "water": "#9BC0D4",
+        "mountain": "#B4AFA0"
+      }
     },
     "summer": {
       "label": "여름",
       "particleTint": "#8FC3E8",
-      "weather": ["storm", "rain", "clear"],
-      "tile": { "plain": "#8FB35A", "forest": "#4F7A3D", "hill": "#B7A469", "water": "#6FA5C8", "mountain": "#9C9787" }
+      "weather": [
+        "storm",
+        "rain",
+        "clear"
+      ],
+      "tile": {
+        "plain": "#8FB35A",
+        "forest": "#4F7A3D",
+        "hill": "#B7A469",
+        "water": "#6FA5C8",
+        "mountain": "#9C9787"
+      }
     },
     "autumn": {
       "label": "가을",
       "particleTint": "#DE8A3E",
-      "weather": ["leaves", "wind", "clear"],
-      "tile": { "plain": "#D2B366", "forest": "#8E6C36", "hill": "#C6A259", "water": "#87A9BE", "mountain": "#A79D89" }
+      "weather": [
+        "leaves",
+        "wind",
+        "clear"
+      ],
+      "tile": {
+        "plain": "#D2B366",
+        "forest": "#8E6C36",
+        "hill": "#C6A259",
+        "water": "#87A9BE",
+        "mountain": "#A79D89"
+      }
     },
     "winter": {
       "label": "겨울",
       "particleTint": "#FFFFFF",
-      "weather": ["snow", "wind", "clear"],
-      "tile": { "plain": "#E4E9DE", "forest": "#93A68D", "hill": "#D5D9CA", "water": "#A8C4D6", "mountain": "#CBCEC9" }
+      "weather": [
+        "snow",
+        "wind",
+        "clear"
+      ],
+      "tile": {
+        "plain": "#E4E9DE",
+        "forest": "#93A68D",
+        "hill": "#D5D9CA",
+        "water": "#A8C4D6",
+        "mountain": "#CBCEC9"
+      }
     }
   },
   "glyphs": {
@@ -106,52 +146,122 @@
     "season.spring": "봄",
     "season.summer": "여름",
     "season.autumn": "가을",
-    "season.winter": "겨울"
+    "season.winter": "겨울",
+    "seal": "阿",
+    "era": "삼국시대 ~ 조선 · 한반도",
+    "titleLead": "한 칸의 땅에서 읍성을 세우고, 군사를 모아 나라를 세우세요.",
+    "skinLabel": "스킨",
+    "footNote": "수치는 스펙(data/specs)이 유일한 원천입니다.",
+    "minutesShort": "분",
+    "notBuilt": "미건설",
+    "buildingNow": "건설 중",
+    "buildings": "건물",
+    "capitalBuildings": "거점 건물",
+    "capitalLevelShort": "거점",
+    "upgrade": "업그레이드",
+    "buildStarted": "건설을 시작했습니다.",
+    "recruit": "모집",
+    "recruitStarted": "모집을 시작했습니다.",
+    "recruitQueue": "모집 대기열",
+    "recruitNote": "모집한 병력은 예비 병력으로 들어오고, 배치하면 출전 부대가 됩니다. 부대는 시간당 식량을 소비합니다.",
+    "train": "훈련",
+    "trainDone": "훈련했습니다.",
+    "deploy": "배치",
+    "deployDone": "부대에 배치했습니다.",
+    "recall": "회수",
+    "recallDone": "예비 병력으로 되돌렸습니다.",
+    "embody": "빙의",
+    "embodyDone": "영웅이 빙의했습니다.",
+    "acquire": "공봉",
+    "acquireDone": "영웅을 공봉했습니다.",
+    "craft": "제작",
+    "craftDone": "장비를 제작했습니다.",
+    "refine": "제련",
+    "refineDone": "제련했습니다.",
+    "equip": "장착",
+    "equipDone": "장비를 장착했습니다.",
+    "policyStarted": "정책 반포를 시작했습니다.",
+    "policies": "정책",
+    "policyNote": "반포한 정책은 생산·저장·건설·모집·전투 수치에 실제로 반영됩니다. 회색 정책은 싱글모드 범위 밖입니다.",
+    "inertPolicy": "싱글모드에서는 효과 없음",
+    "researching": "연구 중",
+    "reserve": "예비 병력",
+    "noReserve": "예비 병력이 없습니다. 아래에서 모집하세요.",
+    "noArmy": "출전 부대가 없습니다. 예비 병력을 배치하세요.",
+    "noEquipment": "아직 보유 장비가 없습니다. 대장간에서 제작하세요.",
+    "noHero": "보유 영웅이 없습니다. 아래에서 공봉하세요.",
+    "noCandidate": "공봉할 수 있는 영웅이 없습니다(보유 병종·영웅 전당 확인).",
+    "ownedEquipment": "보유 장비",
+    "craftable": "제작 가능",
+    "smithy": "대장간",
+    "general": "일반",
+    "exclusive": "전용",
+    "unequipped": "미장착",
+    "equipped": "장착",
+    "heroNote": "영웅은 영웅 전당 레벨만큼 보유하고, 빙의 병종이 일치해야 부대에 붙습니다. 영웅의 HP·공격력은 스펙 범위의 중간값으로 적용됩니다.",
+    "needSquad": "빙의하려면 그 병종 부대가 출전 중이어야 합니다.",
+    "boundUnknown": "담당 병종 미확인",
+    "noSoldier": "병종 없음",
+    "maxLevel": "최대 레벨",
+    "maxLevelShort": "훈련 상한",
+    "faster": "단축",
+    "levelCapShort": "레벨까지",
+    "pickItem": "목록에서 장비를 고르세요",
+    "atk": "공격력",
+    "unitsShort": "기",
+    "squadSlots": "부대",
+    "productionAndStorage": "생산·저장",
+    "interiorHint": "건물을 누르면 건설·업그레이드 화면으로 들어갑니다. 건설은 슬롯 2개까지 동시에 진행됩니다.",
+    "marchPending": "행군은 M3에서 연결됩니다",
+    "battleWon": "승전",
+    "battleLost": "패전",
+    "rounds": "합",
+    "survivors": "생존",
+    "losses": "손실",
+    "enemyLosses": "적 손실",
+    "defense": "적 방어",
+    "attacker": "공격",
+    "defender": "수비",
+    "capturedTile": "타일을 점령했습니다.",
+    "rewards": "보상",
+    "retryHint": "부대를 재정비한 뒤 다시 시도하세요.",
+    "noLog": "전투 기록이 없습니다",
+    "advance": "전진",
+    "heal": "회복",
+    "kill": "처치",
+    "skill": "스킬",
+    "noUnits": "표시할 부대가 없습니다",
+    "hero": "영웅",
+    "ready": "완공"
   },
-  "names": {
-    "long_spear": "신라 보병",
-    "long_pike": "고구려 창병",
-    "ji_halberd": "백제 장과병",
-    "mo_dao": "조선 맥도병",
-    "long_sword": "삼국 장검병",
-    "twin_spear": "가야 쌍창병",
-    "sword_shield": "조선 수군 방패병",
-    "heavy_shield": "고려 중갑보병",
-    "spear_shield": "신라 창방패병",
-    "longbow": "고구려 궁병",
-    "crossbow": "조선 쇠뇌병",
-    "poison_bow": "백제 독궁병",
-    "hunter": "산성 사냥꾼",
-    "cavalry_spear": "고구려 기병",
-    "cavalry_sword": "신라 기마병",
-    "cavalry_bow": "조선 기마궁수",
-    "heavy_cavalry": "고려 철기병",
-    "catapult": "투석차",
-    "hero_002": "을지문덕",
-    "hero_003": "계백",
-    "hero_004": "김유신",
-    "hero_007": "강감찬",
-    "hero_008": "척준경",
-    "hero_012": "이순신",
-    "policy_001": "농사 장려",
-    "policy_002": "수공업 진흥",
-    "policy_003": "상무 정신",
-    "policy_004": "야간 행군",
-    "policy_005": "훈련 강화"
-  },
+  "names": {},
   "assets": {
     "id": "korea-hanji",
     "basePath": "sprites/korea",
     "sprites": {
       "tile.plain.spring": [
-        { "src": "tile.plain.spring.1.svg" },
-        { "src": "tile.plain.spring.2.svg" },
-        { "src": "tile.plain.spring.3.svg" }
+        {
+          "src": "tile.plain.spring.1.svg"
+        },
+        {
+          "src": "tile.plain.spring.2.svg"
+        },
+        {
+          "src": "tile.plain.spring.3.svg"
+        }
       ],
-      "tile.forest.summer": { "src": "tile.forest.summer.1.svg" },
-      "tile.plain.autumn": { "src": "tile.plain.autumn.1.svg" },
-      "tile.plain.winter": { "src": "tile.plain.winter.1.svg" },
-      "building.capital": { "src": "building.capital.svg" }
+      "tile.forest.summer": {
+        "src": "tile.forest.summer.1.svg"
+      },
+      "tile.plain.autumn": {
+        "src": "tile.plain.autumn.1.svg"
+      },
+      "tile.plain.winter": {
+        "src": "tile.plain.winter.1.svg"
+      },
+      "building.capital": {
+        "src": "building.capital.svg"
+      }
     }
   }
 }

@@ -1,6 +1,7 @@
 import defaultSkinJson from './default/skin.json';
 import steppeSkinJson from './steppe/skin.json';
 import koreaSkinJson from './korea/skin.json';
+import koreaNamesJson from './korea/names.json';
 import type { AssetManifest } from './assets/registry';
 import type { Skin } from './types';
 import type { DifficultyDef, Equipment, Hero, Policy, Soldier } from '../spec/types';
@@ -10,17 +11,31 @@ import type { BuildingDef, PlotDef, TerrainDef } from '../spec/types';
  * 스킨 레지스트리.
  * 새 스킨은 폴더(`src/skins/<id>/skin.json`)를 만들어 여기에 한 줄 등록하면 UI 의 스킨 선택에 바로 나온다.
  * 스프라이트 파일은 `public/sprites/<...>` 아래에 두고 skin.json 의 `assets.basePath` 로 가리킨다.
+ *
+ * `korea` 스킨의 확정 명칭 262키는 `src/skins/korea/names.json` 에 원본 그대로 보관하고
+ * 여기서 병합한다(명칭 파일 하나만 고치면 게임 전체에 반영된다).
  */
-export const skins: Record<string, Skin> = {
-  default: defaultSkinJson as unknown as Skin,
-  steppe: steppeSkinJson as unknown as Skin,
-  korea: koreaSkinJson as unknown as Skin,
+const defaultSkin = defaultSkinJson as unknown as Skin;
+const koreaSkin: Skin = {
+  ...(koreaSkinJson as unknown as Skin),
+  // 한지 스킨이 적지 않은 UI 문구는 기본 스킨 문구로 채운다(빈 라벨 방지).
+  strings: { ...defaultSkin.strings, ...((koreaSkinJson as unknown as Skin).strings ?? {}) },
+  names: koreaNamesJson as Record<string, string>,
 };
 
-export const DEFAULT_SKIN_ID = 'default';
+export const skins: Record<string, Skin> = {
+  default: defaultSkin,
+  steppe: steppeSkinJson as unknown as Skin,
+  korea: koreaSkin,
+};
+
+/** 앱이 처음 열릴 때의 스킨(《아사달 연대기》 한국사 스킨). */
+export const DEFAULT_SKIN_ID = 'korea';
+/** 알 수 없는 id 로 들어왔을 때의 안전한 폴백(원작 명칭 스킨). */
+export const FALLBACK_SKIN_ID = 'default';
 
 export function getSkin(id: string = DEFAULT_SKIN_ID): Skin {
-  return skins[id] ?? skins[DEFAULT_SKIN_ID];
+  return skins[id] ?? skins[FALLBACK_SKIN_ID];
 }
 
 export function skinIds(): string[] {
@@ -38,8 +53,13 @@ export function t(skin: Skin, key: string, fallback = key): string {
 /**
  * 명칭 해석의 단일 통로.
  * 스킨이 이름을 덮어쓰지 않았으면 스펙(원본) 이름을 그대로 쓴다.
+ * `kind:id` 형태의 키(예: `bld:capital`, `res:food`)를 먼저 보고, 없으면 맨 id 키를 본다.
  */
-export function displayName(skin: Skin, id: string, fallback: string): string {
+export function displayName(skin: Skin, id: string, fallback: string, kind?: string): string {
+  if (kind) {
+    const scoped = skin.names?.[`${kind}:${id}`];
+    if (scoped) return scoped;
+  }
   return skin.names?.[id] ?? fallback;
 }
 
@@ -64,15 +84,33 @@ export function difficultyName(skin: Skin, difficulty: DifficultyDef): string {
 }
 
 export function terrainName(skin: Skin, terrain: TerrainDef): string {
-  return displayName(skin, terrain.id, terrain.name);
+  return displayName(skin, terrain.id, terrain.name, 'terrain');
 }
 
 export function plotName(skin: Skin, plot: PlotDef): string {
-  return displayName(skin, plot.id, plot.name);
+  return displayName(skin, plot.id, plot.name, 'plot');
 }
 
 export function buildingName(skin: Skin, building: BuildingDef): string {
-  return displayName(skin, building.id, building.name);
+  return displayName(skin, building.id, building.name, 'bld');
+}
+
+export function structureName(skin: Skin, id: string, fallback: string): string {
+  return displayName(skin, id, fallback, 'str');
+}
+
+export function resourceName(skin: Skin, id: string, fallback: string): string {
+  const scoped = skin.names?.[`res:${id}`];
+  if (scoped) return scoped;
+  return skin.strings?.[id] ?? fallback;
+}
+
+export function monsterName(skin: Skin, name: string): string {
+  return skin.names?.[`monster:${name}`] ?? name;
+}
+
+export function classLabel(skin: Skin, id: string, fallback: string): string {
+  return skin.names?.[`class:${id}`] ?? fallback;
 }
 
 export type { Skin, SkinTheme, SkinUiTheme, SeasonId, SeasonTheme, WeatherId } from './types';

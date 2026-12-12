@@ -52,26 +52,66 @@
     "spring": {
       "label": "봄",
       "particleTint": "#F7C6D9",
-      "weather": ["blossom", "rain", "wind"],
-      "tile": { "plain": "#BCD47F", "forest": "#8FB45E", "hill": "#CDBD86", "water": "#9AC4DA", "mountain": "#B7B2A3" }
+      "weather": [
+        "blossom",
+        "rain",
+        "wind"
+      ],
+      "tile": {
+        "plain": "#BCD47F",
+        "forest": "#8FB45E",
+        "hill": "#CDBD86",
+        "water": "#9AC4DA",
+        "mountain": "#B7B2A3"
+      }
     },
     "summer": {
       "label": "여름",
       "particleTint": "#8FC3E8",
-      "weather": ["rain", "storm", "clear"],
-      "tile": { "plain": "#A3C25F", "forest": "#5F8C46", "hill": "#C0AC6B", "water": "#7FB4D2", "mountain": "#A9A595" }
+      "weather": [
+        "rain",
+        "storm",
+        "clear"
+      ],
+      "tile": {
+        "plain": "#A3C25F",
+        "forest": "#5F8C46",
+        "hill": "#C0AC6B",
+        "water": "#7FB4D2",
+        "mountain": "#A9A595"
+      }
     },
     "autumn": {
       "label": "가을",
       "particleTint": "#E08A46",
-      "weather": ["leaves", "wind", "clear"],
-      "tile": { "plain": "#D3B96F", "forest": "#9A7C42", "hill": "#C7A75F", "water": "#8CAEC4", "mountain": "#ABA18E" }
+      "weather": [
+        "leaves",
+        "wind",
+        "clear"
+      ],
+      "tile": {
+        "plain": "#D3B96F",
+        "forest": "#9A7C42",
+        "hill": "#C7A75F",
+        "water": "#8CAEC4",
+        "mountain": "#ABA18E"
+      }
     },
     "winter": {
       "label": "겨울",
       "particleTint": "#FFFFFF",
-      "weather": ["snow", "wind", "clear"],
-      "tile": { "plain": "#E1E6DB", "forest": "#9AAC93", "hill": "#D3D7C8", "water": "#AFCBDB", "mountain": "#CDD0CB" }
+      "weather": [
+        "snow",
+        "wind",
+        "clear"
+      ],
+      "tile": {
+        "plain": "#E1E6DB",
+        "forest": "#9AAC93",
+        "hill": "#D3D7C8",
+        "water": "#AFCBDB",
+        "mountain": "#CDD0CB"
+      }
     }
   },
   "glyphs": {
@@ -182,7 +222,93 @@
     "rankingTitle": "영지 순위",
     "emptyArchive": "보관함이 비어 있습니다",
     "soloMode": "싱글모드 · 오프라인",
-    "galleryEmpty": "아직 배치된 영웅이 없습니다"
+    "galleryEmpty": "아직 배치된 영웅이 없습니다",
+    "seal": "土",
+    "era": "삼국시대 ~ 조선 · 한반도",
+    "titleLead": "한 칸의 땅에서 읍성을 세우고, 군사를 모아 나라를 세우세요.",
+    "skinLabel": "스킨",
+    "footNote": "수치는 스펙(data/specs)이 유일한 원천입니다.",
+    "minutesShort": "분",
+    "notBuilt": "미건설",
+    "buildingNow": "건설 중",
+    "buildings": "건물",
+    "capitalBuildings": "거점 건물",
+    "capitalLevelShort": "거점",
+    "upgrade": "업그레이드",
+    "buildStarted": "건설을 시작했습니다.",
+    "recruit": "모집",
+    "recruitStarted": "모집을 시작했습니다.",
+    "recruitQueue": "모집 대기열",
+    "recruitNote": "모집한 병력은 예비 병력으로 들어오고, 배치하면 출전 부대가 됩니다. 부대는 시간당 식량을 소비합니다.",
+    "train": "훈련",
+    "trainDone": "훈련했습니다.",
+    "deploy": "배치",
+    "deployDone": "부대에 배치했습니다.",
+    "recall": "회수",
+    "recallDone": "예비 병력으로 되돌렸습니다.",
+    "embody": "빙의",
+    "embodyDone": "영웅이 빙의했습니다.",
+    "acquire": "공봉",
+    "acquireDone": "영웅을 공봉했습니다.",
+    "craft": "제작",
+    "craftDone": "장비를 제작했습니다.",
+    "refine": "제련",
+    "refineDone": "제련했습니다.",
+    "equip": "장착",
+    "equipDone": "장비를 장착했습니다.",
+    "policyStarted": "정책 반포를 시작했습니다.",
+    "policies": "정책",
+    "policyNote": "반포한 정책은 생산·저장·건설·모집·전투 수치에 실제로 반영됩니다. 회색 정책은 싱글모드 범위 밖입니다.",
+    "inertPolicy": "싱글모드에서는 효과 없음",
+    "researching": "연구 중",
+    "reserve": "예비 병력",
+    "noReserve": "예비 병력이 없습니다. 아래에서 모집하세요.",
+    "noArmy": "출전 부대가 없습니다. 예비 병력을 배치하세요.",
+    "noEquipment": "아직 보유 장비가 없습니다. 대장간에서 제작하세요.",
+    "noHero": "보유 영웅이 없습니다. 아래에서 공봉하세요.",
+    "noCandidate": "공봉할 수 있는 영웅이 없습니다(보유 병종·영웅 전당 확인).",
+    "ownedEquipment": "보유 장비",
+    "craftable": "제작 가능",
+    "smithy": "대장간",
+    "general": "일반",
+    "exclusive": "전용",
+    "unequipped": "미장착",
+    "equipped": "장착",
+    "heroNote": "영웅은 영웅 전당 레벨만큼 보유하고, 빙의 병종이 일치해야 부대에 붙습니다. 영웅의 HP·공격력은 스펙 범위의 중간값으로 적용됩니다.",
+    "needSquad": "빙의하려면 그 병종 부대가 출전 중이어야 합니다.",
+    "boundUnknown": "담당 병종 미확인",
+    "noSoldier": "병종 없음",
+    "maxLevel": "최대 레벨",
+    "maxLevelShort": "훈련 상한",
+    "faster": "단축",
+    "levelCapShort": "레벨까지",
+    "pickItem": "목록에서 장비를 고르세요",
+    "atk": "공격력",
+    "unitsShort": "기",
+    "squadSlots": "부대",
+    "productionAndStorage": "생산·저장",
+    "interiorHint": "건물을 누르면 건설·업그레이드 화면으로 들어갑니다. 건설은 슬롯 2개까지 동시에 진행됩니다.",
+    "marchPending": "행군은 M3에서 연결됩니다",
+    "battleWon": "승전",
+    "battleLost": "패전",
+    "rounds": "합",
+    "survivors": "생존",
+    "losses": "손실",
+    "enemyLosses": "적 손실",
+    "defense": "적 방어",
+    "attacker": "공격",
+    "defender": "수비",
+    "capturedTile": "타일을 점령했습니다.",
+    "rewards": "보상",
+    "retryHint": "부대를 재정비한 뒤 다시 시도하세요.",
+    "noLog": "전투 기록이 없습니다",
+    "advance": "전진",
+    "heal": "회복",
+    "kill": "처치",
+    "skill": "스킬",
+    "noUnits": "표시할 부대가 없습니다",
+    "hero": "영웅",
+    "ready": "완공"
   },
   "names": {},
   "assets": {
@@ -190,15 +316,31 @@
     "basePath": "sprites/orig",
     "sprites": {
       "tile.plain.spring": [
-        { "src": "tile.plain.spring.1.svg" },
-        { "src": "tile.plain.spring.2.svg" },
-        { "src": "tile.plain.spring.3.svg" }
+        {
+          "src": "tile.plain.spring.1.svg"
+        },
+        {
+          "src": "tile.plain.spring.2.svg"
+        },
+        {
+          "src": "tile.plain.spring.3.svg"
+        }
       ],
-      "tile.plain.summer": { "src": "tile.plain.summer.1.svg" },
-      "tile.plain.autumn": { "src": "tile.plain.autumn.1.svg" },
-      "tile.plain.winter": { "src": "tile.plain.winter.1.svg" },
-      "building.capital": { "src": "building.capital.svg" },
-      "soldier.long_spear": { "src": "soldier.long_spear.svg" }
+      "tile.plain.summer": {
+        "src": "tile.plain.summer.1.svg"
+      },
+      "tile.plain.autumn": {
+        "src": "tile.plain.autumn.1.svg"
+      },
+      "tile.plain.winter": {
+        "src": "tile.plain.winter.1.svg"
+      },
+      "building.capital": {
+        "src": "building.capital.svg"
+      },
+      "soldier.long_spear": {
+        "src": "soldier.long_spear.svg"
+      }
     }
   }
 }
