@@ -31,6 +31,7 @@ function panelContext(state: GameState): PanelContext {
     updateSettings: vi.fn(),
     selectSkin: vi.fn(),
     focusTile: vi.fn(),
+    act: vi.fn(),
   };
 }
 
@@ -169,18 +170,23 @@ describe('모달 창', () => {
 });
 
 describe('모달 패널', () => {
-  it('거점 패널은 건물 정보·내정·장비·전용 탭과 건설 CTA 를 준다', () => {
+  it('거점 패널은 건물 정보·내정·장비·전용 탭과 실제 업그레이드 CTA 를 준다', () => {
     const state = playingState();
     const panel = panelFor('building', panelContext(state), 'building');
     expect(panel.tabs.map((t) => t.label)).toEqual(['건물 정보', '내정', '장비', '전용']);
     expect(panel.activeTab).toBe('building');
     expect(panel.body.querySelectorAll('.info-row').length).toBeGreaterThan(2);
-    expect(panel.cta?.label).toBe('건설');
-    expect(panel.cta?.disabled).toBe(true);
+    // M2: 건설/업그레이드 CTA 는 자원이 되는지에 따라 실제 액션을 보낸다.
+    expect(panel.cta?.label).toContain('업그레이드');
+    expect(panel.cta?.action).toBe('build:capital');
+    if (!panel.cta?.disabled) expect(state.resources.wood).toBeGreaterThan(0);
 
     const interior = panelFor('building', panelContext(state), 'interior');
     expect(interior.activeTab).toBe('interior');
     expect(interior.body.querySelectorAll('.building-item').length).toBeGreaterThan(5);
+    // 내정 탭은 건설 버튼과 정책 반포를 실제로 내놓는다.
+    expect(interior.body.querySelector('[data-action="build:capital"]')).toBeTruthy();
+    expect(interior.body.querySelectorAll('.policy-item').length).toBeGreaterThan(0);
   });
 
   it('설정 패널은 날씨 토글과 계절·날씨 미리보기 칩을 준다', () => {

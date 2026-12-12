@@ -96,6 +96,32 @@ describe('스펙 데이터 (data/specs/*.json)', () => {
     expect(specs.battle.design.affinity.spearVsCavalry?.atkMul).toBeCloseTo(1.4);
   });
 
+  it('M2 경영 스펙(management.json)이 14개 건물 효과와 건설·징집·전투 규칙을 덮는다', () => {
+    const ruleIds = Object.keys(specs.management.buildings);
+    expect(ruleIds.sort()).toEqual(specs.map.buildings.map((b) => b.id).sort());
+    expect(specs.management.build.slots).toBe(2);
+    expect(specs.management.build.minutesBase).toBeGreaterThan(0);
+    expect(specs.management.recruit.costPerSoldier.food).toBeGreaterThan(0);
+    expect(specs.management.policy.maxActive).toBeGreaterThan(0);
+    expect(specs.management.battle.skillCooldownRounds).toBeGreaterThan(0);
+    for (const [id, rule] of Object.entries(specs.management.buildings)) {
+      expect(rule.kind, id).toBeTruthy();
+    }
+  });
+
+  it('정책 효과 해석표가 정책 51종을 모두 덮고, 수치는 policies.json 에서 온다', () => {
+    const effectIds = Object.keys(specs.policyEffects.effects);
+    expect(effectIds).toHaveLength(51);
+    expect(effectIds.sort()).toEqual(specs.policies.policies.map((p) => p.id).sort());
+    const inert = Object.values(specs.policyEffects.effects).filter((e) => e.kind === 'inert');
+    expect(inert.length).toBeGreaterThan(0);
+    for (const effect of inert) expect(effect.reason, '싱글모드 범위 밖 사유').toBeTruthy();
+    // 효과 수치 자체는 이 파일에 없다(정책 levelValues 가 유일한 원천).
+    for (const effect of Object.values(specs.policyEffects.effects)) {
+      expect(Object.keys(effect)).not.toContain('values');
+    }
+  });
+
   it('맵·난이도 스펙에 MVP 규칙 수치가 들어 있다', () => {
     expect(specs.map.grid.mvpWidth).toBeGreaterThanOrEqual(32);
     expect(specs.map.plots.map((p) => p.id)).toEqual(['crop', 'wood', 'stone', 'iron']);

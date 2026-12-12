@@ -1,0 +1,259 @@
+import { specs, soldierById } from '../spec';
+import type { BattleRewards, BattleReport, BattleSummaryUnit, GameState, Tile } from './types';
+import { makeBeastUnit, makeUnit, simulateBattle, type Unit } from './battle';
+import { mulberry32 } from './rng';
+import { neighbors } from './mapgen';
+import {
+  buildingLevel,
+  policyValueByKind,
+  squadBattleMods,
+  squadSummary,
+  territoryCount,
+  playerTiles,
+} from './management';
+
+/**
+ * 전투 결판(전장).
+ *
+ * - 공격 측: `state.army` 의 부대를 유닛으로 펼친다(영웅·장비·정책 보정 포함).
+ * - 수비 측: 야수는 타일의 야수 1개체, AI 세력은 영지 규모·난이도 배율로 만든 수비대.
+ * - 지형·구조물 방어는 `map.json`·`management.json` 값으로 계산한다.
+ * - 결과(손실·보상·점령)는 이 모듈이 상태에 반영하고 `BattleReport` 로 돌려준다.
+ */
+
+export interface BattleSide {
+  units: Unit[];
+  squads: BattleSummaryUnit[];
+  label: string;
+  /** 수비 측이 받는 지형·건물 피해 감소(0~) */
+  defense: number;
+}
+
+export function playerArmySide(state: GameState, nameOf?: (soldierId: string) => string): BattleSide {
+  const units: Unit[] = [];
+  const squads: BattleSummaryUnit[] = [];
+  let slot = 0;
+  for (const squad of state.army) {
+    const mods = squadBattleMods(state, squad, 'attacker');
+    squads.push(squadSummary(state, squad, nameOf));
+    for (let i = 0; i < squad.count; i += 1) {
+      units.push(
+        makeUnit(squad.soldierId, squad.level, 'attacker', `${slot}-${i}`, {
+          mods,
+          pos: squads.length - 1,
+        }),
+      );
+    }
+    slot += 1;
+  }
+  return { units, squads, label: '내 부대', defense: 0 };
+}
+
+export function defenderSide(state: GameState, tile: Tile, nameOf?: (soldierId: string) => string): BattleSide {
+  const defense = terrainDefense(tile) + structureDefense(tile);
+  if (tile.beast) {
+    const beast = tile.beast;
+    return {
+      units: [makeBeastUnit(beast, 'defender', `${tile.index}`, 0)],
+      squads: [
+        {
+          id: `beast:${beast.name}`,
+          name: beast.name,
+          level: beast.level,
+          count: 1,
+          heroId: null,
+          heroName: null,
+          equipmentNames: [],
+        },
+      ],
+      label: beast.name,
+      defense,
+    };
+  }
+  const faction = state.factions.find((f) => f.id === tile.owner);
+  if (!faction || faction.kind === 'player') {
+    return { units: [], squads: [], label: '무주지', defense };
+  }
+  const rule = specs.management.battle.aiDefender;
+  const soldierId = rule.soldierBySize[faction.size] ?? 'long_spear';
+  const tiles = territoryCount(state, faction.id);
+  const count = Math.max(rule.minSoldiers, Math.min(rule.maxSoldiers, Math.round(tiles * rule.soldiersPerTile)));
+  const units: Unit[] = [];
+  for (let i = 0; i < count; i += 1) {
+    units.push(
+      makeUnit(soldierId, rule.level, 'defender', `${faction.id}-${i}`, {
+        pos: Math.floor(i / 4),
+        mods: { atkMul: faction.atkMul, hpMul: faction.hpMul },
+      }),
+    );
+  }
+  const soldier = soldierById(soldierId);
+  return {
+    units,
+    squads: [
+      {
+        id: soldierId,
+        name: nameOf ? nameOf(soldierId) : soldier.name,
+        level: rule.level,
+        count,
+        heroId: null,
+        heroName: null,
+        equipmentNames: [],
+      },
+    ],
+    label: faction.name,
+    defense,
+  };
+}
+
+export function terrainDefense(tile: Tile): number {
+  const terrain = specs.map.terrain.find((t) => t.id === tile.terrain);
+  return (terrain?.defenseMod ?? 0) * specs.management.battle.terrainDefenseScale;
+}
+
+export function structureDefense(tile: Tile): number {
+  if (!tile.structure) return 0;
+  const table = specs.management.battle.structureDefense;
+  if (tile.structure === 'watchtower') return table['watchtowerStructure'] ?? 0;
+  return table[tile.structure] ?? 0;
+}
+
+/**
+ * 거점 건물 방어: 봉수대·국경 수비대 레벨만큼 내 영지 방어가 오른다.
+ * (M2 에는 AI 가 침공하지 않으므로 아직 전투에 쓰이지 않고, M3 의 방어전에서 쓸 훅이다)
+ */
+export function buildingDefense(state: GameState): number {
+  const watchtower = specs.management.buildings.watchtower?.defensePerLevel ?? 0;
+  const frontier = specs.management.buildings.frontier?.defensePerLevel ?? 0;
+  return watchtower * buildingLevel(state, 'watchtower') + frontier * buildingLevel(state, 'frontier');
+}
+
+export interface BattleResult {
+  report: BattleReport;
+}
+
+/** 야수·적 타일과의 전투를 치르고 손실을 상태에 반영한다. */
+export function resolveBattle(
+  state: GameState,
+  tile: Tile,
+  seed = state.seed,
+  nameOf?: (soldierId: string) => string,
+): BattleReport {
+  const attacker = playerArmySide(state, nameOf);
+  const defender = defenderSide(state, tile, nameOf);
+  const defense = Math.min(0.8, defender.defense);
+  const report = simulateBattle(attacker.units, defender.units, specs.battle, mulberry32(seed + tile.index), {
+    defenderDefense: defense,
+    attackerLabel: attacker.label,
+    defenderLabel: defender.label,
+    attackerSquads: attacker.squads,
+    defenderSquads: defender.squads,
+  });
+  applyAttackerLosses(state, report.attackerLosses);
+  state.lastReport = report;
+  return report;
+}
+
+/** 앞 부대부터 손실을 반영한다(전장에서 앞줄이 먼저 쓰러진다). */
+export function applyAttackerLosses(state: GameState, losses: number): void {
+  let remaining = losses;
+  for (const squad of state.army) {
+    if (remaining <= 0) break;
+    const take = Math.min(squad.count, remaining);
+    squad.count -= take;
+    remaining -= take;
+  }
+  state.army = state.army.filter((squad) => squad.count > 0);
+}
+
+export function captureRewardPct(state: GameState): number {
+  return policyValueByKind(state, 'captureRewardPct');
+}
+
+function addRewards(state: GameState, rewards: BattleRewards): void {
+  state.resources.food += rewards.food ?? 0;
+  state.resources.wood += rewards.wood ?? 0;
+  state.resources.stone += rewards.stone ?? 0;
+  state.resources.iron += rewards.iron ?? 0;
+  state.resources.coin += rewards.coin ?? 0;
+  state.resources.rewardPoint += rewards.rewardPoint ?? 0;
+}
+
+export interface AttackResult {
+  ok: boolean;
+  reason: string | null;
+  report: BattleReport | null;
+  captured: boolean;
+  rewards: BattleRewards | null;
+}
+
+/** 적 세력 타일 공격. 인접해야 하며, 이기면 점령하고 보상을 받는다. */
+export function attackTile(state: GameState, index: number, seed = state.seed): AttackResult {
+  const tile = state.tiles[index];
+  if (!tile) return { ok: false, reason: '없는 타일', report: null, captured: false, rewards: null };
+  if (state.army.length === 0) return { ok: false, reason: '출전 부대가 없습니다', report: null, captured: false, rewards: null };
+  if (tile.owner === state.playerId) return { ok: false, reason: '내 영지입니다', report: null, captured: false, rewards: null };
+  if (tile.owner === null) return { ok: false, reason: '무주지는 확장으로 점령합니다', report: null, captured: false, rewards: null };
+  if (tile.protectionUntil > state.clockMinutes) {
+    return { ok: false, reason: '휴전 중인 타일입니다', report: null, captured: false, rewards: null };
+  }
+  const width = state.mapSpec.grid.mvpWidth;
+  const height = state.mapSpec.grid.mvpHeight;
+  const adjacent = neighbors(index, width, height).some((nb) => state.tiles[nb].owner === state.playerId);
+  if (!adjacent) return { ok: false, reason: '내 영지와 맞닿아 있지 않음', report: null, captured: false, rewards: null };
+
+  const wasCapital = state.factions.some((f) => f.capital === tile.index);
+  const report = resolveBattle(state, tile, seed);
+  const lootPct = policyValueByKind(state, 'captureLootPct');
+  const capitalLoot = wasCapital ? Math.round(specs.management.rewards.capitalCoin * (1 + lootPct / 100)) : 0;
+  const rewards: BattleRewards | null = report.won
+    ? {
+        coin: Math.round((specs.management.rewards.captureCoin + capitalLoot) * (1 + captureRewardPct(state) / 100)),
+        rewardPoint: specs.management.rewards.captureRewardPoint,
+      }
+    : null;
+  report.rewards = rewards;
+  if (!report.won) {
+    state.log.push({ at: state.clockMinutes, text: `${tile.owner} 공격에 실패했습니다.`, kind: 'battle' });
+    return { ok: true, reason: null, report, captured: false, rewards: null };
+  }
+
+  const previousOwner = tile.owner;
+  tile.owner = state.playerId;
+  tile.beast = null;
+  tile.protectionUntil = state.clockMinutes + specs.map.capture.protectionMinutesAfterCapture;
+  report.captured = true;
+  if (rewards) addRewards(state, rewards);
+  state.log.push({
+    at: state.clockMinutes,
+    text: `적 타일 (${tile.x}, ${tile.y})을(를) 점령했습니다${wasCapital ? ' — 적 거점 함락' : ''}.`,
+    kind: 'capture',
+  });
+  if (previousOwner) {
+    const faction = state.factions.find((f) => f.id === previousOwner);
+    if (faction && territoryCount(state, faction.id) === 0) {
+      state.log.push({ at: state.clockMinutes, text: `${faction.name}을(를) 모두 몰아냈습니다.`, kind: 'capture' });
+    }
+  }
+  return { ok: true, reason: null, report, captured: true, rewards };
+}
+
+/** 야수 처치 보상. */
+export function beastRewards(state: GameState): BattleRewards {
+  const pct = 1 + captureRewardPct(state) / 100;
+  return {
+    food: Math.round(specs.management.rewards.beastFood * pct),
+    coin: Math.round(specs.management.rewards.beastCoin * pct),
+  };
+}
+
+export function addBeastRewards(state: GameState): BattleRewards {
+  const rewards = beastRewards(state);
+  addRewards(state, rewards);
+  return rewards;
+}
+
+/** 플레이어 영지 목록(미니맵·영지 패널용). */
+export function playerTileIndexes(state: GameState): number[] {
+  return playerTiles(state).map((t) => t.index);
+}

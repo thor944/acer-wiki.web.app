@@ -1,14 +1,60 @@
 import { specs } from '../spec';
-import { factionTerritoryCount, hourlyProduction, ownedTiles, storageCap } from '../core/game';
-import type { GameState } from '../core/types';
-import { buildingName, heroName, skins, soldierName, t, type SeasonId, type Skin, type WeatherId } from '../skins';
+import { factionTerritoryCount, ownedTiles } from '../core/game';
+import {
+  activeBuilds,
+  armyCap,
+  availableHeroes,
+  buildingDef,
+  buildingLevel,
+  canBuild,
+  canCraft,
+  canEmbody,
+  canEnact,
+  canRecruit,
+  canRefine,
+  canTrain,
+  craftableEquipment,
+  equipmentDef,
+  equipmentFor,
+  equipmentStats,
+  heroDef,
+  heroOf,
+  heroSlots,
+  hourlyProduction,
+  policyDef,
+  policyLevelCap,
+  policyViews,
+  recruitBuildingFor,
+  recruitCost,
+  recruitMinutes,
+  recruitTimeReductionPct,
+  smithyLevel,
+  soldierLevelCap,
+  storageCapFor,
+} from '../core/management';
+import type { Cost } from '../core/management';
+import type { GameState, SquadUnit } from '../core/types';
+import {
+  buildingName,
+  classLabel,
+  equipmentName,
+  heroName,
+  policyName,
+  resourceName,
+  skins,
+  soldierName,
+  t,
+  type SeasonId,
+  type Skin,
+  type WeatherId,
+} from '../skins';
 import { button, el, span } from './dom';
 import { buildQuests, fmtClock, tileInfo, type UiSettings } from './model';
 import type { ModalCtaModel, ModalTabModel } from './modal';
 
 /**
- * 모달 패널들. 각 패널은 지금 상태에서 실제로 읽을 수 있는 값만 보여준다.
- * 아직 없는 시스템(건설·모집·전투)은 감추지 않고 "다음 단계에서 연결" 이라고 적어 둔다.
+ * 모달 패널들. 각 패널은 지금 상태에서 실제로 읽을 수 있는 값만 보여주고,
+ * 버튼은 `act('<동사>:<대상>')` 로 게임 규칙(코어)을 호출한다.
  */
 export type PanelId =
   | 'menu'
@@ -24,7 +70,8 @@ export type PanelId =
   | 'army'
   | 'quest'
   | 'interior'
-  | 'building';
+  | 'building'
+  | 'battle';
 
 export interface PanelContext {
   skin: Skin;
@@ -36,6 +83,8 @@ export interface PanelContext {
   selectSkin(id: string): void;
   /** 미니맵에서 고른 타일로 카메라 이동 */
   focusTile(index: number): void;
+  /** 패널 버튼 → 게임 규칙 실행(예: `build:capital`, `recruit:long_spear:5`) */
+  act(action: string): void;
 }
 
 const BUILDING_TABS: ModalTabModel[] = [
@@ -56,6 +105,32 @@ function progress(current: number, goal: number): HTMLElement {
   bar.append(fill);
   return bar;
 }
+
+function costText(skin: Skin, cost: Cost): string {
+  return Object.entries(cost)
+    .map(([key, value]) => `${resourceName(skin, key, key)} ${Math.ceil(value)}`)
+    .join(' · ');
+}
+
+function sectionTitle(text: string, sub?: string): HTMLElement {
+  return el('h3', { className: 'panel-section' }, [span(text), ...(sub ? [span(sub, 'section-sub')] : [])]);
+}
+
+function actionRow(...nodes: (HTMLElement | null)[]): HTMLElement {
+  const box = el('div', { className: 'panel-actions' });
+  for (const node of nodes) if (node) box.append(node);
+  return box;
+}
+
+function actButton(ctx: PanelContext, label: string, action: string, disabled = false, reason?: string): HTMLButtonElement {
+  return button(label, () => ctx.act(action), {
+    class: 'mini-btn',
+    dataset: { action },
+    ...(disabled ? { disabled: true, title: reason ?? '' } : {}),
+  });
+}
+
+// ── 설정 / 스킨 ──────────────────────────────────────────────────────────────
 
 function settingsBody(ctx: PanelContext): HTMLElement {
   const { skin } = ctx;
@@ -119,11 +194,10 @@ function skinBody(ctx: PanelContext): HTMLElement {
   const body = el('div', { className: 'panel-body' });
   const list = el('div', { className: 'skin-list' });
   for (const [id, skin] of Object.entries(skins)) {
-    const item = button(
-      `${skin.name}`,
-      () => ctx.selectSkin(id),
-      { class: `skin-item${id === ctx.skinId ? ' active' : ''}`, dataset: { skin: id } },
-    );
+    const item = button(`${skin.name}`, () => ctx.selectSkin(id), {
+      class: `skin-item${id === ctx.skinId ? ' active' : ''}`,
+      dataset: { skin: id },
+    });
     item.append(span(skin.description, 'skin-desc'));
     list.append(item);
   }
@@ -131,6 +205,8 @@ function skinBody(ctx: PanelContext): HTMLElement {
   body.append(el('p', { className: 'panel-note', textContent: '스킨은 테마·명칭·스프라이트만 바꾸고 게임 수치와 세이브는 그대로 둡니다.' }));
   return body;
 }
+
+// ── 세력 / 랭킹 / 로그 / 도움말 ──────────────────────────────────────────────
 
 function allianceBody(ctx: PanelContext): HTMLElement {
   const body = el('div', { className: 'panel-body' });
@@ -158,7 +234,9 @@ function helpBody(_ctx: PanelContext): HTMLElement {
   body.append(
     el('p', { textContent: '· 타일을 누르면 이름·좌표 말풍선과 정보 카드가 뜹니다. 드래그로 지도를 옮기고, 휠/두 손가락으로 확대합니다.' }),
     el('p', { textContent: '· 무주지가 내 영지와 맞닿아 있으면 [확장]으로 점령합니다. 야수가 있으면 오토배틀을 먼저 치릅니다.' }),
-    el('p', { textContent: '· 아래 [시간 보내기]로 30분(3틱)을 진행합니다. 계절은 10일마다 바뀌고, 날씨는 3시간마다 바뀝니다.' }),
+    el('p', { textContent: '· 적 세력 땅은 [공격]으로 오토배틀을 치르고, 이기면 점령·보상을 받습니다. 결과 화면에서 턴·스킬 로그를 볼 수 있습니다.' }),
+    el('p', { textContent: '· [내성]에서 건물을 건설·업그레이드하고, 병력을 모집해 부대에 배치합니다. 영웅을 빙의시키고 장비를 장착·제련하며 정책을 반포합니다.' }),
+    el('p', { textContent: '· 아래 [시간 보내기]로 30분을 진행합니다. 건설·모집·정책 연구가 끝나면 자동으로 완료됩니다.' }),
     el('p', { textContent: `· 스펙 버전 ${specs.soldiers.specVersion} · 병종 ${specs.soldiers.soldiers.length}종 · 영웅 ${specs.heroes.heroes.length}명 · 장비 ${specs.equipment.equipment.length}종 · 정책 ${specs.policies.policies.length}종` }),
     el('p', { className: 'panel-note', textContent: '수치는 data/specs/*.json 이 유일한 원천입니다. 스킨을 바꿔도 규칙은 변하지 않습니다.' }),
   );
@@ -168,7 +246,7 @@ function helpBody(_ctx: PanelContext): HTMLElement {
 function alertBody(ctx: PanelContext): HTMLElement {
   const body = el('div', { className: 'panel-body' });
   const list = el('div', { className: 'alert-list' });
-  for (const entry of [...ctx.state.log].slice(-20).reverse()) {
+  for (const entry of [...ctx.state.log].slice(-30).reverse()) {
     const line = el('div', { className: `alert-line ${entry.kind}` }, [
       span(fmtClock(entry.at), 'alert-time'),
       span(entry.text, 'alert-text'),
@@ -202,77 +280,6 @@ function emptyBody(_ctx: PanelContext, message: string): HTMLElement {
   return el('div', { className: 'panel-body empty', textContent: message });
 }
 
-function heroesBody(ctx: PanelContext): HTMLElement {
-  const body = el('div', { className: 'panel-body' });
-  const list = el('div', { className: 'hero-list' });
-  for (const hero of specs.heroes.heroes.slice(0, 12)) {
-    const item = el('div', { className: 'hero-item' });
-    item.append(
-      span(heroName(ctx.skin, hero), 'hero-name'),
-      span(hero.boundSoldierName ? `${hero.boundSoldierName}` : '병종 없음', 'hero-bound'),
-      span(hero.skill?.name ?? '—', 'hero-skill'),
-    );
-    list.append(item);
-  }
-  body.append(list);
-  body.append(el('p', { className: 'panel-note', textContent: `영웅 ${specs.heroes.heroes.length}명 중 12명 표시 · 공봉·재능은 M4에서 연결됩니다.` }));
-  return body;
-}
-
-function shopBody(ctx: PanelContext): HTMLElement {
-  const state = ctx.state;
-  const body = el('div', { className: 'panel-body' });
-  const rates = hourlyProduction(state);
-  const cap = storageCap();
-  body.append(row('창고 상한', `${cap}`));
-  for (const res of specs.map.resources) {
-    const amount = (state.resources as unknown as Record<string, number>)[res.id];
-    if (amount === undefined) continue;
-    const rate = (rates as unknown as Record<string, number>)[res.id];
-    body.append(row(res.name, rate !== undefined ? `${Math.round(amount)}  (+${Math.round(rate)}/h)` : `${amount}`));
-  }
-  body.append(row('영지', `${ownedTiles(state).length}칸`));
-  body.append(row('골드', `${state.resources.coin}`));
-  body.append(el('p', { className: 'panel-note', textContent: '상점·과금은 싱글모드에 없습니다. 자원 생산 현황만 보여줍니다.' }));
-  return body;
-}
-
-function armyBody(ctx: PanelContext): HTMLElement {
-  const body = el('div', { className: 'panel-body' });
-  if (ctx.state.army.length === 0) {
-    body.append(emptyBody(ctx, '부대가 없습니다.'));
-  } else {
-    const list = el('div', { className: 'army-list' });
-    for (const squad of ctx.state.army) {
-      const soldier = specs.soldiers.soldiers.find((s) => s.id === squad.soldierId);
-      const item = el('div', { className: 'army-item' });
-      item.append(
-        span(soldier ? soldierName(ctx.skin, soldier) : squad.soldierId, 'army-name'),
-        span(`Lv.${squad.level}`, 'army-level'),
-        span(`×${squad.count}`, 'army-count'),
-      );
-      list.append(item);
-    }
-    body.append(list);
-  }
-  body.append(el('p', { className: 'panel-note', textContent: '모집·해산은 M2에서 연결됩니다.' }));
-  return body;
-}
-
-function questBody(ctx: PanelContext): HTMLElement {
-  const body = el('div', { className: 'panel-body' });
-  const list = el('div', { className: 'quest-list' });
-  for (const quest of buildQuests(ctx.state)) {
-    const item = el('div', { className: `quest-item${quest.done ? ' done' : ''}` });
-    item.dataset.quest = quest.id;
-    item.append(span(quest.text, 'quest-text'), progress(quest.current, quest.goal));
-    list.append(item);
-  }
-  body.append(list);
-  body.append(el('p', { className: 'panel-note', textContent: '목표는 실제 영지·자원지 수에서 계산됩니다.' }));
-  return body;
-}
-
 function minimapBody(ctx: PanelContext): HTMLElement {
   const state = ctx.state;
   const body = el('div', { className: 'panel-body' });
@@ -304,65 +311,366 @@ function terrainColor(skin: Skin, terrain: string): string {
   return (skin.theme.terrain as Record<string, string>)[terrain] ?? skin.theme.terrain.plain;
 }
 
+// ── 영지(건물 정보·내정·장비·전용) ────────────────────────────────────────────
+
+function capitalTile(ctx: PanelContext): number {
+  return ctx.state.factions.find((f) => f.kind === 'player')?.capital ?? -1;
+}
+
 function buildingBody(ctx: PanelContext, tab: string): HTMLElement {
+  const { skin, state } = ctx;
   const body = el('div', { className: 'panel-body' });
-  const capital = ctx.state.tiles[ctx.state.factions.find((f) => f.kind === 'player')?.capital ?? -1];
+
   if (tab === 'building') {
-    if (capital) {
-      const info = tileInfo(ctx.skin, ctx.state, capital.index);
-      if (info) {
-        for (const r of info.rows) body.append(row(r.label, r.value));
-        body.append(row('좌표', info.coords));
-      }
-    } else {
-      body.append(emptyBody(ctx, '아직 거점이 없습니다.'));
+    const capitalIndex = capitalTile(ctx);
+    const capital = capitalIndex >= 0 ? state.tiles[capitalIndex] : undefined;
+    if (!capital) return emptyBody(ctx, '아직 거점이 없습니다. 시작 후보를 골라 거점을 세우세요.');
+    const info = tileInfo(skin, state, capital.index);
+    if (info) {
+      for (const r of info.rows) body.append(row(r.label, r.value));
+      body.append(row('좌표', info.coords));
     }
-    return body;
-  }
-  if (tab === 'interior') {
+    body.append(sectionTitle(t(skin, 'capitalBuildings', '거점 건물'), `${t(skin, 'capitalLevelShort', '거점')} Lv.${buildingLevel(state, 'capital')}`));
     const list = el('div', { className: 'building-list' });
-    for (const building of specs.map.buildings) {
-      const item = el('div', { className: 'building-item' });
-      const cost = Object.entries(building.cost)
-        .map(([k, v]) => `${k} ${v}`)
-        .join(' · ');
-      item.append(
-        span(buildingName(ctx.skin, building), 'building-name'),
-        span(`최대 Lv.${building.maxLevel}`, 'building-level'),
-        span(cost, 'building-cost'),
-        span(building.effect, 'building-effect'),
-      );
-      list.append(item);
-    }
-    body.append(list);
-    body.append(el('p', { className: 'panel-note', textContent: '건설·업그레이드는 M2에서 연결됩니다. 비용은 data/specs/map.json 값입니다.' }));
-    return body;
-  }
-  if (tab === 'equipment') {
-    const list = el('div', { className: 'building-list' });
-    for (const item of specs.equipment.equipment.slice(0, 10)) {
+    for (const def of specs.map.buildings) {
+      const level = buildingLevel(state, def.id);
+      const building = state.buildings.find((b) => b.id === def.id);
       const line = el('div', { className: 'building-item' });
       line.append(
-        span(item.name, 'building-name'),
-        span(item.kind === 'exclusive' ? '전용' : '일반', 'building-level'),
-        span(item.effectText.slice(0, 60), 'building-effect'),
+        span(buildingName(skin, def), 'building-name'),
+        span(level > 0 ? `Lv.${level}` : t(skin, 'notBuilt', '미건설'), 'building-level'),
+        span(
+          building?.buildEndsAt ? `${Math.max(0, building.buildEndsAt - state.clockMinutes)}${t(skin, 'minutesShort', '분')}` : def.effect,
+          'building-effect',
+        ),
       );
       list.append(line);
     }
     body.append(list);
-    body.append(el('p', { className: 'panel-note', textContent: `장비 ${specs.equipment.equipment.length}종 중 10종 표시 · 대장간 제작은 M4에서 연결됩니다.` }));
+    const check = canBuild(state, 'capital');
+    body.append(
+      actionRow(
+        actButton(ctx, `${t(skin, 'upgrade', '업그레이드')} Lv.${check.targetLevel}`, 'build:capital', !check.ok, check.reason ?? ''),
+        span(check.ok ? costText(skin, check.cost) : (check.reason ?? ''), 'action-hint'),
+      ),
+    );
     return body;
   }
-  const list = el('div', { className: 'building-list' });
-  for (const item of specs.equipment.equipment.filter((e) => e.kind === 'exclusive').slice(0, 8)) {
-    const line = el('div', { className: 'building-item' });
-    line.append(span(item.name, 'building-name'), span(item.forSoldierId ?? '병종 미확인', 'building-cost'));
+
+  if (tab === 'interior') {
+    const rates = hourlyProduction(state);
+    body.append(sectionTitle(t(skin, 'interiorTab', '내정'), t(skin, 'productionAndStorage', '생산·저장')));
+    for (const res of specs.map.resources.slice(0, 4)) {
+      const amount = (state.resources as unknown as Record<string, number>)[res.id] ?? 0;
+      const rate = (rates as unknown as Record<string, number>)[res.id] ?? 0;
+      body.append(
+        row(
+          resourceName(skin, res.id, res.name),
+          `${Math.round(amount)} / ${storageCapFor(state, res.id)}  (+${Math.round(rate)}${t(skin, 'perHour', '/h')})`,
+        ),
+      );
+    }
+    body.append(row(t(skin, 'army', '부대'), `${state.army.reduce((n, s) => n + s.count, 0)}${t(skin, 'unitsShort', '기')} · ${t(skin, 'reserve', '예비')} ${state.reserve.reduce((n, s) => n + s.count, 0)}${t(skin, 'unitsShort', '기')} (${t(skin, 'squadSlots', '부대')} ${state.army.length}/${armyCap(state)})`));
+    body.append(row(t(skin, 'recruitQueue', '모집 대기열'), `${state.recruits.length}`));
+
+    body.append(sectionTitle(t(skin, 'buildings', '건물'), `${activeBuilds(state).length}/${specs.management.build.slots}`));
+    const list = el('div', { className: 'building-list' });
+    for (const def of specs.map.buildings) {
+      const check = canBuild(state, def.id);
+      const level = buildingLevel(state, def.id);
+      const building = state.buildings.find((b) => b.id === def.id);
+      const item = el('div', { className: `building-item${check.ok ? '' : ' locked'}` });
+      item.dataset.building = def.id;
+      const status = building?.buildEndsAt
+        ? `${t(skin, 'buildingNow', '건설 중')} ${Math.max(0, building.buildEndsAt - state.clockMinutes)}${t(skin, 'minutesShort', '분')}`
+        : level >= def.maxLevel
+          ? t(skin, 'maxLevel', '최대 레벨')
+          : check.reason ?? '';
+      item.append(
+        span(buildingName(skin, def), 'building-name'),
+        span(level > 0 ? `Lv.${level}` : t(skin, 'notBuilt', '미건설'), 'building-level'),
+        span(status, 'building-state'),
+        span(def.effect, 'building-effect'),
+      );
+      const label = level > 0 ? `${t(skin, 'upgrade', '업그레이드')} → Lv.${level + 1}` : t(skin, 'build', '건설');
+      const action = actButton(ctx, label, `build:${def.id}`, !check.ok, check.reason ?? '');
+      item.append(actionRow(action, check.ok ? span(`${costText(skin, check.cost)} · ${check.minutes}${t(skin, 'minutesShort', '분')}`, 'action-hint') : null));
+      list.append(item);
+    }
+    body.append(list);
+
+    body.append(sectionTitle(t(skin, 'policies', '정책'), `${policyLevelCap(state)}${t(skin, 'levelCapShort', '레벨까지')} · ${state.policies.filter((p) => p.level > 0).length}/${specs.management.policy.maxActive}`));
+    const policyList = el('div', { className: 'policy-list' });
+    for (const view of policyViews(state)) {
+      const def = policyDef(view.id);
+      if (!def) continue;
+      const check = canEnact(state, view.id);
+      if (!view.active && view.researchingUntil === null && check.effectKind === 'inert') continue;
+      const item = el('div', { className: `policy-item${view.active ? ' active' : ''}` });
+      item.dataset.policy = view.id;
+      const stateText = view.researchingUntil !== null
+        ? `${t(skin, 'researching', '연구 중')} ${Math.max(0, view.researchingUntil - state.clockMinutes)}${t(skin, 'minutesShort', '분')}`
+        : view.active
+          ? `Lv.${view.level} · ${def.effectText}`
+          : check.effectKind === 'inert'
+            ? (view.reason ?? t(skin, 'inertPolicy', '싱글모드에서는 효과 없음'))
+            : costText(skin, check.cost);
+      item.append(span(policyName(skin, def), 'policy-name'), span(stateText, 'policy-state'));
+      item.append(
+        actionRow(
+          actButton(
+            ctx,
+            view.active ? `${t(skin, 'upgrade', '업그레이드')} Lv.${view.level + 1}` : t(skin, 'distribute', '반포'),
+            `policy:${view.id}`,
+            !check.ok,
+            check.reason ?? '',
+          ),
+        ),
+      );
+      policyList.append(item);
+    }
+    body.append(policyList);
+    body.append(el('p', { className: 'panel-note', textContent: t(skin, 'policyNote', '반포한 정책은 생산·저장·건설·모집·전투 수치에 실제로 반영됩니다. 회색 정책은 싱글모드 범위 밖입니다.') }));
+    return body;
+  }
+
+  if (tab === 'equipment') {
+    const level = smithyLevel(state);
+    body.append(row(t(skin, 'smithy', '대장간'), `Lv.${level}`));
+    const craftable = craftableEquipment(state);
+    body.append(sectionTitle(t(skin, 'craftable', '제작 가능'), `${craftable.length}/${specs.equipment.equipment.length}`));
+    const list = el('div', { className: 'equipment-list' });
+    for (const item of craftable) {
+      const check = canCraft(state, item.id);
+      const line = el('div', { className: 'equipment-item' });
+      line.dataset.item = item.id;
+      line.append(
+        span(equipmentName(skin, item), 'equipment-name'),
+        span(item.kind === 'exclusive' ? t(skin, 'exclusive', '전용') : t(skin, 'general', '일반'), 'equipment-kind'),
+        span(item.effectText, 'equipment-effect'),
+      );
+      line.append(actionRow(actButton(ctx, t(skin, 'craft', '제작'), `craft:${item.id}`, !check.ok, check.reason ?? ''), span(costText(skin, check.cost), 'action-hint')));
+      list.append(line);
+    }
+    body.append(list);
+
+    body.append(sectionTitle(t(skin, 'ownedEquipment', '보유 장비'), `${state.equipment.length}`));
+    const owned = el('div', { className: 'equipment-list' });
+    for (const inst of state.equipment) {
+      const def = equipmentDef(inst.itemId);
+      if (!def) continue;
+      const stats = equipmentStats(inst);
+      const refineCheck = canRefine(state, inst.id);
+      const item = el('div', { className: 'equipment-item' });
+      item.dataset.instance = inst.id;
+      item.append(
+        span(`${equipmentName(skin, def)} +${inst.refine}`, 'equipment-name'),
+        span(`${t(skin, 'atk', '공격')} +${stats.atk} · ${t(skin, 'hp', '체력')} +${stats.hp}`, 'equipment-stat'),
+        span(inst.equippedSoldierId ? `${t(skin, 'equipped', '장착')}: ${soldierLabel(ctx, inst.equippedSoldierId)}` : t(skin, 'unequipped', '미장착'), 'equipment-state'),
+      );
+      const buttons: HTMLElement[] = [actButton(ctx, t(skin, 'refine', '제련'), `refine:${inst.id}`, !refineCheck.ok, refineCheck.reason ?? '')];
+      for (const squad of state.army) {
+        buttons.push(actButton(ctx, `${t(skin, 'equip', '장착')}: ${soldierLabel(ctx, squad.soldierId)}`, `equip:${inst.id}:${squad.soldierId}`));
+      }
+      item.append(actionRow(...buttons));
+      owned.append(item);
+    }
+    if (state.equipment.length === 0) owned.append(el('p', { className: 'panel-note', textContent: t(skin, 'noEquipment', '아직 보유 장비가 없습니다. 대장간에서 제작하세요.') }));
+    body.append(owned);
+    return body;
+  }
+
+  // 전용 무기
+  const exclusives = specs.equipment.equipment.filter((e) => e.kind === 'exclusive');
+  body.append(row(t(skin, 'smithy', '대장간'), `Lv.${smithyLevel(state)}`));
+  const list = el('div', { className: 'equipment-list' });
+  for (const item of exclusives) {
+    const check = canCraft(state, item.id);
+    const line = el('div', { className: 'equipment-item' });
+    line.append(
+      span(equipmentName(skin, item), 'equipment-name'),
+      span(item.forSoldierId ? soldierLabel(ctx, item.forSoldierId) : t(skin, 'boundUnknown', '담당 병종 미확인'), 'equipment-kind'),
+      span(item.effectText, 'equipment-effect'),
+    );
+    line.append(actionRow(actButton(ctx, t(skin, 'craft', '제작'), `craft:${item.id}`, !check.ok, check.reason ?? ''), span(check.ok ? costText(skin, check.cost) : (check.reason ?? ''), 'action-hint')));
     list.append(line);
   }
   body.append(list);
-  body.append(el('p', { className: 'panel-note', textContent: '전용 무기 제련은 M4에서 연결됩니다.' }));
   return body;
 }
+
+function soldierLabel(ctx: PanelContext, soldierId: string): string {
+  const soldier = specs.soldiers.soldiers.find((s) => s.id === soldierId);
+  return soldier ? soldierName(ctx.skin, soldier) : soldierId;
+}
+
+// ── 부대 편성 ────────────────────────────────────────────────────────────────
+
+function squadLine(ctx: PanelContext, squad: SquadUnit): HTMLElement {
+  const { skin, state } = ctx;
+  const soldier = specs.soldiers.soldiers.find((s) => s.id === squad.soldierId);
+  const item = el('div', { className: 'army-item' });
+  item.dataset.soldier = squad.soldierId;
+  const hero = squad.heroId ? heroDef(squad.heroId) : null;
+  const equipment = equipmentFor(state, squad.soldierId).map((inst) => {
+    const def = equipmentDef(inst.itemId);
+    return def ? `${equipmentName(skin, def)} +${inst.refine}` : inst.itemId;
+  });
+  item.append(
+    span(soldier ? soldierName(skin, soldier) : squad.soldierId, 'army-name'),
+    span(`Lv.${squad.level}`, 'army-level'),
+    span(`×${squad.count}`, 'army-count'),
+    span(hero ? `${t(skin, 'hero', '영웅')}: ${heroName(skin, hero)}` : '', 'army-hero'),
+    span(equipment.length > 0 ? equipment.join(', ') : '', 'army-equipment'),
+  );
+  const train = canTrain(state, squad.soldierId);
+  item.append(
+    actionRow(
+      actButton(ctx, `${t(skin, 'recall', '회수')} 5`, `recall:${squad.soldierId}:5`),
+      actButton(ctx, `${t(skin, 'train', '훈련')} Lv.${squad.level + 1}`, `train:${squad.soldierId}`, !train.ok, train.reason ?? ''),
+      hero?.boundSoldierId === squad.soldierId && canEmbody(state, hero.id, squad.soldierId).ok
+        ? actButton(ctx, `${t(skin, 'embody', '빙의')} ${heroName(skin, hero)}`, `embody:${hero.id}:${squad.soldierId}`)
+        : null,
+    ),
+  );
+  return item;
+}
+
+function armyBody(ctx: PanelContext): HTMLElement {
+  const { skin, state } = ctx;
+  const body = el('div', { className: 'panel-body' });
+  body.append(sectionTitle(t(skin, 'army', '부대'), `${state.army.length}/${armyCap(state)}`));
+  if (state.army.length === 0) body.append(emptyBody(ctx, t(skin, 'noArmy', '출전 부대가 없습니다. 예비 병력을 배치하세요.')));
+  else {
+    const list = el('div', { className: 'army-list' });
+    for (const squad of state.army) list.append(squadLine(ctx, squad));
+    body.append(list);
+  }
+
+  body.append(sectionTitle(t(skin, 'reserve', '예비 병력'), `${state.reserve.reduce((n, s) => n + s.count, 0)}${t(skin, 'unitsShort', '기')}`));
+  const reserve = el('div', { className: 'army-list' });
+  for (const squad of state.reserve) {
+    const item = el('div', { className: 'army-item reserve' });
+    item.dataset.soldier = squad.soldierId;
+    item.append(span(soldierLabel(ctx, squad.soldierId), 'army-name'), span(`Lv.${squad.level}`, 'army-level'), span(`×${squad.count}`, 'army-count'));
+    item.append(actionRow(actButton(ctx, `${t(skin, 'deploy', '배치')} 5`, `deploy:${squad.soldierId}:5`), actButton(ctx, t(skin, 'all', '전부'), `deploy:${squad.soldierId}:${squad.count}`)));
+    reserve.append(item);
+  }
+  if (state.reserve.length === 0) reserve.append(el('p', { className: 'panel-note', textContent: t(skin, 'noReserve', '예비 병력이 없습니다. 아래에서 모집하세요.') }));
+  body.append(reserve);
+
+  body.append(sectionTitle(t(skin, 'recruit', '모집'), `${recruitTimeReductionPct(state).toFixed(0)}% ${t(skin, 'faster', '단축')}`));
+  const soldiers = specs.soldiers.soldiers;
+  const groups = el('div', { className: 'recruit-list' });
+  for (const soldier of soldiers) {
+    const building = recruitBuildingFor(state, soldier.id);
+    const check = canRecruit(state, soldier.id, 5);
+    const item = el('div', { className: `recruit-item${building && building.level > 0 ? '' : ' locked'}` });
+    item.dataset.recruit = soldier.id;
+    const buildingNameText = building ? (buildingDef(building.id) ? buildingName(skin, buildingDef(building.id)!) : building.id) : '-';
+    item.append(
+      span(soldierName(skin, soldier), 'recruit-name'),
+      span(`${classLabel(skin, soldier.classId, soldier.className)} · ${buildingNameText} Lv.${building?.level ?? 0}`, 'recruit-class'),
+      span(`${t(skin, 'maxLevelShort', '훈련 상한')} Lv.${soldierLevelCap(state, soldier.id)}`, 'recruit-cap'),
+    );
+    const count = 5;
+    item.append(
+      actionRow(
+        actButton(ctx, `${t(skin, 'recruit', '모집')} ×${count}`, `recruit:${soldier.id}:${count}`, !check.ok, check.reason ?? ''),
+        span(`${costText(skin, recruitCost(soldier.id, count))} · ${recruitMinutes(count)}${t(skin, 'minutesShort', '분')}`, 'action-hint'),
+      ),
+    );
+    groups.append(item);
+  }
+  body.append(groups);
+  body.append(el('p', { className: 'panel-note', textContent: t(skin, 'recruitNote', '모집한 병력은 예비 병력으로 들어오고, 배치하면 출전 부대가 됩니다. 부대는 시간당 식량을 소비합니다.') }));
+  return body;
+}
+
+// ── 영웅 ────────────────────────────────────────────────────────────────────
+
+function heroesBody(ctx: PanelContext): HTMLElement {
+  const { skin, state } = ctx;
+  const body = el('div', { className: 'panel-body' });
+  body.append(sectionTitle(t(skin, 'heroes', '영웅'), `${state.heroes.length}/${heroSlots(state)}`));
+  const list = el('div', { className: 'hero-list' });
+  for (const own of state.heroes) {
+    const hero = heroOf(state, own.id) ? heroDef(own.id) : null;
+    if (!hero) continue;
+    const item = el('div', { className: 'hero-item' });
+    item.dataset.hero = hero.id;
+    item.append(
+      span(heroName(skin, hero), 'hero-name'),
+      span(hero.boundSoldierId ? soldierLabel(ctx, hero.boundSoldierId) : t(skin, 'noSoldier', '병종 없음'), 'hero-bound'),
+      span(hero.skill?.name ?? '—', 'hero-skill'),
+      span(hero.skill?.description ?? '', 'hero-effect'),
+    );
+    const squad = state.army.find((s) => s.soldierId === hero.boundSoldierId);
+    if (squad) {
+      const check = canEmbody(state, hero.id, squad.soldierId);
+      item.append(actionRow(actButton(ctx, `${t(skin, 'embody', '빙의')}: ${soldierLabel(ctx, squad.soldierId)}`, `embody:${hero.id}:${squad.soldierId}`, !check.ok, check.reason ?? '')));
+    } else {
+      item.append(el('p', { className: 'panel-note', textContent: t(skin, 'needSquad', '빙의하려면 그 병종 부대가 출전 중이어야 합니다.') }));
+    }
+    list.append(item);
+  }
+  if (state.heroes.length === 0) list.append(el('p', { className: 'panel-note', textContent: t(skin, 'noHero', '보유 영웅이 없습니다. 아래에서 공봉하세요.') }));
+  body.append(list);
+
+  body.append(sectionTitle(t(skin, 'acquireHero', '영웅 공봉'), `${Object.keys(specs.management.hero.cost).map((k) => `${resourceName(skin, k, k)} ${specs.management.hero.cost[k]}`).join(' · ')}`));
+  const candidates = availableHeroes(state).slice(0, 12);
+  const pool = el('div', { className: 'hero-list' });
+  for (const hero of candidates) {
+    const item = el('div', { className: 'hero-item' });
+    item.dataset.candidate = hero.id;
+    item.append(
+      span(heroName(skin, hero), 'hero-name'),
+      span(hero.boundSoldierId ? soldierLabel(ctx, hero.boundSoldierId) : t(skin, 'noSoldier', '병종 없음'), 'hero-bound'),
+      span(hero.skill?.name ?? '—', 'hero-skill'),
+    );
+    item.append(actionRow(actButton(ctx, t(skin, 'acquire', '공봉'), `hero:${hero.id}`)));
+    pool.append(item);
+  }
+  if (candidates.length === 0) pool.append(el('p', { className: 'panel-note', textContent: t(skin, 'noCandidate', '공봉할 수 있는 영웅이 없습니다(보유 병종·영웅 전당 확인).') }));
+  body.append(pool);
+  body.append(el('p', { className: 'panel-note', textContent: t(skin, 'heroNote', '영웅은 영웅 전당 레벨만큼 보유하고, 빙의 병종이 일치해야 부대에 붙습니다. 영웅의 HP·공격력은 스펙 범위의 중간값으로 적용됩니다.') }));
+  return body;
+}
+
+// ── 상점(=자원 현황) ─────────────────────────────────────────────────────────
+
+function shopBody(ctx: PanelContext): HTMLElement {
+  const state = ctx.state;
+  const body = el('div', { className: 'panel-body' });
+  const rates = hourlyProduction(state);
+  for (const res of specs.map.resources) {
+    const amount = (state.resources as unknown as Record<string, number>)[res.id];
+    if (amount === undefined) continue;
+    const rate = (rates as unknown as Record<string, number>)[res.id];
+    const cap = storageCapFor(state, res.id);
+    body.append(row(resourceName(ctx.skin, res.id, res.name), rate !== undefined ? `${Math.round(amount)} / ${cap}  (+${Math.round(rate)}/h)` : `${amount}`));
+  }
+  body.append(row(t(ctx.skin, 'territory', '영지'), `${ownedTiles(state).length}칸`));
+  body.append(row(t(ctx.skin, 'army', '부대'), `${state.army.reduce((n, s) => n + s.count, 0)}기`));
+  body.append(el('p', { className: 'panel-note', textContent: '상점·과금은 싱글모드에 없습니다. 자원 생산·저장 현황만 보여줍니다.' }));
+  return body;
+}
+
+function questBody(ctx: PanelContext): HTMLElement {
+  const body = el('div', { className: 'panel-body' });
+  const list = el('div', { className: 'quest-list' });
+  for (const quest of buildQuests(ctx.state)) {
+    const item = el('div', { className: `quest-item${quest.done ? ' done' : ''}` });
+    item.dataset.quest = quest.id;
+    item.append(span(quest.text, 'quest-text'), progress(quest.current, quest.goal));
+    list.append(item);
+  }
+  body.append(list);
+  body.append(el('p', { className: 'panel-note', textContent: '목표는 실제 영지·자원지·건물·부대 수에서 계산됩니다.' }));
+  return body;
+}
+
+// ── 패널 엔트리 ──────────────────────────────────────────────────────────────
 
 export interface PanelResult {
   title: string;
@@ -401,11 +709,11 @@ export function panelFor(id: PanelId, ctx: PanelContext, tab?: string): PanelRes
     case 'archive':
       return { title: t(skin, 'archive', '보관함'), tabs: [{ id: 'archive', label: '보관함' }], activeTab: 'archive', body: emptyBody(ctx, t(skin, 'emptyArchive', '보관함이 비어 있습니다')) };
     case 'heroes':
-      return { title: t(skin, 'heroes', '영웅'), tabs: [{ id: 'gallery', label: '영웅 목록' }], activeTab: 'gallery', body: heroesBody(ctx) };
+      return { title: t(skin, 'heroes', '영웅'), tabs: [{ id: 'gallery', label: '영웅·공봉' }], activeTab: 'gallery', body: heroesBody(ctx) };
     case 'shop':
       return { title: t(skin, 'shop', '상점'), subtitle: t(skin, 'interiorTab', '내정'), tabs: [{ id: 'economy', label: '자원 현황' }], activeTab: 'economy', body: shopBody(ctx) };
     case 'army':
-      return { title: t(skin, 'armyEdit', '부대 편성'), tabs: [{ id: 'squads', label: '부대' }], activeTab: 'squads', body: armyBody(ctx) };
+      return { title: t(skin, 'armyEdit', '부대 편성'), tabs: [{ id: 'squads', label: '부대·모집' }], activeTab: 'squads', body: armyBody(ctx) };
     case 'quest':
       return { title: t(skin, 'questOpen', '두루마리 퀘스트'), tabs: [{ id: 'quests', label: t(skin, 'quest', '퀘스트') }], activeTab: 'quests', body: questBody(ctx) };
     case 'minimap':
@@ -413,14 +721,23 @@ export function panelFor(id: PanelId, ctx: PanelContext, tab?: string): PanelRes
     case 'building':
     case 'interior': {
       const activeTab = tab && BUILDING_TABS.some((x) => x.id === tab) ? tab : id === 'interior' ? 'interior' : 'building';
+      const check = canBuild(ctx.state, 'capital');
+      const cta: ModalCtaModel =
+        activeTab === 'building'
+          ? { label: `${t(skin, 'upgrade', '업그레이드')} Lv.${check.targetLevel}`, disabled: !check.ok, reason: check.reason ?? '', action: 'build:capital' }
+          : activeTab === 'equipment'
+            ? { label: t(skin, 'craft', '제작'), disabled: true, reason: t(skin, 'pickItem', '목록에서 장비를 고르세요'), action: 'noop' }
+            : activeTab === 'interior'
+              ? { label: t(skin, 'recruit', '모집'), action: 'open-army' }
+              : { label: t(skin, 'craft', '제작'), disabled: true, reason: t(skin, 'pickItem', '목록에서 장비를 고르세요'), action: 'noop' };
       return {
         title: activeTab === 'building' ? t(skin, 'tabBuilding', '건물 정보') : t(skin, 'interiorMode', '내성'),
         subtitle: t(skin, 'tabBuilding', '건물 정보'),
         tabs: BUILDING_TABS,
         activeTab,
         body: buildingBody(ctx, activeTab),
-        cta: { label: activeTab === 'equipment' ? t(skin, 'recraft', '재제작') : activeTab === 'interior' ? t(skin, 'build', '건설') : t(skin, 'build', '건설'), disabled: true, reason: t(skin, 'pendingM2', '다음 단계(M2)에서 연결됩니다') },
-        note: t(skin, 'pendingM2', '다음 단계(M2)에서 연결됩니다'),
+        cta,
+        note: `${t(skin, 'buildSlots', '건설')} ${activeBuilds(ctx.state).length}/${specs.management.build.slots}`,
       };
     }
     default:

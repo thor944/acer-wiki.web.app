@@ -49,6 +49,9 @@
       "cavalryVsBow": {
         "atkMul": 1.3
       },
+      "cavalryVsShield": {
+        "atkMul": 1.3
+      },
       "bowVsSpear": {
         "atkMul": 1.2
       },

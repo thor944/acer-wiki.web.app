@@ -37,6 +37,7 @@ public/sprites/<스킨>/        실제 PNG/SVG 파일 (없으면 벡터 폴백)
 |---|---|
 | `src/skins/default/skin.json` → `strings.title` | `아사달 연대기` |
 | `src/skins/korea/skin.json` → `name` / `strings.title` | `아사달 연대기 (한국사 스킨)` / `아사달 연대기` |
+| 시작 스킨 (`DEFAULT_SKIN_ID`) | `korea` — 앱을 켜면 바로 한국사 스킨으로 시작한다(폴백은 `default`) |
 | `index.html` → `<title>` | `아사달 연대기` |
 | `capacitor.config.ts` → `appName` | `아사달 연대기` |
 | `android/app/src/main/res/values/strings.xml` → `app_name` | `아사달 연대기` |
@@ -52,20 +53,41 @@ public/sprites/<스킨>/        실제 PNG/SVG 파일 (없으면 벡터 폴백)
 2. `src/skins/index.ts` 의 `skins` 객체에 한 줄 등록한다.
 3. 앱 제목 화면과 `전체 메뉴 → 스킨` 탭에 자동으로 나온다.
 
-### 3.2 명칭(`names`)
+### 3.2 명칭(`names`) — 확정 262키
 
-`names` 는 `스펙 id → 표시 이름` 이다. 비워 두면 원작 명칭이 그대로 노출되므로 **배포 전 전수 확인**한다.
+`names` 는 `스펙 id → 표시 이름` 이고, 이름을 비워 두면 원작 명칭이 그대로 노출된다.
+`korea` 스킨은 총괄이 확정해 전달한 **262키(264줄) 명칭표를 전량** 담고 있다.
 
-| 시대 | 병종 예시(스펙 id) | 영웅 예시(스펙 id) | 정책 예시 |
+| 파일 | 역할 |
+|---|---|
+| `src/skins/korea/names.json` | 확정 명칭 **원본 그대로**(262키). 명칭의 유일한 원천이다. |
+| `src/skins/korea/skin.json` | 테마·문자열·스프라이트 매핑. `names` 는 비어 있고 `index.ts` 가 names.json 을 병합한다. |
+| `tests/korea-skin.test.ts` | 262키 개수·전수 커버리지·대표 표본·원본 스펙 이름 보존을 검증한다. |
+
+**키 네임스페이스** — 같은 id 가 여러 분류에 나올 수 있어 접두사를 쓴다.
+
+| 접두사 | 대상 | 키 수 | 예 |
 |---|---|---|---|
-| 삼국(고구려) | `long_pike` → 고구려 창병 | `hero_002` → 을지문덕 | `policy_001` → 농사 장려 |
-| 삼국(백제) | `ji_halberd` → 백제 장과병 | `hero_003` → 계백 | `policy_002` → 수공업 진흥 |
-| 삼국(신라·가야) | `long_spear` → 신라 보병, `twin_spear` → 가야 쌍창병 | `hero_004` → 김유신 | `policy_003` → 상무 정신 |
-| 고려 | `heavy_shield` → 고려 중갑보병, `heavy_cavalry` → 고려 철기병 | `hero_007` → 강감찬, `hero_008` → 척준경 | `policy_004` → 야간 행군 |
-| 조선 | `sword_shield` → 조선 수군 방패병, `crossbow` → 조선 쇠뇌병, `cavalry_bow` → 조선 기마궁수 | `hero_012` → 이순신 | `policy_005` → 훈련 강화 |
+| (없음) | 병종 26 | 26 | `long_spear` → 고구려 장창병 |
+| (없음) | 영웅 59 | 59 | `hero_045` → 이순신 |
+| (없음) | 장비 66 (`eq_`·`ex_`) | 66 | `eq_001` → 삼지창(三枝槍) |
+| (없음) | 정책 51 | 51 | `policy_016` → 대동법 시행 |
+| `monster:` | 몹 21 | 21 | `monster:고릴라` → 불가사리 |
+| `terrain:` | 지형 5 | 5 | `terrain:forest` → 송림 |
+| `res:` | 자원 7 | 7 | `res:coin` → 엽전(상평통보) |
+| `plot:` | 자원지 4 | 4 | `plot:crop` → 논밭 |
+| `bld:` | 건물 14 | 14 | `bld:capital` → 읍성(치소) |
+| `str:` | 구조물 4 | 4 | `str:ruin` → 고도(古都) 터 |
+| `class:` | 병과 5 | 5 | `class:siege` → 병기(火器) |
+| **합계** | | **262** | |
 
-시대별로 한 세트를 고르고(`era`) 나머지 병종은 그 시대의 이웃 나라·부대 명칭으로 채우는 방식을 권한다.
-`korea` 프리셋은 위 표를 예시로 넣어 두었고, 나머지는 원작 이름으로 폴백된다.
+명칭 해석은 `src/skins/index.ts` 의 헬퍼 한 곳으로 모은다.
+`displayName(skin, id, fallback, kind)` 가 `kind:id` 키를 먼저 보고, 없으면 맨 id 키, 그다음 스펙 원본 이름 순으로 폴백한다.
+UI 는 `soldierName` · `heroName` · `equipmentName` · `policyName` · `monsterName` · `terrainName` · `plotName` ·
+`buildingName` · `structureName` · `resourceName` · `classLabel` 만 쓴다(직접 `names[...]` 를 읽지 않는다).
+
+명칭표를 고칠 때는 `names.json` 만 고치면 게임 전체에 반영된다. 새 병종·영웅·장비·정책이 스펙에 추가되면
+`tests/korea-skin.test.ts` 가 "누락: `<id>`" 로 실패해 채워야 할 키를 알려준다.
 
 ### 3.3 팔레트
 

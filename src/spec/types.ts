@@ -211,6 +211,116 @@ export interface DifficultySpec {
   aiLords: Record<'small' | 'medium' | 'large', { tiles: [number, number]; hpMul: number; atkMul: number }>;
 }
 
+/* ── M2 경영 스펙 (data/specs/management.json) ─────────────────────────── */
+
+export interface BuildRule {
+  slots: number;
+  minutesBase: number;
+  minutesPerLevel: number;
+  costPerLevelMul: number;
+  note?: string;
+}
+
+export interface RecruitRule {
+  batchMax: number;
+  minutesPerSoldier: number;
+  queueBase: number;
+  costPerSoldier: Record<string, number>;
+  levelCostMul: number;
+  trainMinutesPerLevel: number;
+  note?: string;
+}
+
+export interface BuildingRule {
+  kind: 'core' | 'storage' | 'recruit' | 'craft' | 'policy' | 'train' | 'hero' | 'defense' | 'multiplayer';
+  levelGate?: boolean;
+  resources?: string[];
+  classes?: string[];
+  soldierLevelUnlock?: Record<string, number>;
+  refineUnlockLevel?: number;
+  exclusiveUnlockLevels?: number[];
+  policyLevelUnlock?: Record<string, number>;
+  timeMulPerLevel?: number;
+  minTimeMul?: number;
+  recruitTimeMulPerLevel?: number;
+  heroSlots?: Record<string, number>;
+  defensePerLevel?: number;
+}
+
+export interface ManagementSpec {
+  specVersion: string;
+  provenance: string;
+  source: { derivedFrom: string[]; note?: string };
+  build: BuildRule;
+  recruit: RecruitRule;
+  buildings: Record<string, BuildingRule>;
+  craft: { baseCost: Record<string, number>; costMulByKind: Record<string, number>; note?: string };
+  refine: { maxLevel: number; ironPerLevel: number; coinPerLevel: number; atkMulPerLevel: number; hpMulPerLevel: number };
+  hero: { cost: Record<string, number>; maxStacks: number; note?: string };
+  policy: { maxActive: number; costPerLevel: Record<string, number>; minutesPerLevel: number };
+  party: { maxSquads: number; soldiersPerSquad: number; reserveMax: number };
+  battle: {
+    frontDistance: number;
+    rowSpacing: number;
+    terrainDefenseScale: number;
+    structureDefense: Record<string, number>;
+    skillCooldownRounds: number;
+    monster: { rageStart: number; rageMax: number; attackSpeed: number; level: number };
+    aiDefender: {
+      soldierBySize: Record<string, string>;
+      soldiersPerTile: number;
+      minSoldiers: number;
+      maxSoldiers: number;
+      level: number;
+    };
+    note?: string;
+  };
+  rewards: { captureCoin: number; captureRewardPoint: number; beastCoin: number; beastFood: number; capitalCoin: number };
+}
+
+/* ── 정책 효과 해석표 (data/specs/policy-effects.json) ──────────────────── */
+
+export type PolicyEffectKind =
+  | 'productionFlat'
+  | 'productionPct'
+  | 'buildTimePct'
+  | 'recruitTimePct'
+  | 'storageFlat'
+  | 'recruitLevelChance'
+  | 'recruitQueue'
+  | 'armyCap'
+  | 'captureRewardPct'
+  | 'captureLootPct'
+  | 'defenderHpPct'
+  | 'attackerAtkPct'
+  | 'hpFlatAll'
+  | 'atkFlatAll'
+  | 'level1StatPct'
+  | 'monsterDamagePct'
+  | 'regenPerTurn'
+  | 'maxLevelDamagePct'
+  | 'levelGapDamagePct'
+  | 'classLifestealPct'
+  | 'classDamageTakenPct'
+  | 'classDamagePct'
+  | 'classStatPct'
+  | 'inert';
+
+export interface PolicyEffectDef {
+  kind: PolicyEffectKind;
+  resource?: string;
+  classId?: string;
+  stats?: ('hp' | 'atk')[];
+  reason?: string;
+}
+
+export interface PolicyEffectsSpec {
+  specVersion: string;
+  provenance: string;
+  note?: string;
+  effects: Record<string, PolicyEffectDef>;
+}
+
 export interface SpecSet {
   soldiers: SoldiersSpec;
   heroes: HeroesSpec;
@@ -220,4 +330,6 @@ export interface SpecSet {
   battle: BattleSpec;
   map: MapSpec;
   difficulty: DifficultySpec;
+  management: ManagementSpec;
+  policyEffects: PolicyEffectsSpec;
 }

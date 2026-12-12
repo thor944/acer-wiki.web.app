@@ -1,10 +1,14 @@
 import { specs } from '../spec';
 import { advanceTime, canClaim, chooseStart, claimTile, createGame, factionTerritoryCount } from '../core/game';
+import { activeBuilds, acquireHero, buildingLevel, embodyHero, enactPolicy, craftEquipment, deploySquad, equipItem, recallSquad, recruitSoldiers, refineEquipment, startConstruction, trainSquad } from '../core/management';
+import { attackTile } from '../core/combat';
 import { clampCamera, screenToTile, tileToScreen, type Camera, type Viewport } from '../core/view';
 import { BrowserStorage, hasSave, loadGame, saveGame } from '../core/save';
 import {
+  DEFAULT_SKIN_ID,
   ManifestSprites,
   SpriteLoader,
+  buildingName,
   drawWeatherLayer,
   difficultyName,
   displayName,
@@ -36,6 +40,26 @@ import {
 } from './model';
 import { panelFor, type PanelContext, type PanelId } from './panels';
 import { buildTilePopup } from './popup';
+import { buildBattleOverlay } from './battle-view';
+import type { BattleReport } from '../core/types';
+
+/** 내성 배치도에 쓰는 건물 글리프(한자 한 글자, 한지 톤). */
+const BUILDING_GLYPHS: Record<string, string> = {
+  capital: '城',
+  barn: '倉',
+  warehouse: '庫',
+  barracks: '軍',
+  stable: '馬',
+  smithy: '鍛',
+  research: '館',
+  drill: '練',
+  heroHall: '廟',
+  embassy: '使',
+  frontier: '關',
+  watchtower: '烽',
+  factory: '工',
+  unionMarket: '市',
+};
 
 const storage = new BrowserStorage();
 const SETTINGS_KEY = 'acres-game.ui';
@@ -48,10 +72,12 @@ const SETTINGS_KEY = 'acres-game.ui';
  */
 export class App {
   private root: HTMLElement;
-  private skin: Skin = getSkin('default');
-  private skinId = 'default';
+  private skin: Skin = getSkin(DEFAULT_SKIN_ID);
+  private skinId = DEFAULT_SKIN_ID;
   private state: GameState | null = null;
   private camera: Camera = { x: 24, y: 24, zoom: 1 };
+  /** 마지막 전투 결과(전장 오버레이). 닫으면 null. */
+  private report: BattleReport | null = null;
   private canvas: HTMLCanvasElement | null = null;
   private ctx: CanvasRenderingContext2D | null = null;
   private weatherCanvas: HTMLCanvasElement | null = null;
@@ -117,50 +143,70 @@ export class App {
     this.renderGame();
   }
 
-  // ── 제목 화면
+  // ── 제목 화면 (한지 양피지 톤)
   private renderTitle(hasSaved: boolean): void {
     this.root.replaceChildren();
     // 정식 타이틀은 스킨 문자열이 정한다(브라우저 탭·앱 이름도 같은 값으로 맞춘다).
     if (typeof document !== 'undefined') document.title = t(this.skin, 'title', '아사달 연대기');
-    const screen = el('div', { className: 'screen' });
-    screen.append(
-      el('h1', { textContent: t(this.skin, 'title', '아사달 연대기') }),
-      el('p', {
-        className: 'hint',
-        textContent: `${t(this.skin, 'chooseDifficulty')} · 스펙 ${specs.soldiers.specVersion} · 병종 ${specs.soldiers.soldiers.length}종 · 영웅 ${specs.heroes.heroes.length}명 · 장비 ${specs.equipment.equipment.length}종 · 정책 ${specs.policies.policies.length}종`,
-      }),
-    );
+    const screen = el('div', { className: 'screen title-screen' });
+    screen.dataset.skin = this.skinId;
 
-    const list = el('div', { className: 'difficulty-list' });
+    const crest = el('div', { className: 'title-crest' }, [
+      el('div', { className: 'title-seal', textContent: t(this.skin, 'seal', '阿') }),
+      el('p', { className: 'title-era', textContent: t(this.skin, 'era', '삼국시대 ~ 조선 · 한반도') }),
+    ]);
+    const heading = el('h1', { className: 'title-name', textContent: t(this.skin, 'title', '아사달 연대기') });
+    const lead = el('p', {
+      className: 'title-lead',
+      textContent: t(this.skin, 'titleLead', '한 칸의 땅에서 읍성을 세우고, 군사를 모아 나라를 세우세요.'),
+    });
+    const specLine = el('p', {
+      className: 'hint title-spec',
+      textContent: `${t(this.skin, 'chooseDifficulty')} · 스펙 ${specs.soldiers.specVersion} · 병종 ${specs.soldiers.soldiers.length}종 · 영웅 ${specs.heroes.heroes.length}명 · 장비 ${specs.equipment.equipment.length}종 · 정책 ${specs.policies.policies.length}종`,
+    });
+
+    const sheet = el('section', { className: 'title-sheet' }, [crest, heading, lead, specLine]);
+
+    const list = el('div', { className: 'difficulty-list title-difficulties' });
     for (const d of specs.difficulty.difficulties) {
       const btn = el('button', {}, [
-        document.createTextNode(difficultyName(this.skin, d)),
+        el('b', { textContent: difficultyName(this.skin, d) }),
         el('small', {
-          textContent: `시작 후보 ${d.startCandidates}곳 · AI 세력 소형 ${d.aiLordCount.small}/중형 ${d.aiLordCount.medium}/대형 ${d.aiLordCount.large} · AI 공격성 ×${d.aiAggression.toFixed(2)} · 성장 ×${d.aiGrowthPerHour}`,
+          textContent: `시작 후보 ${d.startCandidates}곳 · AI 세력 소형 ${d.aiLordCount.small}/중형 ${d.aiLordCount.medium}/대형 ${d.aiLordCount.large} · 공격성 ×${d.aiAggression.toFixed(2)} · 성장 ×${d.aiGrowthPerHour}`,
         }),
       ]);
+      btn.dataset.difficulty = d.id;
       btn.addEventListener('click', () => this.newGame(d.id));
       list.append(btn);
     }
-    screen.append(list);
+    sheet.append(list);
 
+    const actions = el('div', { className: 'controls title-actions' });
     if (hasSaved) {
-      const loadBtn = button(t(this.skin, 'load', '불러오기'), () => void this.continueGame(), { class: 'primary' });
-      screen.append(loadBtn);
+      actions.append(button(t(this.skin, 'load', '불러오기'), () => void this.continueGame(), { class: 'primary title-load' }));
     }
+    sheet.append(actions);
 
-    const skinRow = el('div', { className: 'controls' });
+    const skinRow = el('div', { className: 'title-skins' });
+    skinRow.append(span(t(this.skin, 'skinLabel', '스킨'), 'title-skins-label'));
     for (const [id, skin] of Object.entries(skins)) {
       skinRow.append(
-        button(`스킨: ${skin.name}`, () => {
+        button(skin.name.replace(/\s*\(.*\)$/, ''), () => {
           this.skin = skin;
           this.skinId = id;
           this.loader.clear();
           this.restartView(hasSaved);
-        }, { class: id === this.skinId ? 'primary' : '' }),
+        }, { class: `chip${id === this.skinId ? ' active' : ''}`, dataset: { skin: id } }),
       );
     }
-    screen.append(skinRow);
+    sheet.append(skinRow);
+    screen.append(sheet);
+    screen.append(
+      el('p', {
+        className: 'title-foot',
+        textContent: `${t(this.skin, 'soloMode', '싱글모드 · 오프라인')} · ${t(this.skin, 'footNote', '수치는 스펙(data/specs)이 유일한 원천입니다.')}`,
+      }),
+    );
     this.root.append(screen);
   }
 
@@ -173,7 +219,8 @@ export class App {
     const seed = (Date.now() ^ Math.floor(Math.random() * 0x7fffffff)) >>> 0;
     this.state = createGame(difficultyId, seed);
     const cap = this.state.startCandidates[0];
-    if (cap !== undefined) this.camera = { x: this.state.tiles[cap].x, y: this.state.tiles[cap].y, zoom: 1.2 };
+    // 기본 타일 크기에서 세로 화면에 10~12칸이 들어오도록 줌 1 로 시작한다.
+    if (cap !== undefined) this.camera = { x: this.state.tiles[cap].x, y: this.state.tiles[cap].y, zoom: 1 };
     this.viewMode = 'field';
     this.panel = null;
     this.panelHistory = [];
@@ -190,7 +237,7 @@ export class App {
     this.panel = null;
     this.panelHistory = [];
     const cap = loaded.factions.find((f) => f.id === loaded.playerId)?.capital ?? 0;
-    if (cap >= 0) this.camera = { x: loaded.tiles[cap].x, y: loaded.tiles[cap].y, zoom: 1.2 };
+    if (cap >= 0) this.camera = { x: loaded.tiles[cap].x, y: loaded.tiles[cap].y, zoom: 1 };
     this.renderGame();
   }
 
@@ -248,6 +295,16 @@ export class App {
 
     stage.append(canvas, weatherCanvas, hud, log, controls);
     if (this.viewMode === 'interior') stage.append(this.buildInterior());
+    if (this.report) {
+      stage.append(
+        buildBattleOverlay(this.skin, this.report, {
+          close: () => {
+            this.report = null;
+            this.renderGame();
+          },
+        }),
+      );
+    }
     if (this.toastText) stage.append(el('div', { className: 'toast', textContent: this.toastText }));
 
     wrap.append(stage);
@@ -263,21 +320,63 @@ export class App {
     if (this.toastText) this.showToast(this.toastText, true);
   }
 
+  /** 내성(영지) 화면: 성 안 건물을 배치 그리드로 보여주고, 탭하면 그 건물의 건설·업그레이드로 들어간다. */
   private buildInterior(): HTMLElement {
+    const state = this.state;
     const panel = el('div', { className: 'interior' });
-    panel.append(el('h3', { textContent: t(this.skin, 'interiorMode', '내성') }));
+    const capitalLevel = state ? buildingLevel(state, 'capital') : 1;
+    const active = state ? activeBuilds(state).length : 0;
+    const head = el('header', { className: 'interior-head' }, [
+      el('h3', { textContent: t(this.skin, 'interiorMode', '내성') }),
+      span(
+        `${t(this.skin, 'capitalLevelShort', '거점')} Lv.${capitalLevel} · ${t(this.skin, 'buildSlots', '건설')} ${active}/${specs.management.build.slots}`,
+        'interior-sub',
+      ),
+    ]);
+    panel.append(head);
+
     const grid = el('div', { className: 'interior-grid' });
-    for (const building of specs.map.buildings) {
-      grid.append(
-        button(building.name, () => this.openPanel('building', 'interior'), {
-          class: 'interior-building',
-          title: building.effect,
-          dataset: { building: building.id },
-        }),
+    for (const def of specs.map.buildings) {
+      const level = state ? buildingLevel(state, def.id) : 0;
+      const building = state?.buildings.find((b) => b.id === def.id);
+      const remaining = building?.buildEndsAt ? Math.max(0, building.buildEndsAt - (state?.clockMinutes ?? 0)) : 0;
+      const status = building?.buildEndsAt
+        ? `${t(this.skin, 'buildingNow', '건설 중')} ${remaining}${t(this.skin, 'minutesShort', '분')}`
+        : level > 0
+          ? `Lv.${level}`
+          : t(this.skin, 'notBuilt', '미건설');
+      const item = button('', () => this.openPanel('building', 'interior'), {
+        class: `interior-building${level > 0 ? ' built' : ''}${building?.buildEndsAt ? ' building' : ''}`,
+        title: `${buildingName(this.skin, def)} · ${def.effect}`,
+        dataset: { building: def.id },
+      });
+      item.append(
+        span(BUILDING_GLYPHS[def.id] ?? '宅', 'building-icon'),
+        span(buildingName(this.skin, def), 'building-title'),
+        span(status, 'building-lv'),
       );
+      if (building?.buildEndsAt) {
+        const bar = el('span', { className: 'building-timer' });
+        const fill = el('i');
+        const total = specs.management.build.minutesBase + specs.management.build.minutesPerLevel * (level + 1);
+        fill.style.width = `${Math.max(4, Math.round(100 - (remaining / Math.max(1, total)) * 100))}%`;
+        bar.append(fill);
+        item.append(bar);
+      }
+      grid.append(item);
     }
-    panel.append(grid, el('p', { className: 'interior-note', textContent: t(this.skin, 'pendingM2', '다음 단계(M2)에서 연결됩니다') }));
-    panel.append(button(t(this.skin, 'fieldMode', '필드'), () => this.setView('field'), { class: 'interior-back' }));
+    panel.append(grid);
+    panel.append(
+      el('p', {
+        className: 'interior-note',
+        textContent: `${t(this.skin, 'interiorHint', '건물을 누르면 건설·업그레이드 화면으로 들어갑니다. 건설은 슬롯 2개까지 동시에 진행됩니다.')} · ${t(this.skin, 'army', '부대')} ${state ? state.army.reduce((n, s) => n + s.count, 0) : 0}${t(this.skin, 'unitsShort', '기')}`,
+      }),
+    );
+    const actions = el('div', { className: 'interior-actions' }, [
+      button(t(this.skin, 'armyEdit', '부대 편성'), () => this.openPanel('army'), { class: 'interior-army' }),
+      button(t(this.skin, 'fieldMode', '필드'), () => this.setView('field'), { class: 'interior-back' }),
+    ]);
+    panel.append(actions);
     return panel;
   }
 
@@ -399,7 +498,24 @@ export class App {
       this.openPanel('building', 'building');
       return;
     }
-    this.showToast(t(this.skin, 'pendingM2', '다음 단계(M2)에서 연결됩니다'));
+    if (id === 'attack') {
+      const result = attackTile(state, index);
+      if (!result.ok) {
+        this.showToast(result.reason ?? '공격할 수 없습니다.');
+        return;
+      }
+      if (result.report) this.report = result.report;
+      this.showToast(
+        result.report?.won
+          ? `${t(this.skin, 'battleWon', '승전')} · ${t(this.skin, 'losses', '손실')} ${result.report.attackerLosses}`
+          : `${t(this.skin, 'battleLost', '패전')} · ${t(this.skin, 'losses', '손실')} ${result.report?.attackerLosses ?? 0}`,
+      );
+      state.selectedTile = null;
+      void saveGame(state, storage);
+      this.renderGame();
+      return;
+    }
+    this.showToast(t(this.skin, 'marchPending', '행군은 M3에서 연결됩니다'));
   }
 
   private onClaim(target?: number): void {
@@ -423,13 +539,14 @@ export class App {
     }
     const result = claimTile(state, idx);
     if (result.report) {
+      this.report = result.report;
       this.showToast(
         result.claimed
-          ? `승리! ${result.report.rounds}합 · 아군 손실 ${result.report.attackerLosses} · 적 손실 ${result.report.defenderLosses}`
-          : `패배… 아군 손실 ${result.report.attackerLosses}`,
+          ? `${t(this.skin, 'battleWon', '승전')}! ${result.report.rounds}${t(this.skin, 'rounds', '합')} · ${t(this.skin, 'losses', '손실')} ${result.report.attackerLosses}`
+          : `${t(this.skin, 'battleLost', '패전')}… ${t(this.skin, 'losses', '손실')} ${result.report.attackerLosses}`,
       );
     } else if (result.claimed) {
-      this.showToast(`점령 완료 · 식량 -${check.foodCost}`);
+      this.showToast(`${t(this.skin, 'capturedTile', '점령 완료')} · ${t(this.skin, 'food', '식량')} -${check.foodCost}`);
     }
     state.selectedTile = null;
     void saveGame(state, storage);
@@ -476,6 +593,7 @@ export class App {
       updateSettings: (patch) => this.updateSettings(patch),
       selectSkin: (id) => this.selectSkin(id),
       focusTile: (index) => this.focusTile(index),
+      act: (action) => this.onModalAction(action),
     };
   }
 
@@ -529,6 +647,8 @@ export class App {
   }
 
   private onModalAction(actionId: string): void {
+    const state = this.state;
+    if (!state) return;
     if (actionId === 'undo') {
       const prev = this.panelHistory.pop();
       if (!prev) {
@@ -539,9 +659,75 @@ export class App {
       this.renderGame();
       return;
     }
-    if (actionId === 'cta') {
-      this.showToast(t(this.skin, 'pendingM2', '다음 단계(M2)에서 연결됩니다'));
+    if (actionId === 'noop' || actionId === 'cta') return;
+    if (actionId === 'open-army') {
+      this.openPanel('army');
+      return;
     }
+
+    const [verb, a, b] = actionId.split(':');
+    let result: { ok: boolean; reason: string | null } = { ok: false, reason: '알 수 없는 동작' };
+    switch (verb) {
+      case 'build':
+        result = startConstruction(state, a);
+        break;
+      case 'recruit':
+        result = recruitSoldiers(state, a, Number(b ?? 1));
+        break;
+      case 'deploy':
+        result = deploySquad(state, a, Number(b ?? 1));
+        break;
+      case 'recall':
+        result = recallSquad(state, a, Number(b ?? 1));
+        break;
+      case 'train':
+        result = trainSquad(state, a);
+        break;
+      case 'hero':
+        result = acquireHero(state, a);
+        break;
+      case 'embody':
+        result = embodyHero(state, a, b);
+        break;
+      case 'craft':
+        result = craftEquipment(state, a);
+        break;
+      case 'refine':
+        result = refineEquipment(state, a);
+        break;
+      case 'equip':
+        result = equipItem(state, a, b);
+        break;
+      case 'policy':
+        result = enactPolicy(state, a);
+        break;
+      default:
+        break;
+    }
+    if (!result.ok) {
+      this.showToast(result.reason ?? '실행할 수 없습니다.');
+      return;
+    }
+    this.showToast(this.actionLabel(verb));
+    void saveGame(state, storage);
+    this.renderGame();
+  }
+
+  private actionLabel(verb: string): string {
+    const labels: Record<string, string> = {
+      build: t(this.skin, 'buildStarted', '건설을 시작했습니다.'),
+      recruit: t(this.skin, 'recruitStarted', '모집을 시작했습니다.'),
+      deploy: t(this.skin, 'deployDone', '부대에 배치했습니다.'),
+      recall: t(this.skin, 'recallDone', '예비 병력으로 되돌렸습니다.'),
+      train: t(this.skin, 'trainDone', '훈련했습니다.'),
+      hero: t(this.skin, 'acquireDone', '영웅을 공봉했습니다.'),
+      embody: t(this.skin, 'embodyDone', '영웅이 빙의했습니다.'),
+      craft: t(this.skin, 'craftDone', '장비를 제작했습니다.'),
+      refine: t(this.skin, 'refineDone', '제련했습니다.'),
+      equip: t(this.skin, 'equipDone', '장비를 장착했습니다.'),
+      policy: t(this.skin, 'policyStarted', '정책 반포를 시작했습니다.'),
+    };
+    return labels[verb] ?? '완료했습니다.';
   }
 
   // ── 렌더
