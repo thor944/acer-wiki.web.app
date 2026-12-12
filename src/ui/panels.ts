@@ -1,5 +1,7 @@
 import { specs } from '../spec';
 import { factionTerritoryCount, ownedTiles } from '../core/game';
+import { beaconWarnMinutes, threatViews } from '../core/ai';
+import { heroSkillSummary } from '../core/hero-skills';
 import {
   activeBuilds,
   armyCap,
@@ -216,16 +218,87 @@ function allianceBody(ctx: PanelContext): HTMLElement {
     const capital = faction.capital >= 0 ? ctx.state.tiles[faction.capital] : null;
     const item = el('div', { className: `faction-item${faction.kind === 'player' ? ' me' : ''}` });
     item.dataset.faction = faction.id;
+    const truce = faction.truceUntil > ctx.state.clockMinutes ? `휴전 ${Math.round(faction.truceUntil - ctx.state.clockMinutes)}분` : '교전 가능';
     item.append(
       span(faction.kind === 'player' ? '나' : faction.name, 'faction-name'),
       span(`영지 ${tiles}칸`, 'faction-tiles'),
       span(capital ? `거점 (${capital.x},${capital.y})` : '거점 없음', 'faction-capital'),
+      ...(faction.kind === 'ai'
+        ? [span(`병력 ${Math.round(faction.troops)}기 · 군량 ${Math.round(faction.food)} · ${truce}`, 'faction-army')]
+        : []),
     );
     item.style.borderLeftColor = faction.color;
     list.append(item);
   }
   body.append(list);
-  body.append(el('p', { className: 'panel-note', textContent: '연맹·외교는 싱글모드 범위 밖입니다. 세력 현황만 보여줍니다.' }));
+  const warn = beaconWarnMinutes(ctx.state);
+  const watchtower = buildingLevel(ctx.state, 'watchtower');
+  const frontier = buildingLevel(ctx.state, 'frontier');
+  body.append(
+    el('p', {
+      className: 'panel-note',
+      textContent: `봉수대 Lv.${watchtower} (경보 ${warn > 0 ? `${warn}분 전` : '없음'}) · 국경 수비대 Lv.${frontier} — 내 영지 방어는 건물 레벨·지형·구조물을 합산합니다.`,
+    }),
+    el('p', { className: 'panel-note', textContent: '연맹·외교는 싱글모드 범위 밖입니다. 세력 현황·침공 경보·방어 기록만 보여줍니다.' }),
+  );
+  return body;
+}
+
+/** 침공 경보 탭: 도착 예정 침공과 대상·남은 시간. */
+function threatsBody(ctx: PanelContext): HTMLElement {
+  const body = el('div', { className: 'panel-body' });
+  const threats = threatViews(ctx.state);
+  if (threats.length === 0) {
+    body.append(
+      el('p', {
+        className: 'panel-note',
+        textContent:
+          beaconWarnMinutes(ctx.state) > 0
+            ? '지금 포착된 침공이 없습니다. 봉수대가 경보를 띄우면 이곳과 HUD 상단에 표시됩니다.'
+            : '지금 포착된 침공이 없습니다. 봉수대를 건설하면 침공을 미리 포착할 수 있습니다.',
+      }),
+    );
+    return body;
+  }
+  const list = el('div', { className: 'alert-list' });
+  for (const threat of threats) {
+    const line = el('div', { className: 'alert-line invasion' });
+    line.dataset.threat = String(threat.id);
+    line.style.borderLeftColor = threat.factionColor;
+    line.append(
+      span(`${threat.minutesLeft}분 후`, 'alert-time'),
+      span(`${threat.factionName} → ${threat.targetLabel} · 병력 ${threat.troops}기`, 'alert-text'),
+    );
+    list.append(line);
+  }
+  body.append(list);
+  return body;
+}
+
+/** 방어 기록 탭: 최근 자동 방어전 결과. */
+function defenseBody(ctx: PanelContext): HTMLElement {
+  const body = el('div', { className: 'panel-body' });
+  const records = ctx.state.invasion.records;
+  if (records.length === 0) {
+    body.append(el('p', { className: 'panel-note', textContent: '아직 방어전 기록이 없습니다.' }));
+    return body;
+  }
+  const list = el('div', { className: 'alert-list' });
+  for (const record of records) {
+    const tile = ctx.state.tiles[record.targetIndex];
+    const faction = ctx.state.factions.find((f) => f.id === record.factionId);
+    const line = el('div', { className: `alert-line ${record.won ? 'battle' : 'error'}` });
+    line.dataset.result = record.won ? 'win' : 'loss';
+    line.append(
+      span(fmtClock(record.at), 'alert-time'),
+      span(
+        `${record.won ? '방어 성공' : '영지 상실'} — ${faction?.name ?? record.factionId} (${tile?.x ?? 0},${tile?.y ?? 0}) · 적 손실 ${record.attackerLosses}/${record.attackerTroops} · 아군 손실 ${record.defenderLosses}`,
+        'alert-text',
+      ),
+    );
+    list.append(line);
+  }
+  body.append(list);
   return body;
 }
 
@@ -604,6 +677,7 @@ function heroesBody(ctx: PanelContext): HTMLElement {
       span(hero.boundSoldierId ? soldierLabel(ctx, hero.boundSoldierId) : t(skin, 'noSoldier', '병종 없음'), 'hero-bound'),
       span(hero.skill?.name ?? '—', 'hero-skill'),
       span(hero.skill?.description ?? '', 'hero-effect'),
+      ...(heroSkillSummary(hero.id) ? [span(`적용 수치 · ${heroSkillSummary(hero.id)}`, 'hero-skill-numbers')] : []),
     );
     const squad = state.army.find((s) => s.soldierId === hero.boundSoldierId);
     if (squad) {
@@ -696,8 +770,20 @@ export function panelFor(id: PanelId, ctx: PanelContext, tab?: string): PanelRes
         activeTab: tab === 'skins' ? 'skins' : 'settings',
         body: tab === 'skins' ? skinBody(ctx) : settingsBody(ctx),
       };
-    case 'alliance':
-      return { title: t(skin, 'alliance', '연맹·세력'), tabs: [{ id: 'all', label: '세력 현황' }], activeTab: 'all', body: allianceBody(ctx) };
+    case 'alliance': {
+      const activeTab = tab ?? 'factions';
+      return {
+        title: t(skin, 'alliance', '연맹·세력'),
+        subtitle: t(skin, 'warSub', 'AI 세력 병력·침공 경보·방어 기록'),
+        tabs: [
+          { id: 'factions', label: '세력 현황' },
+          { id: 'threats', label: '침공 경보' },
+          { id: 'defense', label: '방어 기록' },
+        ],
+        activeTab,
+        body: activeTab === 'threats' ? threatsBody(ctx) : activeTab === 'defense' ? defenseBody(ctx) : allianceBody(ctx),
+      };
+    }
     case 'help':
       return { title: t(skin, 'help', '도움말'), tabs: [{ id: 'guide', label: '조작·규칙' }], activeTab: 'guide', body: helpBody(ctx) };
     case 'alert':

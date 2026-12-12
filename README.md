@@ -22,7 +22,7 @@ npx cap sync android
 cd android && ./gradlew assembleDebug   # APK
 ```
 
-## 현재 상태 (M1 + M1.5 + M2)
+## 현재 상태 (M1 + M1.5 + M2 + M3)
 
 - 랜덤 맵 생성(지형·자원지·중립 야수), 소형~대형 AI 적군 영지 생성
 - 난이도 4단계(쉬움 5 / 보통 3 / 어려움 2 / 매우 어려움 1 후보) 시작 거점 직접 선택
@@ -35,17 +35,21 @@ cd android && ./gradlew assembleDebug   # APK
 - **오토배틀(M2)**: 스펙 수치(HP·공격·공속·사거리·분노·액티브/패시브·상성·영웅/장비/정책 보정) 기반 시뮬레이션 + 전장/결과 오버레이(턴·스킬 로그, 피해·생존, 점령·보상)
 - **스킨 레이어**: PNG/SVG 스프라이트 매핑 레지스트리 + 실패를 기억하는 로더(미로드 시 벡터 폴백), 계절별 타일 3변형, 한국사 명칭 262키 전량 반영
 - **사계절·날씨**: 시계 기반 계절/날씨 결정 + 비·눈·낙엽·벚꽃·바람 파티클 오버레이, 설정에서 끄기/미리보기
-- 테스트 196개(22파일) · 타입체크 · 린트 · 프로덕션 빌드 · `cap sync` 통과
+- **AI 대전(M3)**: 난이도별 AI 병력·군량 생산·확장, 플레이어/다른 AI 침공, **봉수대 경보**(레벨이 경보 시간을 앞당김), 자동 방어전(주둔 부대+영웅 스킬+지형·구조물+봉수대·국경 수비대), 방어 성공 휴전·영지 상실·거점 함락 시 세력 영지 전체 획득, HUD 침공 경보·세력/침공 경보/방어 기록 패널
+- **영웅 스킬 수치(M3)**: `hero-effects.json` 이 59명 스킬 문장을 93개 수치 효과로 해석 — 패시브·전투 시작 버프·N라운드 기절/회복/광역·피격/분노/이동 중첩·취약·즉시 처치가 공격전과 내정 방어전에 실제로 적용
+- **스펙 스키마**: JSON Schema 7종 + 검증기(`npm run specs:validate`)로 스펙 12개 파일 전수 검증
+- 테스트 253개(26파일) · 타입체크 · 린트 · 프로덕션 빌드 · `cap sync` 통과
 
 ## 구조
 
 ```
-data/specs/    병종 26 · 영웅 59 · 장비 66 · 정책 51 · 몹 21 · 전투/맵/난이도 + 경영(management)·정책효과 수치 (JSON)
-src/core/      규칙·계산 — game·battle·combat·management·save·view (스킨을 모른다)
+data/specs/    병종 26 · 영웅 59 · 장비 66 · 정책 51 · 몹 21 · 전투/맵/난이도 + 경영(management)·정책효과·영웅스킬(hero-effects)·침공(invasion) 수치 (JSON)
+data/schema/   스펙 JSON Schema 7종 (검증: tests/schema.test.ts)
+src/core/      규칙·계산 — game·battle·combat·management·ai·hero-skills·save·view (스킨을 모른다)
 src/skins/     테마·글리프·문자열·명칭 오버라이드 (default, steppe, korea=아사달 연대기·기본 스킨, names.json 262키) + assets/(스프라이트) + season/(계절·날씨)
 src/ui/        화면·입력 (app·hud·popup·modal·panels·model·battle-view)
 public/sprites/ 스킨 PNG/SVG (없으면 벡터 폴백)
-tools/         위키 수집·스펙 생성 스크립트
+tools/         위키 수집·스펙 생성 스크립트(영웅 스킬 해석표 포함)
 ```
 
 ## 라이선스·고지

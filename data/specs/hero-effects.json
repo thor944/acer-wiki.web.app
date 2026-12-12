@@ -1,0 +1,1521 @@
+{
+  "specVersion": "1.0.0",
+  "provenance": "design",
+  "source": {
+    "derivedFrom": [
+      "heroes.json skill.name/description",
+      "docs/PLAN.md §7 M3 영웅 스킬 수치 효과"
+    ],
+    "note": "원작은 영웅 스킬의 발동 조건·중첩 상한 일부를 공개하지 않는다. 이 파일은 문장에 적힌 수치를 오토배틀 엔진이 계산할 수 있게 해석한 설계값이며, 원문 문장은 heroes.json 에 그대로 남아 있다. 범위([a-b])는 중간값을 쓰고 range 에 원문 범위를 보존한다."
+  },
+  "rangePolicy": "midpoint",
+  "heroes": [
+    {
+      "id": "hero_001",
+      "name": "강유_(백약)",
+      "skillName": "지략",
+      "effects": [
+        {
+          "kind": "rampOnSkill",
+          "trigger": "passive",
+          "scope": "self",
+          "value": 8,
+          "maxStacks": 8,
+          "source": "폭풍참을 시전할 때마다 자신의 공격력 +4, 피해 감소율 +6%(최대 [5-10]회 중첩)",
+          "note": "중첩 수는 원문 범위의 중간값(8회). 액티브 스킬 시전마다 1중첩.",
+          "atkFlatPerStack": 4,
+          "damageReductionPctPerStack": 6
+        }
+      ],
+      "notes": []
+    },
+    {
+      "id": "hero_002",
+      "name": "고순",
+      "skillName": "함진",
+      "effects": [
+        {
+          "kind": "hpPct",
+          "trigger": "battleStart",
+          "scope": "squad",
+          "value": 10,
+          "targets": 20,
+          "source": "전투 시작 시 병기 이외 병사 최대 HP +10%"
+        },
+        {
+          "kind": "atkPct",
+          "trigger": "battleStart",
+          "scope": "squad",
+          "value": 20,
+          "range": [
+            10,
+            30
+          ],
+          "targets": 20,
+          "source": "공격력이 [10-30]% 증가"
+        },
+        {
+          "kind": "missingHpDamagePct",
+          "trigger": "passive",
+          "scope": "self",
+          "value": 1,
+          "source": "HP를 1% 손실할 때마다 주는 피해가 1% 증가",
+          "note": "잃은 HP 1%당 주는 피해 +1%(최대 50%)로 계산."
+        }
+      ],
+      "notes": []
+    },
+    {
+      "id": "hero_003",
+      "name": "곽거병",
+      "skillName": "급속",
+      "effects": [
+        {
+          "kind": "rampOnSkill",
+          "trigger": "passive",
+          "scope": "self",
+          "value": 8,
+          "range": [
+            5,
+            10
+          ],
+          "maxStacks": 5,
+          "source": "도약 베기 시전 시마다 다음 도약 베기 피해 +[5-10]% (중첩)",
+          "note": "중첩 상한이 원문에 없어 5회로 제한(설계값).",
+          "damageDealtPctPerStack": 8
+        }
+      ],
+      "notes": []
+    },
+    {
+      "id": "hero_004",
+      "name": "관우_(운장)",
+      "skillName": "무성",
+      "effects": [
+        {
+          "kind": "damageDealtPct",
+          "trigger": "passive",
+          "scope": "self",
+          "value": 35,
+          "range": [
+            20,
+            50
+          ],
+          "source": "새 대상 공격 시 이어지는 3회 찍기 고정 피해 +[20-50]%",
+          "note": "대상 전환 버스트를 상시 주는 피해 증가로 근사."
+        }
+      ],
+      "notes": []
+    },
+    {
+      "id": "hero_005",
+      "name": "관은병",
+      "skillName": "호랑이의 노호",
+      "effects": [
+        {
+          "kind": "aoeEvery",
+          "trigger": "passive",
+          "scope": "self",
+          "value": 75,
+          "range": [
+            50,
+            100
+          ],
+          "everyRounds": 3,
+          "targets": 4,
+          "source": "호랑이의 노호: 주변 2칸 최대 4명에게 찍기 피해의 [50-100]% 추가 고정 피해",
+          "note": "찍기 시전 주기를 3라운드로 근사."
+        },
+        {
+          "kind": "stunEvery",
+          "trigger": "passive",
+          "scope": "self",
+          "value": 1,
+          "everyRounds": 3,
+          "durationRounds": 1,
+          "targets": 1,
+          "source": "1턴간 기절"
+        }
+      ],
+      "notes": []
+    },
+    {
+      "id": "hero_006",
+      "name": "동탁_(중영)",
+      "skillName": "학살",
+      "effects": [
+        {
+          "kind": "shredMaxHpOnHit",
+          "trigger": "passive",
+          "scope": "self",
+          "value": 8,
+          "range": [
+            5,
+            10
+          ],
+          "maxStacks": 8,
+          "source": "충돌 대상 최대 HP -8% (최대 [5-10]회 중첩)",
+          "note": "중첩 수는 중간값(8회). 추가 고정 피해는 최대 HP 감소로 근사."
+        }
+      ],
+      "notes": []
+    },
+    {
+      "id": "hero_007",
+      "name": "등애_(사재)",
+      "skillName": "개간",
+      "effects": [
+        {
+          "kind": "damageDealtPct",
+          "trigger": "roundsBefore",
+          "scope": "squad",
+          "value": -20,
+          "rounds": 5,
+          "targets": 30,
+          "source": "첫 5턴간 가장 가까운 아군 30명이 주는 피해 20% 감소"
+        },
+        {
+          "kind": "damageDealtPct",
+          "trigger": "afterRounds",
+          "scope": "squad",
+          "value": 10,
+          "rounds": 5,
+          "targets": 30,
+          "source": "5턴 이후 주는 피해 10% 증가"
+        },
+        {
+          "kind": "regenFlat",
+          "trigger": "afterRounds",
+          "scope": "squad",
+          "value": 20,
+          "range": [
+            10,
+            30
+          ],
+          "rounds": 5,
+          "targets": 30,
+          "source": "턴당 HP [10-30] 회복"
+        }
+      ],
+      "notes": []
+    },
+    {
+      "id": "hero_008",
+      "name": "마초_(맹기)",
+      "skillName": "추격",
+      "effects": [
+        {
+          "kind": "rangeBonus",
+          "trigger": "passive",
+          "scope": "self",
+          "value": 1,
+          "source": "스위프 범위 +1"
+        },
+        {
+          "kind": "aoeEvery",
+          "trigger": "passive",
+          "scope": "self",
+          "value": 125,
+          "range": [
+            100,
+            150
+          ],
+          "everyRounds": 3,
+          "targets": 1,
+          "source": "추격: [100-150]%×공격력 고정 피해"
+        }
+      ],
+      "notes": []
+    },
+    {
+      "id": "hero_009",
+      "name": "맹획",
+      "skillName": "재기",
+      "effects": [
+        {
+          "kind": "rampOnHitTaken",
+          "trigger": "passive",
+          "scope": "self",
+          "value": 15,
+          "range": [
+            10,
+            20
+          ],
+          "maxStacks": 7,
+          "source": "피격마다 주는 피해 +[10-20]%, 7회 중첩 시 잃은 HP 10% 회복 후 초기화",
+          "note": "7중첩 도달 시 잃은 HP 10% 회복 후 중첩 초기화.",
+          "healLostHpPct": 10,
+          "resetAtStacks": true
+        }
+      ],
+      "notes": []
+    },
+    {
+      "id": "hero_010",
+      "name": "문앙_(차건)",
+      "skillName": "용감한 전진",
+      "effects": [
+        {
+          "kind": "aoeEvery",
+          "trigger": "passive",
+          "scope": "self",
+          "value": 100,
+          "range": [
+            40,
+            70
+          ],
+          "everyRounds": 3,
+          "chancePct": 55,
+          "targets": 1,
+          "source": "난무 시전 시 [40-70]% 확률로 다시 돌진",
+          "note": "추가 돌진을 3라운드마다 확률 발동하는 추가 타격으로 근사."
+        }
+      ],
+      "notes": []
+    },
+    {
+      "id": "hero_011",
+      "name": "배행엄_(수경)",
+      "skillName": "신력",
+      "effects": [
+        {
+          "kind": "atkPct",
+          "trigger": "passive",
+          "scope": "self",
+          "value": 22,
+          "range": [
+            15,
+            30
+          ],
+          "source": "자신의 공격력 +[15-30]%"
+        },
+        {
+          "kind": "damageDealtPct",
+          "trigger": "passive",
+          "scope": "self",
+          "value": 12,
+          "source": "1칸 격퇴당 공격력 35% 추가 피해",
+          "note": "격퇴 추가 피해를 상시 주는 피해 +12%로 근사(엔진에 격퇴 이동 없음)."
+        }
+      ],
+      "notes": []
+    },
+    {
+      "id": "hero_012",
+      "name": "백기",
+      "skillName": "포위 섬멸",
+      "effects": [
+        {
+          "kind": "debuffEnemyAtkEvery",
+          "trigger": "passive",
+          "scope": "self",
+          "value": 75,
+          "range": [
+            50,
+            100
+          ],
+          "everyRounds": 4,
+          "durationRounds": 3,
+          "targets": 12,
+          "source": "무장 해제 시 주변 4칸 최대 12명의 적 공격력 감소 [50-100]% (3턴)",
+          "note": "공격력 감소율은 중간값(75%)."
+        }
+      ],
+      "notes": []
+    },
+    {
+      "id": "hero_013",
+      "name": "번쾌",
+      "skillName": "광폭",
+      "effects": [
+        {
+          "kind": "burstEvery",
+          "trigger": "passive",
+          "scope": "self",
+          "value": 75,
+          "range": [
+            50,
+            100
+          ],
+          "everyRounds": 1,
+          "source": "매 턴 최대 HP 5% 차감, 다음 공격 피해 +[50-100]%",
+          "selfHpCostPct": 5,
+          "nextAttackPct": 75
+        }
+      ],
+      "notes": []
+    },
+    {
+      "id": "hero_014",
+      "name": "서황_(공명)",
+      "skillName": "강공",
+      "effects": [
+        {
+          "kind": "vulnerabilityOnHit",
+          "trigger": "passive",
+          "scope": "self",
+          "value": 15,
+          "range": [
+            10,
+            20
+          ],
+          "durationRounds": 3,
+          "maxStacks": 10,
+          "source": "피해를 입힌 대상이 받는 피해 +[10-20]% (3턴, 최대 10중첩)"
+        }
+      ],
+      "notes": []
+    },
+    {
+      "id": "hero_015",
+      "name": "손권_(중모)",
+      "skillName": "현명한 왕",
+      "effects": [
+        {
+          "kind": "atkPct",
+          "trigger": "battleStart",
+          "scope": "squad",
+          "value": 20,
+          "range": [
+            10,
+            30
+          ],
+          "targets": 4,
+          "source": "격려 시 공격력이 가장 높은 아군 4명 공격력 +[10-30]%",
+          "note": "아군 4명(대상 수 제한)에게 전투 시작 버프로 적용."
+        }
+      ],
+      "notes": []
+    },
+    {
+      "id": "hero_016",
+      "name": "손상향",
+      "skillName": "효희",
+      "effects": [
+        {
+          "kind": "stunEvery",
+          "trigger": "passive",
+          "scope": "self",
+          "value": 1,
+          "everyRounds": 5,
+          "durationRounds": 3,
+          "targets": 1,
+          "source": "5턴마다 공격력이 가장 높은 적 1명 기절(3턴)"
+        },
+        {
+          "kind": "healEvery",
+          "trigger": "passive",
+          "scope": "self",
+          "value": 20,
+          "range": [
+            10,
+            30
+          ],
+          "everyRounds": 5,
+          "targets": 1,
+          "source": "HP(%)가 가장 낮은 아군 회복(최대 HP의 [10-30]%)"
+        }
+      ],
+      "notes": []
+    },
+    {
+      "id": "hero_017",
+      "name": "신기질_(유안)",
+      "skillName": "회수",
+      "effects": [
+        {
+          "kind": "atkPct",
+          "trigger": "roundsBefore",
+          "scope": "self",
+          "value": 40,
+          "range": [
+            30,
+            50
+          ],
+          "rounds": 23,
+          "source": "첫 23턴 공격력 +[30-50]%"
+        },
+        {
+          "kind": "damageReductionPct",
+          "trigger": "roundsBefore",
+          "scope": "self",
+          "value": 30,
+          "rounds": 23,
+          "source": "첫 23턴 받는 피해 30% 감소"
+        },
+        {
+          "kind": "damageDealtPct",
+          "trigger": "afterRounds",
+          "scope": "self",
+          "value": 10,
+          "rounds": 23,
+          "source": "23턴 이후 공격 3회마다 금과 재획득",
+          "note": "이후 효과를 주는 피해 +10%로 근사."
+        }
+      ],
+      "notes": []
+    },
+    {
+      "id": "hero_018",
+      "name": "악진_(문겸)",
+      "skillName": "선점",
+      "effects": [
+        {
+          "kind": "damageReductionPct",
+          "trigger": "passive",
+          "scope": "self",
+          "value": 20,
+          "range": [
+            20,
+            40
+          ],
+          "source": "건물 공격 80% 회피, 회피 피해의 [20-40]% 추가 피해",
+          "note": "건물 공격이 없는 엔진이라 회피를 받는 피해 -20%로 근사."
+        }
+      ],
+      "notes": []
+    },
+    {
+      "id": "hero_019",
+      "name": "양묘진",
+      "skillName": "간파",
+      "effects": [
+        {
+          "kind": "maxHpDamageOnHit",
+          "trigger": "passive",
+          "scope": "self",
+          "value": 15,
+          "range": [
+            20,
+            50
+          ],
+          "everyRounds": 3,
+          "targets": 1,
+          "source": "표기된 대상에게 [대상 최대 HP*15%] 추가 고정 피해, 피해량의 [20-50]% 회복",
+          "note": "표기 주기를 3라운드로 근사.",
+          "healPctOfDamage": 35
+        }
+      ],
+      "notes": []
+    },
+    {
+      "id": "hero_020",
+      "name": "양유기_(숙)",
+      "skillName": "호원",
+      "effects": [
+        {
+          "kind": "healEvery",
+          "trigger": "passive",
+          "scope": "self",
+          "value": 20,
+          "range": [
+            10,
+            30
+          ],
+          "everyRounds": 4,
+          "targets": 1,
+          "source": "야수에게 먹이를 주어 최대 HP의 [10-30]% 회복",
+          "note": "소환은 모델링하지 않고, 야수(자신) 회복만 반영."
+        }
+      ],
+      "notes": []
+    },
+    {
+      "id": "hero_021",
+      "name": "양홍옥",
+      "skillName": "북치기",
+      "effects": [
+        {
+          "kind": "damageReductionPct",
+          "trigger": "passive",
+          "scope": "squad",
+          "value": 12,
+          "range": [
+            10,
+            15
+          ],
+          "source": "격려 시 아군 피해 감소율 +[10-15]% (최대 레벨 2배)"
+        },
+        {
+          "kind": "regenPctMaxHp",
+          "trigger": "passive",
+          "scope": "self",
+          "value": 2,
+          "source": "턴당 최대 HP의 2% 회복(전용 장비 효과)"
+        }
+      ],
+      "notes": []
+    },
+    {
+      "id": "hero_022",
+      "name": "여몽_(자명)",
+      "skillName": "자기 성찰",
+      "effects": [
+        {
+          "kind": "shieldStartFlat",
+          "trigger": "passive",
+          "scope": "self",
+          "value": 40,
+          "source": "보호막 40 획득"
+        },
+        {
+          "kind": "damageDealtPct",
+          "trigger": "passive",
+          "scope": "self",
+          "value": 35,
+          "range": [
+            20,
+            50
+          ],
+          "source": "주는 피해 +[20-50]%"
+        }
+      ],
+      "notes": []
+    },
+    {
+      "id": "hero_023",
+      "name": "여포_(봉선)",
+      "skillName": "무쌍",
+      "effects": [
+        {
+          "kind": "lifestealPct",
+          "trigger": "passive",
+          "scope": "self",
+          "value": 15,
+          "range": [
+            10,
+            20
+          ],
+          "source": "흡혈률 +[10-20]%"
+        },
+        {
+          "kind": "damageDealtPct",
+          "trigger": "passive",
+          "scope": "self",
+          "value": 15,
+          "source": "적중 대상이 적을수록 피해 증가",
+          "note": "대상 수 조건부 배율을 주는 피해 +15%로 근사."
+        }
+      ],
+      "notes": []
+    },
+    {
+      "id": "hero_024",
+      "name": "염파",
+      "skillName": "사수",
+      "effects": [
+        {
+          "kind": "damageDealtPct",
+          "trigger": "hpAbove",
+          "scope": "squad",
+          "value": 25,
+          "thresholdPct": 50,
+          "targets": 12,
+          "source": "HP 50% 이상일 때 자신·3칸 내 최대 12명 아군 주는 피해 +25%"
+        },
+        {
+          "kind": "damageReductionPct",
+          "trigger": "hpBelow",
+          "scope": "squad",
+          "value": 25,
+          "thresholdPct": 50,
+          "targets": 12,
+          "source": "HP 50% 미만일 때 받는 피해 -25%"
+        }
+      ],
+      "notes": []
+    },
+    {
+      "id": "hero_025",
+      "name": "왕이",
+      "skillName": "독안개",
+      "effects": [
+        {
+          "kind": "debuffEnemyAtkEvery",
+          "trigger": "passive",
+          "scope": "self",
+          "value": 60,
+          "range": [
+            40,
+            80
+          ],
+          "everyRounds": 3,
+          "durationRounds": 2,
+          "targets": 12,
+          "source": "적 12명이 [40-80]% 확률로 빗나감 (2턴)",
+          "note": "적중 실패를 적 공격력 감소로 근사."
+        }
+      ],
+      "notes": []
+    },
+    {
+      "id": "hero_026",
+      "name": "우금_(문칙)",
+      "skillName": "굳셈",
+      "effects": [
+        {
+          "kind": "damageDealtPct",
+          "trigger": "battleStart",
+          "scope": "squad",
+          "value": 75,
+          "range": [
+            50,
+            100
+          ],
+          "targets": 20,
+          "source": "병기 이외 병사의 주는 피해 +[50-100]%"
+        },
+        {
+          "kind": "damageTakenPct",
+          "trigger": "battleStart",
+          "scope": "squad",
+          "value": 75,
+          "range": [
+            50,
+            100
+          ],
+          "targets": 20,
+          "source": "받는 피해 +[50-100]%"
+        }
+      ],
+      "notes": []
+    },
+    {
+      "id": "hero_027",
+      "name": "위효관",
+      "skillName": "무력 위협",
+      "effects": [
+        {
+          "kind": "debuffEnemyAtkEvery",
+          "trigger": "passive",
+          "scope": "self",
+          "value": 35,
+          "range": [
+            20,
+            50
+          ],
+          "everyRounds": 4,
+          "durationRounds": 2,
+          "targets": 4,
+          "source": "4칸 내 최대 12명의 적이 자신을 공격, 이들이 주는 피해 -[20-50]% (2턴)",
+          "note": "도발은 모델링하지 않고 대상 4명의 공격력 감소만 반영."
+        }
+      ],
+      "notes": []
+    },
+    {
+      "id": "hero_028",
+      "name": "유비_(현덕)",
+      "skillName": "인덕",
+      "effects": [
+        {
+          "kind": "healEvery",
+          "trigger": "passive",
+          "scope": "self",
+          "value": 15,
+          "range": [
+            10,
+            20
+          ],
+          "everyRounds": 4,
+          "targets": 1,
+          "source": "HP(%)가 가장 낮은 아군에게 최대 HP의 [10-20]% 회복"
+        }
+      ],
+      "notes": []
+    },
+    {
+      "id": "hero_029",
+      "name": "유총",
+      "skillName": "정밀",
+      "effects": [
+        {
+          "kind": "aoeEvery",
+          "trigger": "passive",
+          "scope": "self",
+          "value": 100,
+          "range": [
+            20,
+            50
+          ],
+          "everyRounds": 2,
+          "chancePct": 35,
+          "targets": 1,
+          "source": "발사 1회당 [20-50]% 확률로 화살 1개 추가(최대 10개)",
+          "note": "추가 화살을 2라운드마다 확률 발동하는 추가 타격으로 근사."
+        }
+      ],
+      "notes": []
+    },
+    {
+      "id": "hero_030",
+      "name": "육손_(백언)",
+      "skillName": "연영",
+      "effects": [
+        {
+          "kind": "aoeEvery",
+          "trigger": "passive",
+          "scope": "self",
+          "value": 80,
+          "range": [
+            20,
+            50
+          ],
+          "everyRounds": 3,
+          "chancePct": 35,
+          "targets": 4,
+          "source": "불이 [20-50]% 확률로 적 방향으로 1칸 확산",
+          "note": "확산 피해를 4명 대상 추가 타격으로 근사."
+        }
+      ],
+      "notes": []
+    },
+    {
+      "id": "hero_031",
+      "name": "이목",
+      "skillName": "철저한 준비",
+      "effects": [
+        {
+          "kind": "damageReductionPct",
+          "trigger": "roundsBefore",
+          "scope": "squad",
+          "value": 30,
+          "rounds": 1,
+          "targets": 8,
+          "source": "공격력이 가장 높은 아군 8명 피해 감소율 30% (1턴)"
+        },
+        {
+          "kind": "damageDealtPct",
+          "trigger": "passive",
+          "scope": "self",
+          "value": 40,
+          "range": [
+            30,
+            50
+          ],
+          "source": "이후 공격 시 3턴간 공격력 [30-50]% 추가 고정 피해",
+          "note": "추가 고정 피해를 상시 주는 피해 증가로 근사."
+        }
+      ],
+      "notes": []
+    },
+    {
+      "id": "hero_032",
+      "name": "이사업",
+      "skillName": "용맹",
+      "effects": [
+        {
+          "kind": "atkPerKill",
+          "trigger": "passive",
+          "scope": "self",
+          "value": 2,
+          "range": [
+            5,
+            15
+          ],
+          "maxStacks": 10,
+          "source": "적이 사망할 때마다 공격력 +2, 회피 +3% (최대 [5-15]중첩)",
+          "note": "회피는 반영하지 않고 공격력 중첩만 반영(중첩 상한 중간값 10)."
+        }
+      ],
+      "notes": []
+    },
+    {
+      "id": "hero_033",
+      "name": "이유_(문우)",
+      "skillName": "독주",
+      "effects": [
+        {
+          "kind": "aoeEvery",
+          "trigger": "passive",
+          "scope": "self",
+          "value": 100,
+          "range": [
+            20,
+            50
+          ],
+          "everyRounds": 3,
+          "chancePct": 35,
+          "targets": 8,
+          "source": "독주 지속 피해의 [20-50]%를 주변 2칸 최대 8명에게 추가",
+          "note": "독주 폭발을 3라운드마다 8명 대상 추가 타격으로 근사."
+        }
+      ],
+      "notes": []
+    },
+    {
+      "id": "hero_034",
+      "name": "장료_(문원)",
+      "skillName": "기습",
+      "effects": [
+        {
+          "kind": "aoeEvery",
+          "trigger": "passive",
+          "scope": "self",
+          "value": 35,
+          "range": [
+            20,
+            50
+          ],
+          "everyRounds": 3,
+          "targets": 8,
+          "source": "대상 주변 2칸 최대 8명에게 [20-50]%×공격력 추가 피해"
+        },
+        {
+          "kind": "damageReductionPct",
+          "trigger": "roundsBefore",
+          "scope": "self",
+          "value": 50,
+          "rounds": 1,
+          "source": "피해 감소율 50% (1턴)"
+        }
+      ],
+      "notes": []
+    },
+    {
+      "id": "hero_035",
+      "name": "장비_(익덕)",
+      "skillName": "포효",
+      "effects": [
+        {
+          "kind": "aoeEvery",
+          "trigger": "passive",
+          "scope": "self",
+          "value": 55,
+          "range": [
+            40,
+            70
+          ],
+          "everyRounds": 4,
+          "targets": 8,
+          "source": "돌격 유효 피해의 [40-70]%를 2칸 내 최대 8명에게 추가"
+        },
+        {
+          "kind": "stunEvery",
+          "trigger": "passive",
+          "scope": "self",
+          "value": 1,
+          "everyRounds": 4,
+          "durationRounds": 3,
+          "targets": 1,
+          "source": "3턴 동안 움직이지 못하도록 두려움",
+          "note": "두려움을 기절로 근사(대상 1명)."
+        }
+      ],
+      "notes": []
+    },
+    {
+      "id": "hero_036",
+      "name": "장합_(준예)",
+      "skillName": "겁주기",
+      "effects": [
+        {
+          "kind": "damageDealtPct",
+          "trigger": "passive",
+          "scope": "self",
+          "value": 20,
+          "range": [
+            10,
+            30
+          ],
+          "source": "투사 피해 +[10-30]%"
+        },
+        {
+          "kind": "stunEvery",
+          "trigger": "passive",
+          "scope": "self",
+          "value": 1,
+          "everyRounds": 4,
+          "durationRounds": 2,
+          "targets": 1,
+          "source": "처치 시 주변 1칸 최대 4명 공포(2턴)",
+          "note": "처치 발동을 4라운드마다로 근사."
+        }
+      ],
+      "notes": []
+    },
+    {
+      "id": "hero_037",
+      "name": "전위",
+      "skillName": "분기",
+      "effects": [
+        {
+          "kind": "rampOnRageGain",
+          "trigger": "passive",
+          "scope": "self",
+          "value": 1,
+          "range": [
+            20,
+            50
+          ],
+          "maxStacks": 35,
+          "source": "분노치가 1 상승할 때마다 공격력 +1 (최대 [20-50]중첩)",
+          "note": "분노 획득마다 1중첩, 중첩 상한 중간값(35)."
+        }
+      ],
+      "notes": []
+    },
+    {
+      "id": "hero_038",
+      "name": "정교금_(의정)",
+      "skillName": "삼단 강타",
+      "effects": [
+        {
+          "kind": "aoeEvery",
+          "trigger": "passive",
+          "scope": "self",
+          "value": 50,
+          "everyRounds": 3,
+          "targets": 1,
+          "source": "첫 공격 피해 +50%"
+        },
+        {
+          "kind": "healEvery",
+          "trigger": "passive",
+          "scope": "self",
+          "value": 5,
+          "everyRounds": 3,
+          "targets": 1,
+          "source": "적중 1명당 최대 HP의 5% 회복"
+        },
+        {
+          "kind": "maxHpDamageOnHit",
+          "trigger": "passive",
+          "scope": "self",
+          "value": 20,
+          "range": [
+            10,
+            30
+          ],
+          "everyRounds": 3,
+          "targets": 1,
+          "source": "이미 손실한 HP의 [10-30]% 추가 고정 피해"
+        }
+      ],
+      "notes": []
+    },
+    {
+      "id": "hero_039",
+      "name": "조운_(자룡)",
+      "skillName": "용의 기운",
+      "effects": [
+        {
+          "kind": "rampOnHitTaken",
+          "trigger": "passive",
+          "scope": "self",
+          "value": 15,
+          "range": [
+            10,
+            20
+          ],
+          "maxStacks": 10,
+          "source": "회피 성공마다 다음 공격 피해 +[10-20]%",
+          "note": "회피를 받는 피해 감소로 대체하고, 피격마다 주는 피해 중첩으로 근사."
+        },
+        {
+          "kind": "damageReductionPct",
+          "trigger": "passive",
+          "scope": "self",
+          "value": 10,
+          "source": "임의 회피율 +10%"
+        }
+      ],
+      "notes": []
+    },
+    {
+      "id": "hero_040",
+      "name": "조인_(자효)",
+      "skillName": "강인",
+      "effects": [
+        {
+          "kind": "hpPerHitTaken",
+          "trigger": "passive",
+          "scope": "self",
+          "value": 8,
+          "range": [
+            20,
+            50
+          ],
+          "maxStacks": 35,
+          "source": "공격 피해를 입을 때마다 최대 HP +8 (최대 [20-50]중첩)",
+          "healPctMaxHpAtMax": 1
+        }
+      ],
+      "notes": []
+    },
+    {
+      "id": "hero_041",
+      "name": "조조_(맹덕)",
+      "skillName": "효웅",
+      "effects": [
+        {
+          "kind": "hpFlat",
+          "trigger": "battleStart",
+          "scope": "squad",
+          "value": 10,
+          "targets": 20,
+          "source": "사기 1스택당 최대 HP +10 (최대 [10-20]스택)",
+          "maxStacks": 15
+        },
+        {
+          "kind": "atkFlat",
+          "trigger": "battleStart",
+          "scope": "squad",
+          "value": 1,
+          "targets": 20,
+          "source": "사기 1스택당 공격력 +1",
+          "note": "중첩 상한 중간값(15스택)의 1스택 값만 반영."
+        }
+      ],
+      "notes": []
+    },
+    {
+      "id": "hero_042",
+      "name": "조휴_(문열)",
+      "skillName": "저격",
+      "effects": [
+        {
+          "kind": "damageDealtPct",
+          "trigger": "passive",
+          "scope": "self",
+          "value": 20,
+          "range": [
+            10,
+            30
+          ],
+          "source": "최대 사거리 대상에게 주는 피해 +[10-30]%"
+        }
+      ],
+      "notes": []
+    },
+    {
+      "id": "hero_043",
+      "name": "주원장",
+      "skillName": "홍무",
+      "effects": [
+        {
+          "kind": "damageDealtPct",
+          "trigger": "passive",
+          "scope": "squad",
+          "value": 50,
+          "targets": 20,
+          "source": "정염 위 아군 피해 +50%",
+          "note": "정염 생성 조건을 생략하고 상시 아군 피해 증가로 근사."
+        },
+        {
+          "kind": "regenPctMaxHp",
+          "trigger": "passive",
+          "scope": "self",
+          "value": 5,
+          "source": "정염 위에서 매 턴 최대 HP 5% 회복"
+        }
+      ],
+      "notes": []
+    },
+    {
+      "id": "hero_044",
+      "name": "주유_(공근)",
+      "skillName": "사슬",
+      "effects": [
+        {
+          "kind": "aoeEvery",
+          "trigger": "passive",
+          "scope": "self",
+          "value": 40,
+          "range": [
+            30,
+            50
+          ],
+          "everyRounds": 3,
+          "targets": 8,
+          "source": "연결된 대상이 피해를 입으면 다른 대상도 [30-50]% 피해",
+          "note": "연쇄 피해를 3라운드마다 8명 대상 추가 타격으로 근사."
+        }
+      ],
+      "notes": []
+    },
+    {
+      "id": "hero_045",
+      "name": "주태_(유평)",
+      "skillName": "원조",
+      "effects": [
+        {
+          "kind": "damageReductionPct",
+          "trigger": "passive",
+          "scope": "squad",
+          "value": 20,
+          "range": [
+            10,
+            30
+          ],
+          "targets": 20,
+          "source": "5칸 내 아군 피해의 [10-30]%를 대신 감당",
+          "note": "대신 받는 피해를 아군 피해 감소로 근사."
+        },
+        {
+          "kind": "healEvery",
+          "trigger": "passive",
+          "scope": "self",
+          "value": 20,
+          "everyRounds": 5,
+          "targets": 1,
+          "source": "빈사 시 최대 HP의 20% 회복"
+        }
+      ],
+      "notes": []
+    },
+    {
+      "id": "hero_046",
+      "name": "진경_(숙보)",
+      "skillName": "적장 참수",
+      "effects": [
+        {
+          "kind": "aoeEvery",
+          "trigger": "passive",
+          "scope": "self",
+          "value": 200,
+          "everyRounds": 3,
+          "targets": 1,
+          "source": "돌진 [200%×공격력] 피해"
+        },
+        {
+          "kind": "maxHpDamageOnHit",
+          "trigger": "passive",
+          "scope": "self",
+          "value": 22,
+          "range": [
+            15,
+            30
+          ],
+          "everyRounds": 3,
+          "targets": 1,
+          "source": "다음 2회 일반 공격에 [대상 최대 HP*[15-30]%] 추가 피해"
+        },
+        {
+          "kind": "damageReductionPct",
+          "trigger": "passive",
+          "scope": "self",
+          "value": 20,
+          "source": "받아넘기기 확률 +20%"
+        }
+      ],
+      "notes": []
+    },
+    {
+      "id": "hero_047",
+      "name": "진도_(숙지)",
+      "skillName": "공동 소망",
+      "effects": [
+        {
+          "kind": "damageDealtPct",
+          "trigger": "passive",
+          "scope": "self",
+          "value": 10,
+          "source": "군대 총 공격력의 10% 추가 피해",
+          "note": "추가 피해를 주는 피해 +10%로 근사."
+        }
+      ],
+      "notes": []
+    },
+    {
+      "id": "hero_048",
+      "name": "진양옥_(정소)",
+      "skillName": "회수창",
+      "effects": [
+        {
+          "kind": "aoeEvery",
+          "trigger": "passive",
+          "scope": "self",
+          "value": 125,
+          "range": [
+            100,
+            150
+          ],
+          "everyRounds": 3,
+          "targets": 1,
+          "source": "회수 시 [100-150]%×공격력 피해",
+          "note": "창 투사·회수 2턴 주기를 3라운드마다 1회로 근사."
+        }
+      ],
+      "notes": []
+    },
+    {
+      "id": "hero_049",
+      "name": "채문희",
+      "skillName": "비가",
+      "effects": [
+        {
+          "kind": "healEvery",
+          "trigger": "passive",
+          "scope": "self",
+          "value": 5,
+          "everyRounds": 3,
+          "targets": 3,
+          "source": "HP가 가장 낮은 아군 3명에게 최대 HP 5% 회복"
+        },
+        {
+          "kind": "damageDealtPct",
+          "trigger": "roundsBefore",
+          "scope": "self",
+          "value": 30,
+          "rounds": 3,
+          "source": "[50-100]% 확률로 공격 시 공격력 30% 고정 피해 (3턴)",
+          "note": "확률 발동을 3턴간 주는 피해 +30%로 근사."
+        }
+      ],
+      "notes": []
+    },
+    {
+      "id": "hero_050",
+      "name": "초선",
+      "skillName": "폐월",
+      "effects": [
+        {
+          "kind": "stunEvery",
+          "trigger": "passive",
+          "scope": "self",
+          "value": 1,
+          "everyRounds": 4,
+          "durationRounds": 2,
+          "targets": 1,
+          "source": "4턴마다 공격력이 가장 높은 적 1명 매혹(2턴)",
+          "note": "매혹을 기절로 근사(아군 공격 전환은 모델링하지 않음)."
+        }
+      ],
+      "notes": []
+    },
+    {
+      "id": "hero_051",
+      "name": "태사자_(자의)",
+      "skillName": "신속",
+      "effects": [
+        {
+          "kind": "aoeEvery",
+          "trigger": "passive",
+          "scope": "self",
+          "value": 100,
+          "range": [
+            20,
+            40
+          ],
+          "everyRounds": 3,
+          "chancePct": 30,
+          "targets": 1,
+          "source": "[20-40]% 확률로 분노 최대 + 1턴 추가 행동",
+          "note": "추가 행동을 3라운드마다 확률 추가 타격으로 근사."
+        }
+      ],
+      "notes": []
+    },
+    {
+      "id": "hero_052",
+      "name": "하후돈_(원양)",
+      "skillName": "강직",
+      "effects": [
+        {
+          "kind": "regenPctMaxHp",
+          "trigger": "passive",
+          "scope": "self",
+          "value": 3,
+          "source": "누적 피해 10% 초과 시 다음 턴 최대 HP 3% 회복"
+        },
+        {
+          "kind": "damageReductionPct",
+          "trigger": "passive",
+          "scope": "self",
+          "value": 15,
+          "range": [
+            10,
+            20
+          ],
+          "source": "받는 피해의 [10-20]%를 반사",
+          "note": "반사 피해를 받는 피해 감소로 근사(엔진에 반사 피해 없음)."
+        }
+      ],
+      "notes": []
+    },
+    {
+      "id": "hero_053",
+      "name": "하후연_(묘재)",
+      "skillName": "급습",
+      "effects": [
+        {
+          "kind": "rampOnMove",
+          "trigger": "passive",
+          "scope": "self",
+          "value": 5,
+          "range": [
+            10,
+            20
+          ],
+          "maxStacks": 15,
+          "source": "1칸 이동할 때마다 주는 피해 +5% (최대 [10-20]중첩)",
+          "note": "공격하지 않은 턴에 초기화."
+        }
+      ],
+      "notes": []
+    },
+    {
+      "id": "hero_054",
+      "name": "한당_(의공)",
+      "skillName": "원비",
+      "effects": [
+        {
+          "kind": "damageDealtPct",
+          "trigger": "passive",
+          "scope": "self",
+          "value": 40,
+          "range": [
+            30,
+            50
+          ],
+          "source": "현재 분노×[30-50]% 추가 고정 피해",
+          "note": "분노 연동을 상시 주는 피해 증가로 근사."
+        }
+      ],
+      "notes": []
+    },
+    {
+      "id": "hero_055",
+      "name": "항우",
+      "skillName": "패왕",
+      "effects": [
+        {
+          "kind": "aoeEvery",
+          "trigger": "passive",
+          "scope": "self",
+          "value": 100,
+          "range": [
+            5,
+            10
+          ],
+          "everyRounds": 3,
+          "targets": 4,
+          "source": "스위프 피해가 ([5-10]×적중 대상 수)% 증가",
+          "note": "대상 수 배율을 4명 대상 추가 타격으로 근사."
+        },
+        {
+          "kind": "stunEvery",
+          "trigger": "passive",
+          "scope": "self",
+          "value": 1,
+          "everyRounds": 5,
+          "durationRounds": 1,
+          "targets": 1,
+          "source": "1턴 동안 이동 불가"
+        }
+      ],
+      "notes": []
+    },
+    {
+      "id": "hero_056",
+      "name": "허성_(문향)",
+      "skillName": "비호",
+      "effects": [
+        {
+          "kind": "lifestealPct",
+          "trigger": "roundsBefore",
+          "scope": "squad",
+          "value": 20,
+          "range": [
+            10,
+            30
+          ],
+          "rounds": 5,
+          "targets": 10,
+          "source": "최대 10명 아군 흡혈 [10-30]% (5턴)"
+        },
+        {
+          "kind": "shieldPct",
+          "trigger": "battleStart",
+          "scope": "squad",
+          "value": 10,
+          "targets": 10,
+          "source": "보호막 부여"
+        }
+      ],
+      "notes": []
+    },
+    {
+      "id": "hero_057",
+      "name": "허저_(중강)",
+      "skillName": "호치",
+      "effects": [
+        {
+          "kind": "atkPctDecay",
+          "trigger": "passive",
+          "scope": "self",
+          "value": 150,
+          "range": [
+            100,
+            200
+          ],
+          "source": "충돌 후 공격력 +[100-200]%, 매턴 20%씩 감소",
+          "decayPerRoundPct": 20
+        },
+        {
+          "kind": "damageDealtPct",
+          "trigger": "hpBelow",
+          "scope": "self",
+          "value": 30,
+          "thresholdPct": 50,
+          "source": "HP 50% 미만 시 주는 피해 +30%"
+        }
+      ],
+      "notes": []
+    },
+    {
+      "id": "hero_058",
+      "name": "황개_(공복)",
+      "skillName": "고육책",
+      "effects": [
+        {
+          "kind": "selfHpCostPct",
+          "trigger": "battleStart",
+          "scope": "self",
+          "value": 20,
+          "source": "첫 턴 자신 최대 HP의 20% 감소"
+        },
+        {
+          "kind": "shieldPct",
+          "trigger": "battleStart",
+          "scope": "squad",
+          "value": 35,
+          "range": [
+            20,
+            50
+          ],
+          "targets": 30,
+          "source": "가장 가까운 30명 아군과 자신에게 [20-50]% 보호막"
+        },
+        {
+          "kind": "atkPct",
+          "trigger": "battleStart",
+          "scope": "squad",
+          "value": 10,
+          "targets": 30,
+          "source": "공격력 10% 증가"
+        }
+      ],
+      "notes": []
+    },
+    {
+      "id": "hero_059",
+      "name": "황충_(한승)",
+      "skillName": "명사수",
+      "effects": [
+        {
+          "kind": "executeBelow",
+          "trigger": "passive",
+          "scope": "self",
+          "value": 22,
+          "source": "대상 HP 60% 미만이면 [15-30]% 확률 즉시 처치, 30% 미만이면 2배",
+          "hpPct": 60,
+          "chancePct": 22,
+          "doubleBelowPct": 30
+        }
+      ],
+      "notes": []
+    }
+  ]
+}

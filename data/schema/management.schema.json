@@ -1,0 +1,165 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://github.com/thor944/acer-wiki.web.app/data/schema/management.schema.json",
+  "title": "management.json — M2 경영·전투 규칙 (설계값)",
+  "type": "object",
+  "required": ["specVersion", "provenance", "source", "build", "recruit", "buildings", "craft", "refine", "hero", "policy", "party", "battle", "rewards"],
+  "properties": {
+    "specVersion": { "type": "string" },
+    "provenance": { "enum": ["wiki", "secondary", "design"] },
+    "source": {
+      "type": "object",
+      "required": ["derivedFrom"],
+      "properties": {
+        "derivedFrom": { "type": "array", "items": { "type": "string" }, "minItems": 1 },
+        "note": { "type": "string" }
+      }
+    },
+    "build": {
+      "type": "object",
+      "required": ["slots", "minutesBase", "minutesPerLevel", "costPerLevelMul"],
+      "properties": {
+        "slots": { "type": "integer", "minimum": 1 },
+        "minutesBase": { "type": "number", "minimum": 0 },
+        "minutesPerLevel": { "type": "number", "minimum": 0 },
+        "costPerLevelMul": { "type": "number", "minimum": 1 },
+        "note": { "type": "string" }
+      }
+    },
+    "recruit": {
+      "type": "object",
+      "required": ["batchMax", "minutesPerSoldier", "queueBase", "costPerSoldier", "levelCostMul", "trainMinutesPerLevel"],
+      "properties": {
+        "batchMax": { "type": "integer", "minimum": 1 },
+        "minutesPerSoldier": { "type": "number", "minimum": 0 },
+        "queueBase": { "type": "integer", "minimum": 1 },
+        "costPerSoldier": { "$ref": "#/definitions/cost" },
+        "levelCostMul": { "type": "number", "minimum": 1 },
+        "trainMinutesPerLevel": { "type": "number", "minimum": 0 },
+        "note": { "type": "string" }
+      }
+    },
+    "buildings": {
+      "type": "object",
+      "additionalProperties": { "$ref": "#/definitions/buildingRule" }
+    },
+    "craft": {
+      "type": "object",
+      "required": ["baseCost", "costMulByKind"],
+      "properties": {
+        "baseCost": { "$ref": "#/definitions/cost" },
+        "costMulByKind": { "type": "object", "additionalProperties": { "type": "number", "minimum": 0 } },
+        "note": { "type": "string" }
+      }
+    },
+    "refine": {
+      "type": "object",
+      "required": ["maxLevel", "ironPerLevel", "coinPerLevel", "atkMulPerLevel", "hpMulPerLevel"],
+      "properties": {
+        "maxLevel": { "type": "integer", "minimum": 1 },
+        "ironPerLevel": { "type": "number", "minimum": 0 },
+        "coinPerLevel": { "type": "number", "minimum": 0 },
+        "atkMulPerLevel": { "type": "number", "minimum": 0 },
+        "hpMulPerLevel": { "type": "number", "minimum": 0 }
+      }
+    },
+    "hero": {
+      "type": "object",
+      "required": ["cost", "maxStacks"],
+      "properties": {
+        "cost": { "$ref": "#/definitions/cost" },
+        "maxStacks": { "type": "integer", "minimum": 1 },
+        "note": { "type": "string" }
+      }
+    },
+    "policy": {
+      "type": "object",
+      "required": ["maxActive", "costPerLevel", "minutesPerLevel"],
+      "properties": {
+        "maxActive": { "type": "integer", "minimum": 1 },
+        "costPerLevel": { "$ref": "#/definitions/cost" },
+        "minutesPerLevel": { "type": "number", "minimum": 0 }
+      }
+    },
+    "party": {
+      "type": "object",
+      "required": ["maxSquads", "soldiersPerSquad", "reserveMax"],
+      "properties": {
+        "maxSquads": { "type": "integer", "minimum": 1 },
+        "soldiersPerSquad": { "type": "integer", "minimum": 1 },
+        "reserveMax": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "battle": {
+      "type": "object",
+      "required": ["frontDistance", "rowSpacing", "terrainDefenseScale", "structureDefense", "skillCooldownRounds", "monster", "aiDefender"],
+      "properties": {
+        "frontDistance": { "type": "number", "minimum": 0 },
+        "rowSpacing": { "type": "number", "minimum": 0 },
+        "terrainDefenseScale": { "type": "number", "minimum": 0 },
+        "structureDefense": { "type": "object", "additionalProperties": { "type": "number", "minimum": 0, "maximum": 0.9 } },
+        "skillCooldownRounds": { "type": "integer", "minimum": 0 },
+        "monster": {
+          "type": "object",
+          "required": ["rageStart", "rageMax", "attackSpeed", "level"],
+          "properties": {
+            "rageStart": { "type": "number", "minimum": 0 },
+            "rageMax": { "type": "number", "minimum": 1 },
+            "attackSpeed": { "type": "number", "minimum": 0 },
+            "level": { "type": "integer", "minimum": 1 }
+          }
+        },
+        "aiDefender": {
+          "type": "object",
+          "required": ["soldierBySize", "soldiersPerTile", "minSoldiers", "maxSoldiers", "level"],
+          "properties": {
+            "soldierBySize": { "type": "object", "additionalProperties": { "type": "string" } },
+            "soldiersPerTile": { "type": "number", "minimum": 0 },
+            "minSoldiers": { "type": "integer", "minimum": 1 },
+            "maxSoldiers": { "type": "integer", "minimum": 1 },
+            "level": { "type": "integer", "minimum": 1, "maximum": 6 }
+          }
+        },
+        "note": { "type": "string" }
+      }
+    },
+    "rewards": {
+      "type": "object",
+      "required": ["captureCoin", "captureRewardPoint", "beastCoin", "beastFood", "capitalCoin"],
+      "properties": {
+        "captureCoin": { "type": "number", "minimum": 0 },
+        "captureRewardPoint": { "type": "number", "minimum": 0 },
+        "beastCoin": { "type": "number", "minimum": 0 },
+        "beastFood": { "type": "number", "minimum": 0 },
+        "capitalCoin": { "type": "number", "minimum": 0 }
+      }
+    }
+  },
+  "definitions": {
+    "cost": {
+      "type": "object",
+      "additionalProperties": { "type": "number", "minimum": 0 }
+    },
+    "buildingRule": {
+      "type": "object",
+      "required": ["kind"],
+      "properties": {
+        "kind": {
+          "enum": ["core", "storage", "recruit", "craft", "policy", "train", "hero", "defense", "multiplayer"]
+        },
+        "levelGate": { "type": "boolean" },
+        "resources": { "type": "array", "items": { "type": "string" } },
+        "classes": { "type": "array", "items": { "type": "string" } },
+        "soldierLevelUnlock": { "type": "object", "additionalProperties": { "type": "integer", "minimum": 1, "maximum": 6 } },
+        "refineUnlockLevel": { "type": "integer", "minimum": 0 },
+        "exclusiveUnlockLevels": { "type": "array", "items": { "type": "integer", "minimum": 1 } },
+        "policyLevelUnlock": { "type": "object", "additionalProperties": { "type": "integer", "minimum": 1, "maximum": 3 } },
+        "timeMulPerLevel": { "type": "number", "minimum": 0 },
+        "minTimeMul": { "type": "number", "minimum": 0, "maximum": 1 },
+        "recruitTimeMulPerLevel": { "type": "number", "minimum": 0 },
+        "heroSlots": { "type": "object", "additionalProperties": { "type": "integer", "minimum": 0 } },
+        "defensePerLevel": { "type": "number", "minimum": 0, "maximum": 0.9 }
+      }
+    }
+  }
+}

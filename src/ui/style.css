@@ -1780,3 +1780,92 @@ button:disabled {
   .battle-log { max-height: 30vh; }
   .title-name { font-size: 24px; }
 }
+
+/* ── M3: 침공 경보·전황·영웅 스킬 수치 ─────────────────────────────────── */
+.invasion-alert {
+  position: absolute;
+  left: 7px;
+  top: 170px;
+  max-width: 78%;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 9px 4px 7px;
+  background: color-mix(in srgb, var(--ui-flag, #C0392B) 92%, #000 8%);
+  color: #fff;
+  border: 2px solid var(--ui-flag-dark, #96281C);
+  border-radius: 10px;
+  box-shadow: 0 2px 0 var(--ui-shadow, rgba(90, 70, 54, 0.28));
+  font-size: 9px;
+  font-weight: 600;
+  pointer-events: auto;
+  animation: invasion-pulse 1.6s ease-in-out infinite;
+}
+
+.invasion-glyph {
+  font-size: 11px;
+  line-height: 1;
+  color: #ffe2a8;
+}
+
+.invasion-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.invasion-count {
+  padding: 0 5px;
+  background: rgba(0, 0, 0, 0.28);
+  border-radius: 7px;
+  font-variant-numeric: tabular-nums;
+}
+
+@keyframes invasion-pulse {
+  0%, 100% { transform: translateY(0); box-shadow: 0 2px 0 var(--ui-shadow, rgba(90, 70, 54, 0.28)); }
+  50% { transform: translateY(-1px); box-shadow: 0 4px 10px rgba(192, 57, 43, 0.45); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .invasion-alert { animation: none; }
+}
+
+.log div.invasion {
+  color: #ffc9a8;
+}
+
+.alert-line.invasion {
+  color: var(--ui-alert, #B4442F);
+  border-left: 3px solid var(--ui-flag, #C0392B);
+  padding-left: 5px;
+}
+
+.alert-line.battle {
+  color: #6b5420;
+  border-left: 3px solid var(--ui-cta, #F9CA53);
+  padding-left: 5px;
+}
+
+.faction-army {
+  grid-column: 1 / -1;
+  font-size: 9px;
+  color: var(--ui-wood-dark, #7A5A40);
+}
+
+.hero-skill-numbers {
+  grid-column: 1 / -1;
+  font-size: 8.5px;
+  color: #2f6b4f;
+  font-weight: 600;
+}
+
+.battle-hero-skills {
+  color: #2f6b4f;
+  font-size: 9px;
+  font-weight: 600;
+}
+
+.battle-log-line.stun .log-kind,
+.battle-log-line.debuff .log-kind { color: #7a4f9c; font-weight: 600; }
+.battle-log-line.stun .log-text { color: #6b3f8c; font-weight: 600; }
+.battle-log-line.debuff .log-text { color: #8a5a2a; }

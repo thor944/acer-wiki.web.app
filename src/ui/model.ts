@@ -1,6 +1,8 @@
 import { specs } from '../spec';
 import { canClaim, ownedTiles, plotCounts } from '../core/game';
 import { activeBuilds, buildingDef, buildingLevel, hourlyProduction, storageCapFor } from '../core/management';
+import { playerDefenseBonus } from '../core/combat';
+import { threatViews } from '../core/ai';
 import type { GameState, Tile } from '../core/types';
 import {
   SEASON_ORDER,
@@ -130,6 +132,30 @@ export interface HudIconModel {
   glyph: string;
 }
 
+/** HUD 상단 침공 경보(봉수대가 포착한 침공). */
+export interface InvasionAlertModel {
+  count: number;
+  factionName: string;
+  targetLabel: string;
+  minutesLeft: number;
+  text: string;
+}
+
+/** 봉수대가 포착한 침공이 있으면 경보 모델을 만든다. */
+export function invasionAlert(state: GameState): InvasionAlertModel | null {
+  const threats = threatViews(state);
+  if (threats.length === 0) return null;
+  const first = threats[0];
+  const extra = threats.length > 1 ? ` 외 ${threats.length - 1}건` : '';
+  return {
+    count: threats.length,
+    factionName: first.factionName,
+    targetLabel: first.targetLabel,
+    minutesLeft: first.minutesLeft,
+    text: `${first.factionName} 침공 · ${first.targetLabel} · ${first.minutesLeft}분 후${extra}`,
+  };
+}
+
 export interface HudModel {
   skin: Skin;
   clockLabel: string;
@@ -150,6 +176,8 @@ export interface HudModel {
   quests: QuestModel[];
   territory: number;
   viewMode: 'field' | 'interior';
+  /** 봉수대 침공 경보(없으면 null) */
+  invasion: InvasionAlertModel | null;
 }
 
 const RESOURCE_ORDER = ['food', 'wood', 'stone'] as const;
@@ -284,6 +312,7 @@ export function buildHudModel(
     quests: buildQuests(state),
     territory: ownedTiles(state).length,
     viewMode,
+    invasion: invasionAlert(state),
   };
 }
 
@@ -337,6 +366,7 @@ export function tileInfo(skin: Skin, state: GameState, index: number | null): Ti
   const hp = tile.beast ? String(tile.beast.hp) : plot ? String(plot.defenseBase) : '—';
   const level = tile.plot ? String(tile.plot.level) : '—';
   const truceMinutes = Math.max(0, tile.protectionUntil - state.clockMinutes);
+  const ownerFaction = tile.owner ? state.factions.find((f) => f.id === tile.owner) : null;
   const garrison = isCapital
     ? capitalFaction?.kind === 'player'
       ? state.army.length > 0
@@ -358,7 +388,7 @@ export function tileInfo(skin: Skin, state: GameState, index: number | null): Ti
     actions.push({ id: 'enter', label: t(skin, 'enter', '진입'), primary: true });
   }
   if (tile.owner === state.playerId && !isCapital) {
-    actions.push({ id: 'march', label: t(skin, 'march', '행군'), disabled: true, reason: t(skin, 'marchPending', '행군은 M3에서 연결됩니다') });
+    actions.push({ id: 'march', label: t(skin, 'march', '행군'), disabled: true, reason: t(skin, 'marchPending', '행군은 다음 단계에서 연결됩니다') });
   }
   if (enemy) {
     const armyReady = state.army.length > 0;
@@ -401,6 +431,12 @@ export function tileInfo(skin: Skin, state: GameState, index: number | null): Ti
       { label: t(skin, 'owner', '소속'), value: tile.owner ? factionName(state, tile) : t(skin, 'unowned', '무주지') },
       { label: t(skin, 'truce', '휴전'), value: truceMinutes > 0 ? `${truceMinutes}분 남음` : t(skin, 'noTruce', '없음') },
       { label: t(skin, 'garrison', '주둔'), value: garrison },
+      ...(tile.owner === state.playerId
+        ? [{ label: t(skin, 'tileDefense', '수비'), value: `${Math.round(playerDefenseBonus(state, tile) * 100)}%` }]
+        : []),
+      ...(ownerFaction && ownerFaction.kind === 'ai'
+        ? [{ label: t(skin, 'troops', '병력'), value: `${Math.round(ownerFaction.troops)}기` }]
+        : []),
     ],
     actions,
     accent: capitalFaction?.color ?? null,

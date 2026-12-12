@@ -212,7 +212,7 @@
     "squadSlots": "부대",
     "productionAndStorage": "생산·저장",
     "interiorHint": "건물을 누르면 건설·업그레이드 화면으로 들어갑니다. 건설은 슬롯 2개까지 동시에 진행됩니다.",
-    "marchPending": "행군은 M3에서 연결됩니다",
+    "marchPending": "행군은 다음 단계에서 연결됩니다",
     "battleWon": "승전",
     "battleLost": "패전",
     "rounds": "합",

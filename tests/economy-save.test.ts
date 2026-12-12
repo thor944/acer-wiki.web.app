@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { specs } from '../src/spec';
-import { advanceTime, armyUpkeepPerHour, chooseStart, createGame, storageCap } from '../src/core/game';
+import { STATE_VERSION, advanceTime, armyUpkeepPerHour, chooseStart, createGame, storageCap } from '../src/core/game';
 import { loadGame, saveGame, hasSave, clearSave, MemoryStorage, SAVE_KEY } from '../src/core/save';
 
 function started() {
@@ -70,7 +70,7 @@ describe('로컬 저장 (싱글모드 오프라인)', () => {
     expect(await loadGame(storage)).toBeNull();
   });
 
-  it('M1.5(v1) 세이브는 M2(v2)로 마이그레이션되어 이어진다', async () => {
+  it('M1.5(v1) 세이브는 현재(v3)로 마이그레이션되어 이어진다', async () => {
     const storage = new MemoryStorage();
     const state = started();
     const legacy = JSON.parse(JSON.stringify(state)) as Record<string, unknown>;
@@ -84,13 +84,18 @@ describe('로컬 저장 (싱글모드 오프라인)', () => {
     storage.setItem(SAVE_KEY, JSON.stringify(legacy));
     const loaded = await loadGame(storage);
     expect(loaded).not.toBeNull();
-    expect(loaded!.version).toBe(2);
+    expect(loaded!.version).toBe(STATE_VERSION);
     expect(loaded!.buildings.find((b) => b.id === 'capital')?.level).toBe(1);
     expect(loaded!.recruits).toEqual([]);
     expect(loaded!.heroes).toEqual([]);
     expect(loaded!.policies).toEqual([]);
     expect(loaded!.army[0].heroId).toBeNull();
     expect(loaded!.army[0].equipmentIds).toEqual([]);
+    // M3: AI 병력·침공 상태가 없는 세이브도 이어서 플레이할 수 있다.
+    expect(loaded!.invasion).toEqual({ threats: [], records: [], nextId: 1 });
+    const ai = loaded!.factions.find((f) => f.kind === 'ai');
+    expect(ai?.troops).toBeGreaterThanOrEqual(0);
+    expect(ai?.truceUntil).toBe(0);
   });
 
   it('저장을 지울 수 있다', async () => {

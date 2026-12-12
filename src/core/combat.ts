@@ -29,18 +29,23 @@ export interface BattleSide {
   defense: number;
 }
 
-export function playerArmySide(state: GameState, nameOf?: (soldierId: string) => string): BattleSide {
+export function playerArmySide(
+  state: GameState,
+  nameOf?: (soldierId: string) => string,
+  side: Unit['side'] = 'attacker',
+): BattleSide {
   const units: Unit[] = [];
   const squads: BattleSummaryUnit[] = [];
   let slot = 0;
   for (const squad of state.army) {
-    const mods = squadBattleMods(state, squad, 'attacker');
+    const mods = squadBattleMods(state, squad, side);
     squads.push(squadSummary(state, squad, nameOf));
     for (let i = 0; i < squad.count; i += 1) {
       units.push(
-        makeUnit(squad.soldierId, squad.level, 'attacker', `${slot}-${i}`, {
+        makeUnit(squad.soldierId, squad.level, side, `${slot}-${i}`, {
           mods,
           pos: squads.length - 1,
+          heroId: squad.heroId ?? undefined,
         }),
       );
     }
@@ -120,12 +125,17 @@ export function structureDefense(tile: Tile): number {
 
 /**
  * 거점 건물 방어: 봉수대·국경 수비대 레벨만큼 내 영지 방어가 오른다.
- * (M2 에는 AI 가 침공하지 않으므로 아직 전투에 쓰이지 않고, M3 의 방어전에서 쓸 훅이다)
+ * M3 의 AI 침공 방어전에서 수비 측 피해 감소로 들어간다.
  */
 export function buildingDefense(state: GameState): number {
   const watchtower = specs.management.buildings.watchtower?.defensePerLevel ?? 0;
   const frontier = specs.management.buildings.frontier?.defensePerLevel ?? 0;
   return watchtower * buildingLevel(state, 'watchtower') + frontier * buildingLevel(state, 'frontier');
+}
+
+/** 내 영지 타일을 지킬 때의 총 방어(지형 + 구조물 + 봉수대·국경 수비대). */
+export function playerDefenseBonus(state: GameState, tile: Tile): number {
+  return Math.min(0.8, terrainDefense(tile) + structureDefense(tile) + buildingDefense(state));
 }
 
 export interface BattleResult {
@@ -223,13 +233,34 @@ export function attackTile(state: GameState, index: number, seed = state.seed): 
   tile.beast = null;
   tile.protectionUntil = state.clockMinutes + specs.map.capture.protectionMinutesAfterCapture;
   report.captured = true;
+  report.capitalCaptured = wasCapital;
   if (rewards) addRewards(state, rewards);
   state.log.push({
     at: state.clockMinutes,
     text: `적 타일 (${tile.x}, ${tile.y})을(를) 점령했습니다${wasCapital ? ' — 적 거점 함락' : ''}.`,
     kind: 'capture',
   });
-  if (previousOwner) {
+  if (previousOwner && wasCapital) {
+    // 원작 §7.1: 거점을 함락하면 그 세력의 영지 전체를 얻는다.
+    const faction = state.factions.find((f) => f.id === previousOwner);
+    const rest = state.tiles.filter((t) => t.owner === previousOwner);
+    for (const owned of rest) {
+      owned.owner = state.playerId;
+      owned.protectionUntil = state.clockMinutes + specs.map.capture.protectionMinutesAfterCapture;
+    }
+    // 함락된 세력이 보내 둔 침공도 함께 취소한다.
+    state.invasion.threats = state.invasion.threats.filter((threat) => threat.factionId !== previousOwner);
+    if (faction) {
+      faction.troops = 0;
+      faction.food = 0;
+      faction.truceUntil = state.clockMinutes + 1_000_000_000;
+      state.log.push({
+        at: state.clockMinutes,
+        text: `${faction.name}의 거점을 함락해 영지 ${rest.length}칸을 모두 얻었습니다.`,
+        kind: 'capture',
+      });
+    }
+  } else if (previousOwner) {
     const faction = state.factions.find((f) => f.id === previousOwner);
     if (faction && territoryCount(state, faction.id) === 0) {
       state.log.push({ at: state.clockMinutes, text: `${faction.name}을(를) 모두 몰아냈습니다.`, kind: 'capture' });

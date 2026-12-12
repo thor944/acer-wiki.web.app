@@ -1,7 +1,7 @@
 # 《아사달 연대기》 — 기획·설계서 (PLAN)
 
 > **정식 타이틀: 《아사달 연대기》** (2026-12-12 총괄 확정, 배경: 한국사 삼국시대~조선)
-> 원작 《9만 에이커》 스타일의 싱글모드 영토 쟁탈·오토배틀 게임 · 저장소: `thor944/acer-wiki.web.app` (비공개) · 문서 버전 0.4 · 작성 2026-12-12 (M2 갱신)
+> 원작 《9만 에이커》 스타일의 싱글모드 영토 쟁탈·오토배틀 게임 · 저장소: `thor944/acer-wiki.web.app` (비공개) · 문서 버전 0.5 · 작성 2026-12-12 (M3 갱신)
 > 대상 플랫폼: Android (Capacitor APK/AAB) · 웹 브라우저에서 즉시 플레이 가능
 > 이 문서는 1단계 MVP 코드와 함께 커밋되며, 이후 마일스톤마다 갱신한다.
 
@@ -20,7 +20,7 @@
 | 플레이 규칙 | `src/core/` — 스펙을 읽어 계산만 한다(수치 하드코딩 금지) |
 | 저장 | `localStorage`(웹) / Capacitor Preferences(앱) — `StorageAdapter` 로 분리 |
 | CI | GitHub Actions → 웹 빌드 + 테스트 + Android APK/AAB (`docs/ci/ci.yml`) |
-| 현재 상태 | M1 + M1.5 + **M2(영지 경영·건물 건설/업그레이드·자원 생산/저장·징집/배치·영웅/장비/정책·스펙 기반 오토배틀·전장 결과 화면·한국사 명칭 262키·한지 타이틀·내성 배치도)** 동작, 테스트 196개 통과 |
+| 현재 상태 | M1 + M1.5 + M2 + **M3(AI 세력 병력·확장·침공, 봉수대 경보, 자동 방어전·휴전·거점 함락, 영웅 스킬 59명 수치 효과, 스펙 스키마 7종)** 동작, 테스트 253개 통과 |
 
 ---
 
@@ -90,8 +90,8 @@
 ```
 acres-game/
 ├── data/
-│   ├── specs/            # 게임의 유일한 수치 원천 (10개 파일: soldiers·heroes·equipment·policies·monsters·battle·map·difficulty + management·policy-effects)
-│   ├── schema/           # 위 파일들의 JSON Schema (문서·검증용)
+│   ├── specs/            # 게임의 유일한 수치 원천 (12개 파일: soldiers·heroes·equipment·policies·monsters·battle·map·difficulty + management·policy-effects + hero-effects·invasion)
+│   ├── schema/           # 위 파일들의 JSON Schema 7종 (검증은 tests/schema.test.ts)
 │   └── sources/          # 조사 원문 스냅샷 (acer-wiki 212p, namu 5p) — 재생성 가능
 ├── docs/
 │   ├── PLAN.md           # 이 문서
@@ -101,7 +101,7 @@ acres-game/
 ├── public/
 │   └── sprites/          # 스킨 스프라이트(PNG/SVG). orig=기본 예시, korea=한국사 예시
 ├── src/
-│   ├── core/             # rng, types, mapgen, game, battle, combat, management, save, view
+│   ├── core/             # rng, types, mapgen, game, battle, combat, management, save, view, ai, hero-skills
 │   ├── spec/             # JSON 로더·타입·수치 해석 헬퍼
 │   ├── skins/
 │   │   ├── default/      # skin.json + Canvas 렌더러
@@ -111,8 +111,8 @@ acres-game/
 │   │   └── season/       # 계절·날씨 시간 계산, 파티클 모델, Canvas 오버레이
 │   ├── ui/               # app.ts(오케스트레이터) · hud.ts · popup.ts · modal.ts · panels.ts · model.ts · battle-view.ts · dom.ts · style.css
 │   └── main.ts
-├── tests/                # vitest 22파일 / 196 케이스
-├── tools/                # fetch_wiki.py, build_specs.py, cap-preload.cjs
+├── tests/                # vitest 26파일 / 253 케이스
+├── tools/                # fetch_wiki.py, build_specs.py, build_hero_effects.py, cap-preload.cjs
 ├── android/              # Capacitor Android 프로젝트 (cap add android 결과)
 ├── capacitor.config.ts · vite.config.ts · vitest.config.ts · eslint.config.js · tsconfig.json
 └── package.json
@@ -134,6 +134,10 @@ acres-game/
 | `battle.json` | 분노 규칙(확인) + 피해식·턴 순서·상성(설계) | wiki+design |
 | `map.json` | 그리드, 지형, 자원지, 자원, 건물 14, 구조물, 점령·경제·저장 상한 | design |
 | `difficulty.json` | 난이도 4단계의 시작 후보 수·AI 세력 수·공격성·성장 배율 | design |
+| `management.json` | 건설·징집·제련·영웅·정책·부대·전투 배치·보상 수치 | design |
+| `policy-effects.json` | 정책 51종의 효과 종류 해석표(수치는 `policies.json`) | design |
+| `hero-effects.json` | 영웅 59명 스킬 문장의 수치 효과 해석(패시브·전투 시작·발동·처형) | design |
+| `invasion.json` | AI 병력·군량 생산, 확장, 침공 주기·휴전, 봉수대 경보 시간 | design |
 
 **원칙**
 - 수치는 **범위(`{min,max}`)와 레벨 표를 그대로** 보존한다. 원작이 랜덤 범위를 쓰는 장비는 우리도 범위로 두고, 실제 값은 인스턴스 생성 시 정한다.
@@ -229,7 +233,7 @@ HUD 는 `pointer-events: none` 오버레이이고 버튼만 입력을 받는다.
 - 영지 크기: 소형 2~4칸, 중형 6~10칸, 대형 14~24칸. **수도에서 BFS 로 자란 연결 덩어리**만 인정.
 - 서로 겹치지 않고, 시작 후보 자리와 그 주변을 침범하지 않는다.
 - 성장: `growthPerHour × (0.5 + aggression)` 칸/시간 만큼 인접 무주지로 확장. 공격성·성장 배율은 난이도 스펙.
-- M3 에서 AI가 실제로 부대를 만들고 침공하는 단계로 확장(§7).
+- M3 에서 AI가 **병력·군량을 생산해 인접 무주지로 확장하고, 플레이어·다른 AI를 침공**한다(§5.7).
 
 ### 5.3 난이도별 시작 거점 선택
 - 새 게임 → 난이도 선택 → **후보 타일이 맵에 표시**되고 플레이어가 직접 고른다.
@@ -268,16 +272,66 @@ HUD 는 `pointer-events: none` 오버레이이고 버튼만 입력을 받는다.
 
 ---
 
+
+### 5.7 AI 세력 성장·침공·방어 (M3)
+
+수치는 `invasion.json`(design)과 `difficulty.json`(공격성·성장 배율)에서만 온다.
+
+- **병력·군량**: 30분 틱마다 `영지 칸 × troopCapPerTile` 까지 병력이 자란다. 증가량은
+  `troopsPerHourPerTile × 시간 × (0.5 + 공격성) × 성장 배율 × 난이도 troopsMul`. 군량은
+  `foodPerHourPerTile × 칸 × 시간` 만큼 생산되고, 병력 1기당 `foodUpkeepPerTroopPerHour` 를 먹는다.
+  군량이 바닥나면 병력의 `starveTroopLossPct%` 를 잃는다.
+- **확장**: 군량 `expansionFoodCost` 를 내고 인접 무주지(야수 없음) 1칸을 가져간다(틱당 최대
+  `maxExpansionsPerTick`). 플레이어 영지는 확장으로 가져가지 못한다 — 반드시 침공이다.
+- **침공 계획**: `nextInvasionAt`(첫 `firstInvasionMinutes`, 이후 `intervalMinutes × 난이도 intervalMul`)마다
+  병력이 `minTroops` 이상이고 맞닿은 플레이어 타일(보호 끝)이 있으면 병력의 `commitFraction`
+  (최대 `maxInvaders`기)을 보낸다. 도착은 `travelMinutes` 뒤다.
+- **봉수대 경보**: 도착 `warnMinutesPerLevel × 봉수대 Lv`(최대 `maxWarnMinutes`) 전에 HUD 경보가 뜨고
+  로그에 남는다. 봉수대가 없으면 도착 시점에야 알 수 있다. 경보는 `침공 경보` 패널에서도 확인한다.
+- **자동 방어전**: 플레이어의 출전 부대(영웅 스킬 포함)가 수비하고, 지형·구조물 방어에
+  봉수대·국경 수비대 `defensePerLevel` 이 더해진다(최대 80%). AI 병종·레벨은
+  `management.json battle.aiDefender`, 배율은 `difficulty.json aiLords` 를 쓴다.
+  - **방어 성공**: 타일에 보호 시간(`captureProtectionMinutes`), 그 세력에 휴전
+    (`defeatTruceMinutes × truceMul`)이 걸린다. 방어 기록·전장 오버레이(플레이어 기준 승패)가 남는다.
+  - **영지 상실**: 타일이 AI 소유가 되고, 플레이어 거점이면 `phase = 'defeat'`.
+- **거점 함락**: 플레이어가 적 거점을 함락하면 그 세력의 **영지 전체**를 얻는다(원작 §7.1).
+  AI 끼리도 맞닿은 영토에서 병력 우위로 타일을 빼앗고, 거점을 함락하면 상대 영지 전체를 가져간다
+  (AI 간 교전은 30분 틱당 결정론적 병력 비교로 처리한다 — 전장 시뮬레이션은 플레이어 전투에만 쓴다).
+- **결정론**: 침공 계획·경보·방어전 시드는 `state.seed + threat.id·7919 + 도착 시각`이라
+  같은 세이브를 되감으면 같은 결과가 나온다.
+
+### 5.8 영웅 스킬 수치 효과 (M3)
+
+원작 위키는 영웅 스킬의 발동 조건·중첩 상한을 일부만 공개한다. 그래서 `heroes.json` 의 문장은
+그대로 두고, `hero-effects.json`(provenance: design)이 문장 속 수치를 엔진 효과로 해석한다.
+
+- **범위 규칙**: `[a-b]` 는 중간값(반올림)을 쓰고 `range` 에 원문 범위를 남긴다. 해석이 어려운
+  조건은 대표 수치만 옮기고 `note` 에 무엇을 단순화했는지 적는다. 59명 전원이 1개 이상의 효과를 가진다.
+- **적용 지점**: 공격전과 **내정(영지) 방어전** 모두.
+  - 정적 패시브: 공격력·HP·피해 감소·흡혈·재생·사거리 (`UnitMods` 에 합산)
+  - 전투 시작: 아군 HP/공격력 버프, 보호막, 자신 HP 소모 (`예: 고순 함진, 황개 고육책`)
+  - 발동: N라운드마다 기절/회복/광역/적 공격력 감소, 피격·분노·이동·스킬 중첩,
+    취약(받는 피해 증가)·최대 HP 감소, 다음 공격 버스트, 즉시 처치 (`예: 손상향 효희, 서황 강공, 맹획 재기, 황충 명사수`)
+- **표시**: 영웅 패널에 `적용 수치 · 공격력 +22% …` 요약, 전장 오버레이에 발동한 영웅 스킬 목록,
+  전장 로그에 `기절`/`약화`/`회복`/`스킬` 줄이 남는다.
+- **검증**: 같은 시드에서 영웅 스킬이 있는 쪽이 더 많은 피해·더 이른 처형을 내는지
+  `tests/hero-skills.test.ts` 가 고정한다.
+
 ## 6. 데이터 스키마·검증
 
-- JSON Schema: `data/schema/{soldiers,heroes,equipment,policies,game}.schema.json`.
+- JSON Schema 7종: `data/schema/{soldiers,heroes,equipment,policies,game,management,policy-effects,hero-effects,invasion}.schema.json`
+  (game 은 map·battle·difficulty·monsters 를 `definitions` 로 함께 담는다).
+- 스키마 검증: `src/spec/schema.ts` 의 draft-07 부분집합 검증기로 `tests/schema.test.ts` 가
+  **모든 스펙 JSON 12개**를 스키마와 대조한다(`npm run specs:validate`). management·policy-effects·
+  hero-effects·invasion 이 M3 에 추가된 스키마다. 검증기 자기 검증(잘못된 값 탐지)도 포함한다.
 - 런타임·테스트 검증: `tests/spec.test.ts` 가 다음을 강제한다.
   - 병종 26 / 영웅 59 / 장비 42+24 / 정책 51 개수와 id 유일성
   - 병종 레벨표 1~6 단조 증가, 병기는 고정 능력치
   - 영웅 `boundSoldierId` 가 실제 병종 id 와 연결
   - 정책 레벨 수치 파싱, 전투 규칙 confirmed/design 구분
   - 맵·난이도 필수 필드 존재
-- 스펙 재생성: `python3 tools/fetch_wiki.py && python3 tools/build_specs.py` (원문 스냅샷 `data/sources/` 기준, 네트워크 없이도 `build_specs.py` 만으로 재생성 가능).
+- 원작 스펙 재생성: `python3 tools/fetch_wiki.py && python3 tools/build_specs.py` (원문 스냅샷 `data/sources/` 기준, 네트워크 없이도 `build_specs.py` 만으로 재생성 가능).
+- M3 해석표 재생성: `python3 tools/build_hero_effects.py` — `heroes.json` 59명과 표가 어긋나면 실패한다(누락·초과 id 검사).
 
 ---
 
@@ -318,16 +372,30 @@ HUD 는 `pointer-events: none` 오버레이이고 버튼만 입력을 받는다.
 - 결과는 전장 오버레이(출전 부대·턴/스킬 로그·피해/생존·점령/보상)로 보여주고, 이기면 타일 점령·보상(정책 013·031 반영), 지면 손실만 남는다.
 - 수용 기준: 12시간(30분 틱 24회) 무인 시뮬레이션에서 건설·모집·확장이 스펙 범위에서 수렴하고, 테스트가 건설/생산/징집/영웅/장비/정책/전투를 각각 고정한다.
 
-### M3 — 전투 완성 + AI 대전
-- 그리드 전장(이동 범위·공격 범위·사거리 2 이상 원거리), 스킬 대상 수(최대 20), 보호막·기절·중독 등 상태이상.
-- AI 세력 부대 생성·침공·방어, 거점 함락 = 그 세력 영지 전체 획득(원작 §7.1).
-- 수용: AI 3등급이 30분×48틱 동안 서로 및 플레이어와 교전, 전투 로그 재현 가능.
+### M3 — AI 대전 + 영웅 스킬 수치 효과 (**완료**, 이슈 #7)
+**AI 세력**
+- AI 병력·군량 생산, 군량 유지비·기근, 인접 무주지 확장(군량 소비), 플레이어·다른 AI 침공 — `invasion.json` + 난이도 배율.
+- 침공 계획 → **봉수대 경보**(레벨×`warnMinutesPerLevel`, 최대 60분) → 도착 시 **자동 방어전**
+  (플레이어 출전 부대 + 영웅 스킬 + 지형·구조물 + 봉수대·국경 수비대).
+- 방어 성공 → 그 세력 휴전·타일 보호·방어 기록, 영지 상실 → 타일 이전(거점이면 패배),
+  플레이어의 적 거점 함락 → 그 세력 영지 전체 획득. AI 끼리도 병력 우위로 영토를 빼앗는다.
+- UI: HUD 상단 침공 경보 배너(누르면 세력·전황), 세력 현황에 병력·군량·휴전,
+  `침공 경보`·`방어 기록` 탭, 전장 오버레이를 **플레이어 기준 승패**로 표시, `invasion` 종류 로그.
+- 세이브 v3(AI 병력·침공 상태) + v1/v2 마이그레이션.
+**영웅 스킬 수치 효과**
+- `hero-effects.json` 이 59명 스킬 문장을 93개 수치 효과로 해석(패시브·전투 시작·피격/분노/이동/스킬 중첩·
+  N라운드 주기 기절/회복/광역/디버프·취약·최대 HP 감소·버스트·즉시 처치).
+- 오토배틀 공격전과 **내정 방어전** 모두에 적용. 영웅 패널에 적용 수치, 전장에 발동 스킬 목록.
+**데이터·검증**
+- JSON Schema 7종(`management`·`policy-effects`·`hero-effects`·`invasion` 추가) + 검증기 + `tests/schema.test.ts`.
+- 수용: AI 가 30분×48틱 무인 진행에서 서로 및 플레이어와 교전(로그·결정론 테스트), 같은 시드에서
+  영웅 스킬 적용 시 피해·처형이 늘어남, 스키마 검증 전부 통과.
 
-### M4 — 영웅·장비·정책
-- 영웅 공봉(영웅 전당 1/10/15/20레벨), 재능 3단계·중첩, 영웅 스킬 발동.
+### M4 — 영웅 재능·장비·정책 심화
+- 영웅 재능 3단계·중첩(스펙 문장 → 수치 해석)과 전용 장비 효과 연동.
 - 대장간 제작(효과 2개 무작위 선택 — 원작 규칙), 전용 무기 해금·제련.
-- 정책 51종 연구·적용(레벨별 수치), 효과 적용 지점을 스펙 값으로 구동.
-- 수용: 정책·장비·영웅 효과가 전투 수치에 반영되고, 스펙 JSON 만 바꿔도 결과가 바뀐다.
+- 정책 51종 중 싱글모드 범위 밖으로 남긴 효과의 대체 설계, 효과 적용 지점 확대.
+- 수용: 재능·장비·정책 효과가 전투 수치에 반영되고, 스펙 JSON 만 바꿔도 결과가 바뀐다.
 
 ### M5 — 승리 조건·콘텐츠 볼륨·배포 준비
 - 유적 건설·점령, 겨울 결산, 최후 혈전(맹주 거점) 승리 조건.
@@ -397,15 +465,19 @@ cd android && ./gradlew bundleRelease     # AAB
 | 한국사 명칭 | 262키 전수 커버리지·대표 표본·원본 이름 보존·기본 스킨 | `tests/korea-skin.test.ts` |
 | M2 UI | 한지 타이틀·기본 스킨 korea, 내성 배치 그리드, 패널 버튼이 실제 상태 변경 | `tests/m2-ui.test.ts` |
 | 패널 전수 | 패널 14종 × 스킨 3종 + 건물 탭 4종 + HUD 스모크 | `tests/panels-smoke.test.ts` |
+| AI 침공·방어 | 난이도별 병력 성장·상한, 확장, 봉수대 경보, 침공→방어전 승/패·휴전, 거점 함락, AI 교전, 48틱 결정론 | `tests/ai-invasion.test.ts` |
+| 영웅 스킬 수치 | 59명 해석 커버리지, 패시브·전투 시작·기절·취약·중첩·처형이 피해/전투에 반영, 진영 격리 | `tests/hero-skills.test.ts` |
+| 스펙 스키마 | 스펙 12종 × Schema 7종, 자기 검증, 건물·영웅·정책·난이도 연결 | `tests/schema.test.ts` |
+| M3 UI | 침공 경보 HUD 배너, 세력·침공 경보·방어 기록 탭, 방어전 오버레이(플레이어 기준), 영웅 적용 수치 | `tests/m3-ui.test.ts` |
 
-**2026-12-12 실행 결과 (M2)**
+**2026-12-12 실행 결과 (M3)**
 ```
 tsc --noEmit      : 통과
 eslint .          : 통과 (0 problems)
-vitest run        : Test Files 22 passed (22) / Tests 196 passed (196)
-vite build        : ✓ built (dist JS ~393KB, gzip 78KB / CSS 26KB)
+vitest run        : Test Files 26 passed (26) / Tests 253 passed (253)
+vite build        : ✓ built (dist JS ~445KB, gzip 91KB / CSS 28KB)
 npx cap sync      : ✔ copy + update android (public/sprites 포함)
-GitHub Actions    : web ✓ / android ✓ (PR CI 확인)
+GitHub Actions    : web / android (PR CI)
 ```
 
 ---
@@ -420,8 +492,10 @@ GitHub Actions    : web ✓ / android ✓ (PR CI 확인)
 6. **성능**: 96×96 + 대량 유닛은 M5 과제. 현재 렌더러는 보이는 타일만 그린다. 날씨 파티클은 화면 넓이 비례로 개수를 정하고 0.1초 상한 dt 로 진행한다.
 7. **인터페이스 검증 한계**: 작업 환경에는 브라우저/실기기가 없어 **9:16 레이아웃·세이프에어리어·터치 영역을 눈으로 확인하지 못했다.** DOM 구조·상태 전환은 jsdom 테스트로 고정했고, 픽셀 배치는 `npm run dev` / APK 실기기에서 한 번 확인이 필요하다. 타일 크기는 실기기 피드백(390px 폭에 10~12칸)에 맞춰 34px 로 줄였고 `tests/battle-m2.test.ts` 가 계산을 고정한다.
 8. **계절·날씨는 표시 전용**: 겨울 결산 같은 실제 계절 규칙(원작 §7)은 M5 과제이며, 지금의 계절은 시계 파생값이라 세이브에 저장되지 않는다.
-9. **스킬 쿨다운·영웅 스킬**: 원작은 액티브 스킬 쿨다운과 영웅 스킬 발동 조건을 공개하지 않는다. 그래서 쿨다운 8라운드는 설계값이고, 영웅 스킬은 문장만 표시하며 수치 효과는 영웅 HP·공격력 범위만 적용한다. M4 에서 스펙이 보강되면 그 값으로 교체한다.
-10. **AI 수비대**: M2 의 적 수비대는 영지 규모로 만든 고정 편성이다(이동·증원 없음). AI 가 부대를 만들고 침공하는 것은 M3 다.
+9. **스킬 쿨다운·영웅 스킬 해석**: 원작은 액티브 스킬 쿨다운과 영웅 스킬 발동 조건·중첩 상한 일부를 공개하지 않는다. 쿨다운 8라운드는 설계값이고, 영웅 스킬은 `hero-effects.json` 의 **설계 해석**(범위 중간값, 대표 효과만 반영, `note` 에 단순화 기록)으로 수치화했다. 원작 규칙이 추가 공개되면 이 파일만 고치면 된다(엔진·테스트는 스펙을 읽는다).
+10. **AI 전투 해석**: AI 끼리의 교전은 30분 틱당 **결정론적 병력 비교**로 처리한다(전장 시뮬레이션은 플레이어 공격·방어전에만 쓴다). AI 수비대는 여전히 영지 규모로 만든 고정 편성이며, AI 부대의 이동·증원·후퇴는 모델링하지 않는다. 침공은 세력→플레이어 1방향 계획이고, 플레이어가 AI 영토를 공격하는 것은 기존 규칙(인접·보호 종료)을 따른다.
+11. **그리드 전장·중독**: M3 로드맵의 '타일 위 그리드 전장(칸 단위 이동·공격 범위)'과 '중독' 상태이상은 이번 PR 범위 밖이다. 사거리 2 이상 원거리 사격, 스킬 최대 대상 수(스펙 상한), 보호막·기절·취약·최대 HP 감소는 엔진에 들어갔지만, 진형은 기존의 앞줄 거리·줄 간격 모델을 유지한다. 그리드 전장으로 바꾸면 전투 UI·기존 테스트·밸런스를 함께 재작성해야 하므로 M4 이후 별도 단계로 둔다.
+12. **영웅 스킬 생성기**: `hero-effects.json` 은 `tools/build_hero_effects.py` 의 표에서 생성된다. `heroes.json` 이 갱신되어 영웅이 추가되면 표도 함께 늘려야 하며, 생성기는 누락·초과 id 에서 실패한다.
 
 ---
 
@@ -430,6 +504,9 @@ GitHub Actions    : web ✓ / android ✓ (PR CI 확인)
 - [ ] 대표님/총괄 피드백 반영(맵 크기, 난이도 난이도 곡선, 시작 후보 수).
 - [ ] M1.5 화면 실기기 확인(세로 9:16 HUD 겹침·터치 영역·스프라이트 로드).
 - [x] M2: 건물·자원 루프, 징집/배치, 영웅/장비/정책, 스펙 기반 오토배틀, 한국사 명칭 262키 — 건설 슬롯·모달 CTA·퀘스트를 실제 데이터로 연결.
+- [x] M3: AI 병력·확장·침공, 봉수대 경보·자동 방어전·휴전·거점 함락, 영웅 스킬 59명 수치 효과, 스펙 스키마 7종.
+- [ ] M3 화면 실기기 확인(침공 경보 배너 위치·방어전 오버레이·세력 패널 탭).
+- [ ] M4: 영웅 재능 3단계·전용 장비 효과, 남은 정책 효과 설계.
 - [ ] `.github/workflows/ci.yml` 푸시(권한 필요) 및 첫 APK 아티팩트 확인.
 - [ ] 실기기(안드로이드)에서 APK 설치·플레이 확인.
 - [ ] 배포용 스킨 1차 명칭 세트 확정.

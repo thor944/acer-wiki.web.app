@@ -1,8 +1,8 @@
 {
   "name": "acres-game",
   "private": true,
-  "version": "0.2.0",
-  "description": "《아사달 연대기》 스타일의 싱글모드 영토 쟁탈·오토배틀 게임 (스펙/스킨 분리 아키텍처, M2 영지 경영)",
+  "version": "0.3.0",
+  "description": "《아사달 연대기》 스타일의 싱글모드 영토 쟁탈·오토배틀 게임 (스펙/스킨 분리 아키텍처, M3 AI 침공·영웅 스킬)",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -17,7 +17,9 @@
     "cap:sync": "cap sync android",
     "android:add": "cap add android",
     "android:apk": "cd android && ./gradlew assembleDebug",
-    "android:aab": "cd android && ./gradlew bundleRelease"
+    "android:aab": "cd android && ./gradlew bundleRelease",
+    "specs:hero-effects": "python3 tools/build_hero_effects.py",
+    "specs:validate": "vitest run tests/schema.test.ts"
   },
   "dependencies": {
     "@capacitor/android": "^6.2.0",

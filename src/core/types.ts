@@ -43,6 +43,16 @@ export interface Faction {
   hpMul: number;
   atkMul: number;
   color: string;
+  /** AI 세력 소유 병력(M3). 플레이어 세력은 0. */
+  troops: number;
+  /** AI 세력 군량(M3). 확장·유지비에 쓰인다. */
+  food: number;
+  /** 이 시각까지 플레이어를 공격하지 않는다(방어 성공 후 휴전). */
+  truceUntil: number;
+  /** 다음 침공 계획 시각 */
+  nextInvasionAt: number;
+  /** 다음 AI 간 교전 시각 */
+  nextSkirmishAt: number;
 }
 
 export interface Resources {
@@ -110,10 +120,45 @@ export interface PolicyState {
 export interface LogEntry {
   at: number;
   text: string;
-  kind: 'info' | 'battle' | 'capture' | 'error';
+  kind: 'info' | 'battle' | 'capture' | 'error' | 'invasion';
 }
 
-export type BattleAction = 'attack' | 'skill' | 'move' | 'heal';
+/** AI 가 계획한 침공 1건. 봉수대가 detectedAt 부터 경보를 띄우고 arrivesAt 에 도착한다. */
+export interface PendingInvasion {
+  id: number;
+  factionId: string;
+  targetIndex: number;
+  troops: number;
+  createdAt: number;
+  /** 이 시각부터 HUD 경보에 보인다(봉수대 레벨이 앞당긴다). */
+  detectedAt: number;
+  arrivesAt: number;
+  against: 'player' | 'ai';
+  /** 봉수대가 포착해 로그에 남겼는가 */
+  alerted?: boolean;
+}
+
+/** 방어전 1건의 결과 기록(패널·HUD 알림). */
+export interface DefenseRecord {
+  at: number;
+  factionId: string;
+  targetIndex: number;
+  /** 플레이어 방어 성공 여부 */
+  won: boolean;
+  attackerTroops: number;
+  attackerLosses: number;
+  defenderLosses: number;
+  captured: boolean;
+  rounds: number;
+}
+
+export interface InvasionState {
+  threats: PendingInvasion[];
+  records: DefenseRecord[];
+  nextId: number;
+}
+
+export type BattleAction = 'attack' | 'skill' | 'move' | 'heal' | 'stun' | 'debuff';
 
 export interface BattleReportLine {
   round: number;
@@ -167,6 +212,12 @@ export interface BattleReport {
   captured: boolean;
   /** 지형·건물 방어 보정(적 측) */
   defenderDefense: number;
+  /** AI 침공 방어전이면 true(공격=AI, 수비=플레이어) */
+  defense?: boolean;
+  /** 적 거점을 함락해 그 세력 영지 전체를 얻었는가 */
+  capitalCaptured?: boolean;
+  /** 적용된 영웅 스킬 발동 요약(전장 오버레이 표시) */
+  heroSkills?: string[];
 }
 
 export interface GameState {
@@ -194,4 +245,6 @@ export interface GameState {
   log: LogEntry[];
   lastReport: BattleReport | null;
   difficulty: DifficultyDef;
+  /** AI 침공·방어 상태(M3) */
+  invasion: InvasionState;
 }

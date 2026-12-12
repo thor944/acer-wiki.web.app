@@ -1,0 +1,53 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://github.com/thor944/acer-wiki.web.app/data/schema/policy-effects.schema.json",
+  "title": "policy-effects.json — 정책 효과 해석표 (설계값)",
+  "type": "object",
+  "required": ["specVersion", "provenance", "effects"],
+  "properties": {
+    "specVersion": { "type": "string" },
+    "provenance": { "enum": ["wiki", "secondary", "design"] },
+    "note": { "type": "string" },
+    "effects": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "required": ["kind"],
+        "properties": {
+          "kind": {
+            "enum": [
+              "productionFlat",
+              "productionPct",
+              "buildTimePct",
+              "recruitTimePct",
+              "storageFlat",
+              "recruitLevelChance",
+              "recruitQueue",
+              "armyCap",
+              "captureRewardPct",
+              "captureLootPct",
+              "defenderHpPct",
+              "attackerAtkPct",
+              "hpFlatAll",
+              "atkFlatAll",
+              "level1StatPct",
+              "monsterDamagePct",
+              "regenPerTurn",
+              "maxLevelDamagePct",
+              "levelGapDamagePct",
+              "classLifestealPct",
+              "classDamageTakenPct",
+              "classDamagePct",
+              "classStatPct",
+              "inert"
+            ]
+          },
+          "resource": { "type": "string" },
+          "classId": { "type": "string" },
+          "stats": { "type": "array", "items": { "enum": ["hp", "atk"] } },
+          "reason": { "type": "string" }
+        }
+      }
+    }
+  }
+}
