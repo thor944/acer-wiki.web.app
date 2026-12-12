@@ -1,0 +1,194 @@
+{
+  "specVersion": "1.0.0",
+  "provenance": "design",
+  "note": "정책 51종의 효과 해석표. 수치는 policies.json 의 levelValues(1/2/3레벨)를 그대로 쓰고, 이 파일은 '어디에 어떻게 적용하는지'의 의미만 정한다. kind=inert 는 싱글모드 범위 밖(상인·연맹·부상병·확률 생산 등)이라는 뜻이며 UI 에 사유를 보여준다.",
+  "effects": {
+    "policy_001": {
+      "kind": "productionFlat",
+      "resource": "food"
+    },
+    "policy_002": {
+      "kind": "buildTimePct"
+    },
+    "policy_003": {
+      "kind": "recruitTimePct"
+    },
+    "policy_004": {
+      "kind": "inert",
+      "reason": "행군 시간은 필드 행군 시스템(M3)에서 연결됩니다"
+    },
+    "policy_005": {
+      "kind": "recruitTimePct"
+    },
+    "policy_006": {
+      "kind": "storageFlat"
+    },
+    "policy_007": {
+      "kind": "recruitLevelChance"
+    },
+    "policy_008": {
+      "kind": "recruitQueue"
+    },
+    "policy_009": {
+      "kind": "inert",
+      "reason": "상인·운송은 싱글모드 범위 밖입니다"
+    },
+    "policy_010": {
+      "kind": "armyCap"
+    },
+    "policy_011": {
+      "kind": "inert",
+      "reason": "행군 속도는 필드 행군 시스템(M3)에서 연결됩니다"
+    },
+    "policy_012": {
+      "kind": "buildTimePct"
+    },
+    "policy_013": {
+      "kind": "captureRewardPct"
+    },
+    "policy_014": {
+      "kind": "inert",
+      "reason": "재제작 횟수는 대장간 재제작(M3)에서 연결됩니다"
+    },
+    "policy_015": {
+      "kind": "productionPct",
+      "resource": "iron"
+    },
+    "policy_016": {
+      "kind": "inert",
+      "reason": "보유량 조건부 획득은 싱글모드 범위 밖입니다"
+    },
+    "policy_017": {
+      "kind": "recruitQueue"
+    },
+    "policy_018": {
+      "kind": "inert",
+      "reason": "초소 레벨은 초소 건설(M3)에서 연결됩니다"
+    },
+    "policy_019": {
+      "kind": "inert",
+      "reason": "확률 부산물 생산은 싱글모드 범위 밖입니다"
+    },
+    "policy_020": {
+      "kind": "inert",
+      "reason": "확률 부산물 생산은 싱글모드 범위 밖입니다"
+    },
+    "policy_021": {
+      "kind": "inert",
+      "reason": "확률 부산물 생산은 싱글모드 범위 밖입니다"
+    },
+    "policy_022": {
+      "kind": "inert",
+      "reason": "부상병·병원은 싱글모드 범위 밖입니다"
+    },
+    "policy_023": {
+      "kind": "inert",
+      "reason": "건물 상한 확장은 M5 밸런싱에서 연결됩니다"
+    },
+    "policy_024": {
+      "kind": "inert",
+      "reason": "대자연 교환은 싱글모드 범위 밖입니다"
+    },
+    "policy_025": {
+      "kind": "defenderHpPct"
+    },
+    "policy_026": {
+      "kind": "attackerAtkPct"
+    },
+    "policy_027": {
+      "kind": "hpFlatAll"
+    },
+    "policy_028": {
+      "kind": "atkFlatAll"
+    },
+    "policy_029": {
+      "kind": "level1StatPct"
+    },
+    "policy_030": {
+      "kind": "inert",
+      "reason": "두루마리·고정기 보상은 싱글모드 범위 밖입니다"
+    },
+    "policy_031": {
+      "kind": "captureLootPct"
+    },
+    "policy_032": {
+      "kind": "recruitTimePct"
+    },
+    "policy_033": {
+      "kind": "inert",
+      "reason": "둔전 보물상자는 싱글모드 범위 밖입니다"
+    },
+    "policy_034": {
+      "kind": "inert",
+      "reason": "부상병 치료는 싱글모드 범위 밖입니다"
+    },
+    "policy_035": {
+      "kind": "inert",
+      "reason": "부상병 치료는 싱글모드 범위 밖입니다"
+    },
+    "policy_036": {
+      "kind": "inert",
+      "reason": "무료 재제작은 대장간 재제작(M3)에서 연결됩니다"
+    },
+    "policy_037": {
+      "kind": "inert",
+      "reason": "무료 모집 횟수는 싱글모드 범위 밖입니다"
+    },
+    "policy_038": {
+      "kind": "inert",
+      "reason": "무료 훈련 횟수는 싱글모드 범위 밖입니다"
+    },
+    "policy_039": {
+      "kind": "inert",
+      "reason": "두루마리 보상은 싱글모드 범위 밖입니다"
+    },
+    "policy_040": {
+      "kind": "inert",
+      "reason": "고정기 보상은 싱글모드 범위 밖입니다"
+    },
+    "policy_041": {
+      "kind": "monsterDamagePct"
+    },
+    "policy_042": {
+      "kind": "inert",
+      "reason": "건물 공성 피해는 성 공성(M3)에서 연결됩니다"
+    },
+    "policy_043": {
+      "kind": "regenPerTurn"
+    },
+    "policy_044": {
+      "kind": "maxLevelDamagePct"
+    },
+    "policy_045": {
+      "kind": "levelGapDamagePct"
+    },
+    "policy_046": {
+      "kind": "inert",
+      "reason": "투석차 해제는 병기 운용(M3)에서 연결됩니다"
+    },
+    "policy_047": {
+      "kind": "inert",
+      "reason": "성벽·요새 연속 공격은 성 공성(M3)에서 연결됩니다"
+    },
+    "policy_048": {
+      "kind": "classLifestealPct",
+      "classId": "spear"
+    },
+    "policy_049": {
+      "kind": "classDamageTakenPct",
+      "classId": "shield"
+    },
+    "policy_050": {
+      "kind": "classDamagePct",
+      "classId": "bow"
+    },
+    "policy_051": {
+      "kind": "classStatPct",
+      "classId": "cavalry",
+      "stats": [
+        "hp",
+        "atk"
+      ]
+    }
+  }
+}

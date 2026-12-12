@@ -6,7 +6,19 @@ import monstersJson from '../../data/specs/monsters.json';
 import battleJson from '../../data/specs/battle.json';
 import mapJson from '../../data/specs/map.json';
 import difficultyJson from '../../data/specs/difficulty.json';
-import type { SpecSet, Soldier, Equipment, Policy, Hero, DifficultyDef } from './types';
+import managementJson from '../../data/specs/management.json';
+import policyEffectsJson from '../../data/specs/policy-effects.json';
+import type {
+  SpecSet,
+  Soldier,
+  Equipment,
+  Policy,
+  Hero,
+  DifficultyDef,
+  Monster,
+  BuildingRule,
+  PolicyEffectDef,
+} from './types';
 
 /**
  * 스펙 로더.
@@ -22,6 +34,8 @@ export const specs: SpecSet = {
   battle: battleJson as unknown as SpecSet['battle'],
   map: mapJson as unknown as SpecSet['map'],
   difficulty: difficultyJson as unknown as SpecSet['difficulty'],
+  management: managementJson as unknown as SpecSet['management'],
+  policyEffects: policyEffectsJson as unknown as SpecSet['policyEffects'],
 };
 
 export function soldierById(id: string): Soldier {
@@ -78,4 +92,58 @@ export function activeSkillCoef(soldier: Soldier, level: number): number {
 /** 액티브 스킬 보유 여부. 병기·일부 병종은 분노/액티브가 없다. */
 export function hasActiveSkill(soldier: Soldier): boolean {
   return soldier.skills.some((s) => s.type.includes('액티브'));
+}
+
+export function activeSkill(soldier: Soldier): Soldier['skills'][number] | null {
+  return soldier.skills.find((s) => s.type.includes('액티브')) ?? null;
+}
+
+/** 액티브 스킬 문장의 "최대 N개 대상" → 대상 수(전투 규칙 상한으로 클램프). */
+export function activeSkillTargets(soldier: Soldier, cap: number = Infinity): number {
+  const skill = activeSkill(soldier);
+  if (!skill) return 1;
+  const m = /최대\s*(\d+)\s*(?:개|명|기)?\s*대상/.exec(skill.description) ?? /(\d+)\s*(?:개|명)\s*대상/.exec(skill.description);
+  return Math.max(1, Math.min(cap, m ? Number(m[1]) : 1));
+}
+
+/** 액티브 스킬 문장의 "이미 잃은 HP의 30%" → 회복 비율(0 이면 회복 없음). */
+export function activeSkillHealPct(soldier: Soldier): number {
+  const skill = activeSkill(soldier);
+  if (!skill) return 0;
+  const m = /잃은\s*HP의\s*(\d+)\s*%/.exec(skill.description);
+  return m ? Number(m[1]) / 100 : 0;
+}
+
+/** 패시브 스킬 이름(`기병 압도` 등)의 대상 병과 id. 스펙 병과 이름 → id 로 해석한다. */
+export function passiveDominanceClass(soldier: Soldier): string | null {
+  const passive = soldier.skills.find((s) => s.type.includes('패시브'));
+  if (!passive) return null;
+  const m = /^(\S+?)\s*압도/.exec(passive.name);
+  if (!m) return null;
+  const cls = specs.soldiers.classes.find((c) => c.name === m[1]);
+  return cls ? cls.id : null;
+}
+
+export function classById(id: string): { id: string; name: string } | null {
+  return specs.soldiers.classes.find((c) => c.id === id) ?? null;
+}
+
+export function monsterByName(name: string): Monster | null {
+  return specs.monsters.monsters.find((m) => m.name === name) ?? null;
+}
+
+export function buildingRule(id: string): BuildingRule | null {
+  return specs.management.buildings[id] ?? null;
+}
+
+export function policyEffect(id: string): PolicyEffectDef | null {
+  return specs.policyEffects.effects[id] ?? null;
+}
+
+/** 정책의 레벨별 수치(1/2/3레벨). levelValues 가 없거나 문자열이면 숫자를 추출한다. */
+export function policyLevelValue(policy: Policy, level: number): number {
+  const raw = policy.levelValues?.[Math.max(0, Math.min(level - 1, (policy.levelValues?.length ?? 1) - 1))];
+  if (typeof raw === 'number') return raw;
+  const m = raw !== undefined ? /-?\d+(?:\.\d+)?/.exec(String(raw)) : null;
+  return m ? Number(m[0]) : 0;
 }
