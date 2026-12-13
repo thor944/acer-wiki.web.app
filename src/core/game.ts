@@ -4,6 +4,7 @@ import { generateMap, neighbors } from './mapgen';
 import { mulberry32, rint, shuffle, type Rng } from './rng';
 import { addBeastRewards, resolveBattle } from './combat';
 import { aiTick, emptyInvasionState } from './ai';
+import { assignAlliances, ensureMinRuins, initVictoryState, victoryTick } from './victory';
 import {
   armyUpkeepPerHour,
   completeBuilds,
@@ -21,10 +22,13 @@ import type {
   LordSize,
 } from './types';
 
-export const STATE_VERSION = 4;
+export const STATE_VERSION = 5;
 export const PLAYER_ID = 'player';
 
-const AI_COLORS = ['#c0554a', '#a8763a', '#6b5ea8', '#3a8f7a', '#a83a78', '#4a6fc0'];
+const AI_COLORS = [
+  '#c0554a', '#a8763a', '#6b5ea8', '#3a8f7a', '#a83a78', '#4a6fc0',
+  '#8a9a2e', '#c07a2e', '#2e8ab0', '#7a4a2e', '#b03a5a', '#4e7a4e',
+];
 
 export function passable(spec: MapSpec, tile: Tile): boolean {
   const t = spec.terrain.find((x) => x.id === tile.terrain);
@@ -107,6 +111,8 @@ export function createGame(
   const height = mapSpec.grid.mvpHeight;
   const beastNames = specs.monsters.monsters.map((m) => m.name);
   const tiles = generateMap(mapSpec, { width, height, seed, beastNames });
+  // M5: 유적(고도 터)이 너무 적으면 빈 평지에 더 세운다(승리 조건이 성립하도록).
+  ensureMinRuins(tiles, seed, new Set());
 
   const startCandidates = pickStartCandidates(mapSpec, tiles, difficulty, rng);
 
@@ -196,6 +202,9 @@ export function createGame(
     rewardPoint: (mapSpec.economy.startResources.rewardPoint ?? 0) + difficulty.playerBonus.rewardPoint,
   };
 
+  // M5: 대형 세력 = 맹주, 나머지는 가장 가까운 맹주의 연맹원
+  assignAlliances(factions, tilesCopy);
+
   return {
     version: STATE_VERSION,
     seed,
@@ -223,6 +232,7 @@ export function createGame(
     difficulty,
     invasion: emptyInvasionState(),
     freebies: { craft: 0, recruit: 0, train: 0 },
+    victory: initVictoryState(tilesCopy),
   };
 }
 
@@ -372,6 +382,7 @@ export function advanceTime(state: GameState, minutes: number, _mapSpec: MapSpec
   completePolicies(state);
 
   aiTick(state, minutes);
+  victoryTick(state, minutes);
   return state;
 }
 

@@ -61,7 +61,9 @@ import {
   type WeatherId,
 } from '../skins';
 import { button, el, span } from './dom';
-import { buildQuests, fmtClock, tileInfo, type UiSettings } from './model';
+import { skinDom } from './naming';
+import { buildQuests, fmtClock, fmtDuration, tileInfo, type UiSettings } from './model';
+import { nextMilestone, rankings, ruinsOf, stateCalendar, VICTORY_REASON_TEXT } from '../core/victory';
 import type { ModalCtaModel, ModalTabModel } from './modal';
 
 /**
@@ -315,8 +317,8 @@ function defenseBody(ctx: PanelContext): HTMLElement {
 function helpBody(_ctx: PanelContext): HTMLElement {
   const body = el('div', { className: 'panel-body help' });
   body.append(
-    el('p', { textContent: '· 타일을 누르면 이름·좌표 말풍선과 정보 카드가 뜹니다. 드래그로 지도를 옮기고, 휠/두 손가락으로 확대합니다.' }),
-    el('p', { textContent: '· 무주지가 내 영지와 맞닿아 있으면 [확장]으로 점령합니다. 야수가 있으면 오토배틀을 먼저 치릅니다.' }),
+    el('p', { textContent: '· 영토를 누르면 그 칸 네 모서리에 흰 코너 브래킷이 깜빡이고, 정보 카드와 [진입 | 점령] 토글이 뜹니다. 내 영토면 [건설] 토글이 더 붙고, 유적 건설은 거기서 합니다. 드래그로 지도를 옮기고, 두 손가락(PC 는 휠)으로 확대합니다.' }),
+    el('p', { textContent: '· 무주지가 내 영지와 맞닿아 있으면 [점령]으로 차지합니다. 야수가 있으면 오토배틀을 먼저 치르고, 적 영지는 [점령]이 공격이 됩니다.' }),
     el('p', { textContent: '· 적 세력 땅은 [공격]으로 오토배틀을 치르고, 이기면 점령·보상을 받습니다. 결과 화면에서 턴·스킬 로그를 볼 수 있습니다.' }),
     el('p', { textContent: '· [내성]에서 건물을 건설·업그레이드하고, 병력을 모집해 부대에 배치합니다. 영웅을 빙의시키고 장비를 장착·제련하며 정책을 반포합니다.' }),
     el('p', { textContent: '· 아래 [시간 보내기]로 30분을 진행합니다. 건설·모집·정책 연구가 끝나면 자동으로 완료됩니다.' }),
@@ -356,6 +358,77 @@ function rankingBody(ctx: PanelContext): HTMLElement {
     list.append(item);
   });
   body.append(list);
+  return body;
+}
+
+const SEASON_TEXT: Record<string, string> = { spring: '봄', summer: '여름', autumn: '가을', winter: '겨울' };
+
+/** 대전 판도: 다음 판정 시각, 승리 조건, 유적 순위표, 내 유적 목록. */
+function victoryBody(ctx: PanelContext): HTMLElement {
+  const state = ctx.state;
+  const v = specs.victory;
+  const body = el('div', { className: 'panel-body victory-panel' });
+  const cal = stateCalendar(state);
+  const result = state.victory.result;
+  const head = el('div', { className: 'victory-head' });
+  if (result) {
+    head.append(
+      span(result.outcome === 'victory' ? '대전 승리' : '대전 패배', `victory-outcome ${result.outcome}`),
+      span(`${VICTORY_REASON_TEXT[result.reason]} · ${result.winnerName}`, 'victory-reason'),
+    );
+  } else {
+    const m = nextMilestone(state);
+    head.append(
+      span(`${cal.year}년차 ${SEASON_TEXT[cal.season] ?? cal.season}`, 'victory-season'),
+      span(`${m.label}까지 ${fmtDuration(m.minutesLeft)}`, 'victory-milestone'),
+    );
+  }
+  body.append(head);
+
+  const rules = el('ul', { className: 'victory-rules' });
+  for (const text of [
+    `유적 Lv.${v.ruins.winLevel}을 가장 먼저 달성`,
+    `Lv.${v.ruins.tripleLevel} 이상 유적 ${v.ruins.tripleCount}곳 보유`,
+    '겨울 진입 시 유적을 홀로 보유',
+    '겨울이 끝나면 유적 레벨 순위로 결산',
+    '모든 맹주 거점 함락(최후 혈전)',
+  ]) {
+    rules.append(el('li', { textContent: text }));
+  }
+  body.append(rules);
+
+  const list = el('div', { className: 'rank-list victory-rank' });
+  rankings(state).forEach((row, i) => {
+    const me = row.factionId === state.playerId;
+    const item = el('div', { className: `rank-row victory-row${me ? ' me' : ''}${row.eliminated ? ' out' : ''}` });
+    item.dataset.faction = row.factionId;
+    item.append(
+      span(`${i + 1}`, 'rank-no'),
+      span(me ? '나' : row.name, 'rank-name'),
+      span(`Lv.${row.maxRuinLevel}`, 'rank-ruin'),
+      span(`유적 ${row.ruins}`, 'rank-ruins'),
+      span(row.eliminated ? '탈락' : `${row.territory}칸`, 'rank-territory'),
+    );
+    list.append(item);
+  });
+  body.append(list);
+
+  const mine = ruinsOf(state, state.playerId);
+  const ruinList = el('div', { className: 'victory-ruins' });
+  if (mine.length === 0) {
+    ruinList.append(el('p', { className: 'empty', textContent: '보유한 유적이 없습니다. 지도에서 유적 타일을 점령하세요.' }));
+  }
+  for (const ruin of mine) {
+    const tile = state.tiles[ruin.index];
+    const busy = ruin.buildEndsAt !== null && ruin.buildEndsAt !== undefined;
+    ruinList.append(
+      button(`유적 (${tile.x},${tile.y}) Lv.${ruin.level}${busy ? ' · 건설 중' : ''}`, () => ctx.focusTile(ruin.index), {
+        class: 'victory-ruin',
+        dataset: { tile: String(ruin.index) },
+      }),
+    );
+  }
+  body.append(ruinList);
   return body;
 }
 
@@ -837,7 +910,14 @@ export interface PanelResult {
   note?: string;
 }
 
+/** 패널 하나를 만든다. 스펙 원문 문장(재능·스킬·장비·정책 효과, 로그)의 원작 명칭은 스킨 명칭으로 바꿔 보여 준다. */
 export function panelFor(id: PanelId, ctx: PanelContext, tab?: string): PanelResult {
+  const result = buildPanel(id, ctx, tab);
+  skinDom(ctx.skin, result.body);
+  return result;
+}
+
+function buildPanel(id: PanelId, ctx: PanelContext, tab?: string): PanelResult {
   const skin = ctx.skin;
   switch (id) {
     case 'menu':
@@ -870,7 +950,19 @@ export function panelFor(id: PanelId, ctx: PanelContext, tab?: string): PanelRes
     case 'alert':
       return { title: t(skin, 'alert', '알림'), subtitle: t(skin, 'log', '로그·메시지'), tabs: [{ id: 'log', label: '로그' }], activeTab: 'log', body: alertBody(ctx) };
     case 'ranking':
-      return { title: t(skin, 'ranking', '랭킹'), subtitle: t(skin, 'rankingTitle', '영지 순위'), tabs: [{ id: 'rank', label: '영지 순위' }], activeTab: 'rank', body: rankingBody(ctx) };
+    {
+      const activeTab = tab === 'rank' ? 'rank' : 'victory';
+      return {
+        title: t(skin, 'ranking', '랭킹'),
+        subtitle: activeTab === 'rank' ? t(skin, 'rankingTitle', '영지 순위') : '대전 판도',
+        tabs: [
+          { id: 'victory', label: '대전 판도' },
+          { id: 'rank', label: '영지 순위' },
+        ],
+        activeTab,
+        body: activeTab === 'rank' ? rankingBody(ctx) : victoryBody(ctx),
+      };
+    }
     case 'event':
       return { title: t(skin, 'event', '이벤트'), tabs: [{ id: 'event', label: '이벤트' }], activeTab: 'event', body: emptyBody(ctx, '진행 중인 이벤트가 없습니다. (싱글모드)') };
     case 'archive':

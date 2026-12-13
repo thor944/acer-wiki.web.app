@@ -22,7 +22,7 @@ npx cap sync android
 cd android && ./gradlew assembleDebug   # APK
 ```
 
-## 현재 상태 (M1 + M1.5 + M2 + M3 + M4)
+## 현재 상태 (M1 + M1.5 + M2 + M3 + M4 + M5)
 
 - 랜덤 맵 생성(지형·자원지·중립 야수), 소형~대형 AI 적군 영지 생성
 - 난이도 4단계(쉬움 5 / 보통 3 / 어려움 2 / 매우 어려움 1 후보) 시작 거점 직접 선택
@@ -37,22 +37,29 @@ cd android && ./gradlew assembleDebug   # APK
 - **사계절·날씨**: 시계 기반 계절/날씨 결정 + 비·눈·낙엽·벚꽃·바람 파티클 오버레이, 설정에서 끄기/미리보기
 - **AI 대전(M3)**: 난이도별 AI 병력·군량 생산·확장, 플레이어/다른 AI 침공, **봉수대 경보**(레벨이 경보 시간을 앞당김), 자동 방어전(주둔 부대+영웅 스킬+지형·구조물+봉수대·국경 수비대), 방어 성공 휴전·영지 상실·거점 함락 시 세력 영지 전체 획득, HUD 침공 경보·세력/침공 경보/방어 기록 패널
 - **영웅 스킬 수치(M3)**: `hero-effects.json` 이 59명 스킬 문장을 93개 수치 효과로 해석 — 패시브·전투 시작 버프·N라운드 기절/회복/광역·피격/분노/이동 중첩·취약·즉시 처치가 공격전과 내정 방어전에 실제로 적용
-- **스펙 스키마**: JSON Schema 9종 + 검증기(`npm run specs:validate`)로 스펙 14개 파일 전수 검증
+- **스펙 스키마**: JSON Schema 12종 + 검증기(`npm run specs:validate`)로 스펙 15개 파일 전수 검증(M5 `victory.json` 포함)
 - **영웅 재능(M4)**: 초상화 급수 7급→운명(승급 확률·천장), 6·4·2급에 초급/중급/고급 재능 해금·다시 그리기·중첩, 급수 강화. 재능 1,311개 중 1,191개를 `talent-effects.json` 수치 효과로 해석해 빙의 영웅의 재능이 병종·병과·부대 조건대로 전투에 적용
 - **대장간(M4)**: 대전마다 장비 효과 8종 풀, 제작 시 2종 무작위(원작 규칙), 재제작, 명광 갑옷·백참도 성장(최대 50회), 전용 무기 10/18레벨 해금·14/18레벨 제련. 장비 66종 중 54종 수치화(`equipment-effects.json`)
 - **전투 효과 엔진(M4)**: 회피·치명타·고정 피해·분노·보호막·피격 반응·스킬 강화 등 89종, 효과가 없는 전투는 기존 결과와 동일(결정론 유지)
 - **정책 대체 효과(M4)**: 무료 제작/모집/훈련권, 넘치는 자원, 농사·채석 달인 철 부산물 — inert 24 → 17
 - **필드 화면 개편**: 자체 제작 픽셀 아트 지도(풀·나무·건초더미·바위·영토 경계선)와 아이콘 HUD·타일 팝업 (PLAN §5.13)
-- 테스트 296개(29파일) · 타입체크 · 린트 · 프로덕션 빌드 · `cap sync` 통과
+- **승리·패배(M5)**: 대전 1년 = 계절 120분 × 4(8시간). 유적 건설(Lv.1→20)·점령(재점령 −3레벨), 유적 Lv.20 선착·Lv.12 유적 3곳·겨울 진입 시 유일 보유·겨울 결산(유적 레벨 순위)·최후 혈전(맹주 거점 전부 함락) 승리, 거점 함락 패배. 맹주(대형 세력) 거점은 수비 ×1.5·체력 ×1.2이고, 맹주가 함락되면 그 동맹이 결산 후 퇴장한다. 승/패 결과 화면(사유·순위·요약)과 랭킹 `대전 판도` 탭·HUD 남은 시간 표시. 세이브 v5(v4 그대로 불러와 새 대전 달력 시작)
+- **맵 300×300·세력 확대(M5)**: 9만 칸 지도, 난이도별 AI 14/20/26/32 세력, 유적 12곳 이상 보장, 난이도별 AI 유적 성장 배율. 세이브는 타일을 압축(`core/tile-pack.ts`)해 11MB → 약 250KB 로 저장한다. 자동 플레이 시뮬레이션(`npm run sim:report` → `docs/reports/balance-sim.md`) 기준 승률은 쉬움 75%·보통 42%·어려움 8%·매우 어려움 0%이며, 승리와 패배가 모두 나온다
+- **지도 줌(M5)**: 두 손가락 핀치(중간점 고정)·마우스 휠(커서 고정)만 쓴다(줌 버튼 없음). 배율 0.35~3배. 어떤 배율에서도 드래그·탭 좌표가 맞고, 줌아웃하면 장식 밀도를 줄인다. `touch-action: none` + `user-scalable=no` 로 WebView 페이지 확대와 충돌하지 않는다
+- **영토 선택**: 고른 칸 네 모서리에 흰 코너 브래킷을 띄우고 계속 깜빡여 표시한다. 영토를 선택했을 때만 팝업에 `진입 | 점령` 토글이 뜨고, 내 영토면 `건설` 토글이 하나 더 붙는다(유적 건설은 여기서. 하단 상시 확장 버튼 없음). 점령은 무주지면 확장, 적 영지면 공격으로 이어진다
+- **명칭 전수 스캔(M5)**: 재능·영웅 스킬·장비·정책 문장과 코어 로그 속 원작 명칭(`병사(장검)` 등)을 한국사 명칭으로 바꾼다(`src/ui/naming.ts`). korea 스킨 화면 전체 스캔 결과 0건이다(`docs/NAME-SCAN.md`)
+- **스토어 준비(M5)**: 자체 픽셀 아트 앱 아이콘·스플래시(`tools/make_app_assets.py` → `assets/`·Android mipmap/drawable), SplashScreen 플러그인, 스토어 소개 문구·스크린샷 가이드(`docs/STORE.md`)
+- 테스트 353개(34파일) · 타입체크 · 린트 · 프로덕션 빌드 · `cap sync` 통과
 
 ## 구조
 
 ```
 data/specs/    병종 26 · 영웅 59 · 장비 66 · 정책 51 · 몹 21 · 전투/맵/난이도 + 경영(management)·정책효과·영웅스킬(hero-effects)·침공(invasion)·재능효과(talent-effects)·장비효과(equipment-effects) 수치 (JSON)
-data/schema/   스펙 JSON Schema 9종 (검증: tests/schema.test.ts)
-src/core/      규칙·계산 — game·battle·combat·management·ai·hero-skills·effects·talents·save·view (스킨을 모른다)
+data/schema/   스펙 JSON Schema 12종 (검증: tests/schema.test.ts)
+src/core/      규칙·계산 — game·battle·combat·management·ai·hero-skills·effects·talents·victory·autoplay·save·view (스킨을 모른다)
 src/skins/     테마·글리프·문자열·명칭 오버라이드 (default, steppe, korea=아사달 연대기·기본 스킨, names.json 262키) + assets/(스프라이트) + season/(계절·날씨)
-src/ui/        화면·입력 (app·hud·popup·modal·panels·model·battle-view)
+src/ui/        화면·입력 (app·hud·popup·modal·panels·model·battle-view·result-view·naming)
+assets/        앱 아이콘·스플래시 원본(@capacitor/assets 규격, tools/make_app_assets.py 로 생성)
 public/sprites/ 스킨 PNG/SVG (없으면 벡터 폴백)
 tools/         위키 수집·스펙 생성 스크립트(영웅 스킬·재능·장비 효과 해석표 포함)
 ```
@@ -61,5 +68,5 @@ tools/         위키 수집·스펙 생성 스크립트(영웅 스킬·재능·
 
 원작 《9만 에이커》(DH-Publisher / LITTLE SNAIL)와 무관한 개인 학습·개발 프로젝트입니다.
 원작의 이미지·사운드 에셋은 사용하지 않으며, 병종·영웅·정책 명칭과 수치는 공개 팬 위키를 조사해 스펙 JSON 에 참고용으로 보존했습니다.
-**스토어 배포 전에는 스킨의 `names` 레이어로 모든 원작 명칭을 자체 명칭으로 교체해야 합니다**(`docs/PLAN.md` §4.6, §10).
+**스토어 배포 스킨(korea)은 `names` 레이어와 문장 치환(`src/ui/naming.ts`)으로 원작 명칭을 모두 자체 명칭으로 바꿉니다**(전수 스캔 0건, `docs/NAME-SCAN.md`).
 노출 타이틀은 《아사달 연대기》로 확정되었습니다(`src/skins/*/skin.json` 의 `strings.title`, `capacitor.config.ts` 의 `appName`).

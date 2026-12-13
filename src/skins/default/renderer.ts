@@ -1,5 +1,5 @@
 import type { Camera, Viewport } from '../../core/view';
-import { tileToScreen, visibleTileRange } from '../../core/view';
+import { detailLevel, tileToScreen, visibleTileRange } from '../../core/view';
 import type { GameState, Tile } from '../../core/types';
 import type { SeasonId, Skin } from '../types';
 import { seasonTileColor } from '../season/defs';
@@ -108,6 +108,8 @@ export function renderMap(
   for (const f of state.factions) ownerColor.set(f.id, f.color);
 
   const terrainSprites = skin.field?.terrainSprites !== false;
+  // 줌아웃할수록 장식을 줄인다(far: 장식 없음, mid: 절반)
+  const detail = detailLevel(scale);
   const ownerAt = (x: number, y: number): string | null => {
     if (x < 0 || y < 0 || x >= mapW || y >= mapH) return null;
     return state.tiles[y * mapW + x]?.owner ?? null;
@@ -147,11 +149,13 @@ export function renderMap(
 
       const occupied = !!tile.plot || !!tile.structure || capitals.has(tile.index);
       // 2) 지형 장식(숲·산) / 빈 땅 장식(풀·조약돌·꽃)
-      if (tile.terrain === 'forest' && !occupied) {
+      if (tile.terrain === 'forest' && !occupied && detail === 'far') {
+        if (h % 3 === 0) drawPixelArt(ctx, FIELD_SPRITES.tree, p.x + w * 0.2, p.y + w * 0.15, w * 0.6);
+      } else if (tile.terrain === 'forest' && !occupied) {
         // 숲: 나무 1~2그루를 흩어 심는다(빽빽하지 않게)
         const ox = ((h >>> 4) % 40) / 100;
         const oy = ((h >>> 10) % 40) / 100;
-        if (h % 4 === 0) {
+        if (h % 4 === 0 && detail === 'near') {
           drawPixelArt(ctx, FIELD_SPRITES.tree, p.x + w * 0.04, p.y + w * 0.06, w * 0.46);
           drawPixelArt(ctx, FIELD_SPRITES.tree, p.x + w * 0.48, p.y + w * 0.44, w * 0.46);
         } else if (h % 4 === 3) {
@@ -161,7 +165,7 @@ export function renderMap(
         }
       } else if (tile.terrain === 'mountain' && !occupied) {
         drawPixelArt(ctx, FIELD_SPRITES.mountain, p.x + w * 0.08, p.y + w * 0.1, w * 0.84);
-      } else if (tile.terrain !== 'water' && !occupied && scale > 12) {
+      } else if (tile.terrain !== 'water' && !occupied && detail !== 'far' && (detail === 'near' || (h >>> 3) % 2 === 0)) {
         const deco = DECOS[h % DECOS.length];
         if (deco) {
           const ox = ((h >>> 4) % 50) / 100;
@@ -275,10 +279,27 @@ export function renderMap(
   if (opts.selected !== null) {
     const tile = state.tiles[opts.selected];
     if (tile) {
+      // 흰 코너 브래킷(시작 위치 고르기용. 대전 중 선택은 UI 레이어 .tile-highlight 가 깜빡이며 맡는다)
       const p = origin(tile.x, tile.y);
-      ctx.strokeStyle = theme.accent;
-      ctx.lineWidth = Math.max(2, scale * 0.1);
-      ctx.strokeRect(p.x, p.y, scale, scale);
+      const w = Math.max(2, scale * 0.08);
+      const len = Math.max(5, scale * 0.32);
+      const x0 = p.x + w / 2;
+      const y0 = p.y + w / 2;
+      const x1 = p.x + scale - w / 2;
+      const y1 = p.y + scale - w / 2;
+      ctx.lineCap = 'square';
+      ctx.lineJoin = 'miter';
+      ctx.beginPath();
+      ctx.moveTo(x0, y0 + len); ctx.lineTo(x0, y0); ctx.lineTo(x0 + len, y0);
+      ctx.moveTo(x1 - len, y0); ctx.lineTo(x1, y0); ctx.lineTo(x1, y0 + len);
+      ctx.moveTo(x1, y1 - len); ctx.lineTo(x1, y1); ctx.lineTo(x1 - len, y1);
+      ctx.moveTo(x0 + len, y1); ctx.lineTo(x0, y1); ctx.lineTo(x0, y1 - len);
+      ctx.strokeStyle = 'rgba(59, 42, 30, 0.6)';
+      ctx.lineWidth = w + 2;
+      ctx.stroke();
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = w;
+      ctx.stroke();
     }
   }
   ctx.restore();

@@ -30,9 +30,10 @@ const ROW_ICON: Record<string, IconId> = {
   garrison: 'helmet',
   defense: 'capital',
   troops: 'army',
+  ruin: 'ruin',
 };
 
-const ACTION_ICON: Record<string, IconId> = { enter: 'enter', march: 'march', attack: 'attack', expand: 'flag' };
+const ACTION_ICON: Record<string, IconId> = { enter: 'enter', march: 'march', attack: 'attack', expand: 'flag', 'build-ruin': 'hammer' };
 
 /**
  * 배치: 타일 위 말풍선(이름 / 좌표 두 줄), 타일 왼쪽 정보 카드(아이콘 + 값, 주둔 부대는 한 줄씩),
@@ -73,6 +74,10 @@ export function buildTilePopup(info: TileInfoModel, position: PopupPosition, han
   }
 
   const actions = el('div', { className: 'popup-actions' });
+  // 진입/점령은 한 줄짜리 토글(세그먼트)로 묶는다.
+  const toggle = el('div', { className: 'popup-toggle' });
+  toggle.setAttribute('role', 'group');
+  toggle.setAttribute('aria-label', '진입·점령·건설');
   for (const action of info.actions) {
     const btn = button('', () => handlers.action(action.id, info.index), {
       class: `popup-action${action.primary ? ' primary' : ''}`,
@@ -82,8 +87,13 @@ export function buildTilePopup(info: TileInfoModel, position: PopupPosition, han
     const iconId = ACTION_ICON[action.id];
     if (iconId) btn.append(icon(iconId, 'px-icon action-icon'));
     btn.append(span(action.label, 'action-label'));
+    if (action.detail) btn.append(span(action.detail, 'action-detail'));
     if (action.disabled && action.reason) btn.append(span(action.reason, 'action-reason'));
-    actions.append(btn);
+    if (action.toggle) {
+      btn.classList.add('toggle-btn');
+      toggle.append(btn);
+      if (!toggle.parentNode) actions.append(toggle);
+    } else actions.append(btn);
   }
 
   const card = el('div', { className: 'popup-card' }, [rows]);

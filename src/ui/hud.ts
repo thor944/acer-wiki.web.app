@@ -134,7 +134,19 @@ export function buildHud(model: HudModel, palette: SkinUiTheme, handlers: HudHan
     span(skin.strings.time ?? '시각', 'clock-label sr'),
     el('b', { className: 'clock-value', textContent: model.clockLabel }),
   ]);
-  const sideCol = el('div', { className: 'res-side' }, [gold, weatherBar, clock]);
+  // M5: 대전 이정표(겨울 진입·결산까지 남은 시간)와 내 유적
+  const match = button('', () => handlers.action('open:ranking'), {
+    class: `match-status${model.match.ended ? ' ended' : ''}`,
+    title: `${model.match.label}까지 ${model.match.timeLeft} · 유적 ${model.match.ruins}곳 (최고 Lv.${model.match.maxRuinLevel})`,
+    dataset: { action: 'open:ranking', minutes: String(model.match.minutesLeft) },
+  });
+  match.append(
+    icon('hourglass', 'px-icon match-icon'),
+    span(model.match.ended ? '대전 종료' : `${model.match.label} ${model.match.timeLeft}`, 'match-text'),
+    icon('ruin', 'px-icon match-icon'),
+    span(`${model.match.ruins}·Lv.${model.match.maxRuinLevel}`, 'match-ruins'),
+  );
+  const sideCol = el('div', { className: 'res-side' }, [gold, weatherBar, clock, match]);
 
   const BADGE_ICON: Record<string, IconId> = { iron: 'iron', ingot: 'ingot', rewardPoint: 'rewardPoint' };
   const badges = el('div', { className: 'badges' });

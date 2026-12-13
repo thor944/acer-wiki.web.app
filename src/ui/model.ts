@@ -3,6 +3,7 @@ import { canClaim, ownedTiles, plotCounts } from '../core/game';
 import { activeBuilds, buildingDef, buildingLevel, hourlyProduction, storageCapFor } from '../core/management';
 import { playerDefenseBonus } from '../core/combat';
 import { threatViews } from '../core/ai';
+import { canBuildRuin, isLeader, nextMilestone, ruinAt, ruinsOf } from '../core/victory';
 import type { GameState, Tile } from '../core/types';
 import {
   SEASON_ORDER,
@@ -68,7 +69,9 @@ export interface WeatherView {
 }
 
 export function weatherView(skin: Skin, state: GameState, settings: UiSettings): WeatherView {
-  const auto = seasonAt(state.clockMinutes);
+  // 화면의 계절은 대전 달력(시작 시각 기준 경과 시간)과 같게 흐른다.
+  const elapsed = Math.max(0, state.clockMinutes - (state.victory?.startedAt ?? 0));
+  const auto = seasonAt(elapsed);
   const season: SeasonState =
     settings.seasonPreview === 'auto'
       ? auto
@@ -77,7 +80,7 @@ export function weatherView(skin: Skin, state: GameState, settings: UiSettings):
           id: settings.seasonPreview,
           index: SEASON_ORDER.indexOf(settings.seasonPreview),
         };
-  const autoWeather = weatherAt(state.seed, state.clockMinutes, skin);
+  const autoWeather = weatherAt(state.seed, elapsed, skin);
   const weather: WeatherState =
     settings.weatherPreview === 'auto'
       ? autoWeather
@@ -178,6 +181,36 @@ export interface HudModel {
   viewMode: 'field' | 'interior';
   /** 봉수대 침공 경보(없으면 null) */
   invasion: InvasionAlertModel | null;
+  /** M5: 다음 이정표(겨울 진입·결산)와 내 유적 */
+  match: MatchStatusModel;
+}
+
+export interface MatchStatusModel {
+  label: string;
+  minutesLeft: number;
+  /** `h:mm` */
+  timeLeft: string;
+  ruins: number;
+  maxRuinLevel: number;
+  ended: boolean;
+}
+
+export function fmtDuration(minutes: number): string {
+  const m = Math.max(0, Math.round(minutes));
+  return `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`;
+}
+
+export function matchStatus(state: GameState): MatchStatusModel {
+  const milestone = nextMilestone(state);
+  const mine = ruinsOf(state, state.playerId);
+  return {
+    label: milestone.label,
+    minutesLeft: milestone.minutesLeft,
+    timeLeft: fmtDuration(milestone.minutesLeft),
+    ruins: mine.length,
+    maxRuinLevel: mine.reduce((m, r) => Math.max(m, r.level), 0),
+    ended: !!state.victory.result,
+  };
 }
 
 const RESOURCE_ORDER = ['food', 'wood', 'stone'] as const;
@@ -313,6 +346,7 @@ export function buildHudModel(
     territory: ownedTiles(state).length,
     viewMode,
     invasion: invasionAlert(state),
+    match: matchStatus(state),
   };
 }
 
@@ -322,6 +356,10 @@ export interface TileActionModel {
   primary?: boolean;
   disabled?: boolean;
   reason?: string;
+  /** 진입/점령(/건설) 토글 묶음에 속하는 버튼 */
+  toggle?: boolean;
+  /** 라벨 아래 작은 보조 설명(예: `유적 건설 Lv.3`) */
+  detail?: string;
 }
 
 export interface TileInfoModel {
@@ -363,6 +401,8 @@ export function tileInfo(skin: Skin, state: GameState, index: number | null): Ti
   if (structure) title = structureName(skin, structure.id, structure.name);
   if (tile.beast) title = monsterName(skin, tile.beast.name);
   if (isCapital) title = `${capitalFaction?.kind === 'player' ? '내' : capitalFaction?.name ?? '적'} 거점`;
+  if (isCapital && isLeader(capitalFaction)) title = `맹주 ${title}`;
+  const ruin = ruinAt(state, tile.index);
 
   const hp = tile.beast ? String(tile.beast.hp) : plot ? String(plot.defenseBase) : '—';
   const level = tile.plot ? String(tile.plot.level) : '—';
@@ -385,40 +425,59 @@ export function tileInfo(skin: Skin, state: GameState, index: number | null): Ti
   const claim = canClaim(state, tile.index);
   const enemy = tile.owner !== null && tile.owner !== state.playerId;
 
-  if (tile.owner === state.playerId || isCapital || structure) {
-    actions.push({ id: 'enter', label: t(skin, 'enter', '진입'), primary: true });
-  }
-  if (tile.owner === state.playerId && !isCapital) {
-    actions.push({ id: 'march', label: t(skin, 'march', '행군'), disabled: true, reason: t(skin, 'marchPending', '행군은 다음 단계에서 연결됩니다') });
-  }
+  // 영토를 선택했을 때만 뜨는 [진입 | 점령] 토글. 항상 두 버튼이 같은 자리에 나오고, 할 수 없는 쪽은 사유와 함께 잠긴다.
+  const mine = tile.owner === state.playerId;
+  actions.push({
+    id: 'enter',
+    label: t(skin, 'enter', '진입'),
+    primary: mine,
+    disabled: !mine,
+    toggle: true,
+    ...(mine ? {} : { reason: t(skin, 'enterOwnOnly', '내 영토만 진입') }),
+  });
   if (enemy) {
     const armyReady = state.army.length > 0;
     const truce = tile.protectionUntil > state.clockMinutes;
+    const ok = armyReady && !truce;
     actions.push({
       id: 'attack',
-      label: t(skin, 'attack', '공격'),
-      primary: armyReady && !truce,
-      disabled: !armyReady || truce,
-      ...(armyReady && !truce ? {} : { reason: !armyReady ? t(skin, 'noArmy', '출전 부대 없음') : t(skin, 'truce', '휴전 중') }),
+      label: t(skin, 'occupy', '점령'),
+      primary: ok,
+      disabled: !ok,
+      toggle: true,
+      ...(ok ? {} : { reason: !armyReady ? t(skin, 'noArmy', '출전 부대 없음') : t(skin, 'truce', '휴전 중') }),
     });
-  }
-  if (tile.owner === null && tile.beast === null) {
+  } else if (mine) {
+    actions.push({ id: 'expand', label: t(skin, 'occupy', '점령'), disabled: true, toggle: true, reason: t(skin, 'alreadyMine', '이미 내 영토') });
+  } else {
     actions.push({
       id: 'expand',
-      label: t(skin, 'expand', '확장'),
+      label: t(skin, 'occupy', '점령'),
       primary: claim.ok,
       disabled: !claim.ok,
+      toggle: true,
       ...(claim.ok ? {} : { reason: claim.reason ?? '' }),
     });
   }
-  if (tile.beast) {
-    actions.push({
-      id: 'expand',
-      label: t(skin, 'expand', '확장'),
-      primary: claim.ok,
-      disabled: !claim.ok,
-      ...(claim.ok ? {} : { reason: claim.reason ?? '' }),
-    });
+  // 내 영토면 세 번째 토글 `건설`: 유적 건설(승리 조건)이 여기에 들어간다.
+  if (mine) {
+    const label = t(skin, 'build', '건설');
+    if (ruin) {
+      const check = canBuildRuin(state, tile.index);
+      actions.push({
+        id: 'build-ruin',
+        label,
+        detail: `${t(skin, 'buildRuin', '유적 건설')} Lv.${ruin.level + 1}`,
+        primary: check.ok,
+        disabled: !check.ok,
+        toggle: true,
+        ...(check.ok
+          ? {}
+          : { reason: check.reason === '자원 부족' ? `자원 부족 (목재 ${check.cost.wood}·석재 ${check.cost.stone})` : (check.reason ?? '') }),
+      });
+    } else {
+      actions.push({ id: 'build-ruin', label, disabled: true, toggle: true, reason: t(skin, 'buildRuinOnly', '유적에서만 건설') });
+    }
   }
 
   return {
@@ -437,6 +496,18 @@ export function tileInfo(skin: Skin, state: GameState, index: number | null): Ti
         : []),
       ...(ownerFaction && ownerFaction.kind === 'ai'
         ? [{ id: 'troops', label: t(skin, 'troops', '병력'), value: `${Math.round(ownerFaction.troops)}기` }]
+        : []),
+      ...(ruin
+        ? [
+            {
+              id: 'ruin',
+              label: t(skin, 'ruin', '유적'),
+              value:
+                ruin.buildEndsAt !== null
+                  ? `Lv.${ruin.level} · 건설 ${Math.max(0, ruin.buildEndsAt - state.clockMinutes)}분`
+                  : `Lv.${ruin.level} / ${specs.victory.ruins.winLevel}`,
+            },
+          ]
         : []),
     ],
     actions,

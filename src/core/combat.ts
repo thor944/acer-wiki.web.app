@@ -3,6 +3,7 @@ import type { BattleRewards, BattleReport, BattleSummaryUnit, GameState, Tile } 
 import { makeBeastUnit, makeUnit, simulateBattle, type Unit } from './battle';
 import { mulberry32 } from './rng';
 import { neighbors } from './mapgen';
+import { isLeader, victoryTick } from './victory';
 import {
   buildingLevel,
   policyValueByKind,
@@ -85,13 +86,18 @@ export function defenderSide(state: GameState, tile: Tile, nameOf?: (soldierId: 
   const rule = specs.management.battle.aiDefender;
   const soldierId = rule.soldierBySize[faction.size] ?? 'long_spear';
   const tiles = territoryCount(state, faction.id);
-  const count = Math.max(rule.minSoldiers, Math.min(rule.maxSoldiers, Math.round(tiles * rule.soldiersPerTile)));
+  const base = Math.max(rule.minSoldiers, Math.min(rule.maxSoldiers, Math.round(tiles * rule.soldiersPerTile)));
+  // M5 최후 혈전: 맹주 거점은 더 많은·더 단단한 수비대가 지킨다.
+  const fb = specs.victory.finalBattle;
+  const leaderSeat = isLeader(faction) && faction.capital === tile.index;
+  const count = leaderSeat ? Math.round(base * fb.leaderGarrisonMul) : base;
+  const hpMul = faction.hpMul * (leaderSeat ? fb.leaderHpMul : 1);
   const units: Unit[] = [];
   for (let i = 0; i < count; i += 1) {
     units.push(
       makeUnit(soldierId, rule.level, 'defender', `${faction.id}-${i}`, {
         pos: Math.floor(i / 4),
-        mods: { atkMul: faction.atkMul, hpMul: faction.hpMul },
+        mods: { atkMul: faction.atkMul, hpMul },
       }),
     );
   }
@@ -237,6 +243,7 @@ export function attackTile(state: GameState, index: number, seed = state.seed): 
   tile.protectionUntil = state.clockMinutes + specs.map.capture.protectionMinutesAfterCapture;
   report.captured = true;
   report.capitalCaptured = wasCapital;
+  if (state.victory) state.victory.battlesWon += 1;
   if (rewards) addRewards(state, rewards);
   state.log.push({
     at: state.clockMinutes,
@@ -269,6 +276,8 @@ export function attackTile(state: GameState, index: number, seed = state.seed): 
       state.log.push({ at: state.clockMinutes, text: `${faction.name}을(를) 모두 몰아냈습니다.`, kind: 'capture' });
     }
   }
+  // 맹주 거점 함락·유적 점령은 시간을 보내지 않아도 바로 판정한다(최후 혈전).
+  if (state.victory) victoryTick(state, 0);
   return { ok: true, reason: null, report, captured: true, rewards };
 }
 

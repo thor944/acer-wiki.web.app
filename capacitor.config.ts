@@ -8,9 +8,19 @@ const config: CapacitorConfig = {
   bundledWebRuntime: false,
   android: {
     allowMixedContent: false,
-    backgroundColor: '#101418',
+    backgroundColor: '#182234',
   },
   plugins: {
+    // 앱 아이콘·스플래시 원본은 assets/ (tools/make_app_assets.py 로 생성, docs/STORE.md 참고)
+    SplashScreen: {
+      launchShowDuration: 1200,
+      launchAutoHide: true,
+      backgroundColor: '#182234',
+      androidScaleType: 'CENTER_CROP',
+      showSpinner: false,
+      splashFullScreen: true,
+      splashImmersive: true,
+    },
     Preferences: {
       group: 'AcresGameStore',
     },

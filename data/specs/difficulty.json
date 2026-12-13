@@ -10,9 +10,9 @@
       "name": "쉬움",
       "startCandidates": 5,
       "aiLordCount": {
-        "small": 6,
-        "medium": 3,
-        "large": 1
+        "small": 8,
+        "medium": 4,
+        "large": 2
       },
       "aiAggression": 0.5,
       "aiGrowthPerHour": 0.8,
@@ -26,9 +26,9 @@
       "name": "보통",
       "startCandidates": 3,
       "aiLordCount": {
-        "small": 8,
-        "medium": 5,
-        "large": 2
+        "small": 11,
+        "medium": 6,
+        "large": 3
       },
       "aiAggression": 0.75,
       "aiGrowthPerHour": 1.0,
@@ -42,9 +42,9 @@
       "name": "어려움",
       "startCandidates": 2,
       "aiLordCount": {
-        "small": 10,
-        "medium": 7,
-        "large": 3
+        "small": 14,
+        "medium": 8,
+        "large": 4
       },
       "aiAggression": 1.0,
       "aiGrowthPerHour": 1.3,
@@ -58,9 +58,9 @@
       "name": "매우 어려움",
       "startCandidates": 1,
       "aiLordCount": {
-        "small": 12,
-        "medium": 8,
-        "large": 4
+        "small": 17,
+        "medium": 10,
+        "large": 5
       },
       "aiAggression": 1.25,
       "aiGrowthPerHour": 1.6,
@@ -73,24 +73,24 @@
   "aiLords": {
     "small": {
       "tiles": [
-        2,
-        4
+        3,
+        6
       ],
       "hpMul": 0.8,
       "atkMul": 0.8
     },
     "medium": {
       "tiles": [
-        6,
-        10
+        8,
+        14
       ],
       "hpMul": 1.0,
       "atkMul": 1.0
     },
     "large": {
       "tiles": [
-        14,
-        24
+        18,
+        30
       ],
       "hpMul": 1.25,
       "atkMul": 1.2

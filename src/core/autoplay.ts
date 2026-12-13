@@ -1,0 +1,174 @@
+import { specs } from '../spec';
+import { advanceTime, canClaim, chooseStart, claimTile, createGame } from './game';
+import { attackTile } from './combat';
+import { neighbors } from './mapgen';
+import {
+  canBuild,
+  canRecruit,
+  deploySquad,
+  recruitSoldiers,
+  startConstruction,
+  squadCap,
+} from './management';
+import { buildRuin, canBuildRuin, rankings, ruinsOf } from './victory';
+import type { GameState, MatchResult } from './types';
+
+/**
+ * 자동 플레이 봇(밸런스 시뮬레이션용, UI 와 무관한 순수 core 코드).
+ *
+ * 전략(단순·결정론): ① 유적에 가장 가까운 시작 후보를 고른다 ② 가진 유적을 계속 올린다
+ * ③ 가장 가까운 유적 쪽으로 영지를 넓히고(무주지는 확장, 적 영지는 공격) ④ 군영·병력을 보충한다.
+ * `skill` 은 한 단계에 쓰는 행동 수(0 이면 아무것도 하지 않는 '방치' 플레이).
+ */
+
+export interface AutoplayOptions {
+  difficultyId: string;
+  seed: number;
+  /** 게임 시간(시간). 대전 달력상 8시간이면 겨울 결산까지 간다 */
+  hours?: number;
+  stepMinutes?: number;
+  /** 한 단계의 확장·공격 시도 수 */
+  skill?: number;
+}
+
+export interface AutoplayReport {
+  difficultyId: string;
+  seed: number;
+  skill: number;
+  outcome: 'victory' | 'defeat' | 'ongoing';
+  reason: MatchResult['reason'] | null;
+  endedAtMinutes: number;
+  playerRank: number;
+  factions: number;
+  territory: number;
+  ruins: number;
+  maxRuinLevel: number;
+  winnerName: string | null;
+}
+
+function dist(state: GameState, a: number, b: number): number {
+  const ta = state.tiles[a];
+  const tb = state.tiles[b];
+  return Math.abs(ta.x - tb.x) + Math.abs(ta.y - tb.y);
+}
+
+function pickStart(state: GameState): number {
+  const ruins = state.victory.ruins.map((r) => r.index);
+  let best = state.startCandidates[0];
+  let bestD = Infinity;
+  for (const c of state.startCandidates) {
+    const d = ruins.reduce((m, r) => Math.min(m, dist(state, c, r)), Infinity);
+    if (d < bestD) {
+      bestD = d;
+      best = c;
+    }
+  }
+  return best;
+}
+
+/** 플레이어 영지와 맞닿은 칸 중 목표 유적에 가장 가까운 칸 */
+function frontierToward(state: GameState): { index: number; enemy: boolean } | null {
+  const width = state.mapSpec.grid.mvpWidth;
+  const height = state.mapSpec.grid.mvpHeight;
+  const mine = state.tiles.filter((t) => t.owner === state.playerId);
+  const targets = state.victory.ruins.filter((r) => state.tiles[r.index].owner !== state.playerId).map((r) => r.index);
+  const seen = new Set<number>();
+  let best: { index: number; enemy: boolean; score: number } | null = null;
+  for (const t of mine) {
+    for (const nb of neighbors(t.index, width, height)) {
+      if (seen.has(nb)) continue;
+      seen.add(nb);
+      const tile = state.tiles[nb];
+      if (tile.owner === state.playerId) continue;
+      const enemy = tile.owner !== null;
+      if (!enemy && !canClaim(state, nb).ok) continue;
+      if (enemy && tile.protectionUntil > state.clockMinutes) continue;
+      const toRuin = targets.reduce((m, r) => Math.min(m, dist(state, nb, r)), 999);
+      const score = toRuin * 10 + (enemy ? 25 : 0) - (tile.structure === 'ruin' ? 1000 : 0) - (tile.plot ? tile.plot.level * 3 : 0) + (tile.beast ? 15 : 0);
+      if (!best || score < best.score) best = { index: nb, enemy, score };
+    }
+  }
+  return best ? { index: best.index, enemy: best.enemy } : null;
+}
+
+function strengthenArmy(state: GameState): void {
+  const barracks = state.buildings.find((b) => b.id === 'barracks');
+  if (barracks && barracks.level < 1 && canBuild(state, 'barracks').ok) startConstruction(state, 'barracks');
+  if (canRecruit(state, 'long_spear', 4).ok && state.resources.food > 400) recruitSoldiers(state, 'long_spear', 4);
+  const reserve = state.reserve.find((s) => s.soldierId === 'long_spear');
+  if (reserve && reserve.count > 0) {
+    const squad = state.army.find((s) => s.soldierId === 'long_spear');
+    const room = squadCap(state) - (squad?.count ?? 0);
+    if (room > 0) deploySquad(state, 'long_spear', Math.min(room, reserve.count));
+  }
+  for (const id of ['capital', 'warehouse', 'barn']) {
+    if (canBuild(state, id).ok && state.resources.wood > 900) startConstruction(state, id);
+  }
+}
+
+export function autoplayStep(state: GameState, skill: number): void {
+  if (state.phase !== 'playing' || skill <= 0) return;
+  // ② 유적 건설(높은 레벨부터)
+  // 한 곳에 집중한다(가장 높은 유적), 남는 자원이 넉넉하면 두 번째 유적도 올린다.
+  const owned = ruinsOf(state, state.playerId).sort((a, b) => b.level - a.level || a.index - b.index);
+  owned.slice(0, state.resources.wood > 1500 ? 2 : 1).forEach((ruin) => {
+    if (canBuildRuin(state, ruin.index).ok) buildRuin(state, ruin.index);
+  });
+  // ④ 병력
+  strengthenArmy(state);
+  // ③ 확장·공격
+  for (let i = 0; i < skill; i += 1) {
+    const next = frontierToward(state);
+    if (!next) break;
+    if (next.enemy) {
+      const armySize = state.army.reduce((s, q) => s + q.count, 0);
+      if (armySize < 4) break;
+      const res = attackTile(state, next.index, state.seed + state.clockMinutes + i);
+      if (!res.ok || !res.captured) break;
+    } else {
+      const res = claimTile(state, next.index, state.seed + state.clockMinutes + i);
+      if (!res.claimed) break;
+    }
+  }
+}
+
+export function autoplay(opts: AutoplayOptions): { state: GameState; report: AutoplayReport } {
+  const hours = opts.hours ?? 8;
+  const step = opts.stepMinutes ?? 10;
+  const skill = opts.skill ?? 3;
+  const state = createGame(opts.difficultyId, opts.seed);
+  chooseStart(state, pickStart(state));
+  const end = hours * 60;
+  while (state.clockMinutes < end && state.phase === 'playing') {
+    autoplayStep(state, skill);
+    advanceTime(state, step);
+  }
+  const result = state.victory.result;
+  const mine = rankings(state).find((r) => r.factionId === state.playerId);
+  return {
+    state,
+    report: {
+      difficultyId: opts.difficultyId,
+      seed: opts.seed,
+      skill,
+      outcome: result ? result.outcome : 'ongoing',
+      reason: result?.reason ?? null,
+      endedAtMinutes: state.clockMinutes,
+      playerRank: result?.playerRank ?? rankings(state).findIndex((r) => r.factionId === state.playerId) + 1,
+      factions: state.factions.length,
+      territory: mine?.territory ?? 0,
+      ruins: mine?.ruins ?? 0,
+      maxRuinLevel: mine?.maxRuinLevel ?? 0,
+      winnerName: result?.winnerName ?? null,
+    },
+  };
+}
+
+/** 리포트 표 한 줄(마크다운) */
+export function reportRow(r: AutoplayReport): string {
+  const h = Math.floor(r.endedAtMinutes / 60);
+  const m = r.endedAtMinutes % 60;
+  return `| ${r.difficultyId} | ${r.seed} | ${r.skill} | ${r.outcome === 'victory' ? '승리' : r.outcome === 'defeat' ? '패배' : '진행 중'} | ${r.reason ?? '—'} | ${h}:${String(m).padStart(2, '0')} | ${r.playerRank}/${r.factions} | ${r.territory} | ${r.ruins} | ${r.maxRuinLevel} | ${r.winnerName ?? '—'} |`;
+}
+
+export const SPEC_CALENDAR_HOURS = (specs.victory.calendar.minutesPerSeason * specs.victory.calendar.order.length) / 60;

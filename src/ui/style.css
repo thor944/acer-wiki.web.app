@@ -913,6 +913,17 @@ button:disabled {
   opacity: 0.6;
 }
 
+.action-detail {
+  flex-basis: 100%;
+  font-size: 9px;
+  font-weight: 600;
+  color: #6b4e38;
+}
+
+.popup-action:disabled .action-detail {
+  color: #8f8170;
+}
+
 .action-reason {
   flex-basis: 100%;
   font-size: 9px;
@@ -2111,3 +2122,120 @@ button:disabled {
 .talent-item.advanced .talent-tier { color: #8a3b1c; }
 .talent-stacks { color: var(--ui-ink-soft, #7c6a55); }
 .battle-log-line.evade .log-kind { color: #2c5d8a; }
+
+/* ── M5: 대전 상태·줌·결과 ── */
+.match-status {
+  margin-left: 6px;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  max-width: 156px;
+  padding: 1px 6px 1px 3px;
+  border: 0;
+  border-radius: 9px;
+  background: rgba(120, 40, 28, 0.8);
+  color: #fff;
+  font: inherit;
+  font-size: 9px;
+  letter-spacing: -0.2px;
+  white-space: nowrap;
+  overflow: hidden;
+  pointer-events: auto;
+  cursor: pointer;
+}
+.match-status .px-icon { width: 12px; height: 12px; flex: none; }
+.match-status.ended { background: rgba(34, 34, 34, 0.6); }
+
+.victory-head { display: flex; flex-wrap: wrap; gap: 6px; align-items: baseline; margin-bottom: 6px; font-size: 11px; }
+.victory-milestone, .victory-outcome { font-weight: 700; color: var(--ui-flag, #C0392B); }
+.victory-outcome.victory { color: #2f6b4f; }
+.victory-rules { margin: 0 0 8px; padding-left: 16px; font-size: 10px; color: var(--ui-ink-soft, #7c6a55); }
+.rank-row.victory-row { grid-template-columns: 22px 1fr auto auto auto; }
+.rank-row.victory-row.out { opacity: 0.5; }
+.victory-ruins { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px; }
+.victory-ruin { font-size: 10px; padding: 3px 6px; }
+
+.result-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 80;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 18px 14px calc(18px + env(safe-area-inset-bottom));
+  background: rgba(30, 20, 14, 0.74);
+  backdrop-filter: blur(2px);
+}
+.result-card {
+  width: 100%;
+  max-height: 100%;
+  overflow: auto;
+  padding: 14px 12px 12px;
+  background: var(--ui-paper, #f6efdd);
+  border: 3px solid var(--ui-wood-dark, #6b4e38);
+  border-radius: 14px;
+  box-shadow: 0 10px 0 rgba(0, 0, 0, 0.28);
+}
+.result-overlay.victory .result-card { border-color: #c79a2b; }
+.result-overlay.defeat .result-card { border-color: #b23a2e; }
+.result-banner { display: flex; align-items: center; justify-content: center; gap: 8px; }
+.result-icon { width: 32px; height: 32px; }
+.result-title { margin: 0; font-size: 22px; letter-spacing: 3px; color: var(--ui-ink, #3e3229); }
+.result-reason { margin: 4px 0 10px; text-align: center; font-size: 11px; color: var(--ui-ink-soft, #7c6a55); }
+.result-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 10px; }
+.result-stat { display: flex; flex-direction: column; align-items: center; padding: 6px 2px; background: var(--ui-paper-deep, #F2E7CB); border-radius: 8px; font-size: 9px; }
+.result-stat b { font-size: 14px; color: var(--ui-ink, #3e3229); }
+.result-rankings { display: flex; flex-direction: column; gap: 3px; margin-bottom: 10px; }
+.result-row { display: grid; grid-template-columns: 26px 1fr 44px 34px 34px; gap: 6px; align-items: center; padding: 3px 6px; font-size: 10px; background: var(--ui-paper-deep, #F2E7CB); border-radius: 6px; }
+.result-row > span:nth-child(n + 3) { text-align: right; }
+.result-row.out { opacity: 0.5; }
+.result-row.me { outline: 2px solid var(--ui-flag, #C0392B); }
+.result-actions { display: flex; gap: 8px; justify-content: center; }
+.result-actions button { min-width: 96px; padding: 8px 12px; font-weight: 700; }
+
+/* ── 영토 선택: 코너 브래킷 강조(깜빡임) + 진입/점령 토글 ── */
+.tile-highlight {
+  /* 코너 브래킷: 네 모서리에 ㄱ자 흰 선 8개(배경 그라디언트) — 칸을 가리지 않는다 */
+  --bw: max(2px, calc(var(--cell, 34px) * 0.09));
+  --bl: max(6px, calc(var(--cell, 34px) * 0.34));
+  --bc: #fff;
+  position: absolute;
+  z-index: 4;
+  pointer-events: none;
+  box-sizing: border-box;
+  background:
+    linear-gradient(var(--bc), var(--bc)) left top / var(--bl) var(--bw),
+    linear-gradient(var(--bc), var(--bc)) left top / var(--bw) var(--bl),
+    linear-gradient(var(--bc), var(--bc)) right top / var(--bl) var(--bw),
+    linear-gradient(var(--bc), var(--bc)) right top / var(--bw) var(--bl),
+    linear-gradient(var(--bc), var(--bc)) left bottom / var(--bl) var(--bw),
+    linear-gradient(var(--bc), var(--bc)) left bottom / var(--bw) var(--bl),
+    linear-gradient(var(--bc), var(--bc)) right bottom / var(--bl) var(--bw),
+    linear-gradient(var(--bc), var(--bc)) right bottom / var(--bw) var(--bl);
+  background-repeat: no-repeat;
+  filter: drop-shadow(0 0 1px rgba(59, 42, 30, 0.9)) drop-shadow(0 0 3px rgba(255, 255, 255, 0.7));
+  animation: tile-blink 0.9s steps(2, jump-none) infinite;
+}
+
+@keyframes tile-blink {
+  0% { opacity: 1; }
+  100% { opacity: 0.15; }
+}
+
+.popup-toggle {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 2px solid var(--ui-wood-dark, #6b4e38);
+  border-radius: 12px;
+  box-shadow: 0 3px 0 rgba(59, 42, 30, 0.35);
+}
+.popup-toggle .toggle-btn {
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+.popup-toggle .toggle-btn + .toggle-btn {
+  border-top: 2px solid var(--ui-wood-dark, #6b4e38);
+}

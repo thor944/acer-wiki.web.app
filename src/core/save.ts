@@ -1,5 +1,7 @@
 import type { GameState } from './types';
 import { STATE_VERSION } from './game';
+import { assignAlliances, initVictoryState } from './victory';
+import { isTilePack, packTiles, unpackTiles } from './tile-pack';
 import { equipmentEffectEntry, specs } from '../spec';
 
 const specsInvasion = specs.invasion;
@@ -42,16 +44,35 @@ export class BrowserStorage implements StorageAdapter {
 
 export const SAVE_KEY = 'save:current';
 
+/** 세이브 직렬화: 타일은 `tilePack` 으로 압축한다(300×300 = 9만 칸, §tile-pack). */
+export function serializeState(state: GameState): string {
+  const { tiles, ...rest } = state;
+  const grid = state.mapSpec?.grid;
+  const width = grid?.mvpWidth ?? Math.round(Math.sqrt(tiles.length));
+  const height = grid?.mvpHeight ?? Math.ceil(tiles.length / Math.max(1, width));
+  return JSON.stringify({ ...rest, tilePack: packTiles(tiles, width, height) });
+}
+
+export function deserializeState(raw: string): GameState | null {
+  const parsed = JSON.parse(raw) as GameState & { tilePack?: unknown };
+  if (!parsed || typeof parsed !== 'object') return null;
+  if (!Array.isArray(parsed.tiles) && isTilePack(parsed.tilePack)) parsed.tiles = unpackTiles(parsed.tilePack);
+  delete parsed.tilePack;
+  if (!Array.isArray(parsed.tiles)) return null;
+  return parsed;
+}
+
 export async function saveGame(state: GameState, storage: StorageAdapter): Promise<void> {
-  await storage.setItem(SAVE_KEY, JSON.stringify(state));
+  await storage.setItem(SAVE_KEY, serializeState(state));
 }
 
 export async function loadGame(storage: StorageAdapter): Promise<GameState | null> {
   const raw = await storage.getItem(SAVE_KEY);
   if (!raw) return null;
   try {
-    const parsed = JSON.parse(raw) as GameState;
-    if (!parsed || typeof parsed !== 'object') return null;
+    // 압축 세이브(tilePack)와 예전 세이브(tiles 배열)를 모두 읽는다.
+    const parsed = deserializeState(raw);
+    if (!parsed) return null;
     const migrated = migrate(parsed);
     if (!migrated) return null;
     return migrated;
@@ -64,12 +85,13 @@ export async function loadGame(storage: StorageAdapter): Promise<GameState | nul
  * 저장 포맷 마이그레이션.
  * v1(M1.5) 에는 M2 의 건물·모집·영웅·장비·정책 필드가 없고,
  * v2(M2) 에는 M3 의 AI 병력·침공 상태가 없고, v3(M3) 에는 M4 의 초상화 급수·재능·장비 효과·무료 사용권이 없다.
+ * v4(M4) 에는 M5 의 유적·연맹·결산 상태가 없다 — 불러온 시각부터 새 대전 달력이 시작된다(맵 크기는 세이브 그대로).
  * 빈 값으로 채워 이어서 플레이할 수 있게 한다.
  * 알 수 없는 버전은 버린다.
  */
 export function migrate(state: GameState): GameState | null {
   if (state.version === STATE_VERSION) return normalize(state);
-  if (state.version !== 1 && state.version !== 2 && state.version !== 3) return null;
+  if (state.version !== 1 && state.version !== 2 && state.version !== 3 && state.version !== 4) return null;
   const upgraded: GameState = {
     ...state,
     version: STATE_VERSION,
@@ -128,6 +150,16 @@ function normalize(state: GameState): GameState {
     recrafts: typeof inst.recrafts === 'number' ? inst.recrafts : 0,
     growth: Array.isArray(inst.growth) ? inst.growth : (specs.management.craft.growthStats[inst.itemId] ?? []).map(() => 0),
   }));
+  // M5: 유적·연맹·결과. 예전 세이브는 지금 시각을 대전 시작으로 삼는다.
+  if (!state.victory) {
+    state.victory = initVictoryState(state.tiles, state.phase === 'choose-start' ? 0 : state.clockMinutes);
+  }
+  state.victory.ruins = state.victory.ruins ?? [];
+  state.victory.result = state.victory.result ?? null;
+  state.victory.battlesWon = state.victory.battlesWon ?? 0;
+  state.victory.winterCheckedYear = state.victory.winterCheckedYear ?? 0;
+  state.victory.startedAt = state.victory.startedAt ?? 0;
+  if ((state.factions ?? []).some((f) => f.kind === 'ai' && f.leaderId === undefined)) assignAlliances(state.factions, state.tiles);
   state.freebies = {
     craft: state.freebies?.craft ?? 0,
     recruit: state.freebies?.recruit ?? 0,

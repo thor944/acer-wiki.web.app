@@ -16,10 +16,11 @@ function recordingContext(): { ctx: CanvasRenderingContext2D; calls: DrawCall[] 
     save: record('save'),
     restore: record('restore'),
     fillRect: (...args: unknown[]) => {
-      // 배경 다음 첫 타일 바닥 색을 기록한다
-      if (calls.some((c) => c.op === 'fillRect') && ctx.firstGround === undefined) ctx.firstGround = ctx.fillStyle;
+      // fillRect 시점의 색을 모아 둔다(스킨 팔레트 비교용)
+      (ctx.styles as string[]).push(String(ctx.fillStyle));
       calls.push({ op: 'fillRect', args });
     },
+    styles: [] as string[],
     strokeRect: record('strokeRect'),
     beginPath: record('beginPath'),
     arc: record('arc'),
@@ -51,7 +52,17 @@ describe('Canvas 렌더러 (기본 스킨)', () => {
       selected: state.startCandidates[0],
     });
     expect(calls.filter((c) => c.op === 'fillRect').length).toBeGreaterThan(100);
-    expect(calls.filter((c) => c.op === 'strokeRect').length).toBeGreaterThan(0);
+    // 선택 칸은 테두리 사각형 대신 코너 브래킷(ㄱ자 4개 = lineTo 8번)으로 그린다
+    const plain = recordingContext();
+    renderMap(plain.ctx, state, getSkin('default'), {
+      camera: { x: state.tiles[state.startCandidates[0]].x, y: state.tiles[state.startCandidates[0]].y, zoom: 1 },
+      viewport: { width: 800, height: 600 },
+      tilePx: specs.map.grid.tilePx,
+      selected: null,
+    });
+    const lines = (cs: DrawCall[]) => cs.filter((c) => c.op === 'lineTo').length;
+    expect(lines(calls) - lines(plain.calls)).toBe(8);
+    expect(calls.filter((c) => c.op === 'strokeRect').length).toBe(0);
     expect(calls.filter((c) => c.op === 'fillText').length).toBeGreaterThan(0);
     expect(calls.some((c) => c.op === 'save')).toBe(true);
     expect(calls.some((c) => c.op === 'restore')).toBe(true);
@@ -89,8 +100,8 @@ describe('Canvas 렌더러 (기본 스킨)', () => {
     });
     expect(a.calls.length).toBe(b.calls.length);
     // 바닥은 스킨 지형색으로 칠한다(첫 타일 색이 스킨마다 다르다)
-    const first = (ctx: CanvasRenderingContext2D) => (ctx as unknown as { firstGround?: string }).firstGround;
-    expect(first(a.ctx)).not.toBe(first(b.ctx));
+    const styles = (ctx: CanvasRenderingContext2D) => (ctx as unknown as { styles: string[] }).styles.join(',');
+    expect(styles(a.ctx)).not.toBe(styles(b.ctx));
   });
 });
 
@@ -177,8 +188,9 @@ describe('계절 타일맵 · 스프라이트 경로', () => {
       season: 'autumn',
     });
     expect(a.calls.length).toBe(b.calls.length);
-    // 계절이 다르면 팔레트도 다르다(마지막으로 지정된 fillStyle 비교)
-    expect(a.ctx.fillStyle).not.toBe(b.ctx.fillStyle);
+    // 계절이 다르면 팔레트도 다르다(fillRect 색 목록 비교)
+    const styles = (calls: { op: string; style?: string }[]) => calls.filter((c) => c.op === 'fillRect').map((c) => c.style).join(',');
+    expect(styles(a.calls)).not.toBe(styles(b.calls));
   });
 
   it('스프라이트가 준비되면 이미지로, 없으면 벡터로 그린다', () => {

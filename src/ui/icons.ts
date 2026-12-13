@@ -39,6 +39,8 @@ const ICON_ROWS = {
   enter: ['....kk....', '...kggk...', '..kggggk..', '.kggggggk.', 'kkkkkkkkkk', '.kwwwwwwk.', '.kwwkkwwk.', '.kwwkNwwk.', '.kkkkkkkk.'],
   march: ['..kkkkk..', '..kyyyk..', '..kyyyk..', 'kkkyyykkk', 'kyyyyyyyk', '.kyyyyyk.', '..kyyyk..', '...kyk...', '....k....'],
   attack: ['k.......k', 'kwk...kwk', '.kwk.kwk.', '..kwkwk..', '...kwk...', '..kwkwk..', '.NkN.NkN.', 'NN.....NN'],
+  ruin: ['k.k.k.k.k', 'kkkkkkkkk', '.kskssk..', '.kskssk..', '.kskssk..', '.kskssk..', 'kkkkkkkkk', 'ksssssssk', 'kkkkkkkkk'],
+  hourglass: ['kkkkkkk', 'kwwwwwk', '.kyyyk.', '..kyk..', '.kwywk.', 'kwyyywk', 'kkkkkkk'],
   scroll: ['.kkkkkkkk.', 'knwwwwwwnk', '.kwkkkkwk.', '.kwwwwwwk.', '.kwkkkkwk.', '.kwwwwwwk.', 'knwwwwwwnk', '.kkkkkkkk.'],
 } as const;
 

@@ -36,6 +36,8 @@ function makeAdjacentAi(state: GameState, troops: number): { tileIndex: number; 
   );
   if (around.length === 0) throw new Error('거점 주변에 빈 타일이 없습니다');
   const tileIndex = around[0];
+  // 시작 직후 거점 보호가 남아 있으면 침공 대상이 없으므로 보호를 풀어 둔다(맵 크기와 무관하게).
+  state.tiles[capital].protectionUntil = 0;
   const faction = state.factions.find((f) => f.id === 'ai:1')!;
   state.tiles[tileIndex].owner = faction.id;
   state.tiles[tileIndex].beast = null;
@@ -97,7 +99,7 @@ describe('봉수대 경보와 침공', () => {
 
   it('봉수대가 없으면 도착 전 경보가 없고, 도착 시점에 방어전이 벌어진다', () => {
     const state = started('normal', 88);
-    const { tileIndex } = makeAdjacentAi(state, 6);
+    const { tileIndex } = makeAdjacentAi(state, 10);
     state.army = [{ soldierId: 'long_spear', level: 6, count: 20, heroId: null, equipmentIds: [] }];
     advanceTime(state, 30);
     // 계획만 되고 아직 포착되지 않는다.
@@ -117,7 +119,7 @@ describe('봉수대 경보와 침공', () => {
     const state = started('normal', 88);
     const tower = state.buildings.find((b) => b.id === 'watchtower')!;
     tower.level = 3;
-    makeAdjacentAi(state, 6);
+    makeAdjacentAi(state, 10);
     state.army = [{ soldierId: 'long_spear', level: 6, count: 20, heroId: null, equipmentIds: [] }];
     advanceTime(state, 30);
     const views = threatViews(state);
@@ -274,6 +276,14 @@ describe('AI 간 교전과 결정론', () => {
     // 서로 맞닿은 두 타일을 만든다.
     state.tiles[a].owner = fa.id;
     state.tiles[a].beast = null;
+    // 96칸 지도에서는 ai:1 의 본 영지가 다른 세력과도 맞닿을 수 있으므로, ai:2 외의 경쟁 후보는 비워 둔다.
+    for (const tile of state.tiles) {
+      if (tile.owner !== fa.id) continue;
+      for (const nb of [tile.index - 1, tile.index + 1, tile.index - w, tile.index + w]) {
+        const other = state.tiles[nb];
+        if (other && other.owner && other.owner !== fa.id && other.owner !== fb.id && other.owner !== state.playerId) other.owner = null;
+      }
+    }
     state.tiles[a + 1].owner = fb.id;
     state.tiles[a + 1].beast = null;
     state.tiles[a + 1].protectionUntil = 0;
