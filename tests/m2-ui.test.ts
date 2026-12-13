@@ -5,6 +5,7 @@ import { chooseStart, createGame } from '../src/core/game';
 import { BrowserStorage, SAVE_KEY, saveGame } from '../src/core/save';
 import { DEFAULT_SKIN_ID, getSkin } from '../src/skins';
 import { specs } from '../src/spec';
+import { yardBuildingIds } from '../src/core/territory';
 import type { GameState } from '../src/core/types';
 
 /**
@@ -82,18 +83,46 @@ describe('타이틀 화면(한지) 과 기본 스킨', () => {
 });
 
 describe('내성(영지) 배치도', () => {
-  it('건물 14채가 아이콘 그리드로 보이고, 탭하면 그 건물의 건설 화면이 열린다', async () => {
+  it('본성 화면: 성벽·내성이 기본 배치된 격자 마당이 뜨고, 빈 칸에 건물을 세우며, 관리 화면으로도 들어간다', async () => {
     const { root } = await loadApp();
     (root.querySelector('[data-action="toggle-view"]') as HTMLButtonElement).click();
-    const interior = root.querySelector('.interior') as HTMLElement;
-    expect(interior).toBeTruthy();
-    const cells = interior.querySelectorAll('.interior-building');
-    expect(cells).toHaveLength(specs.map.buildings.length);
-    expect(interior.querySelectorAll('.building-icon')).toHaveLength(specs.map.buildings.length);
-    expect(interior.querySelector('.interior-head')?.textContent).toContain('거점');
-    expect(interior.querySelector('.interior-actions .interior-army')).toBeTruthy();
+    const view = root.querySelector('.castle-view') as HTMLElement;
+    expect(view).toBeTruthy();
+    const C = specs.territory.castle;
+    // 내성(거점)은 윗줄 가운데 칸을 차지하고, 성벽은 마당을 두른 테두리다.
+    const keep = view.querySelector('.yard-keep[data-building="capital"]') as HTMLElement;
+    expect(keep).toBeTruthy();
+    expect(Number(keep.dataset.cell)).toBe(C.keepCells[0]);
+    expect(view.querySelector('.castle-wall[data-building="castleWall"]')).toBeTruthy();
+    const cells = view.querySelectorAll('.castle-yard .yard-cell');
+    expect(cells.length).toBe(C.cols * C.rows - C.keepCells.length + 1);
+    expect(view.querySelector('.territory-head')?.textContent).toContain('거점');
+    expect(view.querySelector('.territory-back')).toBeTruthy();
 
-    (cells[0] as HTMLButtonElement).click();
+    // 빈 칸 → 건물 목록 → 훈련장(연병장) 세우기. 이미 지은 군영(병영)은 마당에 자동 배치돼 있다.
+    (view.querySelector('.yard-empty[data-cell="7"]') as HTMLButtonElement).click();
+    const sheet = root.querySelector('.yard-sheet.pick') as HTMLElement;
+    expect(sheet).toBeTruthy();
+    const picks = [...sheet.querySelectorAll<HTMLButtonElement>('.sheet-pick')].map((b) => b.dataset.action);
+    // 마당 건물(연병장·병영·대장간·창고·자원 건물 등)은 모두 '이미 배치' 아니면 '세울 목록' 에 있다.
+    const placed = [...root.querySelectorAll<HTMLElement>('.castle-yard .yard-building')].map((n) => n.dataset.building);
+    for (const id of yardBuildingIds()) expect(placed.includes(id) || picks.includes(`place:${id}`)).toBe(true);
+    for (const id of ['farm', 'lumberMill', 'quarry', 'ironworks']) expect(picks).toContain(`place:${id}`);
+    (sheet.querySelector('[data-action="place:drill"]') as HTMLButtonElement).click();
+    await vi.waitFor(() => {
+      const saved = savedState();
+      expect(saved.castle.cells.drill).toBe(7);
+      expect(saved.buildings.find((b) => b.id === 'drill')?.buildEndsAt).toBeGreaterThan(0);
+    });
+    expect(root.querySelector('.castle-yard [data-cell="7"][data-building="drill"]')).toBeTruthy();
+
+    // 성벽·내성도 눌러서 정보·업그레이드
+    (root.querySelector('.castle-wall') as HTMLButtonElement).click();
+    expect(root.querySelector('.yard-sheet[data-sheet="castleWall"] [data-action="build:castleWall"]')).toBeTruthy();
+    (root.querySelector('.yard-keep') as HTMLButtonElement).click();
+    expect(root.querySelector('.yard-sheet[data-sheet="capital"] [data-action="build:capital"]')).toBeTruthy();
+
+    (root.querySelector('.castle-view .interior-manage') as HTMLButtonElement).click();
     const modal = root.querySelector('[data-panel="building"]') as HTMLElement;
     expect(modal).toBeTruthy();
     expect(modal.querySelectorAll('.modal-tab')).toHaveLength(4);
@@ -103,7 +132,7 @@ describe('내성(영지) 배치도', () => {
   it('내정 탭에서 건설 버튼을 누르면 실제로 건설이 시작되고 저장된다', async () => {
     const { root } = await loadApp();
     (root.querySelector('[data-action="toggle-view"]') as HTMLButtonElement).click();
-    (root.querySelector('.interior-building[data-building="capital"]') as HTMLButtonElement).click();
+    (root.querySelector('.castle-view .interior-manage') as HTMLButtonElement).click();
     const modal = root.querySelector('[data-panel="building"]') as HTMLElement;
     (modal.querySelector('[data-tab="interior"]') as HTMLButtonElement).click();
 
@@ -161,7 +190,7 @@ describe('부대·영웅·장비 패널', () => {
   it('장비 탭에서 제작·장착 버튼이 실제 상태를 바꾼다', async () => {
     const { root } = await loadApp();
     (root.querySelector('[data-action="toggle-view"]') as HTMLButtonElement).click();
-    (root.querySelector('.interior-building[data-building="smithy"]') as HTMLButtonElement).click();
+    (root.querySelector('.castle-view .interior-manage') as HTMLButtonElement).click();
     (root.querySelector('[data-tab="equipment"]') as HTMLButtonElement).click();
     const craft = root.querySelector('[data-action^="craft:"]') as HTMLButtonElement;
     expect(craft).toBeTruthy();

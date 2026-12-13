@@ -62,7 +62,7 @@ describe('300×300 지도 세이브', () => {
 });
 
 describe('영토 선택: 진입/점령 토글', () => {
-  it('무주지: 진입은 잠기고 점령(확장)이 뜬다', () => {
+  it('무주지: 진입(정찰)과 점령(확장)이 함께 뜬다', () => {
     const state = playing();
     const capital = state.factions.find((f) => f.id === state.playerId)!.capital;
     const neighbor = state.tiles.find((t) => !t.owner && Math.abs(t.x - state.tiles[capital].x) + Math.abs(t.y - state.tiles[capital].y) === 1)!;
@@ -72,7 +72,9 @@ describe('영토 선택: 진입/점령 토글', () => {
       ['enter', '진입'],
       ['expand', '점령'],
     ]);
-    expect(toggle[0].disabled).toBe(true);
+    expect(toggle[0].disabled).toBe(false);
+    expect(toggle[0].primary).toBe(false);
+    expect(toggle[0].detail).toBe('정찰');
     expect(info.actions.some((a) => a.id === 'march')).toBe(false);
   });
 

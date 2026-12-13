@@ -319,6 +319,81 @@ export interface VictoryState {
   battlesWon: number;
 }
 
+/* ── 영지 화면·외부 영토·행군 (v6) ── */
+
+/** 본성 마당 배치: 건물 id → 마당 칸 번호(행 우선). 내성(거점)·성벽은 고정이라 넣지 않는다. */
+export interface CastleState {
+  cells: Record<string, number>;
+}
+
+/** 외부 영토 건물 1개(초소·목책·보급소). */
+export interface HoldingBuilding {
+  id: string;
+  cell: number;
+  level: number;
+  buildEndsAt: number | null;
+}
+
+/** 주둔·행군 병력 묶음(영웅·장비 없이 병종·레벨·수량만). */
+export interface TroopStack {
+  soldierId: string;
+  level: number;
+  count: number;
+}
+
+/** 내 외부 영토 하나의 배치 상태. 본성 타일은 쓰지 않는다. */
+export interface HoldingState {
+  index: number;
+  buildings: HoldingBuilding[];
+  garrison: TroopStack[];
+}
+
+export type MarchKind = 'attack' | 'return' | 'transfer' | 'recall';
+
+/** 경로 위 한 칸과 그 칸에 닿는 시각(게임 초). */
+export interface MarchWaypoint {
+  index: number;
+  at: number;
+}
+
+/**
+ * 행군 1건. 시각은 모두 게임 초(clockMinutes × 60 + subSeconds).
+ * attack/return 은 출전 부대(`army`)가 움직이고, transfer/recall 은 `troops` 를 싣는다.
+ */
+export interface MarchState {
+  id: number;
+  kind: MarchKind;
+  from: number;
+  to: number;
+  /** 경유한 초소(가속 구간) 타일, 없으면 null */
+  via: number | null;
+  departAt: number;
+  arriveAt: number;
+  /** 가속 없는 1칸 이동시간(초) */
+  secondsPerTile: number;
+  /** 경로 칸 수(출발 칸 제외) */
+  tiles: number;
+  /** 초소 가속을 받은 칸 수와 배율 */
+  fastTiles: number;
+  speedMul: number;
+  /** 가속이 없었다면 걸렸을 시간(초) — 단축 표시용 */
+  baseSeconds: number;
+  usesArmy: boolean;
+  troops: TroopStack[];
+  path: MarchWaypoint[];
+}
+
+/** 도착한 행군 기록(최근 것부터). */
+export interface MarchRecord {
+  id: number;
+  kind: MarchKind;
+  at: number;
+  to: number;
+  text: string;
+  won?: boolean;
+  captured?: boolean;
+}
+
 export interface GameState {
   version: number;
   seed: number;
@@ -350,4 +425,16 @@ export interface GameState {
   freebies: Freebies;
   /** M5: 유적·결산·결과 */
   victory: VictoryState;
+  /** v6: 분 아래 초(0~59). 행군이 초 단위로 움직인다. */
+  subSeconds: number;
+  /** v6: 본성 마당 배치 */
+  castle: CastleState;
+  /** v6: 외부 영토 배치·주둔 */
+  holdings: HoldingState[];
+  /** v6: 진행 중 행군 */
+  marches: MarchState[];
+  /** v6: 도착한 행군 기록 */
+  marchLog: MarchRecord[];
+  /** v6: 다음 행군 id */
+  marchSeq: number;
 }

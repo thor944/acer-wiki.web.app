@@ -1,0 +1,58 @@
+{
+  "specVersion": "1.0.0",
+  "provenance": "design",
+  "source": {
+    "rules": "영지 시작 모양·본성 마당 배치·외부 영토 거점·행군 이동시간·초소 가속 규칙(설계값). 병종 행군 속도(칸/시간)는 soldiers.json classes[].marchSpeed 를 쓴다.",
+    "note": "원작 명칭·그림은 쓰지 않는다. 수치는 싱글 대전 8시간 템포에 맞춘 설계값이다."
+  },
+  "start": {
+    "squareSize": 2,
+    "note": "새 대전의 내 영지는 거점을 한 모서리로 하는 2×2(4칸) 정사각형으로 시작한다. 예전 세이브는 그대로 둔다."
+  },
+  "castle": {
+    "cols": 6,
+    "rows": 5,
+    "keepCells": [2, 3],
+    "note": "본성 진입 화면: 사각 성벽 안 6×5 마당. 맨 윗줄 가운데 두 칸은 내성(본청)이 차지한다. 빈 칸을 눌러 건물을 세운다.",
+    "wall": {
+      "id": "castleWall",
+      "name": "성벽",
+      "maxLevel": 10,
+      "cost": { "wood": 60, "stone": 140 },
+      "effect": "본성 수비 피해 감소 +2%/레벨",
+      "defensePerLevel": 0.02
+    },
+    "resourceBuildings": [
+      { "id": "farm", "name": "농장", "maxLevel": 20, "cost": { "wood": 60, "stone": 30 }, "effect": "식량 생산 +24/시간/레벨", "resource": "food", "yieldPerLevel": 24 },
+      { "id": "lumberMill", "name": "벌목장", "maxLevel": 20, "cost": { "wood": 30, "stone": 60 }, "effect": "목재 생산 +18/시간/레벨", "resource": "wood", "yieldPerLevel": 18 },
+      { "id": "quarry", "name": "채석장", "maxLevel": 20, "cost": { "wood": 60, "stone": 30 }, "effect": "석재 생산 +18/시간/레벨", "resource": "stone", "yieldPerLevel": 18 },
+      { "id": "ironworks", "name": "제철소", "maxLevel": 20, "cost": { "wood": 80, "stone": 80 }, "effect": "철 생산 +8/시간/레벨", "resource": "iron", "yieldPerLevel": 8 }
+    ]
+  },
+  "holding": {
+    "cols": 3,
+    "rows": 3,
+    "coreCell": 4,
+    "baseGarrisonCap": 20,
+    "buildMinutesBase": 10,
+    "buildMinutesPerLevel": 5,
+    "costPerLevelMul": 1.6,
+    "note": "외부 영토 진입 화면: 3×3 배치 칸. 가운데는 영토 표식(수비 부대). 영토마다 한 번에 하나씩 짓는다.",
+    "buildings": [
+      { "id": "outpost", "name": "초소", "maxLevel": 3, "cost": { "wood": 160, "stone": 200 }, "effect": "본성 ↔ 초소 행군 가속(Lv.1 ×4 · Lv.2 ×5 · Lv.3 ×6)", "unique": true },
+      { "id": "palisade", "name": "목책", "maxLevel": 5, "cost": { "wood": 120, "stone": 40 }, "effect": "이 영토 수비 피해 감소 +5%/레벨", "defensePerLevel": 0.05 },
+      { "id": "depot", "name": "보급소", "maxLevel": 5, "cost": { "wood": 80, "stone": 80 }, "effect": "주둔 상한 +20/레벨", "garrisonPerLevel": 20 }
+    ]
+  },
+  "outpost": {
+    "speedMulByLevel": [4, 5, 6],
+    "limitBase": 1,
+    "limitPerCapitalLevels": 5,
+    "limitMax": 5,
+    "note": "초소 수 상한 = limitBase + floor(거점 레벨 / limitPerCapitalLevels), 최대 limitMax. 본성과 초소 사이(양방향) 구간은 초소 레벨 배율만큼 빨라진다. 공격 행군은 '본성 → 초소(가속) → 목표' 경로가 더 빠르면 자동으로 초소를 경유한다."
+  },
+  "march": {
+    "speedOptions": [1, 2, 4, 8],
+    "note": "1칸 이동시간(초) = round(3600 / 병종 marchSpeed). 부대는 가장 느린 병종 속도로 움직인다. 행군 중에는 게임 시계가 실시간(배속 적용)으로 흐르고, '시간 보내기'로 건너뛸 수도 있다."
+  }
+}

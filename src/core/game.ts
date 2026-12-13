@@ -13,6 +13,8 @@ import {
   hourlyProduction,
   storageCapFor,
 } from './management';
+import { completeHoldingBuilds, emptyCastle, startSquare, syncCastleLayout } from './territory';
+import { armyAway, resolveMarches } from './march';
 import type {
   BattleReport,
   Faction,
@@ -22,7 +24,7 @@ import type {
   LordSize,
 } from './types';
 
-export const STATE_VERSION = 5;
+export const STATE_VERSION = 6;
 export const PLAYER_ID = 'player';
 
 const AI_COLORS = [
@@ -47,7 +49,10 @@ export function pickStartCandidates(
   rng: Rng,
 ): number[] {
   const width = spec.grid.mvpWidth;
-  const usable = tiles.filter((t) => passable(spec, t) && !t.structure && !t.beast);
+  // v6: 시작 영지(2×2 정사각형)를 놓을 수 있는 칸을 우선한다.
+  const free = tiles.filter((t) => passable(spec, t) && !t.structure && !t.beast);
+  const squareOk = free.filter((t) => startSquare(spec, tiles, t.index) !== null);
+  const usable = squareOk.length >= difficulty.startCandidates ? squareOk : free;
   const plotsFirst = usable.filter((t) => t.plot !== null);
   const pool = shuffle(rng, plotsFirst.length >= difficulty.startCandidates * 3 ? plotsFirst : usable);
   const minGap = Math.max(3, Math.floor(Math.min(width, spec.grid.mvpHeight) / 6));
@@ -116,7 +121,9 @@ export function createGame(
 
   const startCandidates = pickStartCandidates(mapSpec, tiles, difficulty, rng);
 
+  // 시작 후보와 그 정사각형 영지는 AI 영지가 차지하지 않는다.
   const forbidden = new Set<number>(startCandidates);
+  for (const candidate of startCandidates) for (const idx of startSquare(mapSpec, tiles, candidate) ?? []) forbidden.add(idx);
   const pool = shuffle(
     rng,
     tiles.filter((t) => passable(mapSpec, t) && !t.structure && !t.beast && t.plot === null).map((t) => t.index),
@@ -233,6 +240,12 @@ export function createGame(
     invasion: emptyInvasionState(),
     freebies: { craft: 0, recruit: 0, train: 0 },
     victory: initVictoryState(tilesCopy),
+    subSeconds: 0,
+    castle: emptyCastle(),
+    holdings: [],
+    marches: [],
+    marchLog: [],
+    marchSeq: 1,
   };
 }
 
@@ -285,10 +298,18 @@ export function chooseStart(state: GameState, index: number): GameState {
   if (!state.startCandidates.includes(index)) throw new Error('시작 후보가 아닙니다');
   const faction = playerFaction(state);
   faction.capital = index;
-  state.tiles[index].owner = state.playerId;
-  state.tiles[index].protectionUntil = state.clockMinutes + specs.map.capture.protectionMinutesAfterCapture;
+  // v6: 거점을 한 모서리로 하는 2×2(4칸) 정사각형 영지로 시작한다. 놓을 수 없으면 거점 1칸.
+  const square = startSquare({ ...specs.map, grid: state.mapSpec.grid }, state.tiles, index) ?? [index];
+  for (const idx of square) {
+    state.tiles[idx].owner = state.playerId;
+    state.tiles[idx].protectionUntil = state.clockMinutes + specs.map.capture.protectionMinutesAfterCapture;
+  }
   state.phase = 'playing';
-  state.log.push({ at: state.clockMinutes, text: `거점을 세웠습니다 (${state.tiles[index].x}, ${state.tiles[index].y}).`, kind: 'capture' });
+  state.log.push({
+    at: state.clockMinutes,
+    text: `거점을 세웠습니다 (${state.tiles[index].x}, ${state.tiles[index].y}) — 시작 영지 ${square.length}칸.`,
+    kind: 'capture',
+  });
   return state;
 }
 
@@ -304,6 +325,10 @@ export function claimTile(state: GameState, index: number, seed = state.seed): {
 
   if (tile.beast) {
     const beastName = tile.beast.name;
+    if (armyAway(state)) {
+      state.log.push({ at: state.clockMinutes, text: '부대가 행군 중이라 야수와 싸울 수 없습니다.', kind: 'error' });
+      return { state, report: null, claimed: false };
+    }
     if (state.army.length === 0) {
       state.log.push({ at: state.clockMinutes, text: '출전 부대가 없어 야수와 싸울 수 없습니다.', kind: 'error' });
       return { state, report: null, claimed: false };
@@ -380,9 +405,27 @@ export function advanceTime(state: GameState, minutes: number, _mapSpec: MapSpec
   completeBuilds(state);
   completeRecruits(state);
   completePolicies(state);
+  completeHoldingBuilds(state);
+  syncCastleLayout(state);
+  // v6: 이 시간 동안 도착한 행군(공격 → 전투 → 귀환)을 처리한다.
+  resolveMarches(state);
 
   aiTick(state, minutes);
   victoryTick(state, minutes);
+  return state;
+}
+
+/**
+ * v6: 초 단위로 시간을 보낸다(행군 실시간 진행). 1분이 차면 advanceTime 으로 넘기고,
+ * 그 전에는 행군 도착만 확인한다.
+ */
+export function advanceSeconds(state: GameState, seconds: number): GameState {
+  if (seconds <= 0) return state;
+  const total = (state.subSeconds ?? 0) + seconds;
+  const whole = Math.floor(total / 60);
+  state.subSeconds = total - whole * 60;
+  if (whole > 0) advanceTime(state, whole);
+  else resolveMarches(state);
   return state;
 }
 

@@ -4,6 +4,7 @@ import { makeBeastUnit, makeUnit, simulateBattle, type Unit } from './battle';
 import { mulberry32 } from './rng';
 import { neighbors } from './mapgen';
 import { isLeader, victoryTick } from './victory';
+import { holdingAt, palisadeDefense, wallDefense } from './territory';
 import {
   buildingLevel,
   policyValueByKind,
@@ -56,6 +57,29 @@ export function playerArmySide(
     slot += 1;
   }
   return { units, squads, label: '내 부대', defense: 0 };
+}
+
+/** v6: 외부 영토 주둔 병력(영웅·장비 없음)을 수비 유닛으로 펼친다. */
+export function garrisonSide(state: GameState, index: number, nameOf?: (soldierId: string) => string): BattleSide {
+  const holding = holdingAt(state, index);
+  const units: Unit[] = [];
+  const squads: BattleSummaryUnit[] = [];
+  for (const stack of holding?.garrison ?? []) {
+    if (stack.count <= 0) continue;
+    squads.push({
+      id: `garrison:${stack.soldierId}`,
+      name: nameOf ? nameOf(stack.soldierId) : soldierById(stack.soldierId).name,
+      level: stack.level,
+      count: stack.count,
+      heroId: null,
+      heroName: null,
+      equipmentNames: [],
+    });
+    for (let i = 0; i < stack.count; i += 1) {
+      units.push(makeUnit(stack.soldierId, stack.level, 'defender', `g${squads.length}-${i}`, { pos: squads.length - 1 }));
+    }
+  }
+  return { units, squads, label: '주둔 부대', defense: 0 };
 }
 
 export function defenderSide(state: GameState, tile: Tile, nameOf?: (soldierId: string) => string): BattleSide {
@@ -142,9 +166,16 @@ export function buildingDefense(state: GameState): number {
   return watchtower * buildingLevel(state, 'watchtower') + frontier * buildingLevel(state, 'frontier');
 }
 
-/** 내 영지 타일을 지킬 때의 총 방어(지형 + 구조물 + 봉수대·국경 수비대). */
+/** v6: 본성은 성벽, 외부 영토는 목책 레벨만큼 수비가 오른다. */
+export function territoryDefense(state: GameState, tile: Tile): number {
+  const capital = state.factions.find((f) => f.id === state.playerId)?.capital;
+  if (tile.index === capital) return wallDefense(state);
+  return palisadeDefense(holdingAt(state, tile.index));
+}
+
+/** 내 영지 타일을 지킬 때의 총 방어(지형 + 구조물 + 봉수대·국경 수비대 + 성벽/목책). */
 export function playerDefenseBonus(state: GameState, tile: Tile): number {
-  return Math.min(0.8, terrainDefense(tile) + structureDefense(tile) + buildingDefense(state));
+  return Math.min(0.8, terrainDefense(tile) + structureDefense(tile) + buildingDefense(state) + territoryDefense(state, tile));
 }
 
 export interface BattleResult {

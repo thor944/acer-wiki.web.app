@@ -1,7 +1,8 @@
 import { invasionProfile, specs } from '../spec';
 import type { MapSpec } from '../spec/types';
 import { makeUnit, simulateBattle, type Unit } from './battle';
-import { playerArmySide, playerDefenseBonus } from './combat';
+import { garrisonSide, playerArmySide, playerDefenseBonus } from './combat';
+import { applyGarrisonLosses, holdingAt } from './territory';
 import { buildingLevel, soldierNameOf, territoryCount } from './management';
 import { neighbors } from './mapgen';
 import { mulberry32 } from './rng';
@@ -271,7 +272,15 @@ function resolvePlayerInvasion(state: GameState, threat: PendingInvasion): void 
     // 계획과 도착 사이에 대상이 바뀌었다 — 병력은 돌아온다.
     return;
   }
-  const defender = playerArmySide(state, undefined, 'defender');
+  // v6: 출정 중인 부대는 수비에 오지 못하고, 그 영토의 주둔 병력이 앞에 선다.
+  const away = (state.marches ?? []).some((m) => m.usesArmy);
+  const army = away ? { units: [], squads: [], label: '내 부대', defense: 0 } : playerArmySide(state, undefined, 'defender');
+  const garrison = garrisonSide(state, tile.index);
+  const defender = {
+    units: [...garrison.units, ...army.units],
+    squads: [...garrison.squads, ...army.squads],
+    label: garrison.units.length > 0 ? (army.units.length > 0 ? '주둔 + 내 부대' : '주둔 부대') : army.label,
+  };
   const attackUnits = aiInvasionUnits(faction, threat.troops);
   const defense = playerDefenseBonus(state, tile);
   const report = simulateBattle(attackUnits, defender.units, specs.battle, mulberry32(state.seed + threat.id * 7919 + state.clockMinutes), {
@@ -282,7 +291,8 @@ function resolvePlayerInvasion(state: GameState, threat: PendingInvasion): void 
     defenderSquads: defender.squads,
   });
   report.defense = true;
-  const playerLosses = applyDefenderLosses(state, report.defenderLosses);
+  const garrisonLosses = applyGarrisonLosses(holdingAt(state, tile.index), report.defenderLosses);
+  const playerLosses = garrisonLosses + (away ? 0 : applyDefenderLosses(state, report.defenderLosses - garrisonLosses));
   faction.troops = Math.max(0, faction.troops - report.attackerLosses);
   const capital = state.factions.find((f) => f.id === state.playerId)?.capital;
 

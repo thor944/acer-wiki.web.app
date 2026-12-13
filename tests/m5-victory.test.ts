@@ -201,7 +201,8 @@ describe('승리·패배 조건', () => {
 
   it('맹주 거점이 함락되면 연맹원은 이탈하고 영지는 무주지가 된다', () => {
     const state = started('hard', 8);
-    const [leader] = leaders(state);
+    // 연맹원이 있는 맹주를 고른다(시드·지도에 따라 첫 맹주가 홀로일 수 있다).
+    const leader = leaders(state).find((l) => state.factions.some((f) => f.leaderId === l.id && f.id !== l.id))!;
     const members = state.factions.filter((f) => f.leaderId === leader.id && f.id !== leader.id);
     expect(members.length).toBeGreaterThan(0);
     state.tiles[leader.capital].owner = state.playerId;
@@ -249,7 +250,7 @@ describe('세이브 v4 → v5', () => {
     for (const f of legacy.factions as Record<string, unknown>[]) delete f.leaderId;
     const migrated = migrate(legacy as unknown as GameState)!;
     expect(migrated.version).toBe(STATE_VERSION);
-    expect(STATE_VERSION).toBe(5);
+    expect(STATE_VERSION).toBe(6);
     expect(migrated.victory.startedAt).toBe(2000);
     expect(migrated.victory.ruins.length).toBe(state.victory.ruins.length);
     expect(leaders(migrated).length).toBeGreaterThan(0);

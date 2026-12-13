@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { specs } from '../src/spec';
+import { startSquare } from '../src/core/territory';
 import { createGame, chooseStart, pickStartCandidates } from '../src/core/game';
 import { passable, isAdjacentToFaction } from '../src/core/game';
 
@@ -54,16 +55,33 @@ describe('난이도별 시작 거점 선택', () => {
     expect(() => chooseStart(state, other)).toThrow();
   });
 
-  it('시작 직후에는 거점 1칸만 내 영지이고, 그 타일이 확장의 기준점이 된다', () => {
+  it('시작 직후 내 영지는 거점을 한 모서리로 하는 2×2 정사각형(4칸)이고, 그 바깥이 확장의 기준점이 된다', () => {
     const state = createGame('hard', 808);
     const pick = state.startCandidates[0];
     chooseStart(state, pick);
-    expect(state.tiles.filter((t) => t.owner === state.playerId)).toHaveLength(1);
+    const mine = state.tiles.filter((t) => t.owner === state.playerId);
+    expect(mine).toHaveLength(4);
+    expect(mine.map((t) => t.index)).toContain(pick);
+    const xs = new Set(mine.map((t) => t.x));
+    const ys = new Set(mine.map((t) => t.y));
+    expect(xs.size).toBe(2);
+    expect(ys.size).toBe(2);
+    expect(Math.max(...xs) - Math.min(...xs)).toBe(1);
+    expect(Math.max(...ys) - Math.min(...ys)).toBe(1);
     const w = specs.map.grid.mvpWidth;
-    const x = state.tiles[pick].x;
-    const y = state.tiles[pick].y;
-    const right = y * w + x + 1;
-    expect(isAdjacentToFaction(state, right)).toBe(true);
+    const outside = state.tiles.find(
+      (t) => t.owner === null && [t.index - 1, t.index + 1, t.index - w, t.index + w].some((i) => state.tiles[i]?.owner === state.playerId),
+    )!;
+    expect(isAdjacentToFaction(state, outside.index)).toBe(true);
+  });
+
+  it('모든 난이도·여러 seed 에서 시작 후보는 2×2 영지를 놓을 수 있다', () => {
+    for (const diff of specs.difficulty.difficulties) {
+      for (const seed of [1, 7, 42]) {
+        const state = createGame(diff.id, seed);
+        for (const c of state.startCandidates) expect(startSquare(specs.map, state.tiles, c)).not.toBeNull();
+      }
+    }
   });
 
   it('어려울수록 시작 후보가 적다 (같은 seed 비교)', () => {

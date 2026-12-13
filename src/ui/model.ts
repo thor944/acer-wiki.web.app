@@ -4,6 +4,7 @@ import { activeBuilds, buildingDef, buildingLevel, hourlyProduction, storageCapF
 import { playerDefenseBonus } from '../core/combat';
 import { threatViews } from '../core/ai';
 import { canBuildRuin, isLeader, nextMilestone, ruinAt, ruinsOf } from '../core/victory';
+import { canMarchAttack, fmtDuration as fmtDurationSec, marchSpeedOptions } from '../core/march';
 import type { GameState, Tile } from '../core/types';
 import {
   SEASON_ORDER,
@@ -42,9 +43,11 @@ export interface UiSettings {
   seasonPreview: SeasonId | 'auto';
   /** 날씨 미리보기(자동 = 시계·시드) */
   weatherPreview: WeatherId | 'auto';
+  /** 행군 실시간 배속(1초에 흐르는 게임 초) */
+  marchSpeed: number;
 }
 
-export const DEFAULT_UI_SETTINGS: UiSettings = { weather: true, seasonPreview: 'auto', weatherPreview: 'auto' };
+export const DEFAULT_UI_SETTINGS: UiSettings = { weather: true, seasonPreview: 'auto', weatherPreview: 'auto', marchSpeed: 1 };
 
 export function normalizeSettings(raw: unknown): UiSettings {
   const src = (raw ?? {}) as Partial<UiSettings>;
@@ -56,6 +59,7 @@ export function normalizeSettings(raw: unknown): UiSettings {
     weatherPreview: weathers.includes(src.weatherPreview as WeatherId)
       ? (src.weatherPreview as WeatherId | 'auto')
       : 'auto',
+    marchSpeed: marchSpeedOptions().includes(Number(src.marchSpeed)) ? Number(src.marchSpeed) : 1,
   };
 }
 
@@ -426,26 +430,30 @@ export function tileInfo(skin: Skin, state: GameState, index: number | null): Ti
   const enemy = tile.owner !== null && tile.owner !== state.playerId;
 
   // 영토를 선택했을 때만 뜨는 [진입 | 점령] 토글. 항상 두 버튼이 같은 자리에 나오고, 할 수 없는 쪽은 사유와 함께 잠긴다.
+  // 진입은 늘 열려 있다(내 땅 = 영토 화면, 남의 땅 = 정찰 화면).
   const mine = tile.owner === state.playerId;
   actions.push({
     id: 'enter',
     label: t(skin, 'enter', '진입'),
     primary: mine,
-    disabled: !mine,
+    disabled: false,
     toggle: true,
-    ...(mine ? {} : { reason: t(skin, 'enterOwnOnly', '내 영토만 진입') }),
+    // 남의 땅·무주지도 진입할 수 있다: 수비군(적군)·야수를 판 위에서 정찰한다.
+    ...(mine ? {} : { detail: t(skin, 'scout', '정찰') }),
   });
   if (enemy) {
-    const armyReady = state.army.length > 0;
-    const truce = tile.protectionUntil > state.clockMinutes;
-    const ok = armyReady && !truce;
+    // v6: 점령 = 본성에서 출정(행군). 도착 예상 시각과 초소 경유 여부를 함께 보여 준다.
+    const check = canMarchAttack(state, tile.index);
+    const plan = check.plan;
     actions.push({
       id: 'attack',
       label: t(skin, 'occupy', '점령'),
-      primary: ok,
-      disabled: !ok,
+      primary: check.ok,
+      disabled: !check.ok,
       toggle: true,
-      ...(ok ? {} : { reason: !armyReady ? t(skin, 'noArmy', '출전 부대 없음') : t(skin, 'truce', '휴전 중') }),
+      ...(check.ok && plan
+        ? { detail: `${t(skin, 'marchEta', '도착')} ${fmtDurationSec(plan.seconds)} · ${plan.tiles}칸${plan.via !== null ? ` · 초소 ×${plan.speedMul}` : ''}` }
+        : { reason: check.reason === '출전 부대 없음' ? t(skin, 'noArmy', '출전 부대 없음') : check.reason === '휴전 중' ? t(skin, 'truce', '휴전 중') : (check.reason ?? '') }),
     });
   } else if (mine) {
     actions.push({ id: 'expand', label: t(skin, 'occupy', '점령'), disabled: true, toggle: true, reason: t(skin, 'alreadyMine', '이미 내 영토') });

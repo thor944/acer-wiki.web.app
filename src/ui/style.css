@@ -2239,3 +2239,789 @@ button:disabled {
 .popup-toggle .toggle-btn + .toggle-btn {
   border-top: 2px solid var(--ui-wood-dark, #6b4e38);
 }
+
+/* ── v6 영토 진입 화면: 본성 마당 · 외부 영토 배치 ── */
+.territory-view {
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 8px 10px;
+  overflow: hidden;
+  color: var(--ui-ink, #3e3229);
+  /* 본성 둘레: 연두 체크 잔디 */
+  --chk-a: #dfe38c;
+  --chk-b: #d1d97c;
+  background: #d8dd84;
+}
+
+.holding-view,
+.scout-view {
+  --chk-a: #f2e9ad;
+  --chk-b: #e7dc9a;
+  background:
+    radial-gradient(circle at 50% 50%, rgba(255, 255, 255, 0.18), transparent 70%),
+    var(--ground, #d7bf7b);
+}
+
+.territory-head {
+  position: relative;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+}
+
+/* 좌상단 뒤로가기: 흰 각진 버튼 + 붉은 화살 */
+.territory-back {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  color: #d9473a;
+  background: #fff7ec;
+  border: 3px solid #6b5a4a;
+  border-radius: 10px;
+  box-shadow: 0 4px 0 #b9a990;
+}
+
+.territory-back .back-arrow {
+  font-size: 20px;
+  line-height: 1;
+  text-shadow: 0 2px 0 #8e2b22;
+}
+
+.territory-back .back-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.territory-title {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 3px 10px;
+  background: rgba(59, 42, 30, 0.72);
+  border-radius: 12px;
+  color: #fff7e3;
+}
+
+.territory-title h3 {
+  margin: 0;
+  font-size: 13px;
+}
+
+.territory-sub {
+  font-size: 9.5px;
+  color: #eadcbc;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ── 장면(본성 · 외부 영토 · 정찰): 칸 크기 --u 는 남은 높이·폭에 맞춘다 */
+.territory-scene {
+  position: relative;
+  flex: 1 1 0;
+  min-height: 160px;
+  margin: 0 -8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  container-type: size;
+}
+
+.territory-scene > * {
+  --u: min(calc((100cqw - 12px) / 10), calc((100cqh - 12px) / 8.2), 46px);
+}
+
+.field-scene > * {
+  --u: min(calc((100cqw - 8px) / 11), calc((100cqh - 8px) / 11), 42px);
+}
+
+.scene-sprite {
+  display: block;
+  pointer-events: none;
+}
+
+.scene-sprite .px-art {
+  display: block;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+}
+
+/* 본성: 바깥 체크 잔디는 성에 맞춰 칸이 맞도록 성 자신이 깐다 */
+.castle {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(var(--cols), var(--u));
+  grid-template-rows: repeat(var(--rows), var(--u));
+  margin-top: calc(var(--u) * 0.5);
+}
+
+.castle::before {
+  content: '';
+  position: absolute;
+  inset: calc(var(--u) * -20);
+  z-index: -1;
+  background: repeating-conic-gradient(var(--chk-a) 0 25%, var(--chk-b) 0 50%) 0 0 / calc(var(--u) * 2) calc(var(--u) * 2);
+}
+
+/* 성문 위아래로 난 흙길 */
+.castle::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  left: calc(50% - var(--u) / 2);
+  width: var(--u);
+  top: calc(var(--u) * -20);
+  bottom: calc(var(--u) * -20);
+  background: linear-gradient(90deg, #c9b46a 0 3px, #ecd690 3px calc(100% - 3px), #c9b46a calc(100% - 3px));
+  -webkit-mask: linear-gradient(#000 0 calc(var(--u) * 19.5), transparent 0 calc(100% - var(--u) * 19.5), #000 0);
+  mask: linear-gradient(#000 0 calc(var(--u) * 19.5), transparent 0 calc(100% - var(--u) * 19.5), #000 0);
+}
+
+.wall-piece {
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+.wall-piece.tower {
+  position: relative;
+  z-index: 1;
+  margin: calc(var(--u) * -0.08);
+}
+
+.wall-piece.selected .px-art,
+.castle-wall.selected .px-art {
+  filter: drop-shadow(0 0 2px #fff3b0) drop-shadow(0 0 3px #f9ca53);
+}
+
+.castle-wall {
+  position: relative;
+  z-index: 2;
+  padding: 0;
+  background: none;
+  border: 0;
+}
+
+.castle-wall .gate-sprite {
+  width: 100%;
+  height: 100%;
+}
+
+.castle-wall .scene-hp {
+  top: calc(var(--u) * -0.22);
+  left: 22%;
+  right: 22%;
+}
+
+/* 안마당 */
+.castle-yard {
+  position: relative;
+  display: grid;
+  grid-auto-rows: var(--u);
+  background: #d7dba6;
+  border-radius: calc(var(--u) * 0.25);
+  box-shadow:
+    inset 0 0 0 3px #a9c46e,
+    inset 0 0 0 calc(var(--u) * 0.18) #bfd48a;
+}
+
+.yard-cell {
+  position: relative;
+  display: block;
+  padding: 0;
+  min-width: 0;
+  background: none;
+  border: 0;
+  border-radius: 4px;
+  color: var(--ui-ink, #3e3229);
+}
+
+.yard-cell .cell-sprite {
+  position: absolute;
+  inset: 8% 8% 4%;
+}
+
+.yard-plus {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-size: calc(var(--u) * 0.34);
+  font-weight: 900;
+  color: rgba(90, 70, 54, 0.22);
+}
+
+.yard-cell.yard-empty::before {
+  content: '';
+  position: absolute;
+  inset: 12%;
+  border: 1.5px dashed rgba(90, 70, 54, 0.16);
+  border-radius: 4px;
+}
+
+.yard-cell.yard-empty:hover .yard-plus,
+.yard-cell.yard-empty.selected .yard-plus {
+  color: rgba(90, 70, 54, 0.6);
+}
+
+/* 선택: 코너 브래킷 */
+.yard-cell.selected::after {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  pointer-events: none;
+  --bc: #fff3b0;
+  background:
+    linear-gradient(var(--bc), var(--bc)) top left / 30% 3px,
+    linear-gradient(var(--bc), var(--bc)) top left / 3px 30%,
+    linear-gradient(var(--bc), var(--bc)) top right / 30% 3px,
+    linear-gradient(var(--bc), var(--bc)) top right / 3px 30%,
+    linear-gradient(var(--bc), var(--bc)) bottom left / 30% 3px,
+    linear-gradient(var(--bc), var(--bc)) bottom left / 3px 30%,
+    linear-gradient(var(--bc), var(--bc)) bottom right / 30% 3px,
+    linear-gradient(var(--bc), var(--bc)) bottom right / 3px 30%;
+  background-repeat: no-repeat;
+  filter: drop-shadow(0 0 1px #5a4636);
+}
+
+/* 본청(2칸): 그림이 위 성벽을 살짝 덮는다 */
+.yard-cell.yard-keep {
+  z-index: 2;
+  overflow: visible;
+}
+
+.yard-keep .cell-sprite {
+  inset: auto 14% 0;
+  height: calc(var(--u) * 1.55);
+}
+
+.yard-keep .keep-tree {
+  position: absolute;
+  bottom: 4%;
+  width: calc(var(--u) * 0.34);
+  height: calc(var(--u) * 0.56);
+}
+
+.yard-keep .keep-tree.left { left: -2%; }
+.yard-keep .keep-tree.right { right: -2%; }
+
+.yard-glyph {
+  position: absolute;
+  left: -2px;
+  top: -2px;
+  min-width: 13px;
+  padding: 0 2px;
+  font-size: 9px;
+  font-weight: 900;
+  line-height: 13px;
+  text-align: center;
+  color: #5a4636;
+  background: #fff7e3;
+  border: 1.5px solid #5a4636;
+  border-radius: 4px;
+}
+
+.scene-lv {
+  position: absolute;
+  right: -3px;
+  bottom: -3px;
+  min-width: 14px;
+  padding: 0 3px;
+  font-size: 9px;
+  font-weight: 900;
+  line-height: 13px;
+  text-align: center;
+  color: #fff;
+  background: #2f6b4f;
+  border: 1.5px solid #fff7e3;
+  border-radius: 7px;
+}
+
+.yard-keep .scene-lv { right: 30%; }
+
+.castle-wall .wall-lv {
+  right: auto;
+  left: calc(50% - 16px);
+  bottom: auto;
+  top: calc(var(--u) * -0.62);
+  background: #6b4e38;
+}
+
+.yard-cell.building .cell-sprite {
+  opacity: 0.55;
+  filter: saturate(0.4);
+}
+
+.yard-timer {
+  position: absolute;
+  left: 6%;
+  right: 6%;
+  bottom: 0;
+  height: 4px;
+  background: rgba(59, 42, 30, 0.35);
+  border-radius: 2px;
+  overflow: hidden;
+}
+
+.yard-timer i {
+  display: block;
+  height: 100%;
+  background: #f9ca53;
+}
+
+/* 체력 막대(초록) */
+.scene-hp {
+  position: absolute;
+  z-index: 2;
+  left: 8%;
+  right: 8%;
+  top: -5px;
+  height: 5px;
+  background: #3b2a1e;
+  border: 1px solid #3b2a1e;
+  border-radius: 1px;
+}
+
+.scene-hp i {
+  display: block;
+  height: 100%;
+  background: #6fd06a;
+  box-shadow: inset 0 1px 0 #b6f0a0;
+}
+
+/* 외부 영토·정찰: 지형 위 11×11 체크 판 */
+.field-scene .scene-decor {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.scene-decor .decor {
+  position: absolute;
+  opacity: 0.9;
+}
+
+.scene-board {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: repeat(11, var(--u));
+  grid-template-rows: repeat(11, var(--u));
+  background: repeating-conic-gradient(var(--chk-a) 0 25%, var(--chk-b) 0 50%) 0 0 / calc(var(--u) * 2) calc(var(--u) * 2);
+  box-shadow: 0 0 0 2px rgba(59, 42, 30, 0.12);
+}
+
+.scene-board .yard-cell.yard-core {
+  z-index: 2;
+}
+
+.scene-board .yard-cell.yard-core::before,
+.scene-core::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: rgba(201, 143, 29, 0.25);
+}
+
+.scene-core {
+  position: relative;
+  z-index: 2;
+}
+
+.scene-core .cell-sprite {
+  position: absolute;
+  inset: 6% 6% 2%;
+}
+
+.scene-core.beast .cell-sprite {
+  inset: -30% -30% 0;
+}
+
+.scene-core.beast .scene-hp {
+  top: -42%;
+}
+
+.scene-core.beast .scene-count {
+  top: -40%;
+  left: -34%;
+}
+
+.scene-unit {
+  position: relative;
+  z-index: 3;
+  pointer-events: none;
+}
+
+.scene-unit .unit-sprite {
+  position: absolute;
+  inset: 4% 2% 0;
+}
+
+.scene-count {
+  position: absolute;
+  z-index: 3;
+  left: -3px;
+  top: 0;
+  font-size: calc(var(--u) * 0.3);
+  font-weight: 900;
+  line-height: 1;
+  color: #fff;
+  -webkit-text-stroke: 1px #3b2a1e;
+  paint-order: stroke;
+  text-shadow: 0 1px 0 #3b2a1e;
+}
+
+.scene-unit.enemy .scene-hp i {
+  background: #e0574a;
+  box-shadow: inset 0 1px 0 #f4a097;
+}
+
+.garrison-stack.enemy {
+  background: #fbe3df;
+  border-color: #c0473a;
+}
+
+.yard-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px;
+  background: var(--ui-paper, #fbf5e6);
+  border: 3px solid var(--ui-ink, #5a4636);
+  border-radius: 12px;
+  box-shadow: 0 4px 0 rgba(59, 42, 30, 0.3);
+}
+
+.sheet-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.sheet-glyph {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  font-size: 15px;
+  font-weight: 700;
+  color: #6b4e38;
+  background: #ede2c6;
+  border: 2px solid #6b4e38;
+  border-radius: 50%;
+}
+
+.sheet-name {
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.sheet-lv {
+  margin-left: auto;
+  font-size: 10px;
+  color: var(--ui-ink-soft, #8a7458);
+}
+
+.sheet-effect,
+.sheet-note {
+  font-size: 10px;
+  color: var(--ui-ink-soft, #8a7458);
+}
+
+.sheet-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.sheet-action {
+  padding: 6px 12px;
+  font-size: 11px;
+  font-weight: 800;
+  background: #f6efdd;
+  border: 2px solid var(--ui-ink, #5a4636);
+  border-radius: 9px;
+}
+
+.sheet-action.primary {
+  background: var(--ui-cta, #f9ca53);
+}
+
+.sheet-action:disabled {
+  color: #8f8170;
+  background: #e8e0cc;
+}
+
+.sheet-cost {
+  font-size: 10px;
+  color: var(--ui-ink, #3e3229);
+}
+
+.sheet-reason,
+.pick-reason,
+.transfer-eta.reason {
+  font-size: 10px;
+  color: #b4442f;
+}
+
+.sheet-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 210px;
+  overflow-y: auto;
+}
+
+.sheet-pick {
+  display: grid;
+  grid-template-columns: 24px 1fr;
+  grid-template-rows: auto auto;
+  column-gap: 6px;
+  align-items: center;
+  padding: 5px 8px;
+  text-align: left;
+  font-size: 11px;
+  background: #f6efdd;
+  border: 2px solid #6b4e38;
+  border-radius: 8px;
+}
+
+.sheet-pick.locked {
+  opacity: 0.75;
+}
+
+.pick-glyph {
+  grid-row: span 2;
+  font-size: 15px;
+  font-weight: 700;
+  color: #6b4e38;
+  text-align: center;
+}
+
+.pick-name {
+  display: flex;
+  gap: 6px;
+  align-items: baseline;
+  font-weight: 800;
+}
+
+.pick-effect {
+  font-size: 9px;
+  font-weight: 400;
+  color: var(--ui-ink-soft, #8a7458);
+}
+
+.pick-cost {
+  font-size: 9px;
+  color: var(--ui-ink-soft, #8a7458);
+}
+
+.garrison-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.garrison-stack {
+  padding: 2px 8px;
+  font-size: 10px;
+  font-weight: 700;
+  background: #e3eef8;
+  border: 1.5px solid #4f6f8f;
+  border-radius: 999px;
+}
+
+.transfer-form {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.transfer-row {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.transfer-soldier,
+.transfer-count {
+  padding: 5px 6px;
+  font-size: 11px;
+  background: #fff;
+  border: 2px solid #6b4e38;
+  border-radius: 7px;
+}
+
+.transfer-soldier {
+  flex: 1;
+  min-width: 0;
+}
+
+.transfer-count {
+  width: 56px;
+}
+
+.transfer-eta {
+  font-size: 10px;
+  font-weight: 700;
+  color: #2f6b4f;
+}
+
+.territory-actions {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  flex: none;
+}
+
+.territory-actions button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px 6px 8px;
+  font-size: 11px;
+  font-weight: 800;
+  color: #3e3229;
+  background: #fff7ec;
+  border: 3px solid #6b5a4a;
+  border-radius: 10px;
+  box-shadow: 0 4px 0 #b9a990;
+}
+
+.territory-actions .interior-army {
+  margin-left: auto;
+}
+
+.territory-actions .action-icon {
+  width: 22px;
+  height: 22px;
+}
+
+/* ── v6 행군 목록(실시간 카운트다운) ── */
+.march-list {
+  position: absolute;
+  z-index: 32;
+  top: 112px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(230px, 60%);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 6px;
+  background: rgba(251, 245, 230, 0.94);
+  border: 2px solid var(--ui-ink, #5a4636);
+  border-radius: 10px;
+  box-shadow: 0 3px 0 rgba(59, 42, 30, 0.3);
+}
+
+/* 영토 화면에서는 우상단에 남은 시간만 작게 */
+.stage[data-view='interior'] .march-list {
+  top: 10px;
+  left: auto;
+  right: 10px;
+  transform: none;
+  width: 132px;
+  gap: 2px;
+  padding: 4px;
+}
+
+.stage[data-view='interior'] .march-meta,
+.stage[data-view='interior'] .march-route,
+.stage[data-view='interior'] .march-bar,
+.stage[data-view='interior'] .march-item:nth-of-type(n + 4) {
+  display: none;
+}
+
+.stage[data-view='interior'] .territory-head {
+  padding-right: 136px;
+}
+
+.march-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 10px;
+  font-weight: 800;
+}
+
+.march-speed {
+  padding: 1px 8px;
+  font-size: 10px;
+  font-weight: 800;
+  background: var(--ui-cta, #f9ca53);
+  border: 2px solid var(--ui-ink, #5a4636);
+  border-radius: 8px;
+}
+
+.march-item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 4px 6px;
+  background: #fff;
+  border: 1.5px solid #dccda6;
+  border-left: 5px solid #e0473a;
+  border-radius: 6px;
+}
+
+.march-item.return { border-left-color: #f2c14e; }
+.march-item.transfer { border-left-color: #4f9dde; }
+.march-item.recall { border-left-color: #8fd16a; }
+
+.march-line {
+  display: flex;
+  gap: 4px;
+  align-items: baseline;
+  font-size: 10px;
+}
+
+.march-kind {
+  font-weight: 800;
+}
+
+.march-route {
+  color: var(--ui-ink-soft, #8a7458);
+}
+
+.march-eta {
+  margin-left: auto;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: #b23a2e;
+}
+
+.march-meta {
+  font-size: 8.5px;
+  color: var(--ui-ink-soft, #8a7458);
+}
+
+.march-bar {
+  height: 4px;
+  background: #ede2c6;
+  border-radius: 2px;
+  overflow: hidden;
+}
+
+.march-bar i {
+  display: block;
+  height: 100%;
+  width: 0;
+  background: #2f6b4f;
+  transition: width 0.9s linear;
+}

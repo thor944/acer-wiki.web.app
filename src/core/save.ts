@@ -2,6 +2,7 @@ import type { GameState } from './types';
 import { STATE_VERSION } from './game';
 import { assignAlliances, initVictoryState } from './victory';
 import { isTilePack, packTiles, unpackTiles } from './tile-pack';
+import { emptyCastle, syncCastleLayout } from './territory';
 import { equipmentEffectEntry, specs } from '../spec';
 
 const specsInvasion = specs.invasion;
@@ -86,12 +87,13 @@ export async function loadGame(storage: StorageAdapter): Promise<GameState | nul
  * v1(M1.5) 에는 M2 의 건물·모집·영웅·장비·정책 필드가 없고,
  * v2(M2) 에는 M3 의 AI 병력·침공 상태가 없고, v3(M3) 에는 M4 의 초상화 급수·재능·장비 효과·무료 사용권이 없다.
  * v4(M4) 에는 M5 의 유적·연맹·결산 상태가 없다 — 불러온 시각부터 새 대전 달력이 시작된다(맵 크기는 세이브 그대로).
+ * v5(M5) 에는 v6 의 본성 마당 배치·외부 영토·행군이 없다 — 지은 건물을 마당 빈 칸에 차례로 놓고, 영토 모양은 그대로 둔다.
  * 빈 값으로 채워 이어서 플레이할 수 있게 한다.
  * 알 수 없는 버전은 버린다.
  */
 export function migrate(state: GameState): GameState | null {
   if (state.version === STATE_VERSION) return normalize(state);
-  if (state.version !== 1 && state.version !== 2 && state.version !== 3 && state.version !== 4) return null;
+  if (![1, 2, 3, 4, 5].includes(state.version)) return null;
   const upgraded: GameState = {
     ...state,
     version: STATE_VERSION,
@@ -160,6 +162,18 @@ function normalize(state: GameState): GameState {
   state.victory.winterCheckedYear = state.victory.winterCheckedYear ?? 0;
   state.victory.startedAt = state.victory.startedAt ?? 0;
   if ((state.factions ?? []).some((f) => f.kind === 'ai' && f.leaderId === undefined)) assignAlliances(state.factions, state.tiles);
+  // v6: 본성 마당·외부 영토·행군
+  state.subSeconds = typeof state.subSeconds === 'number' ? state.subSeconds : 0;
+  state.holdings = Array.isArray(state.holdings) ? state.holdings : [];
+  for (const holding of state.holdings) {
+    holding.buildings = holding.buildings ?? [];
+    holding.garrison = holding.garrison ?? [];
+  }
+  state.marches = Array.isArray(state.marches) ? state.marches : [];
+  state.marchLog = Array.isArray(state.marchLog) ? state.marchLog : [];
+  state.marchSeq = typeof state.marchSeq === 'number' ? state.marchSeq : 1;
+  state.castle = state.castle ?? emptyCastle();
+  syncCastleLayout(state);
   state.freebies = {
     craft: state.freebies?.craft ?? 0,
     recruit: state.freebies?.recruit ?? 0,
