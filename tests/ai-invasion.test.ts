@@ -269,8 +269,14 @@ describe('AI 간 교전과 결정론', () => {
     const state = started('normal', 6161);
     const w = state.mapSpec.grid.mvpWidth;
     const capital = state.factions.find((f) => f.id === state.playerId)!.capital;
-    const pair = [capital - w, capital + 1].filter((i) => i >= 0 && i < state.tiles.length && state.tiles[i].owner !== state.playerId);
-    const [a, b] = pair;
+    // v6: 시작 영지가 2×2 라서, 내 영지 바깥 테두리에서 서로 다른 두 칸을 고른다(a 의 오른쪽 칸도 내 땅이 아니어야 한다).
+    const mine = (i: number) => state.tiles[i]?.owner === state.playerId;
+    const border = state.tiles
+      .filter((t) => !mine(t.index) && Math.abs(t.x - state.tiles[capital].x) <= 3 && Math.abs(t.y - state.tiles[capital].y) <= 3)
+      .filter((t) => [t.index - 1, t.index + 1, t.index - w, t.index + w].some(mine))
+      .map((t) => t.index);
+    const a = border.find((i) => !mine(i + 1) && i % w < w - 1)!;
+    const b = border.find((i) => i !== a && i !== a + 1)!;
     const fa = state.factions.find((f) => f.id === 'ai:1')!;
     const fb = state.factions.find((f) => f.id === 'ai:2')!;
     // 서로 맞닿은 두 타일을 만든다.

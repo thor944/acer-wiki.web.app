@@ -60,7 +60,7 @@ describe('M4 대장간', () => {
   it('이번 대전 효과 8종이 보이고, 제작한 장비를 재제작할 수 있다', async () => {
     const root = await loadApp();
     (root.querySelector('[data-action="toggle-view"]') as HTMLButtonElement).click();
-    (root.querySelector('.interior-building[data-building="smithy"]') as HTMLButtonElement).click();
+    (root.querySelector('.castle-view .interior-manage') as HTMLButtonElement).click();
     (root.querySelector('[data-tab="equipment"]') as HTMLButtonElement).click();
     expect(root.querySelectorAll('.effect-pool .effect-chip')).toHaveLength(8);
     (root.querySelector('[data-action="craft:eq_063"]') as HTMLButtonElement).click();

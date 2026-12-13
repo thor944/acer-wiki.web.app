@@ -2239,3 +2239,562 @@ button:disabled {
 .popup-toggle .toggle-btn + .toggle-btn {
   border-top: 2px solid var(--ui-wood-dark, #6b4e38);
 }
+
+/* ── v6 영토 진입 화면: 본성 마당 · 외부 영토 배치 ── */
+.territory-view {
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 10px 12px;
+  overflow-y: auto;
+  color: var(--ui-ink, #3e3229);
+  background:
+    radial-gradient(circle at 50% 0%, rgba(255, 255, 255, 0.35), transparent 60%),
+    repeating-linear-gradient(0deg, rgba(90, 70, 54, 0.05) 0 1px, transparent 1px 14px),
+    #c9d79a;
+}
+
+.holding-view {
+  background:
+    radial-gradient(circle at 50% 0%, rgba(255, 255, 255, 0.3), transparent 60%),
+    repeating-linear-gradient(45deg, rgba(90, 70, 54, 0.05) 0 1px, transparent 1px 12px),
+    #d6c99a;
+}
+
+.territory-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.territory-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+  padding: 6px 10px;
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--ui-ink, #3e3229);
+  background: var(--ui-cta, #f9ca53);
+  border: 3px solid var(--ui-ink, #5a4636);
+  border-radius: 10px;
+  box-shadow: 0 3px 0 rgba(59, 42, 30, 0.35);
+}
+
+.territory-title {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 4px 10px;
+  background: var(--ui-paper, #fbf5e6);
+  border: 2px solid var(--ui-wood-dark, #6b4e38);
+  border-radius: 10px;
+}
+
+.territory-title h3 {
+  margin: 0;
+  font-size: 14px;
+}
+
+.territory-sub {
+  font-size: 10px;
+  color: var(--ui-ink-soft, #8a7458);
+}
+
+/* 사각 성벽: 바깥 테두리가 성벽, 안쪽이 마당 */
+.castle-frame {
+  position: relative;
+  padding: 16px 16px 30px;
+  background: #b9ad94;
+  border: 4px solid #5a4636;
+  border-radius: 6px;
+  box-shadow:
+    inset 0 0 0 4px #8d8068,
+    inset 0 0 0 7px #5a4636,
+    0 5px 0 rgba(59, 42, 30, 0.35);
+  background-image:
+    repeating-linear-gradient(90deg, rgba(59, 42, 30, 0.18) 0 2px, transparent 2px 22px),
+    repeating-linear-gradient(0deg, rgba(59, 42, 30, 0.18) 0 2px, transparent 2px 11px);
+}
+
+/* 성가퀴(톱니) */
+.castle-frame::before {
+  content: '';
+  position: absolute;
+  left: 6px;
+  right: 6px;
+  top: -10px;
+  height: 8px;
+  background: repeating-linear-gradient(90deg, #5a4636 0 10px, transparent 10px 18px);
+}
+
+.castle-yard,
+.holding-yard {
+  display: grid;
+  gap: 5px;
+  padding: 6px;
+  background: #a9c46e;
+  border: 2px solid #5a4636;
+  border-radius: 4px;
+  box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.25);
+}
+
+.holding-frame {
+  padding: 10px;
+  background: #a98c5c;
+  border: 3px solid #5a4636;
+  border-radius: 8px;
+  box-shadow: 0 4px 0 rgba(59, 42, 30, 0.35);
+  background-image: repeating-linear-gradient(90deg, #6b4e38 0 6px, transparent 6px 12px);
+  background-size: 100% 6px;
+  background-repeat: repeat-x;
+}
+
+.holding-yard {
+  background: #c8b27a;
+}
+
+.yard-cell {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  min-height: 56px;
+  padding: 4px 2px;
+  font-size: 9px;
+  color: var(--ui-ink, #3e3229);
+  background: rgba(246, 239, 221, 0.9);
+  border: 2px solid var(--ui-wood-dark, #6b4e38);
+  border-radius: 6px;
+}
+
+.holding-yard .yard-cell {
+  min-height: 72px;
+}
+
+.yard-cell.yard-empty {
+  background: rgba(255, 255, 255, 0.18);
+  border: 2px dashed rgba(59, 42, 30, 0.45);
+  color: rgba(59, 42, 30, 0.6);
+}
+
+.yard-cell.yard-empty .yard-glyph {
+  font-size: 18px;
+  background: transparent;
+}
+
+.yard-cell.building {
+  border-style: dashed;
+  border-color: #b23a2e;
+}
+
+.yard-cell.yard-keep {
+  min-height: 60px;
+  background:
+    radial-gradient(circle at 50% 30%, rgba(227, 178, 60, 0.35), transparent 70%),
+    #f6efdd;
+  border-width: 3px;
+  border-color: #5a4636;
+}
+
+.yard-cell.yard-core {
+  background:
+    radial-gradient(circle at 50% 30%, rgba(79, 157, 222, 0.3), transparent 70%),
+    #f6efdd;
+  border-width: 3px;
+}
+
+.yard-cell.selected {
+  outline: 3px solid #ffffff;
+  outline-offset: 1px;
+  box-shadow: 0 0 0 5px rgba(59, 42, 30, 0.55);
+}
+
+.yard-glyph {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  font-size: 16px;
+  font-weight: 700;
+  color: #6b4e38;
+  background: rgba(237, 226, 198, 0.9);
+  border-radius: 50%;
+}
+
+.yard-name {
+  font-weight: 700;
+  line-height: 1.1;
+  text-align: center;
+}
+
+.yard-lv {
+  font-size: 8px;
+  color: var(--ui-ink-soft, #8a7458);
+}
+
+.yard-timer {
+  position: absolute;
+  left: 4px;
+  right: 4px;
+  bottom: 3px;
+  height: 3px;
+  background: rgba(59, 42, 30, 0.2);
+  border-radius: 2px;
+}
+
+.yard-timer i {
+  display: block;
+  height: 100%;
+  background: #b23a2e;
+  border-radius: 2px;
+}
+
+.castle-wall {
+  position: absolute;
+  left: 50%;
+  bottom: -4px;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  padding: 3px 12px;
+  font-size: 10px;
+  font-weight: 800;
+  color: #fbf5e6;
+  background: #5a4636;
+  border: 2px solid #3b2a1e;
+  border-radius: 10px 10px 0 0;
+}
+
+.castle-wall.selected {
+  outline: 3px solid #ffffff;
+}
+
+.wall-lv {
+  font-weight: 600;
+  color: #f2c14e;
+}
+
+.yard-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px;
+  background: var(--ui-paper, #fbf5e6);
+  border: 3px solid var(--ui-ink, #5a4636);
+  border-radius: 12px;
+  box-shadow: 0 4px 0 rgba(59, 42, 30, 0.3);
+}
+
+.sheet-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.sheet-glyph {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  font-size: 15px;
+  font-weight: 700;
+  color: #6b4e38;
+  background: #ede2c6;
+  border: 2px solid #6b4e38;
+  border-radius: 50%;
+}
+
+.sheet-name {
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.sheet-lv {
+  margin-left: auto;
+  font-size: 10px;
+  color: var(--ui-ink-soft, #8a7458);
+}
+
+.sheet-effect,
+.sheet-note {
+  font-size: 10px;
+  color: var(--ui-ink-soft, #8a7458);
+}
+
+.sheet-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.sheet-action {
+  padding: 6px 12px;
+  font-size: 11px;
+  font-weight: 800;
+  background: #f6efdd;
+  border: 2px solid var(--ui-ink, #5a4636);
+  border-radius: 9px;
+}
+
+.sheet-action.primary {
+  background: var(--ui-cta, #f9ca53);
+}
+
+.sheet-action:disabled {
+  color: #8f8170;
+  background: #e8e0cc;
+}
+
+.sheet-cost {
+  font-size: 10px;
+  color: var(--ui-ink, #3e3229);
+}
+
+.sheet-reason,
+.pick-reason,
+.transfer-eta.reason {
+  font-size: 10px;
+  color: #b4442f;
+}
+
+.sheet-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 210px;
+  overflow-y: auto;
+}
+
+.sheet-pick {
+  display: grid;
+  grid-template-columns: 24px 1fr;
+  grid-template-rows: auto auto;
+  column-gap: 6px;
+  align-items: center;
+  padding: 5px 8px;
+  text-align: left;
+  font-size: 11px;
+  background: #f6efdd;
+  border: 2px solid #6b4e38;
+  border-radius: 8px;
+}
+
+.sheet-pick.locked {
+  opacity: 0.75;
+}
+
+.pick-glyph {
+  grid-row: span 2;
+  font-size: 15px;
+  font-weight: 700;
+  color: #6b4e38;
+  text-align: center;
+}
+
+.pick-name {
+  display: flex;
+  gap: 6px;
+  align-items: baseline;
+  font-weight: 800;
+}
+
+.pick-effect {
+  font-size: 9px;
+  font-weight: 400;
+  color: var(--ui-ink-soft, #8a7458);
+}
+
+.pick-cost {
+  font-size: 9px;
+  color: var(--ui-ink-soft, #8a7458);
+}
+
+.garrison-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.garrison-stack {
+  padding: 2px 8px;
+  font-size: 10px;
+  font-weight: 700;
+  background: #e3eef8;
+  border: 1.5px solid #4f6f8f;
+  border-radius: 999px;
+}
+
+.transfer-form {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.transfer-row {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.transfer-soldier,
+.transfer-count {
+  padding: 5px 6px;
+  font-size: 11px;
+  background: #fff;
+  border: 2px solid #6b4e38;
+  border-radius: 7px;
+}
+
+.transfer-soldier {
+  flex: 1;
+  min-width: 0;
+}
+
+.transfer-count {
+  width: 56px;
+}
+
+.transfer-eta {
+  font-size: 10px;
+  font-weight: 700;
+  color: #2f6b4f;
+}
+
+.territory-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: auto;
+}
+
+.territory-actions button {
+  flex: 1;
+  padding: 8px;
+  font-size: 11px;
+  font-weight: 800;
+  background: #f6efdd;
+  border: 3px solid var(--ui-ink, #5a4636);
+  border-radius: 10px;
+}
+
+/* ── v6 행군 목록(실시간 카운트다운) ── */
+.march-list {
+  position: absolute;
+  z-index: 32;
+  top: 112px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(230px, 60%);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 6px;
+  background: rgba(251, 245, 230, 0.94);
+  border: 2px solid var(--ui-ink, #5a4636);
+  border-radius: 10px;
+  box-shadow: 0 3px 0 rgba(59, 42, 30, 0.3);
+}
+
+/* 영토 화면에서는 우상단에 남은 시간만 작게 */
+.stage[data-view='interior'] .march-list {
+  top: 10px;
+  left: auto;
+  right: 10px;
+  transform: none;
+  width: 132px;
+  gap: 2px;
+  padding: 4px;
+}
+
+.stage[data-view='interior'] .march-meta,
+.stage[data-view='interior'] .march-route,
+.stage[data-view='interior'] .march-bar,
+.stage[data-view='interior'] .march-item:nth-of-type(n + 4) {
+  display: none;
+}
+
+.stage[data-view='interior'] .territory-head {
+  padding-right: 136px;
+}
+
+.march-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 10px;
+  font-weight: 800;
+}
+
+.march-speed {
+  padding: 1px 8px;
+  font-size: 10px;
+  font-weight: 800;
+  background: var(--ui-cta, #f9ca53);
+  border: 2px solid var(--ui-ink, #5a4636);
+  border-radius: 8px;
+}
+
+.march-item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 4px 6px;
+  background: #fff;
+  border: 1.5px solid #dccda6;
+  border-left: 5px solid #e0473a;
+  border-radius: 6px;
+}
+
+.march-item.return { border-left-color: #f2c14e; }
+.march-item.transfer { border-left-color: #4f9dde; }
+.march-item.recall { border-left-color: #8fd16a; }
+
+.march-line {
+  display: flex;
+  gap: 4px;
+  align-items: baseline;
+  font-size: 10px;
+}
+
+.march-kind {
+  font-weight: 800;
+}
+
+.march-route {
+  color: var(--ui-ink-soft, #8a7458);
+}
+
+.march-eta {
+  margin-left: auto;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: #b23a2e;
+}
+
+.march-meta {
+  font-size: 8.5px;
+  color: var(--ui-ink-soft, #8a7458);
+}
+
+.march-bar {
+  height: 4px;
+  background: #ede2c6;
+  border-radius: 2px;
+  overflow: hidden;
+}
+
+.march-bar i {
+  display: block;
+  height: 100%;
+  width: 0;
+  background: #2f6b4f;
+  transition: width 0.9s linear;
+}

@@ -84,8 +84,15 @@ export function territoryCount(state: GameState, factionId = state.playerId): nu
 
 // ── 건물 ────────────────────────────────────────────────────────────────────
 
+/** 본성 전용 건물(성벽·자원 건물, territory.json). 마당 배치 화면에서 짓는다. */
+function yardOnlyDef(id: string): BuildingDef | null {
+  const castle = specs.territory.castle;
+  if (id === castle.wall.id) return castle.wall;
+  return castle.resourceBuildings.find((b) => b.id === id) ?? null;
+}
+
 export function buildingDef(id: string): BuildingDef | null {
-  return specs.map.buildings.find((b) => b.id === id) ?? null;
+  return specs.map.buildings.find((b) => b.id === id) ?? yardOnlyDef(id);
 }
 
 export function ensureBuilding(state: GameState, id: string): BuildingState {
@@ -155,7 +162,8 @@ export function canBuild(state: GameState, id: string): BuildCheck {
   const def = buildingDef(id);
   const building = buildingOf(state, id);
   const targetLevel = building.level + 1;
-  const rule = buildingRule(id);
+  // 성벽·자원 건물은 management 규칙표에 없지만 거점 레벨 상한을 따르는 일반 건물로 다룬다.
+  const rule = buildingRule(id) ?? (yardOnlyDef(id) ? { kind: 'storage' as const } : null);
   const maxLevel = def?.maxLevel ?? 0;
   const base: BuildCheck = {
     ok: false,
@@ -255,6 +263,13 @@ export function baseProduction(state: GameState): ProductionRates {
     const key = def.resource as keyof ProductionRates;
     if (!(key in rates)) continue;
     rates[key] += def.yieldPerHour * scale;
+  }
+  // v6: 본성 마당의 자원 건물(농장·벌목장·채석장·제철소)
+  for (const def of specs.territory.castle.resourceBuildings) {
+    const key = def.resource as keyof ProductionRates | undefined;
+    if (!key || !(key in rates)) continue;
+    const level = state.buildings.find((b) => b.id === def.id)?.level ?? 0;
+    rates[key] += (def.yieldPerLevel ?? 0) * level;
   }
   return rates;
 }

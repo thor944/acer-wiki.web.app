@@ -588,6 +588,48 @@ export interface VictorySpec {
   };
 }
 
+/* ── 영지·행군 (data/specs/territory.json) ─────────────────────────── */
+
+export interface TerritoryBuildingDef extends BuildingDef {
+  /** 본성 성벽: 레벨당 수비 피해 감소 */
+  defensePerLevel?: number;
+  /** 자원 건물: 생산 자원과 레벨당 시간 생산량 */
+  resource?: 'food' | 'wood' | 'stone' | 'iron';
+  yieldPerLevel?: number;
+  /** 외부 영토: 영토당 하나만(초소) */
+  unique?: boolean;
+  /** 보급소: 레벨당 주둔 상한 */
+  garrisonPerLevel?: number;
+}
+
+export interface TerritorySpec {
+  specVersion: string;
+  provenance: string;
+  source: { rules: string; note?: string };
+  start: { squareSize: number; note?: string };
+  castle: {
+    cols: number;
+    rows: number;
+    keepCells: number[];
+    note?: string;
+    wall: TerritoryBuildingDef;
+    resourceBuildings: TerritoryBuildingDef[];
+  };
+  holding: {
+    cols: number;
+    rows: number;
+    coreCell: number;
+    baseGarrisonCap: number;
+    buildMinutesBase: number;
+    buildMinutesPerLevel: number;
+    costPerLevelMul: number;
+    note?: string;
+    buildings: TerritoryBuildingDef[];
+  };
+  outpost: { speedMulByLevel: number[]; limitBase: number; limitPerCapitalLevels: number; limitMax: number; note?: string };
+  march: { speedOptions: number[]; note?: string };
+}
+
 export interface SpecSet {
   soldiers: SoldiersSpec;
   heroes: HeroesSpec;
@@ -604,4 +646,5 @@ export interface SpecSet {
   talentEffects: TalentEffectsSpec;
   equipmentEffects: EquipmentEffectsSpec;
   victory: VictorySpec;
+  territory: TerritorySpec;
 }

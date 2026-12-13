@@ -147,20 +147,19 @@ describe('설정 모달과 날씨 연동', () => {
 });
 
 describe('내성 화면', () => {
-  it('내성으로 전환하면 건물 목록이 뜨고, 건물을 누르면 모달이 열린다', async () => {
+  it('내성으로 전환하면 본성 마당이 뜨고, 관리 화면 모달을 열고, 좌상단 뒤로가기로 필드에 돌아온다', async () => {
     const { root } = await loadApp();
     (root.querySelector('[data-action="toggle-view"]') as HTMLButtonElement).click();
-    const interior = root.querySelector('.interior');
-    expect(interior).toBeTruthy();
-    const buildings = interior?.querySelectorAll('.interior-building') ?? [];
-    expect(buildings.length).toBeGreaterThan(5);
-    (buildings[0] as HTMLButtonElement).click();
+    const view = root.querySelector('.castle-view');
+    expect(view).toBeTruthy();
+    expect(view?.querySelectorAll('.yard-cell').length).toBeGreaterThan(5);
+    (view?.querySelector('.interior-manage') as HTMLButtonElement).click();
     const modal = root.querySelector('[data-panel="building"]');
     expect(modal).toBeTruthy();
     expect(modal?.querySelectorAll('.modal-tab')).toHaveLength(4);
     (modal?.querySelector('.modal-close') as HTMLButtonElement).click();
-    (root.querySelector('.interior-back') as HTMLButtonElement).click();
-    expect(root.querySelector('.interior')).toBeNull();
+    (root.querySelector('.territory-back') as HTMLButtonElement).click();
+    expect(root.querySelector('.territory-view')).toBeNull();
     expect((root.querySelector('.stage') as HTMLElement).dataset.view).toBe('field');
   });
 });

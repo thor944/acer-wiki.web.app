@@ -1,0 +1,92 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://github.com/thor944/acer-wiki.web.app/data/schema/territory.schema.json",
+  "title": "territory.json — 영지 시작·본성 마당·외부 영토 거점·행군·초소 가속",
+  "type": "object",
+  "required": ["specVersion", "provenance", "source", "start", "castle", "holding", "outpost", "march"],
+  "definitions": {
+    "cost": { "type": "object", "additionalProperties": { "type": "number", "minimum": 0 } },
+    "building": {
+      "type": "object",
+      "required": ["id", "name", "maxLevel", "cost", "effect"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-zA-Z]+$" },
+        "name": { "type": "string", "minLength": 1 },
+        "maxLevel": { "type": "integer", "minimum": 1 },
+        "cost": { "$ref": "#/definitions/cost" },
+        "effect": { "type": "string" }
+      }
+    }
+  },
+  "properties": {
+    "specVersion": { "type": "string" },
+    "provenance": { "enum": ["wiki", "secondary", "design"] },
+    "source": { "type": "object", "required": ["rules"] },
+    "start": {
+      "type": "object",
+      "required": ["squareSize"],
+      "properties": { "squareSize": { "type": "integer", "minimum": 1, "maximum": 4 } }
+    },
+    "castle": {
+      "type": "object",
+      "required": ["cols", "rows", "keepCells", "wall", "resourceBuildings"],
+      "properties": {
+        "cols": { "type": "integer", "minimum": 3 },
+        "rows": { "type": "integer", "minimum": 3 },
+        "keepCells": { "type": "array", "minItems": 1, "items": { "type": "integer", "minimum": 0 } },
+        "wall": {
+          "allOf": [
+            { "$ref": "#/definitions/building" },
+            { "type": "object", "required": ["defensePerLevel"], "properties": { "defensePerLevel": { "type": "number", "minimum": 0 } } }
+          ]
+        },
+        "resourceBuildings": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "allOf": [
+              { "$ref": "#/definitions/building" },
+              {
+                "type": "object",
+                "required": ["resource", "yieldPerLevel"],
+                "properties": {
+                  "resource": { "enum": ["food", "wood", "stone", "iron"] },
+                  "yieldPerLevel": { "type": "number", "minimum": 0 }
+                }
+              }
+            ]
+          }
+        }
+      }
+    },
+    "holding": {
+      "type": "object",
+      "required": ["cols", "rows", "coreCell", "baseGarrisonCap", "buildMinutesBase", "buildMinutesPerLevel", "costPerLevelMul", "buildings"],
+      "properties": {
+        "cols": { "type": "integer", "minimum": 2 },
+        "rows": { "type": "integer", "minimum": 2 },
+        "coreCell": { "type": "integer", "minimum": 0 },
+        "baseGarrisonCap": { "type": "integer", "minimum": 0 },
+        "buildMinutesBase": { "type": "number", "minimum": 0 },
+        "buildMinutesPerLevel": { "type": "number", "minimum": 0 },
+        "costPerLevelMul": { "type": "number", "minimum": 1 },
+        "buildings": { "type": "array", "minItems": 1, "items": { "$ref": "#/definitions/building" } }
+      }
+    },
+    "outpost": {
+      "type": "object",
+      "required": ["speedMulByLevel", "limitBase", "limitPerCapitalLevels", "limitMax"],
+      "properties": {
+        "speedMulByLevel": { "type": "array", "minItems": 1, "items": { "type": "number", "minimum": 1 } },
+        "limitBase": { "type": "integer", "minimum": 0 },
+        "limitPerCapitalLevels": { "type": "integer", "minimum": 1 },
+        "limitMax": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "march": {
+      "type": "object",
+      "required": ["speedOptions"],
+      "properties": { "speedOptions": { "type": "array", "minItems": 1, "items": { "type": "number", "minimum": 1 } } }
+    }
+  }
+}

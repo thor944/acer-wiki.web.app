@@ -1,0 +1,338 @@
+import { describe, expect, it } from 'vitest';
+import { specs } from '../src/spec';
+import { corridor } from './support-territory';
+import { advanceSeconds, advanceTime, chooseStart, createGame, STATE_VERSION } from '../src/core/game';
+import {
+  armyAway,
+  canMarchAttack,
+  canTransfer,
+  marchPosition,
+  nowSec,
+  planRoute,
+  secondsPerTileFor,
+  soldierSecondsPerTile,
+  startAttackMarch,
+  startRecall,
+  startTransfer,
+} from '../src/core/march';
+import {
+  canBuildHolding,
+  castleBuildingAt,
+  capitalIndex,
+  ensureHolding,
+  garrisonCap,
+  holdingAt,
+  isKeepCell,
+  outpostLimit,
+  outpostSpeedMul,
+  placeBuilding,
+  placeableBuildings,
+  startHoldingBuild,
+  syncCastleLayout,
+} from '../src/core/territory';
+import { addReserve, baseProduction, buildingOf, canBuild, startConstruction } from '../src/core/management';
+import { playerDefenseBonus } from '../src/core/combat';
+import { aiTick } from '../src/core/ai';
+import { MemoryStorage, deserializeState, loadGame, migrate, saveGame, serializeState } from '../src/core/save';
+import type { GameState } from '../src/core/types';
+
+function started(seed = 77, difficultyId = 'easy'): GameState {
+  const state = createGame(difficultyId, seed);
+  chooseStart(state, state.startCandidates[0]);
+  state.resources.wood = 50_000;
+  state.resources.stone = 50_000;
+  state.resources.food = 50_000;
+  state.resources.iron = 5_000;
+  return state;
+}
+
+/** 영토에 초소를 지어 완공한다. */
+function buildOutpost(state: GameState, index: number, level = 1): void {
+  for (let lv = 0; lv < level; lv += 1) {
+    const holding = holdingAt(state, index);
+    const r = startHoldingBuild(state, index, 'outpost', holding?.buildings.find((b) => b.id === 'outpost') ? undefined : 0);
+    expect(r).toEqual({ ok: true, reason: null });
+    advanceTime(state, 60);
+  }
+}
+
+describe('행군 1칸 이동시간', () => {
+  it('병종 속도(칸/시간)에서 1칸 초를 정한다: 보병 58 · 기병 49 · 병기 78', () => {
+    expect(soldierSecondsPerTile('long_spear')).toBe(58);
+    expect(soldierSecondsPerTile('cavalry_sword')).toBe(49);
+    expect(soldierSecondsPerTile('catapult')).toBe(78);
+    // 섞이면 가장 느린 병종을 따른다.
+    expect(secondsPerTileFor(['cavalry_sword', 'long_spear'])).toBe(58);
+    expect(secondsPerTileFor(['cavalry_sword', 'catapult'])).toBe(78);
+  });
+
+  it('경로 시간 = 칸 수 × 1칸 초, 경로는 통행 가능한 칸만 지난다', () => {
+    const state = started();
+    const { enemy, path } = corridor(state, 12);
+    const plan = planRoute(state, capitalIndex(state), enemy, 58);
+    expect(plan.ok).toBe(true);
+    expect(plan.tiles).toBe(path.length - 1);
+    expect(plan.seconds).toBe(plan.tiles * 58);
+    expect(plan.via).toBeNull();
+    for (const idx of plan.path) expect(specs.map.terrain.find((t) => t.id === state.tiles[idx].terrain)?.passable).toBe(true);
+  });
+});
+
+describe('공격 행군 — 실시간 진행·도착 전투·귀환', () => {
+  it('출정하면 부대가 행군 중이 되고, 초 단위로 다가가다가 도착 시 전투 후 귀환한다', () => {
+    const state = started();
+    state.army[0].count = 12;
+    const { enemy } = corridor(state, 6);
+    const check = canMarchAttack(state, enemy);
+    expect(check.ok).toBe(true);
+    const r = startAttackMarch(state, enemy);
+    expect(r.march).not.toBeNull();
+    const march = r.march!;
+    expect(armyAway(state)).toBe(true);
+    expect(march.arriveAt - march.departAt).toBe(7 * 58);
+    // 두 번째 출정은 막힌다.
+    expect(canMarchAttack(state, enemy).reason).toBe('부대가 행군 중');
+
+    // 1분 30초: 아직 가는 중이고 위치가 출발점과 목표 사이에 있다.
+    advanceSeconds(state, 90);
+    expect(state.marches).toHaveLength(1);
+    const pos = marchPosition(state, march);
+    expect(pos.progress).toBeCloseTo(90 / (7 * 58), 5);
+    expect(state.clockMinutes * 60 + state.subSeconds).toBe(nowSec(state));
+
+    // 도착: 전투가 벌어지고 귀환 행군이 생긴다.
+    advanceSeconds(state, 7 * 58 - 90);
+    expect(state.marchLog[0].kind).toBe('attack');
+    expect(state.lastReport).not.toBeNull();
+    expect(state.marches.map((m) => m.kind)).toEqual(['return']);
+    expect(armyAway(state)).toBe(true);
+    advanceTime(state, 30);
+    expect(state.marches).toHaveLength(0);
+    expect(armyAway(state)).toBe(false);
+    expect(state.marchLog[0].kind).toBe('return');
+  });
+
+  it('긴 시간 보내기 한 번에 도착·전투·귀환이 순서대로 처리된다', () => {
+    const state = started(91);
+    state.army[0].count = 12;
+    const { enemy } = corridor(state, 4);
+    startAttackMarch(state, enemy);
+    advanceTime(state, 30);
+    expect(state.marches).toHaveLength(0);
+    expect(state.marchLog.map((r) => r.kind)).toEqual(['return', 'attack']);
+  });
+});
+
+describe('외부 영토 — 초소·목책·보급소', () => {
+  it('본성이 아닌 내 영토에만 짓고, 초소 수는 거점 레벨로 제한되며, 레벨별 ×4 → ×5 → ×6 가속', () => {
+    const state = started();
+    const capital = capitalIndex(state);
+    expect(canBuildHolding(state, capital, 'outpost', 0).reason).toBe('본성이 아닌 내 영토에만 짓습니다');
+    const { end, path } = corridor(state, 10);
+    expect(canBuildHolding(state, end, 'outpost', specs.territory.holding.coreCell).reason).toBe('지을 수 없는 칸');
+    expect(outpostLimit(state)).toBe(1);
+    buildOutpost(state, end, 1);
+    expect(outpostSpeedMul(holdingAt(state, end))).toBe(4);
+    // 두 번째 초소는 거점 레벨이 오를 때까지 막힌다.
+    const other = path[3];
+    expect(canBuildHolding(state, other, 'outpost', 0).reason).toMatch(/초소는 1곳까지/);
+    buildingOf(state, 'capital').level = 5;
+    expect(outpostLimit(state)).toBe(2);
+    expect(canBuildHolding(state, other, 'outpost', 0).ok).toBe(true);
+    buildOutpost(state, end, 2);
+    expect(outpostSpeedMul(holdingAt(state, end))).toBe(6);
+    expect(canBuildHolding(state, end, 'outpost').reason).toBe('최대 레벨입니다');
+  });
+
+  it('한 영토에서는 한 번에 하나만 짓고, 보급소가 주둔 상한을, 목책이 수비를 올린다', () => {
+    const state = started();
+    const { end } = corridor(state, 5);
+    expect(startHoldingBuild(state, end, 'palisade', 1).ok).toBe(true);
+    expect(canBuildHolding(state, end, 'depot', 2).reason).toBe('이 영토에서 다른 건물을 짓는 중입니다');
+    const before = playerDefenseBonus(state, state.tiles[end]);
+    advanceTime(state, 60);
+    expect(playerDefenseBonus(state, state.tiles[end])).toBeCloseTo(Math.min(0.8, before + 0.05), 5);
+    const cap = garrisonCap(holdingAt(state, end));
+    expect(startHoldingBuild(state, end, 'depot', 2).ok).toBe(true);
+    advanceTime(state, 60);
+    expect(garrisonCap(holdingAt(state, end))).toBe(cap + 20);
+  });
+
+  it('영토를 잃으면 배치·주둔이 사라진다', () => {
+    const state = started();
+    const { end } = corridor(state, 5);
+    const holding = ensureHolding(state, end);
+    holding.garrison.push({ soldierId: 'long_spear', level: 1, count: 3 });
+    state.tiles[end].owner = 'ai:1';
+    advanceTime(state, 1);
+    expect(holdingAt(state, end)).toBeUndefined();
+  });
+});
+
+describe('본성 ↔ 초소 이동 가속', () => {
+  it('초소로 보내는 병력은 초소 배율만큼 빨리 도착하고, 단축 전 시간도 함께 알려 준다', () => {
+    const state = started();
+    const { end } = corridor(state, 14);
+    addReserve(state, 'long_spear', 10, 1);
+    const plain = canTransfer(state, end, 'long_spear', 5).plan!;
+    expect(plain.speedMul).toBe(1);
+    expect(plain.seconds).toBe(plain.tiles * 58);
+    buildOutpost(state, end, 1);
+    const fast = canTransfer(state, end, 'long_spear', 5).plan!;
+    expect(fast.speedMul).toBe(4);
+    expect(fast.via).toBe(end);
+    expect(fast.baseSeconds).toBe(plain.seconds);
+    expect(fast.seconds).toBe(Math.round(plain.seconds / 4));
+  });
+
+  it('주둔 이동 → 도착하면 주둔, 소환하면 대기 병력으로 돌아온다(상한 확인 포함)', () => {
+    const state = started();
+    const { end } = corridor(state, 8);
+    addReserve(state, 'long_spear', 30, 1);
+    expect(canTransfer(state, end, 'long_spear', 25).reason).toBe('주둔 상한 20기 초과');
+    const r = startTransfer(state, end, 'long_spear', 8);
+    expect(r.ok).toBe(true);
+    expect(state.reserve.find((s) => s.soldierId === 'long_spear')?.count).toBe(22);
+    // 오는 중인 병력도 상한에 들어간다.
+    expect(canTransfer(state, end, 'long_spear', 13).reason).toBe('주둔 상한 20기 초과');
+    advanceTime(state, 30);
+    expect(holdingAt(state, end)?.garrison).toEqual([{ soldierId: 'long_spear', level: 1, count: 8 }]);
+    const recall = startRecall(state, end);
+    expect(recall.ok).toBe(true);
+    expect(holdingAt(state, end)?.garrison).toEqual([]);
+    advanceTime(state, 30);
+    expect(state.reserve.find((s) => s.soldierId === 'long_spear')?.count).toBe(30);
+  });
+
+  it('공격은 "본성 → 초소(가속) → 목표" 가 더 빠르면 초소를 자동 경유하고, 귀환도 초소로 단축된다', () => {
+    const state = started();
+    state.army[0].count = 12;
+    const { enemy, path } = corridor(state, 16);
+    const direct = canMarchAttack(state, enemy).plan!;
+    expect(direct.via).toBeNull();
+    const post = path[path.length - 3];
+    buildOutpost(state, post, 1);
+    const via = canMarchAttack(state, enemy).plan!;
+    expect(via.via).toBe(post);
+    expect(via.seconds).toBeLessThan(direct.seconds);
+    expect(via.baseSeconds).toBe(direct.seconds);
+    expect(via.fastTiles).toBe(via.tiles - 2);
+    expect(via.seconds).toBe(Math.round((via.fastTiles * 58) / 4 + 2 * 58));
+    const r = startAttackMarch(state, enemy);
+    // 경로 시각: 가속 구간은 1칸 14.5초, 마지막 두 칸은 58초
+    const wps = r.march!.path;
+    expect(wps[wps.length - 1].at - wps[wps.length - 2].at).toBe(58);
+    expect(wps[1].at - wps[0].at).toBeLessThan(20);
+    advanceSeconds(state, via.seconds);
+    const ret = state.marches.find((m) => m.kind === 'return');
+    if (ret) expect(ret.via).toBe(post);
+  });
+});
+
+describe('수비 — 출정 중에는 주둔 병력이 막는다', () => {
+  it('부대가 나가 있으면 침공은 주둔 병력하고만 싸운다', () => {
+    const state = started();
+    state.army[0].count = 30;
+    const { end, enemy } = corridor(state, 6);
+    ensureHolding(state, end).garrison.push({ soldierId: 'long_spear', level: 1, count: 4 });
+    startAttackMarch(state, enemy);
+    const ai = state.factions.find((f) => f.kind === 'ai')!;
+    state.tiles[end].protectionUntil = 0;
+    state.invasion.threats.push({
+      id: 999,
+      factionId: ai.id,
+      targetIndex: end,
+      troops: 3,
+      createdAt: state.clockMinutes,
+      detectedAt: state.clockMinutes,
+      arrivesAt: state.clockMinutes,
+      against: 'player',
+    });
+    ai.troops = 50;
+    aiTick(state, 0);
+    const report = state.lastReport!;
+    expect(report.defense).toBe(true);
+    expect(report.defenderSquads.map((s) => s.id)).toEqual(['garrison:long_spear']);
+    expect(report.defenderUnits).toBe(4);
+  });
+});
+
+describe('본성 마당', () => {
+  it('내성 칸은 거점이고, 빈 칸에 병영·대장간·창고·자원 건물을 놓고 지을 수 있다', () => {
+    const state = started();
+    for (const cell of specs.territory.castle.keepCells) {
+      expect(isKeepCell(cell)).toBe(true);
+      expect(castleBuildingAt(state, cell)).toBe('capital');
+    }
+    for (const id of ['drill', 'barracks', 'smithy', 'warehouse', 'farm', 'quarry']) expect(placeableBuildings(state)).toContain(id);
+    expect(placeBuilding(state, 'farm', specs.territory.castle.keepCells[0]).reason).toBe('이미 건물이 있는 칸');
+    expect(placeBuilding(state, 'farm', 7)).toEqual({ ok: true, reason: null });
+    expect(castleBuildingAt(state, 7)).toBe('farm');
+    expect(placeBuilding(state, 'quarry', 7).reason).toBe('이미 건물이 있는 칸');
+    const food = baseProduction(state).food;
+    expect(startConstruction(state, 'farm')).toEqual({ ok: true, reason: null });
+    advanceTime(state, 60);
+    expect(baseProduction(state).food).toBe(food + 24);
+  });
+
+  it('성벽도 건물이다: 거점 레벨을 넘지 못하고, 올리면 본성 수비가 오른다', () => {
+    const state = started();
+    const capital = capitalIndex(state);
+    expect(canBuild(state, 'castleWall').ok).toBe(true);
+    const before = playerDefenseBonus(state, state.tiles[capital]);
+    startConstruction(state, 'castleWall');
+    advanceTime(state, 60);
+    expect(playerDefenseBonus(state, state.tiles[capital])).toBeCloseTo(Math.min(0.8, before + 0.02), 5);
+    expect(canBuild(state, 'castleWall').reason).toBe('거점 Lv.2 필요');
+  });
+
+  it('건물 화면에서 바로 지은 건물도 마당 빈 칸에 자동 배치된다', () => {
+    const state = started();
+    startConstruction(state, 'barracks');
+    syncCastleLayout(state);
+    const cell = state.castle.cells.barracks;
+    expect(cell).toBeGreaterThanOrEqual(0);
+    expect(isKeepCell(cell)).toBe(false);
+  });
+});
+
+describe('세이브 v5 → v6 호환', () => {
+  it('v5 세이브를 불러오면 마당·외부 영토·행군 필드가 생기고, 지은 건물이 마당에 놓인다', () => {
+    const state = started();
+    buildingOf(state, 'barn').level = 2;
+    buildingOf(state, 'barracks').level = 1;
+    const legacy = JSON.parse(JSON.stringify(state)) as Record<string, unknown>;
+    for (const key of ['subSeconds', 'castle', 'holdings', 'marches', 'marchLog', 'marchSeq']) delete legacy[key];
+    legacy.version = 5;
+    const migrated = migrate(legacy as unknown as GameState)!;
+    expect(migrated.version).toBe(STATE_VERSION);
+    expect(STATE_VERSION).toBe(6);
+    expect(migrated.holdings).toEqual([]);
+    expect(migrated.marches).toEqual([]);
+    expect(migrated.marchSeq).toBe(1);
+    expect(migrated.subSeconds).toBe(0);
+    expect(Object.keys(migrated.castle.cells).sort()).toEqual(['barn', 'barracks']);
+    // 영토 모양은 그대로 둔다(예전 1칸 시작 세이브도 그대로).
+    expect(migrated.tiles.filter((t) => t.owner === migrated.playerId).length).toBe(state.tiles.filter((t) => t.owner === state.playerId).length);
+    advanceTime(migrated, 10);
+  });
+
+  it('진행 중인 행군·주둔·초소가 저장·불러오기 후에도 그대로 이어진다', async () => {
+    const state = started();
+    state.army[0].count = 10;
+    const { end, enemy } = corridor(state, 9);
+    buildOutpost(state, end, 1);
+    ensureHolding(state, end).garrison.push({ soldierId: 'long_spear', level: 1, count: 2 });
+    startAttackMarch(state, enemy);
+    advanceSeconds(state, 45);
+    const storage = new MemoryStorage();
+    await saveGame(state, storage);
+    const loaded = (await loadGame(storage))!;
+    expect(loaded.marches).toEqual(state.marches);
+    expect(loaded.subSeconds).toBe(state.subSeconds);
+    expect(loaded.holdings).toEqual(state.holdings);
+    expect(deserializeState(serializeState(loaded))!.marches).toEqual(state.marches);
+    advanceTime(loaded, 60);
+    expect(loaded.marches.filter((m) => m.kind === 'attack')).toHaveLength(0);
+  });
+});

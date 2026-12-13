@@ -2,9 +2,11 @@ import { specs } from '../spec';
 import { buildRuin } from '../core/victory';
 import { buildResultOverlay } from './result-view';
 import { skinDom, skinText } from './naming';
-import { advanceTime, canClaim, chooseStart, claimTile, createGame, factionTerritoryCount } from '../core/game';
-import { activeBuilds, acquireHero, buildingLevel, embodyHero, enactPolicy, craftEquipment, deploySquad, equipItem, recallSquad, recraftEquipment, recruitSoldiers, redrawHero, refineEquipment, startConstruction, trainSquad } from '../core/management';
-import { attackTile } from '../core/combat';
+import { advanceSeconds, advanceTime, canClaim, chooseStart, claimTile, createGame, factionTerritoryCount } from '../core/game';
+import { acquireHero, embodyHero, enactPolicy, craftEquipment, deploySquad, equipItem, recallSquad, recraftEquipment, recruitSoldiers, redrawHero, refineEquipment, startConstruction, trainSquad } from '../core/management';
+import { MARCH_KIND_LABEL, fmtDuration, marchPosition, marchSpeedOptions, nowSec, startAttackMarch, startRecall, startTransfer } from '../core/march';
+import { capitalIndex, outposts, placeBuilding, startHoldingBuild, syncCastleLayout, unplaceIfUnbuilt } from '../core/territory';
+import { buildCastleView, buildHoldingView, type YardSelection } from './territory-view';
 import {
   clampCamera,
   distance,
@@ -23,7 +25,6 @@ import {
   DEFAULT_SKIN_ID,
   ManifestSprites,
   SpriteLoader,
-  buildingName,
   drawWeatherLayer,
   difficultyName,
   displayName,
@@ -58,24 +59,6 @@ import { buildTilePopup } from './popup';
 import { buildBattleOverlay } from './battle-view';
 import type { BattleReport } from '../core/types';
 
-/** 내성 배치도에 쓰는 건물 글리프(한자 한 글자, 한지 톤). */
-const BUILDING_GLYPHS: Record<string, string> = {
-  capital: '城',
-  barn: '倉',
-  warehouse: '庫',
-  barracks: '軍',
-  stable: '馬',
-  smithy: '鍛',
-  research: '館',
-  drill: '練',
-  heroHall: '廟',
-  embassy: '使',
-  frontier: '關',
-  watchtower: '烽',
-  factory: '工',
-  unionMarket: '市',
-};
-
 const storage = new BrowserStorage();
 const SETTINGS_KEY = 'acres-game.ui';
 
@@ -104,6 +87,12 @@ export class App {
   private dragging: { x: number; y: number; camX: number; camY: number; moved: number } | null = null;
   private settings: UiSettings = DEFAULT_UI_SETTINGS;
   private viewMode: 'field' | 'interior' = 'field';
+  /** 진입한 영토(본성이면 거점 타일) */
+  private territoryIndex: number | null = null;
+  private yardSel: YardSelection = null;
+  private transferDraft: { soldierId: string | null; count: number } = { soldierId: null, count: 0 };
+  /** 행군 실시간 진행 타이머 */
+  private ticker: ReturnType<typeof setInterval> | null = null;
   private panel: { id: PanelId; tab?: string } | null = null;
   private panelHistory: { id: PanelId; tab?: string }[] = [];
   private readonly loader = new SpriteLoader({ onReady: () => this.draw() });
@@ -262,6 +251,7 @@ export class App {
 
   private backToTitle(): void {
     this.state = null;
+    this.syncTicker();
     this.panel = null;
     this.resultDismissed = false;
     void this.start();
@@ -304,7 +294,9 @@ export class App {
       const hadResult = state.victory.result !== null;
       const beforeThreats = state.invasion.threats.length;
       const beforeRecords = state.invasion.records.length;
+      const beforeMarch = this.marchMark();
       advanceTime(state, 30);
+      this.noteArrivals(beforeMarch);
       void saveGame(state, storage);
       const record = state.invasion.records[0];
       const defenseHappened = state.invasion.records.length > beforeRecords && record;
@@ -334,7 +326,9 @@ export class App {
     }
 
     stage.append(canvas, weatherCanvas, hud, log, controls);
-    if (this.viewMode === 'interior') stage.append(this.buildInterior());
+    if (this.viewMode === 'interior') stage.append(this.buildTerritory());
+    const marchList = this.buildMarchList();
+    if (marchList) stage.append(marchList);
     if (this.report) {
       stage.append(
         buildBattleOverlay(this.skin, this.report, {
@@ -371,66 +365,206 @@ export class App {
     this.drawPopup();
     this.syncWeather(true);
     if (this.toastText) this.showToast(this.toastText, true);
+    this.syncTicker();
   }
 
-  /** 내성(영지) 화면: 성 안 건물을 배치 그리드로 보여주고, 탭하면 그 건물의 건설·업그레이드로 들어간다. */
-  private buildInterior(): HTMLElement {
-    const state = this.state;
-    const panel = el('div', { className: 'interior' });
-    const capitalLevel = state ? buildingLevel(state, 'capital') : 1;
-    const active = state ? activeBuilds(state).length : 0;
-    const head = el('header', { className: 'interior-head' }, [
-      el('h3', { textContent: t(this.skin, 'interiorMode', '내성') }),
-      span(
-        `${t(this.skin, 'capitalLevelShort', '거점')} Lv.${capitalLevel} · ${t(this.skin, 'buildSlots', '건설')} ${active}/${specs.management.build.slots}`,
-        'interior-sub',
-      ),
-    ]);
-    panel.append(head);
+  // ── 영토 진입 화면(본성 마당 · 외부 영토 배치)
 
-    const grid = el('div', { className: 'interior-grid' });
-    for (const def of specs.map.buildings) {
-      const level = state ? buildingLevel(state, def.id) : 0;
-      const building = state?.buildings.find((b) => b.id === def.id);
-      const remaining = building?.buildEndsAt ? Math.max(0, building.buildEndsAt - (state?.clockMinutes ?? 0)) : 0;
-      const status = building?.buildEndsAt
-        ? `${t(this.skin, 'buildingNow', '건설 중')} ${remaining}${t(this.skin, 'minutesShort', '분')}`
-        : level > 0
-          ? `Lv.${level}`
-          : t(this.skin, 'notBuilt', '미건설');
-      const item = button('', () => this.openPanel('building', 'interior'), {
-        class: `interior-building${level > 0 ? ' built' : ''}${building?.buildEndsAt ? ' building' : ''}`,
-        title: `${buildingName(this.skin, def)} · ${def.effect}`,
-        dataset: { building: def.id },
-      });
-      item.append(
-        span(BUILDING_GLYPHS[def.id] ?? '宅', 'building-icon'),
-        span(buildingName(this.skin, def), 'building-title'),
-        span(status, 'building-lv'),
-      );
-      if (building?.buildEndsAt) {
-        const bar = el('span', { className: 'building-timer' });
-        const fill = el('i');
-        const total = specs.management.build.minutesBase + specs.management.build.minutesPerLevel * (level + 1);
-        fill.style.width = `${Math.max(4, Math.round(100 - (remaining / Math.max(1, total)) * 100))}%`;
-        bar.append(fill);
-        item.append(bar);
-      }
-      grid.append(item);
+  private buildTerritory(): HTMLElement {
+    const state = this.state;
+    if (!state) return el('div');
+    const capital = capitalIndex(state);
+    const index = this.territoryIndex ?? capital;
+    const handlers = {
+      back: () => this.setView('field'),
+      select: (sel: YardSelection) => {
+        this.yardSel = sel;
+        this.renderGame();
+      },
+      build: (id: string, cell?: number) => this.onYardBuild(id, cell),
+      holdingBuild: (idx: number, id: string, cell?: number) => {
+        const result = startHoldingBuild(state, idx, id, cell);
+        if (!result.ok) {
+          this.showToast(`지을 수 없습니다: ${result.reason ?? ''}`);
+          return;
+        }
+        this.yardSel = { kind: 'building', id };
+        void saveGame(state, storage);
+        this.showToast('건설을 시작했습니다.');
+        this.renderGame();
+      },
+      transfer: (idx: number, soldierId: string, count: number) => {
+        const result = startTransfer(state, idx, soldierId, count);
+        if (!result.ok || !result.march) {
+          this.showToast(`보낼 수 없습니다: ${result.reason ?? ''}`);
+          return;
+        }
+        this.transferDraft = { soldierId, count: 0 };
+        void saveGame(state, storage);
+        this.showToast(`${count}기 이동 시작 · 도착 ${fmtDuration(result.march.arriveAt - result.march.departAt)}`);
+        this.renderGame();
+      },
+      recall: (idx: number) => {
+        const result = startRecall(state, idx);
+        if (!result.ok || !result.march) {
+          this.showToast(`소환할 수 없습니다: ${result.reason ?? ''}`);
+          return;
+        }
+        void saveGame(state, storage);
+        this.showToast(`본성으로 소환 · 도착 ${fmtDuration(result.march.arriveAt - result.march.departAt)}`);
+        this.renderGame();
+      },
+      openPanel: (id: 'building' | 'army', tab?: string) => this.openPanel(id, tab),
+    };
+    if (index === capital || index < 0 || state.tiles[index]?.owner !== state.playerId) {
+      syncCastleLayout(state);
+      return buildCastleView(this.skin, state, this.yardSel, handlers);
     }
-    panel.append(grid);
-    panel.append(
-      el('p', {
-        className: 'interior-note',
-        textContent: `${t(this.skin, 'interiorHint', '건물을 누르면 건설·업그레이드 화면으로 들어갑니다. 건설은 슬롯 2개까지 동시에 진행됩니다.')} · ${t(this.skin, 'army', '부대')} ${state ? state.army.reduce((n, s) => n + s.count, 0) : 0}${t(this.skin, 'unitsShort', '기')}`,
-      }),
-    );
-    const actions = el('div', { className: 'interior-actions' }, [
-      button(t(this.skin, 'armyEdit', '부대 편성'), () => this.openPanel('army'), { class: 'interior-army' }),
-      button(t(this.skin, 'fieldMode', '필드'), () => this.setView('field'), { class: 'interior-back' }),
-    ]);
-    panel.append(actions);
-    return panel;
+    return buildHoldingView(this.skin, state, index, this.yardSel, handlers, this.transferDraft);
+  }
+
+  /** 본성 마당: 빈 칸이면 배치 후 건설, 아니면 그 건물 업그레이드. */
+  private onYardBuild(id: string, cell?: number): void {
+    const state = this.state;
+    if (!state) return;
+    if (cell !== undefined) {
+      const placed = placeBuilding(state, id, cell);
+      if (!placed.ok) {
+        this.showToast(`배치할 수 없습니다: ${placed.reason ?? ''}`);
+        return;
+      }
+    }
+    const result = startConstruction(state, id);
+    if (!result.ok) {
+      unplaceIfUnbuilt(state, id);
+      this.showToast(`지을 수 없습니다: ${result.reason ?? ''}`);
+      this.renderGame();
+      return;
+    }
+    this.yardSel = { kind: 'building', id };
+    void saveGame(state, storage);
+    this.showToast('건설을 시작했습니다.');
+    this.renderGame();
+  }
+
+  /** 영토 화면으로 들어간다(본성이면 마당, 외부 영토면 배치 칸). */
+  private enterTerritory(index: number): void {
+    this.territoryIndex = index;
+    this.yardSel = null;
+    this.transferDraft = { soldierId: null, count: 0 };
+    this.setView('interior');
+  }
+
+  // ── 행군 목록 · 실시간 진행
+
+  private buildMarchList(): HTMLElement | null {
+    const state = this.state;
+    if (!state || state.marches.length === 0) return null;
+    const box = el('div', { className: 'march-list' });
+    const head = el('div', { className: 'march-head' }, [span(`${t(this.skin, 'marching', '행군')} ${state.marches.length}`, 'march-title')]);
+    const speed = button(`×${this.settings.marchSpeed}`, () => this.cycleMarchSpeed(), {
+      class: 'march-speed',
+      dataset: { action: 'march-speed' },
+      aria: { 'aria-label': `행군 배속 ×${this.settings.marchSpeed}` },
+    });
+    head.append(speed);
+    box.append(head);
+    for (const march of [...state.marches].sort((a, b) => a.arriveAt - b.arriveAt)) {
+      const from = state.tiles[march.from];
+      const to = state.tiles[march.to];
+      const item = el('div', { className: `march-item ${march.kind}` });
+      item.dataset.march = String(march.id);
+      const line = el('div', { className: 'march-line' }, [
+        span(MARCH_KIND_LABEL[march.kind], 'march-kind'),
+        span(`(${from.x},${from.y})→(${to.x},${to.y})`, 'march-route'),
+        span('', 'march-eta'),
+      ]);
+      const meta = `${march.tiles}칸 · ${march.secondsPerTile}초/칸${march.speedMul > 1 ? ` · 초소 ×${march.speedMul} (기본 ${fmtDuration(march.baseSeconds)})` : ''}`;
+      const bar = el('div', { className: 'march-bar' }, [el('i')]);
+      item.append(line, span(meta, 'march-meta'), bar);
+      box.append(item);
+    }
+    this.updateMarchList(box);
+    return box;
+  }
+
+  /** 카운트다운·진행 막대만 고친다(1초마다). */
+  private updateMarchList(root: ParentNode | null = this.stage): void {
+    const state = this.state;
+    if (!state || !root) return;
+    const now = nowSec(state);
+    for (const item of root.querySelectorAll<HTMLElement>('.march-item')) {
+      const march = state.marches.find((m) => String(m.id) === item.dataset.march);
+      if (!march) continue;
+      const left = Math.max(0, march.arriveAt - now);
+      const eta = item.querySelector('.march-eta');
+      if (eta) eta.textContent = fmtDuration(left);
+      const fill = item.querySelector<HTMLElement>('.march-bar i');
+      if (fill) fill.style.width = `${Math.round(marchPosition(state, march).progress * 100)}%`;
+    }
+  }
+
+  private cycleMarchSpeed(): void {
+    const options = marchSpeedOptions();
+    const next = options[(options.indexOf(this.settings.marchSpeed) + 1) % options.length] ?? 1;
+    this.updateSettings({ marchSpeed: next });
+    this.showToast(`행군 배속 ×${next}`);
+  }
+
+  /** 행군이 있으면 1초마다 게임 시간을 배속만큼 흘린다. */
+  private syncTicker(): void {
+    const state = this.state;
+    const active = !!state && state.phase === 'playing' && !state.victory.result && state.marches.length > 0;
+    if (active && this.ticker === null) this.ticker = setInterval(() => this.tick(), 1000);
+    if (!active && this.ticker !== null) {
+      clearInterval(this.ticker);
+      this.ticker = null;
+    }
+  }
+
+  private marchMark(): string {
+    const state = this.state;
+    const top = state?.marchLog[0];
+    return `${state?.marchLog.length ?? 0}:${top ? `${top.id}:${top.kind}` : ''}:${state?.invasion.records.length ?? 0}`;
+  }
+
+  /** 행군 도착을 알린다. 공격 도착이면 전장 보고를 띄운다. 알릴 것이 있었으면 true. */
+  private noteArrivals(before: string): boolean {
+    const state = this.state;
+    if (!state || this.marchMark() === before) return false;
+    const record = state.marchLog[0];
+    if (record && record.kind === 'attack' && state.lastReport && !state.lastReport.defense && record.won !== undefined) {
+      this.report = state.lastReport;
+    }
+    if (record) this.toastText = `${MARCH_KIND_LABEL[record.kind]} 도착 · ${record.text}`;
+    return true;
+  }
+
+  tick(): void {
+    const state = this.state;
+    if (!state) {
+      this.syncTicker();
+      return;
+    }
+    const before = this.marchMark();
+    const minute = state.clockMinutes;
+    advanceSeconds(state, this.settings.marchSpeed);
+    if (this.noteArrivals(before) || state.victory.result || state.phase !== 'playing') {
+      void saveGame(state, storage);
+      this.renderGame();
+      return;
+    }
+    if (state.clockMinutes !== minute) {
+      // 분이 바뀌면 HUD(시계·자원)만 새로 그린다.
+      const hud = this.stage?.querySelector('.hud');
+      if (hud) {
+        const model = buildHudModel(this.skin, state, weatherView(this.skin, state, this.settings), this.viewMode);
+        hud.replaceWith(skinDom(this.skin, buildHud(model, uiTheme(this.skin), { action: (id) => this.onHudAction(id) })));
+      }
+    }
+    this.updateMarchList();
+    if (this.viewMode === 'field') this.draw();
+    this.syncTicker();
   }
 
   private setView(mode: 'field' | 'interior'): void {
@@ -617,7 +751,7 @@ export class App {
       return;
     }
     if (id === 'enter') {
-      this.openPanel('building', 'building');
+      this.enterTerritory(index);
       return;
     }
     if (id === 'build-ruin') {
@@ -632,23 +766,21 @@ export class App {
       return;
     }
     if (id === 'attack') {
-      const result = attackTile(state, index);
-      if (!result.ok) {
-        this.showToast(result.reason ?? '공격할 수 없습니다.');
+      // v6: 점령 = 출정. 도착하면 전투가 벌어지고 부대는 본성으로 돌아온다.
+      const result = startAttackMarch(state, index);
+      if (!result.ok || !result.march) {
+        this.showToast(`출정할 수 없습니다: ${result.reason ?? ''}`);
         return;
       }
-      if (result.report) this.report = result.report;
+      const march = result.march;
       this.showToast(
-        result.report?.won
-          ? `${t(this.skin, 'battleWon', '승전')} · ${t(this.skin, 'losses', '손실')} ${result.report.attackerLosses}`
-          : `${t(this.skin, 'battleLost', '패전')} · ${t(this.skin, 'losses', '손실')} ${result.report?.attackerLosses ?? 0}`,
+        `출정 · ${march.tiles}칸 · 도착 ${fmtDuration(march.arriveAt - march.departAt)}${march.via !== null ? ` (초소 ×${march.speedMul} 경유, 기본 ${fmtDuration(march.baseSeconds)})` : ''}`,
       );
       state.selectedTile = null;
       void saveGame(state, storage);
       this.renderGame();
       return;
     }
-    this.showToast(t(this.skin, 'marchPending', '행군은 다음 단계에서 연결됩니다'));
   }
 
   private onClaim(target?: number): void {
@@ -693,7 +825,8 @@ export class App {
       return;
     }
     if (action === 'toggle-view') {
-      this.setView(this.viewMode === 'field' ? 'interior' : 'field');
+      if (this.viewMode === 'field' && this.state) this.enterTerritory(capitalIndex(this.state));
+      else this.setView('field');
       return;
     }
     if (action === 'jump-capital') {
@@ -936,6 +1069,22 @@ export class App {
       candidates: state.phase === 'choose-start' ? state.startCandidates : [],
       season,
       sprites: new ManifestSprites(this.skin.assets, this.loader, season),
+      marches: state.marches.map((m) => {
+        const pos = marchPosition(state, m);
+        const now = nowSec(state);
+        const idx = m.path.findIndex((wp) => wp.at >= now);
+        const step = idx <= 0 ? 0 : idx - 1;
+        const fromCapital = m.from === capitalIndex(state);
+        const fast = m.speedMul > 1 && (fromCapital ? step < m.fastTiles : step >= m.tiles - m.fastTiles);
+        return {
+          id: m.id,
+          kind: m.kind,
+          points: m.path.map((wp) => ({ x: state.tiles[wp.index].x, y: state.tiles[wp.index].y })),
+          pos: { x: pos.x, y: pos.y },
+          fast,
+        };
+      }),
+      outposts: outposts(state).map((h) => h.index),
     });
     this.positionHighlight();
   }

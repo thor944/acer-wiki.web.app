@@ -25,7 +25,27 @@ export interface RenderOptions {
   season?: SeasonId;
   /** 스프라이트 소스 (없으면 전부 벡터) */
   sprites?: SpriteSource;
+  /** 진행 중 행군: 경로(칸 좌표)와 지금 위치(소수 칸 좌표) */
+  marches?: MarchOverlay[];
+  /** 초소가 있는 내 영토 타일 */
+  outposts?: number[];
 }
+
+export interface MarchOverlay {
+  id: number;
+  kind: 'attack' | 'return' | 'transfer' | 'recall';
+  points: { x: number; y: number }[];
+  pos: { x: number; y: number };
+  /** 초소 가속 구간을 지나는 중인가 */
+  fast?: boolean;
+}
+
+const MARCH_COLOR: Record<MarchOverlay['kind'], string> = {
+  attack: '#e0473a',
+  return: '#f2c14e',
+  transfer: '#4f9dde',
+  recall: '#8fd16a',
+};
 
 function drawable(ctx: CanvasRenderingContext2D, img: SpriteImage | null): boolean {
   if (!img) return false;
@@ -273,6 +293,59 @@ export function renderMap(
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText('+', p.x + scale / 2, p.y + scale * 0.4);
+  }
+
+  // 초소: 칸 위쪽에 작은 망루 표시
+  for (const idx of opts.outposts ?? []) {
+    const tile = state.tiles[idx];
+    if (!tile || tile.x < range.x0 - 1 || tile.x > range.x1 + 1 || tile.y < range.y0 - 1 || tile.y > range.y1 + 1) continue;
+    const p = origin(tile.x, tile.y);
+    const s = scale;
+    ctx.fillStyle = 'rgba(59, 42, 30, 0.85)';
+    ctx.fillRect(p.x + s * 0.62, p.y + s * 0.08, s * 0.3, s * 0.34);
+    ctx.fillStyle = '#f2c14e';
+    ctx.fillRect(p.x + s * 0.66, p.y + s * 0.12, s * 0.22, s * 0.12);
+    ctx.fillStyle = '#4f9dde';
+    ctx.fillRect(p.x + s * 0.66, p.y + s * 0.26, s * 0.22, s * 0.12);
+  }
+
+  // 행군: 경로 점선 + 지금 위치 표식
+  for (const march of opts.marches ?? []) {
+    if (march.points.length < 2) continue;
+    const color = MARCH_COLOR[march.kind] ?? '#ffffff';
+    const at = (pt: { x: number; y: number }) => tileToScreen(pt.x, pt.y, camera, viewport, tilePx);
+    ctx.beginPath();
+    const first = at(march.points[0]);
+    ctx.moveTo(first.x, first.y);
+    for (const pt of march.points.slice(1)) {
+      const q = at(pt);
+      ctx.lineTo(q.x, q.y);
+    }
+    if (typeof ctx.setLineDash === 'function') ctx.setLineDash([Math.max(3, scale * 0.18), Math.max(3, scale * 0.14)]);
+    ctx.strokeStyle = 'rgba(59, 42, 30, 0.55)';
+    ctx.lineWidth = Math.max(3, scale * 0.12);
+    ctx.stroke();
+    ctx.strokeStyle = color;
+    ctx.lineWidth = Math.max(1.5, scale * 0.07);
+    ctx.stroke();
+    if (typeof ctx.setLineDash === 'function') ctx.setLineDash([]);
+    const m = at(march.pos);
+    const r = Math.max(5, scale * 0.26);
+    ctx.beginPath();
+    ctx.arc(m.x, m.y, r + 2, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(59, 42, 30, 0.85)';
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(m.x, m.y, r, 0, Math.PI * 2);
+    ctx.fillStyle = color;
+    ctx.fill();
+    if (march.fast) {
+      ctx.beginPath();
+      ctx.arc(m.x, m.y, r + 5, 0, Math.PI * 2);
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+    }
   }
 
   // 선택 타일
