@@ -21,7 +21,7 @@ import type {
   LordSize,
 } from './types';
 
-export const STATE_VERSION = 3;
+export const STATE_VERSION = 4;
 export const PLAYER_ID = 'player';
 
 const AI_COLORS = ['#c0554a', '#a8763a', '#6b5ea8', '#3a8f7a', '#a83a78', '#4a6fc0'];
@@ -222,6 +222,7 @@ export function createGame(
     lastReport: null,
     difficulty,
     invasion: emptyInvasionState(),
+    freebies: { craft: 0, recruit: 0, train: 0 },
   };
 }
 

@@ -93,11 +93,25 @@ export interface RecruitOrder {
   endsAt: number;
 }
 
+/** 재능 1칸: 단계와 heroes.json talents[tier] 의 인덱스. 같은 재능이 여러 칸이면 중첩이다. */
+export interface TalentPick {
+  tier: 'basic' | 'intermediate' | 'advanced';
+  index: number;
+}
+
 /** 보유 영웅. */
 export interface HeroState {
   id: string;
   level: number;
   acquiredAt: number;
+  /** M4: 초상화 급수(management.talent.grades 의 인덱스, 0 = 7급) */
+  grade: number;
+  /** M4: 현재 급수에서 다시 그린 횟수(천장 계산) */
+  redraws: number;
+  /** M4: 누적 다시 그리기 횟수(난수 시드) */
+  draws: number;
+  /** M4: 현재 재능 칸 */
+  talents: TalentPick[];
 }
 
 /** 보유 장비 1개(인스턴스). 능력치는 스펙 범위에서 뽑아 고정한다. */
@@ -108,6 +122,25 @@ export interface EquipmentInst {
   hp: number;
   atk: number;
   equippedSoldierId: string | null;
+  /** M4: 붙은 효과(일반 장비 2개 — 대전 효과 풀에서, 전용 무기 1개 — 자기 효과)와 굴림값 */
+  effects: EquipmentEffectRef[];
+  /** M4: 재제작 횟수 */
+  recrafts: number;
+  /** M4: 재제작 성장치 %(명광 갑옷·백참도: management.craft.growthStats 순서) */
+  growth: number[];
+}
+
+/** 장비에 붙은 효과 1개: equipment-effects.json 의 항목 id + 0~1 굴림값. */
+export interface EquipmentEffectRef {
+  itemId: string;
+  roll: number;
+}
+
+/** M4: 정책(천추백련·전쟁 준비·군웅 집결)으로 받은 무료 사용권. */
+export interface Freebies {
+  craft: number;
+  recruit: number;
+  train: number;
 }
 
 /** 반포했거나 연구 중인 정책. */
@@ -158,7 +191,7 @@ export interface InvasionState {
   nextId: number;
 }
 
-export type BattleAction = 'attack' | 'skill' | 'move' | 'heal' | 'stun' | 'debuff';
+export type BattleAction = 'attack' | 'skill' | 'move' | 'heal' | 'stun' | 'debuff' | 'evade';
 
 export interface BattleReportLine {
   round: number;
@@ -247,4 +280,6 @@ export interface GameState {
   difficulty: DifficultyDef;
   /** AI 침공·방어 상태(M3) */
   invasion: InvasionState;
+  /** M4: 무료 제작·모집·훈련권 */
+  freebies: Freebies;
 }

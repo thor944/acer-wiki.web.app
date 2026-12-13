@@ -210,7 +210,7 @@ describe('자동 방어전', () => {
   it('영웅 스킬이 방어전에도 적용된다(전장 로그에 남는다)', () => {
     const state = started('normal', 4246);
     makeAdjacentAi(state, 8);
-    state.heroes.push({ id: 'hero_011', level: 1, acquiredAt: 0 });
+    state.heroes.push({ id: 'hero_011', level: 1, acquiredAt: 0, grade: 0, redraws: 0, draws: 0, talents: [] });
     state.army = [{ soldierId: 'long_spear', level: 6, count: 20, heroId: 'hero_011', equipmentIds: [] }];
     run(state, 3);
     const report = state.invasion.records.length > 0 ? state.lastReport : null;

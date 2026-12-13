@@ -3,16 +3,32 @@
   "$id": "https://github.com/thor944/acer-wiki.web.app/data/schema/policy-effects.schema.json",
   "title": "policy-effects.json — 정책 효과 해석표 (설계값)",
   "type": "object",
-  "required": ["specVersion", "provenance", "effects"],
+  "required": [
+    "specVersion",
+    "provenance",
+    "effects"
+  ],
   "properties": {
-    "specVersion": { "type": "string" },
-    "provenance": { "enum": ["wiki", "secondary", "design"] },
-    "note": { "type": "string" },
+    "specVersion": {
+      "type": "string"
+    },
+    "provenance": {
+      "enum": [
+        "wiki",
+        "secondary",
+        "design"
+      ]
+    },
+    "note": {
+      "type": "string"
+    },
     "effects": {
       "type": "object",
       "additionalProperties": {
         "type": "object",
-        "required": ["kind"],
+        "required": [
+          "kind"
+        ],
         "properties": {
           "kind": {
             "enum": [
@@ -39,15 +55,48 @@
               "classDamageTakenPct",
               "classDamagePct",
               "classStatPct",
+              "recraftFreeChance",
+              "freeCraftTokens",
+              "freeRecruitTokens",
+              "freeTrainTokens",
+              "productionPctIfAbove",
+              "byproductPct",
               "inert"
             ]
           },
-          "resource": { "type": "string" },
-          "classId": { "type": "string" },
-          "stats": { "type": "array", "items": { "enum": ["hp", "atk"] } },
-          "reason": { "type": "string" }
+          "resource": {
+            "type": "string"
+          },
+          "classId": {
+            "type": "string"
+          },
+          "stats": {
+            "type": "array",
+            "items": {
+              "enum": [
+                "hp",
+                "atk"
+              ]
+            }
+          },
+          "reason": {
+            "type": "string"
+          },
+          "sourceResource": {
+            "type": "string"
+          },
+          "threshold": {
+            "type": "number"
+          },
+          "note": {
+            "type": "string"
+          }
         }
       }
+    },
+    "byproductUnit": {
+      "type": "number",
+      "minimum": 0
     }
   }
 }

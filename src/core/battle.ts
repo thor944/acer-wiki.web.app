@@ -19,6 +19,7 @@ import {
   heroStaticMods,
   type HeroRig,
 } from './hero-skills';
+import { buildKit, staticModsOf, type CombatEffect, type CombatKit, type DynamicEffectKind, type KitEntry } from './effects';
 
 /**
  * 오토배틀 엔진.
@@ -68,6 +69,15 @@ export const DEFAULT_MODS: UnitMods = {
   damageVsLowerLevelPct: 0,
   damageAtMaxLevelPct: 0,
 };
+
+/** 합산표에서 kind 의 값(없으면 0). */
+export function kv(kit: CombatKit, kind: DynamicEffectKind): number {
+  return kit[kind]?.value ?? 0;
+}
+
+function ke(unit: Unit, kind: DynamicEffectKind): KitEntry | undefined {
+  return unit.kit[kind];
+}
 
 export function mergeMods(...parts: (Partial<UnitMods> | undefined)[]): UnitMods {
   const out: UnitMods = { ...DEFAULT_MODS };
@@ -155,6 +165,45 @@ export interface Unit {
   /** 충돌 후 공격력 증가(허저) — 라운드마다 감소 */
   decayBoostPct: number;
   decayStartRound: number;
+  /** M4: 재능·장비 전투 효과(kind → 합산 수치) */
+  kit: CombatKit;
+  /** M4: 재능·장비 효과의 전투 중 상태 */
+  fx: UnitFx;
+}
+
+/** 재능·장비 효과의 전투 중 상태(전투마다 새로 만든다). */
+export interface UnitFx {
+  attacks: number;
+  hitTargets: string[];
+  lastTarget: string;
+  belowHealed: boolean;
+  belowBoosted: boolean;
+  boostAtkPct: number;
+  boostLifesteal: number;
+  evadeBonusPct: number;
+  evadeUntilRound: number;
+  nextAttackStacksPct: number;
+  lifestealStacksPct: number;
+  reductionStacks: number;
+  killAtk: number;
+}
+
+export function freshFx(): UnitFx {
+  return {
+    attacks: 0,
+    hitTargets: [],
+    lastTarget: '',
+    belowHealed: false,
+    belowBoosted: false,
+    boostAtkPct: 0,
+    boostLifesteal: 0,
+    evadeBonusPct: 0,
+    evadeUntilRound: 0,
+    nextAttackStacksPct: 0,
+    lifestealStacksPct: 0,
+    reductionStacks: 0,
+    killAtk: 0,
+  };
 }
 
 export interface MakeUnitOptions {
@@ -177,6 +226,8 @@ export interface MakeUnitOptions {
   heroId?: string;
   /** 영웅 스킬 효과를 끄고 싶을 때(테스트·비교용) */
   skipHeroSkills?: boolean;
+  /** M4: 재능·장비 전투 효과(이미 수치로 풀린 것 — effects.resolveEffect) */
+  effects?: CombatEffect[];
 }
 
 export function makeUnit(
@@ -189,11 +240,19 @@ export function makeUnit(
   const soldier: Soldier = soldierById(soldierId);
   const st = soldierLevelStats(soldier, level);
   const heroRig = options.heroId && !options.skipHeroSkills ? compileHeroRig(options.heroId) : null;
-  const mods = mergeMods(options.mods, heroStaticMods(heroRig));
+  const effects = options.effects ?? [];
+  const kit = buildKit(effects);
+  const mods = mergeMods(options.mods, heroStaticMods(heroRig), staticModsOf(effects));
   const noRage = soldier.isSiege || !hasActiveSkill(soldier) || soldier.stats.rageMax === null;
   const hp = Math.round((options.hp ?? st.hp) * mods.hpMul + mods.hpFlat);
   const atk = Math.round((options.atk ?? st.atk) * mods.atkMul + mods.atkFlat);
   const hpMax = Math.max(1, hp);
+  let rageMax = noRage ? null : (options.rageMax ?? soldier.stats.rageMax ?? 0);
+  if (rageMax !== null) {
+    rageMax = Math.max(1, Math.round((rageMax + kv(kit, 'rageMaxDelta')) * (1 + kv(kit, 'rageMaxPct') / 100)));
+  }
+  const rageStart = noRage ? null : (options.rageStart ?? soldier.stats.rageStart ?? 0);
+  const startShield = Math.round((hpMax * kv(kit, 'startShieldPctMaxHp')) / 100 * (1 + kv(kit, 'shieldBonusPct') / 100));
   return {
     id: `${options.soldierId ?? soldierId}#${suffix}`,
     soldierId: options.soldierId ?? soldierId,
@@ -202,8 +261,8 @@ export function makeUnit(
     hp: hpMax,
     hpMax,
     atk: Math.max(1, atk),
-    rage: noRage ? null : (options.rageStart ?? soldier.stats.rageStart ?? 0),
-    rageMax: noRage ? null : (options.rageMax ?? soldier.stats.rageMax ?? 0),
+    rage: rageStart === null || rageMax === null ? null : kit.rageStartFull ? rageMax : Math.min(rageMax, rageStart),
+    rageMax,
     attackSpeed: options.attackSpeed ?? soldier.stats.attackSpeed ?? 2,
     skillCoef: noRage ? 1 : activeSkillCoef(soldier, level),
     classId: options.classId ?? soldier.classId,
@@ -211,7 +270,7 @@ export function makeUnit(
     pos: options.pos ?? 0,
     advance: 0,
     skillReadyRound: 1,
-    moveRange: options.moveRange ?? soldier.stats.moveRange ?? 1,
+    moveRange: (options.moveRange ?? soldier.stats.moveRange ?? 1) + kv(kit, 'moveBonus'),
     attackRange: (options.attackRange ?? soldier.stats.attackRange ?? 1) + mods.rangeBonus,
     dominanceClass: passiveDominanceClass(soldier),
     skillName: activeSkill(soldier)?.name ?? null,
@@ -220,7 +279,7 @@ export function makeUnit(
     mods,
     heroRig,
     auras: [],
-    shield: heroStartShield(heroRig),
+    shield: heroStartShield(heroRig) + startShield,
     stunUntilRound: 0,
     vulnPct: 0,
     vulnUntilRound: 0,
@@ -236,6 +295,8 @@ export function makeUnit(
     rageStacks: 0,
     decayBoostPct: 0,
     decayStartRound: 0,
+    kit,
+    fx: freshFx(),
   };
 }
 
@@ -290,6 +351,8 @@ export function makeBeastUnit(
     rageStacks: 0,
     decayBoostPct: 0,
     decayStartRound: 0,
+    kit: {},
+    fx: freshFx(),
   };
 }
 
@@ -600,6 +663,7 @@ function heroPeriodic(acting: Unit[], enemies: Unit[], ctx: PeriodicContext): vo
         case 'stunEvery': {
           const targets = [...foes].sort((a, b) => b.atk - a.atk || a.id.localeCompare(b.id)).slice(0, effect.targets ?? 1);
           for (const target of targets) {
+            if (resistsDebuff(target, ctx.rng)) continue;
             target.stunUntilRound = Math.max(target.stunUntilRound, ctx.round + Math.max(1, effect.durationRounds ?? 1) - 1);
             ctx.lines.push({
               round: ctx.round,
@@ -807,8 +871,9 @@ export function simulateBattle(
   rng: Rng,
   options: BattleOptions = {},
 ): BattleReport {
-  const atk = attackers.map((u) => ({ ...u, auras: u.auras.map((a) => ({ ...a })) }));
-  const def = defenders.map((u) => ({ ...u, auras: u.auras.map((a) => ({ ...a })) }));
+  const clone = (u: Unit): Unit => ({ ...u, auras: u.auras.map((a) => ({ ...a })), mods: { ...u.mods }, fx: freshFx() });
+  const atk = attackers.map(clone);
+  const def = defenders.map(clone);
   const lines: BattleReportLine[] = [];
   const applied = new Set<string>();
   const maxRounds = options.maxRounds ?? rules.design.battleTimeoutTurns;
@@ -825,8 +890,183 @@ export function simulateBattle(
 
   applyBattleStart(atk, applied);
   applyBattleStart(def, applied);
+  applyKitBattleStart(atk);
+  applyKitBattleStart(def);
 
   const ctxBase = { frontDistance, spacing, defenderDefense, attackerDefense, rules };
+
+  /** 유닛 1명의 행동 1회. 상대 편이 전멸하면 true. */
+  const performAction = (unit: Unit, round: number): boolean => {
+    const enemySide = unit.side === 'attacker' ? def : atk;
+    const ownSide = unit.side === 'attacker' ? atk : def;
+    const enemies = alive(enemySide);
+    if (enemies.length === 0) return true;
+
+    const inRange = enemies
+      .filter((e) => distanceBetween(unit, e, frontDistance, spacing) <= unit.attackRange)
+      .sort((a, b) => distanceBetween(unit, a, frontDistance, spacing) - distanceBetween(unit, b, frontDistance, spacing));
+
+    if (inRange.length === 0) {
+      // 사거리 밖 — 이동 범위만큼 앞으로 나아간다(다음 턴에 닿을 수 있다).
+      const before = unit.advance;
+      unit.advance += Math.max(1, unit.moveRange);
+      if (unit.advance !== before) {
+        if (unit.heroRig?.effects.some((e) => e.kind === 'rampOnMove')) {
+          const ramp = unit.heroRig.effects.find((e) => e.kind === 'rampOnMove');
+          unit.moveStacks = Math.min(ramp?.maxStacks ?? 1, unit.moveStacks + 1);
+        }
+        push({
+          round,
+          attacker: unit.id,
+          attackerName: unit.name,
+          target: '',
+          targetName: '',
+          damage: 0,
+          skill: null,
+          killed: false,
+          action: 'move',
+        });
+      }
+      return false;
+    }
+
+    const cooldown = specs.management.battle.skillCooldownRounds;
+    const isSkill =
+      unit.rage !== null && unit.rageMax !== null && unit.rage >= unit.rageMax && round >= unit.skillReadyRound;
+    const coef = isSkill ? unit.skillCoef : 1;
+    const maxTargets = isSkill ? Math.max(1, unit.skillTargets + kv(unit.kit, 'skillTargetsBonus')) : 1;
+    const targets = inRange.slice(0, maxTargets);
+    const targetDefense = unit.side === 'attacker' ? defenderDefense : attackerDefense;
+    const allies = sideRigs(ownSide);
+    const burstBonus = unit.nextAttackPct + unit.fx.nextAttackStacksPct;
+    unit.nextAttackPct = 0;
+    unit.fx.nextAttackStacksPct = 0;
+    const stackLifesteal = unit.fx.lifestealStacksPct;
+    unit.fx.lifestealStacksPct = 0;
+    const outnumbered = alive(enemySide).length > alive(ownSide).length;
+
+    if (isSkill && unit.heroRig) {
+      const ramp = unit.heroRig.effects.find((e) => e.kind === 'rampOnSkill');
+      if (ramp) unit.skillStacks = Math.min(ramp.maxStacks ?? 1, unit.skillStacks + 1);
+    }
+
+    let hits = 0;
+    for (const target of targets) {
+      // 회피(재능·장비) — 회피 수치가 있을 때만 난수를 쓴다(기존 전투 결정론 유지).
+      const evasion = evasionOf(target, round) - kv(unit.kit, 'ignoreEvasionPct');
+      if (evasion > 0 && rng() * 100 < evasion) {
+        onEvade(target);
+        push({
+          round,
+          attacker: unit.id,
+          attackerName: unit.name,
+          target: target.id,
+          targetName: target.name,
+          damage: 0,
+          skill: isSkill ? unit.skillName : null,
+          killed: false,
+          action: 'evade',
+        });
+        continue;
+      }
+      hits += 1;
+      const distance = distanceBetween(unit, target, frontDistance, spacing);
+      const damage = damageTo(unit, target, coef, rules, targetDefense, round, allies, sideRigs(enemySide), rng, burstBonus, {
+        distance,
+        outnumbered,
+        isSkill,
+        alliesAlive: alive(ownSide).length,
+      });
+      const total = damage.damage + damage.bonusDamage;
+      const killed = dealDamage(target, total);
+      push({
+        round,
+        attacker: unit.id,
+        attackerName: unit.name,
+        target: target.id,
+        targetName: target.name,
+        damage: total,
+        skill: isSkill ? unit.skillName : null,
+        killed,
+        action: isSkill ? 'skill' : 'attack',
+      });
+      unit.fx.attacks += 1;
+      if (!unit.fx.hitTargets.includes(target.id)) unit.fx.hitTargets.push(target.id);
+      unit.fx.lastTarget = target.id;
+      if (killed && unit.heroRig) {
+        const killEffect = unit.heroRig.effects.find((e) => e.kind === 'atkPerKill');
+        if (killEffect) unit.killStacks = Math.min(killEffect.maxStacks ?? 1, unit.killStacks + 1);
+      }
+      const lifesteal = unit.mods.lifesteal + unit.fx.boostLifesteal + stackLifesteal / 100 +
+        (isSkill ? kv(unit.kit, 'skillLifestealPct') / 100 : 0);
+      if (lifesteal > 0 && damage.damage > 0) {
+        const heal = Math.round(damage.damage * lifesteal);
+        if (heal > 0) healUnit(unit, heal, true);
+      }
+      onHit(unit, target, round, rng);
+      afterHitKit(unit, target, round, rng, {
+        damage: total,
+        fixed: damage.fixed,
+        killed,
+        isSkill,
+        enemies: alive(enemySide),
+        allies: alive(ownSide),
+        push,
+      });
+    }
+
+    // 스킬 회복(문장: "이미 잃은 HP의 N%")
+    if (isSkill && unit.healPct > 0 && unit.hp < unit.hpMax) {
+      const heal = healUnit(unit, Math.round((unit.hpMax - unit.hp) * unit.healPct));
+      if (heal > 0) {
+        push({
+          round,
+          attacker: unit.id,
+          attackerName: unit.name,
+          target: unit.id,
+          targetName: unit.name,
+          damage: -heal,
+          skill: unit.skillName,
+          killed: false,
+          action: 'heal',
+        });
+      }
+    }
+    if (isSkill) afterSkillKit(unit, hits, alive(ownSide), rng);
+
+    if (unit.rage !== null && unit.rageMax !== null) {
+      const before = unit.rage;
+      if (isSkill) {
+        unit.rage = Math.min(unit.rageMax, (soldierRageStart(unit.soldierId) ?? 0) + kv(unit.kit, 'rageRetainOnSkill'));
+        const refund = ke(unit, 'skillRageRefundPct');
+        if (refund && rng() * 100 < refund.chancePct) {
+          unit.rage = Math.min(unit.rageMax, unit.rage + Math.round((unit.rageMax * refund.value) / 100));
+        }
+      } else {
+        unit.rage = Math.min(unit.rageMax, unit.rage + rules.verified.rageGainOnAttack + kv(unit.kit, 'rageOnAttack'));
+      }
+      if (unit.rage > before && unit.heroRig) {
+        const rageRamp = unit.heroRig.effects.find((e) => e.kind === 'rampOnRageGain');
+        if (rageRamp) unit.rageStacks = Math.min(rageRamp.maxStacks ?? 1, unit.rageStacks + (unit.rage - before));
+      }
+      if (isSkill) unit.skillReadyRound = round + Math.max(1, cooldown);
+    }
+    // 피격 분노는 살아남은 대상에게만 오른다(위키 규칙: 공격·피격 시 +1).
+    for (const target of targets) {
+      if (target.hp > 0 && target.rage !== null && target.rageMax !== null) {
+        const before = target.rage;
+        let gain = rules.verified.rageGainOnHit;
+        const extraRage = ke(target, 'rageOnHitTakenPct');
+        if (extraRage && rng() * 100 < extraRage.value) gain += 1;
+        target.rage = Math.min(target.rageMax, target.rage + gain);
+        if (target.rage > before && target.heroRig) {
+          const rageRamp = target.heroRig.effects.find((e) => e.kind === 'rampOnRageGain');
+          if (rageRamp) target.rageStacks = Math.min(rageRamp.maxStacks ?? 1, target.rageStacks + (target.rage - before));
+        }
+      }
+    }
+    return alive(enemySide).length === 0;
+  };
 
   for (let round = 1; round <= maxRounds; round += 1) {
     if (alive(atk).length === 0 || alive(def).length === 0) break;
@@ -834,18 +1074,22 @@ export function simulateBattle(
     // 영웅 스킬 주기 효과(기절·회복·광역·디버프)
     heroPeriodic(atk, def, { ...ctxBase, round, lines, applied, rng });
     heroPeriodic(def, atk, { ...ctxBase, round, lines, applied, rng });
+    // 재능·장비 턴 시작 효과(보호막·주변 피해·아군 회복)
+    kitRoundStart(atk, def, round, rng, push);
+    kitRoundStart(def, atk, round, rng, push);
     if (alive(atk).length === 0 || alive(def).length === 0) break;
 
-    // 턴 시작 회복(정책 `생생불식` + 영웅 재생)
+    // 턴 시작 회복(정책 `생생불식` + 영웅 재생 + 재능·장비 재생)
     for (const [unit, allies] of [
       ...alive(atk).map((u) => [u, sideRigs(atk)] as const),
       ...alive(def).map((u) => [u, sideRigs(def)] as const),
     ]) {
       if (unit.hp >= unit.hpMax) continue;
       const policyHeal = unit.mods.regenPerLevel > 0 ? Math.max(1, Math.round(unit.mods.regenPerLevel * unit.level)) : 0;
-      const heal = policyHeal + heroRegen(unit, round, allies);
+      const raw = policyHeal + heroRegen(unit, round, allies) + kitRegen(unit);
+      if (raw <= 0) continue;
+      const heal = healUnit(unit, raw);
       if (heal <= 0) continue;
-      unit.hp = Math.min(unit.hpMax, unit.hp + heal);
       push({
         round,
         attacker: unit.id,
@@ -860,124 +1104,22 @@ export function simulateBattle(
     }
 
     const acted = order([...alive(atk), ...alive(def)]);
+    let wiped = false;
     for (const unit of acted) {
       if (unit.hp <= 0) continue;
       if (unit.stunUntilRound >= round) continue;
-      const enemySide = unit.side === 'attacker' ? def : atk;
-      const enemies = alive(enemySide);
-      if (enemies.length === 0) break;
-
-      const inRange = enemies
-        .filter((e) => distanceBetween(unit, e, frontDistance, spacing) <= unit.attackRange)
-        .sort((a, b) => distanceBetween(unit, a, frontDistance, spacing) - distanceBetween(unit, b, frontDistance, spacing));
-
-      if (inRange.length === 0) {
-        // 사거리 밖 — 이동 범위만큼 앞으로 나아간다(다음 턴에 닿을 수 있다).
-        const before = unit.advance;
-        unit.advance += Math.max(1, unit.moveRange);
-        if (unit.advance !== before) {
-          if (unit.heroRig?.effects.some((e) => e.kind === 'rampOnMove')) {
-            const ramp = unit.heroRig.effects.find((e) => e.kind === 'rampOnMove');
-            unit.moveStacks = Math.min(ramp?.maxStacks ?? 1, unit.moveStacks + 1);
-          }
-          push({
-            round,
-            attacker: unit.id,
-            attackerName: unit.name,
-            target: '',
-            targetName: '',
-            damage: 0,
-            skill: null,
-            killed: false,
-            action: 'move',
-          });
-        }
-        continue;
+      if (performAction(unit, round)) {
+        wiped = true;
+        break;
       }
-
-      const cooldown = specs.management.battle.skillCooldownRounds;
-      const isSkill =
-        unit.rage !== null && unit.rageMax !== null && unit.rage >= unit.rageMax && round >= unit.skillReadyRound;
-      const coef = isSkill ? unit.skillCoef : 1;
-      const maxTargets = isSkill ? Math.max(1, unit.skillTargets) : 1;
-      const targets = inRange.slice(0, maxTargets);
-      const targetDefense = unit.side === 'attacker' ? defenderDefense : attackerDefense;
-      const allies = sideRigs(unit.side === 'attacker' ? atk : def);
-      const burstBonus = unit.nextAttackPct;
-      unit.nextAttackPct = 0;
-
-      if (isSkill && unit.heroRig) {
-        const ramp = unit.heroRig.effects.find((e) => e.kind === 'rampOnSkill');
-        if (ramp) unit.skillStacks = Math.min(ramp.maxStacks ?? 1, unit.skillStacks + 1);
+      // 모래시계: 확률로 같은 라운드에 한 번 더 행동한다.
+      const extra = ke(unit, 'extraActionPct');
+      if (extra && unit.hp > 0 && rng() * 100 < extra.value && performAction(unit, round)) {
+        wiped = true;
+        break;
       }
-
-      for (const target of targets) {
-        const damage = damageTo(unit, target, coef, rules, targetDefense, round, allies, sideRigs(enemySide), rng, burstBonus);
-        const killed = dealDamage(target, damage.damage + damage.bonusDamage);
-        push({
-          round,
-          attacker: unit.id,
-          attackerName: unit.name,
-          target: target.id,
-          targetName: target.name,
-          damage: damage.damage + damage.bonusDamage,
-          skill: isSkill ? unit.skillName : null,
-          killed,
-          action: isSkill ? 'skill' : 'attack',
-        });
-        if (killed && unit.heroRig) {
-          const killEffect = unit.heroRig.effects.find((e) => e.kind === 'atkPerKill');
-          if (killEffect) unit.killStacks = Math.min(killEffect.maxStacks ?? 1, unit.killStacks + 1);
-        }
-        if (unit.mods.lifesteal > 0 && damage.damage > 0) {
-          const heal = Math.round(damage.damage * unit.mods.lifesteal);
-          if (heal > 0) unit.hp = Math.min(unit.hpMax, unit.hp + heal);
-        }
-        onHit(unit, target, round, rng);
-      }
-
-      // 스킬 회복(문장: "이미 잃은 HP의 N%")
-      if (isSkill && unit.healPct > 0 && unit.hp < unit.hpMax) {
-        const heal = Math.round((unit.hpMax - unit.hp) * unit.healPct);
-        unit.hp = Math.min(unit.hpMax, unit.hp + heal);
-        if (heal > 0) {
-          push({
-            round,
-            attacker: unit.id,
-            attackerName: unit.name,
-            target: unit.id,
-            targetName: unit.name,
-            damage: -heal,
-            skill: unit.skillName,
-            killed: false,
-            action: 'heal',
-          });
-        }
-      }
-
-      if (unit.rage !== null && unit.rageMax !== null) {
-        const before = unit.rage;
-        unit.rage = isSkill ? (soldierRageStart(unit.soldierId) ?? 0) : Math.min(unit.rageMax, unit.rage + rules.verified.rageGainOnAttack);
-        if (unit.rage > before && unit.heroRig) {
-          const rageRamp = unit.heroRig.effects.find((e) => e.kind === 'rampOnRageGain');
-          if (rageRamp) unit.rageStacks = Math.min(rageRamp.maxStacks ?? 1, unit.rageStacks + (unit.rage - before));
-        }
-        if (isSkill) unit.skillReadyRound = round + Math.max(1, cooldown);
-      }
-      // 피격 분노는 살아남은 대상에게만 오른다(위키 규칙: 공격·피격 시 +1).
-      for (const target of targets) {
-        if (target.hp > 0 && target.rage !== null && target.rageMax !== null) {
-          const before = target.rage;
-          target.rage = Math.min(target.rageMax, target.rage + rules.verified.rageGainOnHit);
-          if (target.rage > before && target.heroRig) {
-            const rageRamp = target.heroRig.effects.find((e) => e.kind === 'rampOnRageGain');
-            if (rageRamp) target.rageStacks = Math.min(rageRamp.maxStacks ?? 1, target.rageStacks + (target.rage - before));
-          }
-        }
-      }
-      if (alive(enemySide).length === 0) break;
     }
-    if (alive(atk).length === 0 || alive(def).length === 0) break;
+    if (wiped || alive(atk).length === 0 || alive(def).length === 0) break;
   }
 
   if (lines.length > 400) lines.splice(0, lines.length - 400);
@@ -1018,6 +1160,55 @@ function soldierRageStart(soldierId: string): number | null {
 interface DamageResult {
   damage: number;
   bonusDamage: number;
+  /** 이번 피해 중 고정 피해가 있었는가(현목 영락 등 피격 반응) */
+  fixed: boolean;
+}
+
+interface DamageContext {
+  distance: number;
+  outnumbered: boolean;
+  isSkill: boolean;
+  alliesAlive: number;
+}
+
+/** 재능·장비가 더하는 '주는 피해' % (공격자 기준, 대상·상황 조건 포함). */
+function kitOffensePct(attacker: Unit, target: Unit, round: number, ctx: DamageContext): number {
+  const kit = attacker.kit;
+  let pct = kv(kit, 'dealtPct');
+  if (attacker.side === 'attacker') pct += kv(kit, 'attackerAtkPct');
+  if (target.classId === 'monster') pct += kv(kit, 'dealtVsMonsterPct');
+  if (target.stunUntilRound >= round) pct += kv(kit, 'dealtVsStunnedPct');
+  if (target.heroRig) pct += kv(kit, 'dealtVsHeroPct');
+  if (attacker.hp >= attacker.hpMax) pct += kv(kit, 'dealtAtFullHpPct');
+  const high = ke(attacker, 'dealtVsHighHpPct');
+  if (high && (target.hp / target.hpMax) * 100 >= high.thresholdPct) pct += high.value;
+  if (target.atk < attacker.atk) pct += kv(kit, 'dealtVsLowerAtkPct');
+  if (ctx.outnumbered) pct += kv(kit, 'dealtWhenOutnumberedPct');
+  const after = ke(attacker, 'dealtAfterRoundPct');
+  if (after && round > after.rounds) pct += after.value;
+  const first = ke(attacker, 'firstAttacksDealtPct');
+  if (first && attacker.fx.attacks < first.rounds) pct += first.value;
+  pct += kv(kit, 'missingHpDealtPct') * (100 - (attacker.hp / attacker.hpMax) * 100);
+  pct += kv(kit, 'distanceDealtPct') * Math.max(0, ctx.distance);
+  if (!attacker.fx.hitTargets.includes(target.id)) pct += kv(kit, 'newTargetDealtPct');
+  if (target.attackRange <= 1) pct += kv(kit, 'vsMeleeAtkPct');
+  pct += attacker.fx.boostAtkPct;
+  return pct;
+}
+
+/** 재능·장비가 더하는 '받는 피해' % (대상 기준). 음수면 감소. */
+function kitTakenPct(attacker: Unit, target: Unit, round: number): number {
+  const kit = target.kit;
+  let pct = kv(kit, 'takenPct');
+  const before = ke(target, 'takenBeforeRoundPct');
+  if (before && round <= before.rounds) pct += before.value;
+  const after = ke(target, 'takenAfterRoundPct');
+  if (after && round > after.rounds) pct += after.value;
+  if (attacker.atk > target.atk) pct += kv(kit, 'takenVsHigherAtkPct');
+  pct += attacker.attackRange > 1 ? kv(kit, 'rangedTakenPct') : kv(kit, 'meleeTakenPct');
+  const stack = ke(target, 'reductionPerHitTaken');
+  if (stack) pct -= stack.value * target.fx.reductionStacks;
+  return pct;
 }
 
 function damageTo(
@@ -1031,6 +1222,7 @@ function damageTo(
   enemyRigs: HeroRig[],
   rng: Rng,
   burstBonus = 0,
+  ctx: DamageContext = { distance: 0, outnumbered: false, isSkill: false, alliesAlive: 0 },
 ): DamageResult {
   const targetClass = classOf(target);
   const dominance = attacker.dominanceClass;
@@ -1044,6 +1236,7 @@ function damageTo(
     reduction += rules.design.affinity.shieldVsBow?.damageReduction ?? 0;
   }
   if (aff?.ignoreDamageReduction) reduction -= aff.ignoreDamageReduction;
+  reduction -= kv(attacker.kit, 'ignoreReductionPct') / 100;
   reduction = Math.min(0.9, Math.max(0, reduction));
 
   // 상대가 나를 압도하면 내 공격력이 깎인다(장창의 '기병에게 공격받을 시 -40%').
@@ -1068,11 +1261,49 @@ function damageTo(
   mul *= 1 + (dynamicOffensePct(attacker, round, allies) + burstBonus) / 100;
   if (round <= attacker.debuffAtkUntilRound) mul *= Math.max(0.1, 1 - attacker.debuffAtkPct / 100);
 
-  const atkPower = attacker.atk + dynamicAtkFlat(attacker);
-  const raw = atkPower * coef * mul * (1 - reduction) * (1 - targetDefense);
+  // 재능·장비(M4): 주는 피해 조건부 증가
+  const kitPct = kitOffensePct(attacker, target, round, ctx);
+  if (kitPct !== 0) mul *= Math.max(0.1, 1 + kitPct / 100);
+  // 치명타
+  const crit = ke(attacker, 'critChancePct');
+  if (crit && rng() * 100 < crit.value) mul *= Math.max(1, (crit.extra || 150) / 100);
+
+  const atkPower = attacker.atk + dynamicAtkFlat(attacker) + attacker.fx.killAtk +
+    (target.atk * kv(attacker.kit, 'targetAtkBonusPct')) / 100;
+  const base = atkPower * coef * mul;
+  const fixedShare = Math.min(1, Math.max(0, kv(attacker.kit, 'fixedConvertPct') / 100));
+  const raw = base * (1 - fixedShare) * (1 - reduction) * (1 - targetDefense) + base * fixedShare;
+  let fixed = fixedShare > 0;
+
+  // 추가 고정 피해(재능·장비)
+  let bonusDamage = 0;
+  const proc = ke(attacker, 'procFixedAtkPct');
+  if (proc && rng() * 100 < proc.chancePct) {
+    bonusDamage += (attacker.atk * proc.value) / 100;
+    fixed = true;
+  }
+  const cur = kv(attacker.kit, 'currentHpBonusPct');
+  if (cur > 0) bonusDamage += (target.hp * cur) / 100;
+  const maxHpFixed = ke(attacker, 'maxHpFixedPct');
+  if (maxHpFixed && (maxHpFixed.chancePct >= 100 || rng() * 100 < maxHpFixed.chancePct)) {
+    bonusDamage += (target.hpMax * maxHpFixed.value) / 100;
+    fixed = true;
+  }
+  const fresh = ke(attacker, 'newTargetMaxHpFixedPct');
+  if (fresh && !attacker.fx.hitTargets.includes(target.id)) {
+    const extra = (target.hpMax * fresh.value) / 100;
+    bonusDamage += extra;
+    addShield(attacker, Math.round((extra * fresh.extra) / 100));
+    fixed = true;
+  }
+  if (ctx.isSkill) {
+    bonusDamage += (attacker.hpMax * kv(attacker.kit, 'skillBonusMaxHpPct')) / 100;
+    const perAlly = ke(attacker, 'skillExtraPerAllyLevel');
+    if (perAlly) bonusDamage += Math.min(perAlly.extra || 40, ctx.alliesAlive) * perAlly.value * attacker.level;
+  }
+  bonusDamage = Math.round(bonusDamage);
 
   // 즉시 처치(황충) — 대상 HP 가 임계 이하면 확률로 남은 HP 를 날린다.
-  let bonusDamage = 0;
   const execute = attacker.heroRig?.effects.find((e) => e.kind === 'executeBelow');
   if (execute && target.hp > 0) {
     const hpPct = (target.hp / target.hpMax) * 100;
@@ -1080,15 +1311,261 @@ function damageTo(
       let chance = execute.chancePct ?? 0;
       if (hpPct < (execute.doubleBelowPct ?? -1)) chance *= 2;
       if (rng() * 100 < chance) {
-        bonusDamage = target.hp + target.shield;
-        return { damage: Math.max(rules.design.damage.minDamage, Math.round(raw)), bonusDamage };
+        return { damage: Math.max(rules.design.damage.minDamage, Math.round(raw)), bonusDamage: target.hp + target.shield, fixed };
       }
     }
   }
+  // 혈적자: 임계 미만 즉시 처치
+  const blood = ke(attacker, 'executeBelowPct');
+  if (blood && target.hp > 0 && (target.hp / target.hpMax) * 100 < blood.value) {
+    return { damage: Math.max(rules.design.damage.minDamage, Math.round(raw)), bonusDamage: target.hp + target.shield, fixed };
+  }
 
-  const takenPct = dynamicTakenPct(target, round, enemyRigs);
-  const damage = Math.max(rules.design.damage.minDamage, Math.round(raw * (1 + takenPct / 100)));
-  return { damage, bonusDamage };
+  const takenPct = dynamicTakenPct(target, round, enemyRigs) + kitTakenPct(attacker, target, round);
+  let damage = Math.max(rules.design.damage.minDamage, Math.round(raw * Math.max(0, 1 + takenPct / 100)));
+  const flat = kv(target.kit, 'flatDamageTaken');
+  if (flat > 0) damage = Math.max(rules.design.damage.minDamage, damage - Math.round(flat));
+  return { damage, bonusDamage, fixed };
+}
+
+// ── 재능·장비 전투 효과(M4) ────────────────────────────────────────────────
+
+type PushLine = (line: BattleReportLine) => void;
+
+/** 받는 회복 증감을 반영해 회복하고, 실제 회복량을 돌려준다. overflowToShield 면 흡혈검 규칙. */
+function healUnit(unit: Unit, amount: number, fromLifesteal = false): number {
+  if (amount <= 0 || unit.hp <= 0) return 0;
+  const boosted = Math.round(amount * Math.max(0, 1 + kv(unit.kit, 'healReceivedPct') / 100));
+  const before = unit.hp;
+  unit.hp = Math.min(unit.hpMax, unit.hp + boosted);
+  const overflow = boosted - (unit.hp - before);
+  const toShield = ke(unit, 'lifestealToShield');
+  if (fromLifesteal && toShield && overflow > 0) {
+    const cap = Math.round((toShield.extra || 6) * unit.level);
+    unit.shield = Math.min(Math.max(unit.shield, cap), unit.shield + overflow);
+  }
+  return unit.hp - before;
+}
+
+/** 보호막 획득(보호막 효과 +% 반영). */
+function addShield(unit: Unit, amount: number): void {
+  if (amount <= 0) return;
+  unit.shield += Math.round(amount * (1 + kv(unit.kit, 'shieldBonusPct') / 100));
+}
+
+/** 기절·약화 같은 디버프에 면역하는가(재능 `디버프 면역`). */
+function resistsDebuff(unit: Unit, rng: Rng): boolean {
+  const immune = kv(unit.kit, 'debuffImmunityPct');
+  return immune > 0 && rng() * 100 < immune;
+}
+
+function evasionOf(unit: Unit, round: number): number {
+  let pct = kv(unit.kit, 'evasionPct');
+  if (unit.fx.evadeUntilRound >= round) pct += unit.fx.evadeBonusPct;
+  return Math.min(90, pct);
+}
+
+function onEvade(unit: Unit): void {
+  const heal = kv(unit.kit, 'healOnEvadePct');
+  if (heal > 0) healUnit(unit, Math.round((unit.hpMax * heal) / 100));
+  const rage = kv(unit.kit, 'rageOnEvade');
+  if (rage > 0 && unit.rage !== null && unit.rageMax !== null) unit.rage = Math.min(unit.rageMax, unit.rage + rage);
+}
+
+/** HP 임계 1회성 효과(구리 방패·도끼·재능 `처음 N% 미만`). */
+function checkThresholds(unit: Unit): void {
+  if (unit.hp <= 0) return;
+  const pct = (unit.hp / unit.hpMax) * 100;
+  const heal = ke(unit, 'firstBelowHeal');
+  if (heal && !unit.fx.belowHealed && pct < heal.thresholdPct) {
+    unit.fx.belowHealed = true;
+    healUnit(unit, Math.round((unit.hpMax * heal.value) / 100));
+    if (heal.extra > 0) addShield(unit, Math.round((unit.hpMax * heal.extra) / 100));
+  }
+  const boost = ke(unit, 'firstBelowBoost');
+  if (boost && !unit.fx.belowBoosted && pct <= boost.thresholdPct) {
+    unit.fx.belowBoosted = true;
+    // value: 재능은 공격력 +%, 장비(도끼)는 perLevel 로 풀린 공격력 +flat 을 같은 칸에 쓴다.
+    if (boost.extra > 0) {
+      unit.atk += Math.round(boost.value);
+      unit.fx.boostLifesteal += boost.extra / 100;
+    } else {
+      unit.fx.boostAtkPct += boost.value;
+    }
+  }
+}
+
+/** 전투 시작: 아군 보호막 부여(옥패). */
+function applyKitBattleStart(units: Unit[]): void {
+  for (const unit of units) {
+    const give = ke(unit, 'startShieldAlliesPctMaxHp');
+    if (!give) continue;
+    const amount = Math.round((unit.hpMax * give.value) / 100);
+    const near = [...units]
+      .filter((u) => u.id !== unit.id)
+      .sort((a, b) => Math.abs(a.pos - unit.pos) - Math.abs(b.pos - unit.pos) || a.id.localeCompare(b.id))
+      .slice(0, Math.max(1, give.targets));
+    for (const ally of near) addShield(ally, amount);
+  }
+}
+
+/** 턴 시작 재생(재능·장비). */
+function kitRegen(unit: Unit): number {
+  let heal = kv(unit.kit, 'regenFlat');
+  heal += (unit.hpMax * kv(unit.kit, 'regenPctMaxHp')) / 100;
+  heal += (unit.hp * kv(unit.kit, 'regenPctCurrentHp')) / 100;
+  const below = ke(unit, 'regenBelowPctMaxHp');
+  if (below && (unit.hp / unit.hpMax) * 100 < below.thresholdPct) heal += (unit.hpMax * below.value) / 100;
+  return Math.round(heal);
+}
+
+/** 턴 시작 효과: 주기 보호막(적금순), 주변 고정 피해(태양 갑옷·방패병 재능), 아군 회복(정심회). */
+function kitRoundStart(acting: Unit[], enemies: Unit[], round: number, rng: Rng, push: PushLine): void {
+  for (const unit of alive(acting)) {
+    if (unit.stunUntilRound >= round) continue;
+    const every = ke(unit, 'shieldEvery');
+    if (every && every.everyRounds > 0 && round % every.everyRounds === 0) {
+      addShield(unit, Math.round((unit.hpMax * every.value) / 100));
+    }
+    const healEvery = ke(unit, 'healAlliesEvery');
+    if (healEvery && healEvery.everyRounds > 0 && round % healEvery.everyRounds === 0) {
+      const near = alive(acting)
+        .sort((a, b) => Math.abs(a.pos - unit.pos) - Math.abs(b.pos - unit.pos) || a.id.localeCompare(b.id))
+        .slice(0, Math.max(1, healEvery.targets));
+      for (const ally of near) healUnit(ally, Math.round(((ally.hpMax - ally.hp) * healEvery.value) / 100));
+    }
+    const aoe = ke(unit, 'turnStartAoeMaxHpPct');
+    if (aoe && rng() * 100 < aoe.chancePct) {
+      const foes = alive(enemies)
+        .sort((a, b) => a.pos - a.advance - (b.pos - b.advance) || a.id.localeCompare(b.id))
+        .slice(0, Math.max(1, aoe.targets));
+      const damage = Math.max(1, Math.round((unit.hpMax * aoe.value) / 100));
+      for (const foe of foes) {
+        const killed = dealDamage(foe, damage);
+        push({
+          round,
+          attacker: unit.id,
+          attackerName: unit.name,
+          target: foe.id,
+          targetName: foe.name,
+          damage,
+          skill: null,
+          killed,
+          action: 'attack',
+        });
+      }
+    }
+  }
+}
+
+interface AfterHitContext {
+  damage: number;
+  fixed: boolean;
+  killed: boolean;
+  isSkill: boolean;
+  enemies: Unit[];
+  allies: Unit[];
+  push: PushLine;
+}
+
+/** 적중 뒤 재능·장비 반응(공격자·피격자 양쪽). */
+function afterHitKit(unit: Unit, target: Unit, round: number, rng: Rng, ctx: AfterHitContext): void {
+  // 공격자
+  const healOnAttack = kv(unit.kit, 'healOnAttack');
+  if (healOnAttack > 0 && ctx.damage > 0) healUnit(unit, Math.round(healOnAttack));
+  const shieldOnHit = ke(unit, 'shieldOnHitMaxHpPct');
+  if (shieldOnHit && ctx.damage > 0 && rng() * 100 < shieldOnHit.chancePct) {
+    unit.shield = Math.max(unit.shield, Math.round((target.hpMax * shieldOnHit.value) / 100));
+  }
+  const evadeOnHit = ke(unit, 'evasionOnHitPct');
+  if (evadeOnHit) {
+    unit.fx.evadeBonusPct = evadeOnHit.value;
+    unit.fx.evadeUntilRound = round + Math.max(1, evadeOnHit.rounds);
+  }
+  const splash = ke(unit, 'splashAtkPct');
+  const killSplash = ctx.killed ? ke(unit, 'killSplashAtkPct') : undefined;
+  for (const entry of [splash, killSplash]) {
+    if (!entry) continue;
+    const damage = Math.max(1, Math.round((unit.atk * entry.value) / 100));
+    const near = ctx.enemies
+      .filter((e) => e.id !== target.id && e.hp > 0)
+      .sort((a, b) => Math.abs(a.pos - target.pos) - Math.abs(b.pos - target.pos) || a.id.localeCompare(b.id))
+      .slice(0, Math.max(1, entry.targets));
+    for (const foe of near) {
+      const killed = dealDamage(foe, damage);
+      ctx.push({
+        round,
+        attacker: unit.id,
+        attackerName: unit.name,
+        target: foe.id,
+        targetName: foe.name,
+        damage,
+        skill: null,
+        killed,
+        action: 'attack',
+      });
+    }
+  }
+  if (ctx.killed) {
+    const perKill = ke(unit, 'atkPerKill');
+    if (perKill) unit.fx.killAtk = Math.min(perKill.value * (perKill.maxStacks || 20), unit.fx.killAtk + perKill.value);
+    const blood = ke(unit, 'executeBelowPct');
+    if (blood) unit.fx.killAtk += blood.extra;
+  }
+  // 액티브 스킬 부가 효과(전용 무기)
+  if (ctx.isSkill && target.hp > 0) {
+    const stun = ke(unit, 'skillStunChancePct');
+    if (stun && rng() * 100 < stun.value && !resistsDebuff(target, rng)) {
+      target.stunUntilRound = Math.max(target.stunUntilRound, round + Math.max(1, stun.rounds));
+    }
+    const disarm = ke(unit, 'skillDisarmPct');
+    if (disarm && !resistsDebuff(target, rng)) {
+      target.debuffAtkPct = Math.max(target.debuffAtkPct, disarm.value);
+      target.debuffAtkUntilRound = Math.max(target.debuffAtkUntilRound, round + Math.max(1, disarm.rounds));
+    }
+  }
+
+  // 피격자
+  if (target.hp <= 0) return;
+  checkThresholds(target);
+  const onHitTaken = kv(target.kit, 'nextAttackOnHitTakenPct');
+  if (onHitTaken > 0) target.fx.nextAttackStacksPct += onHitTaken;
+  const lsStack = ke(target, 'lifestealPerHitTaken');
+  if (lsStack) target.fx.lifestealStacksPct = Math.min(lsStack.extra || 60, target.fx.lifestealStacksPct + lsStack.value);
+  const redStack = ke(target, 'reductionPerHitTaken');
+  if (redStack) target.fx.reductionStacks = Math.min(redStack.extra || 12, target.fx.reductionStacks + 1);
+  const reflectPct = ke(target, 'reflectMaxHpPct');
+  if (reflectPct && rng() * 100 < reflectPct.chancePct) {
+    dealDamage(unit, Math.max(1, Math.round((target.hpMax * reflectPct.value) / 100)));
+  }
+  const reflectFlat = ke(target, 'reflectFlat');
+  if (reflectFlat && rng() * 100 < reflectFlat.chancePct) {
+    dealDamage(unit, Math.max(1, Math.round(reflectFlat.value + Math.floor(target.hpMax / 50) * reflectFlat.extra)));
+  }
+  const stunBack = ke(target, 'stunOnFixedTakenPct');
+  if (stunBack && ctx.fixed && unit.hp > 0 && rng() * 100 < stunBack.value && !resistsDebuff(unit, rng)) {
+    unit.stunUntilRound = Math.max(unit.stunUntilRound, round + 1);
+  }
+  if (unit.hp > 0) checkThresholds(unit);
+}
+
+/** 액티브 스킬 시전 뒤 효과(개산부·사냥활·분노의 허리띠·무쇠망치). */
+function afterSkillKit(unit: Unit, hits: number, allies: Unit[], rng: Rng): void {
+  const shieldPer = kv(unit.kit, 'skillShieldPerTarget');
+  if (shieldPer > 0 && hits > 0) addShield(unit, Math.round(shieldPer * hits));
+  const armyHeal = kv(unit.kit, 'skillHealArmyFlat');
+  if (armyHeal > 0) for (const ally of allies) healUnit(ally, Math.round(armyHeal));
+  const selfHeal = ke(unit, 'skillHealSelf');
+  if (selfHeal) healUnit(unit, Math.round((unit.hpMax * selfHeal.value) / 100 + (unit.atk * selfHeal.extra) / 100));
+  const rageAllies = kv(unit.kit, 'skillRageAllies');
+  if (rageAllies > 0) {
+    for (const ally of allies) {
+      if (ally.rage !== null && ally.rageMax !== null && ally.rage < ally.rageMax / 2) {
+        ally.rage = Math.min(ally.rageMax, ally.rage + rageAllies);
+      }
+    }
+  }
+  void rng;
 }
 
 function isMaxLevel(unit: Unit): boolean {

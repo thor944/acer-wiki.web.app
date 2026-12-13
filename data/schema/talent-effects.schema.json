@@ -1,0 +1,294 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://github.com/thor944/acer-wiki.web.app/data/schema/talent-effects.schema.json",
+  "title": "talent-effects.json — 영웅 재능 전투 효과 해석표 (설계값, M4)",
+  "type": "object",
+  "required": [
+    "specVersion",
+    "provenance",
+    "coverage",
+    "heroes"
+  ],
+  "properties": {
+    "specVersion": {
+      "type": "string"
+    },
+    "provenance": {
+      "enum": [
+        "wiki",
+        "secondary",
+        "design"
+      ]
+    },
+    "source": {
+      "type": "object"
+    },
+    "notes": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "coverage": {
+      "type": "object",
+      "required": [
+        "total",
+        "mapped"
+      ],
+      "properties": {
+        "total": {
+          "type": "integer"
+        },
+        "mapped": {
+          "type": "integer"
+        }
+      }
+    },
+    "heroes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "tiers"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^hero_\\d{3}$"
+          },
+          "name": {
+            "type": "string"
+          },
+          "boundSoldierId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "tiers": {
+            "type": "object",
+            "required": [
+              "basic",
+              "intermediate",
+              "advanced"
+            ],
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/talent"
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "definitions": {
+    "effect": {
+      "type": "object",
+      "required": [
+        "kind",
+        "value",
+        "scope"
+      ],
+      "properties": {
+        "kind": {
+          "enum": [
+            "atkFlat",
+            "atkPct",
+            "hpFlat",
+            "hpPct",
+            "rangeBonus",
+            "lifestealPct",
+            "damageReductionPct",
+            "dealtPct",
+            "takenPct",
+            "attackerAtkPct",
+            "dealtVsMonsterPct",
+            "dealtVsStunnedPct",
+            "dealtVsHeroPct",
+            "dealtAtFullHpPct",
+            "dealtVsHighHpPct",
+            "dealtVsLowerAtkPct",
+            "dealtWhenOutnumberedPct",
+            "dealtAfterRoundPct",
+            "firstAttacksDealtPct",
+            "missingHpDealtPct",
+            "distanceDealtPct",
+            "newTargetDealtPct",
+            "vsMeleeAtkPct",
+            "targetAtkBonusPct",
+            "takenBeforeRoundPct",
+            "takenAfterRoundPct",
+            "takenVsHigherAtkPct",
+            "meleeTakenPct",
+            "rangedTakenPct",
+            "flatDamageTaken",
+            "ignoreReductionPct",
+            "critChancePct",
+            "fixedConvertPct",
+            "procFixedAtkPct",
+            "currentHpBonusPct",
+            "maxHpFixedPct",
+            "newTargetMaxHpFixedPct",
+            "executeBelowPct",
+            "splashAtkPct",
+            "killSplashAtkPct",
+            "turnStartAoeMaxHpPct",
+            "reflectMaxHpPct",
+            "reflectFlat",
+            "evasionPct",
+            "ignoreEvasionPct",
+            "evasionOnHitPct",
+            "healOnEvadePct",
+            "rageOnEvade",
+            "regenFlat",
+            "regenPctMaxHp",
+            "regenPctCurrentHp",
+            "regenBelowPctMaxHp",
+            "healReceivedPct",
+            "healOnAttack",
+            "firstBelowHeal",
+            "firstBelowBoost",
+            "startShieldPctMaxHp",
+            "startShieldAlliesPctMaxHp",
+            "shieldEvery",
+            "shieldBonusPct",
+            "shieldOnHitMaxHpPct",
+            "lifestealToShield",
+            "healAlliesEvery",
+            "nextAttackOnHitTakenPct",
+            "lifestealPerHitTaken",
+            "reductionPerHitTaken",
+            "stunOnFixedTakenPct",
+            "rageOnHitTakenPct",
+            "rageOnAttack",
+            "rageRetainOnSkill",
+            "rageMaxDelta",
+            "rageMaxPct",
+            "rageStartFull",
+            "atkPerKill",
+            "extraActionPct",
+            "moveBonus",
+            "debuffImmunityPct",
+            "skillLifestealPct",
+            "skillShieldPerTarget",
+            "skillBonusMaxHpPct",
+            "skillExtraPerAllyLevel",
+            "skillStunChancePct",
+            "skillDisarmPct",
+            "skillHealArmyFlat",
+            "skillHealSelf",
+            "skillRageRefundPct",
+            "skillRageAllies",
+            "skillTargetsBonus",
+            "growth"
+          ]
+        },
+        "value": {
+          "type": "number"
+        },
+        "scope": {
+          "enum": [
+            "unit",
+            "army"
+          ]
+        },
+        "soldierId": {
+          "type": "string"
+        },
+        "classId": {
+          "enum": [
+            "spear",
+            "shield",
+            "bow",
+            "cavalry",
+            "siege"
+          ]
+        },
+        "chancePct": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "thresholdPct": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "rounds": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "everyRounds": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "targets": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "extra": {
+          "type": "number"
+        },
+        "maxStacks": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "perLevel": {
+          "type": "number"
+        },
+        "range": {
+          "$ref": "#/definitions/range"
+        },
+        "chanceRange": {
+          "$ref": "#/definitions/range"
+        },
+        "extraRange": {
+          "$ref": "#/definitions/range"
+        },
+        "note": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "range": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 2,
+      "items": {
+        "type": "number"
+      }
+    },
+    "talent": {
+      "type": "object",
+      "required": [
+        "text",
+        "maxStack",
+        "effects"
+      ],
+      "properties": {
+        "text": {
+          "type": "string",
+          "minLength": 1
+        },
+        "maxStack": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "effects": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/effect"
+          }
+        },
+        "inert": {
+          "type": "string"
+        }
+      }
+    }
+  }
+}

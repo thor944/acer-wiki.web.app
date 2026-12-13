@@ -143,7 +143,35 @@
       "general": 1,
       "exclusive": 1.5
     },
-    "note": "장비 제작에는 대장간 레벨이 item.unlock.smithyLevel 이상이어야 한다(전용 무기는 exclusiveUnlockLevels)."
+    "note": "일반 장비 제작은 대전 효과 풀(8종) 중 2가지 효과를 무작위로 붙인다. 전용 무기는 대장간 exclusiveUnlockLevels 에 하나씩 해금된다.",
+    "effectPoolSize": 8,
+    "effectsPerItem": 2,
+    "recraftCost": {
+      "iron": 15,
+      "coin": 20
+    },
+    "growthMaxRecrafts": 50,
+    "growthPctPerRecraft": 1,
+    "growthStats": {
+      "eq_023": [
+        "hpPct",
+        "damageReductionPct"
+      ],
+      "eq_029": [
+        "atkPct",
+        "lifestealPct"
+      ]
+    },
+    "exclusiveRefineCaps": {
+      "14": 3,
+      "18": 5
+    },
+    "rules": [
+      "원작(나무위키 장비): 각 대전에서 모든 일반 장비 효과 중 무작위로 8가지가 등장하고, 제작 시 그중 2가지가 선택된다.",
+      "전용 무기는 대장간 Lv.10·18 에 하나씩 해금되고(제작 가능 수 1→2), Lv.14·18 에 제련할 수 있다.",
+      "명광 갑옷·백참도는 재제작 1회당 두 속성 중 하나가 +1% 자란다(최대 50회). 다른 장비는 재제작 시 효과·능력치를 다시 굴린다.",
+      "recraftCost·growthPctPerRecraft·exclusiveRefineCaps 의 수치는 설계값이다."
+    ]
   },
   "refine": {
     "maxLevel": 5,
@@ -207,5 +235,113 @@
     "beastCoin": 10,
     "beastFood": 40,
     "capitalCoin": 120
+  },
+  "talent": {
+    "provenance": "wiki+design",
+    "grades": [
+      "7급",
+      "6급",
+      "5급",
+      "4급",
+      "3급",
+      "2급",
+      "1급",
+      "운명"
+    ],
+    "firstDrawOdds": {
+      "6급": 24,
+      "5급": 0.92,
+      "4급": 0.045,
+      "3급": 0.02,
+      "2급": 0.01,
+      "1급": 0.005
+    },
+    "promoteOdds": {
+      "7급": {
+        "6급": 70,
+        "5급": 10,
+        "4급": 0.5,
+        "3급": 0.05,
+        "2급": 0.02,
+        "1급": 0.01,
+        "운명": 0.005
+      },
+      "6급": {
+        "5급": 24,
+        "4급": 5,
+        "3급": 0.1,
+        "2급": 0.04,
+        "1급": 0.02,
+        "운명": 0.01
+      },
+      "5급": {
+        "4급": 10,
+        "3급": 2,
+        "2급": 0.08,
+        "1급": 0.04,
+        "운명": 0.015
+      },
+      "4급": {
+        "3급": 6,
+        "2급": 0.4,
+        "1급": 0.1,
+        "운명": 0.03
+      },
+      "3급": {
+        "2급": 4,
+        "1급": 0.4,
+        "운명": 0.05
+      },
+      "2급": {
+        "1급": 2,
+        "운명": 0.15
+      },
+      "1급": {
+        "운명": 1
+      }
+    },
+    "pityRedraws": {
+      "7급": 1,
+      "6급": 4,
+      "5급": 8,
+      "4급": 12,
+      "3급": 20,
+      "2급": 25,
+      "1급": 35
+    },
+    "fragmentsPerRedraw": {
+      "7급": 3,
+      "6급": 3,
+      "5급": 3,
+      "4급": 5,
+      "3급": 5,
+      "2급": 7,
+      "1급": 7
+    },
+    "coinPerFragment": 8,
+    "tierUnlockGrade": {
+      "basic": "6급",
+      "intermediate": "4급",
+      "advanced": "2급"
+    },
+    "fateExtraAdvanced": 1,
+    "slotsPerTier": {
+      "basic": 3,
+      "intermediate": 2,
+      "advanced": 1
+    },
+    "enhanceGrades": [
+      "5급",
+      "3급",
+      "1급",
+      "운명"
+    ],
+    "statPctPerEnhance": 10,
+    "rules": [
+      "원작(나무위키 영웅): 초상화를 다시 그릴 때마다 재능이 무작위로 바뀐다. 6·4·2급에 초급/중급/고급 재능 해금, 운명 등급에 고급 재능 추가 해제.",
+      "급수별 최대 다시 그리기 수(천장)와 승급 확률표, 잔편 소모(3/5/7개)는 위키 표를 그대로 옮겼다.",
+      "5·3·1급·운명 달성 시 속성 강화 — statPctPerEnhance(영웅 HP·공격력 +%)는 설계값.",
+      "싱글모드에는 잔편이 없어 coinPerFragment(코인 환산)로 지불한다. 단계별 재능 칸 수(slotsPerTier)는 설계값이며, 같은 재능이 여러 칸에 뽑히면 maxStack 까지 중첩된다."
+    ]
   }
 }

@@ -1,9 +1,13 @@
-import { buildingRule, classById, policyEffect, policyLevelValue, soldierById, specs } from '../spec';
+import { buildingRule, classById, equipmentEffectEntry, policyEffect, policyLevelValue, soldierById, specs } from '../spec';
 import type { BuildingDef, Equipment, Hero, Policy, Soldier } from '../spec/types';
 import { mergeMods, type UnitMods } from './battle';
+import { effectAppliesTo, effectLabel, resolveEffect, type CombatEffect } from './effects';
+import { hashSeed, mulberry32, shuffle } from './rng';
+import { firstDraw, gradeName, heroStatMul, heroTalentEffects, redrawCoinCost, redrawResult, maxGrade } from './talents';
 import type {
   BattleSummaryUnit,
   BuildingState,
+  EquipmentEffectRef,
   EquipmentInst,
   GameState,
   HeroState,
@@ -262,6 +266,23 @@ export function hourlyProduction(state: GameState): ProductionRates {
     rates[resource] += policyValueByKind(state, 'productionFlat', resource);
     rates[resource] *= 1 + policyValueByKind(state, 'productionPct', resource) / 100;
   }
+  // M4 대체 효과: 넘치는 자원(보유량 임계 초과 시 +%), 농사·채석 달인(자원지 부산물 기댓값)
+  for (const own of state.policies) {
+    if (own.level < 1) continue;
+    const effect = policyEffect(own.id);
+    const key = effect?.resource as keyof ProductionRates | undefined;
+    if (!effect || !key || !(key in rates)) continue;
+    const value = policyValue(state, own.id);
+    if (effect.kind === 'productionPctIfAbove' && resourceOf(state, key) > (effect.threshold ?? 0)) {
+      rates[key] *= 1 + value / 100;
+    }
+    if (effect.kind === 'byproductPct' && effect.sourceResource) {
+      const plots = playerTiles(state).filter(
+        (tile) => tile.plot && specs.map.plots.find((p) => p.id === tile.plot?.kind)?.resource === effect.sourceResource,
+      ).length;
+      rates[key] += plots * (value / 100) * (specs.policyEffects.byproductUnit ?? 0);
+    }
+  }
   return rates;
 }
 
@@ -335,6 +356,8 @@ export interface RecruitCheck {
   queue: number;
   queueLimit: number;
   levelCap: number;
+  /** 무료 모집권(정책 전쟁 준비)으로 비용이 면제되는가 */
+  free?: boolean;
 }
 
 export function canRecruit(state: GameState, soldierId: string, count: number): RecruitCheck {
@@ -359,6 +382,7 @@ export function canRecruit(state: GameState, soldierId: string, count: number): 
   if (state.recruits.length >= base.queueLimit) return { ...base, reason: `모집 대기열이 가득 찼습니다 (${base.queueLimit})` };
   const reserveCount = state.reserve.reduce((n, s) => n + (s.soldierId === soldierId ? s.count : 0), 0);
   if (reserveCount + count > MGMT.party.reserveMax) return { ...base, reason: `예비 병력 상한 ${MGMT.party.reserveMax}기` };
+  if (state.freebies.recruit > 0) return { ...base, cost: {}, free: true, ok: true };
   const lack = missingCost(state, base.cost);
   if (Object.keys(lack).length > 0) return { ...base, reason: `자원 부족: ${Object.keys(lack).join('·')}` };
   return { ...base, ok: true };
@@ -367,7 +391,8 @@ export function canRecruit(state: GameState, soldierId: string, count: number): 
 export function recruitSoldiers(state: GameState, soldierId: string, count: number): ActionResult {
   const check = canRecruit(state, soldierId, count);
   if (!check.ok) return { ok: false, reason: check.reason };
-  pay(state, check.cost);
+  if (check.free) state.freebies.recruit = Math.max(0, state.freebies.recruit - 1);
+  else pay(state, check.cost);
   const chance = policyValueByKind(state, 'recruitLevelChance');
   const lucky = chance > 0 && recruitRoll(state, soldierId, count) < chance / 100;
   const level = lucky ? Math.min(2, check.levelCap) : 1;
@@ -440,11 +465,12 @@ export function recallSquad(state: GameState, soldierId: string, count: number):
 }
 
 /** 훈련: 부대/예비 병력의 레벨을 1 올린다(군영·마구간 레벨표까지). */
-export function canTrain(state: GameState, soldierId: string): { ok: boolean; reason: string | null; cost: Cost; level: number; cap: number } {
+export function canTrain(state: GameState, soldierId: string): { ok: boolean; reason: string | null; cost: Cost; level: number; cap: number; free?: boolean } {
   const squad = squadOf(state, soldierId) ?? state.reserve.find((s) => s.soldierId === soldierId);
   const cap = soldierLevelCap(state, soldierId);
   if (!squad) return { ok: false, reason: '해당 병종이 없습니다', cost: {}, level: 1, cap };
   if (squad.level >= cap) return { ok: false, reason: `훈련 상한 Lv.${cap} (군영/마구간 레벨 필요)`, cost: {}, level: squad.level, cap };
+  if (state.freebies.train > 0) return { ok: true, reason: null, cost: {}, level: squad.level, cap, free: true };
   const cost = recruitCost(soldierId, squad.count, squad.level + 1);
   const lack = missingCost(state, cost);
   if (Object.keys(lack).length > 0) return { ok: false, reason: `자원 부족: ${Object.keys(lack).join('·')}`, cost, level: squad.level, cap };
@@ -454,7 +480,8 @@ export function canTrain(state: GameState, soldierId: string): { ok: boolean; re
 export function trainSquad(state: GameState, soldierId: string): ActionResult {
   const check = canTrain(state, soldierId);
   if (!check.ok) return { ok: false, reason: check.reason };
-  pay(state, check.cost);
+  if (check.free) state.freebies.train = Math.max(0, state.freebies.train - 1);
+  else pay(state, check.cost);
   for (const squad of [...state.army, ...state.reserve]) {
     if (squad.soldierId === soldierId) squad.level += 1;
   }
@@ -493,11 +520,13 @@ export function availableHeroes(state: GameState): Hero[] {
   return specs.heroes.heroes.filter((h) => !owned.has(h.id) && h.boundSoldierId && soldiers.has(h.boundSoldierId));
 }
 
-export function heroBattleBonus(heroId: string): { hp: number; atk: number } {
+/** 영웅 HP·공격력(스펙 범위 중간값). grade 를 주면 초상화 강화 배율(5·3·1급·운명)을 곱한다. */
+export function heroBattleBonus(heroId: string, grade?: number): { hp: number; atk: number } {
   const hero = heroDef(heroId);
   if (!hero) return { hp: 0, atk: 0 };
-  const hp = hero.stats.hp ? Math.round((hero.stats.hp.min + hero.stats.hp.max) / 2) : 0;
-  const atk = hero.stats.atk ? Math.round((hero.stats.atk.min + hero.stats.atk.max) / 2) : 0;
+  const mul = grade === undefined ? 1 : heroStatMul(grade);
+  const hp = hero.stats.hp ? Math.round(((hero.stats.hp.min + hero.stats.hp.max) / 2) * mul) : 0;
+  const atk = hero.stats.atk ? Math.round(((hero.stats.atk.min + hero.stats.atk.max) / 2) * mul) : 0;
   return { hp, atk };
 }
 
@@ -519,9 +548,50 @@ export function acquireHero(state: GameState, heroId: string): ActionResult {
   const check = canAcquireHero(state, heroId);
   if (!check.ok) return { ok: false, reason: check.reason };
   pay(state, check.cost);
-  state.heroes.push({ id: heroId, level: 1, acquiredAt: state.clockMinutes });
-  state.log.push({ at: state.clockMinutes, text: `${heroDef(heroId)?.name ?? heroId}을(를) 공봉했습니다.`, kind: 'info' });
+  const draw = firstDraw(state.seed, heroId);
+  state.heroes.push({ id: heroId, level: 1, acquiredAt: state.clockMinutes, ...draw });
+  state.log.push({
+    at: state.clockMinutes,
+    text: `${heroDef(heroId)?.name ?? heroId}을(를) 공봉했습니다 (초상화 ${gradeName(draw.grade)}).`,
+    kind: 'info',
+  });
   return { ok: true, reason: null };
+}
+
+// ── 영웅 초상화 다시 그리기(M4) ──
+
+export function canRedrawHero(state: GameState, heroId: string): { ok: boolean; reason: string | null; cost: Cost } {
+  const hero = heroOf(state, heroId);
+  if (!hero) return { ok: false, reason: '보유하지 않은 영웅', cost: {} };
+  const cost: Cost = { coin: redrawCoinCost(hero.grade) };
+  const lack = missingCost(state, cost);
+  if (Object.keys(lack).length > 0) return { ok: false, reason: `자원 부족: ${Object.keys(lack).join('·')}`, cost };
+  return { ok: true, reason: null, cost };
+}
+
+/** 초상화를 다시 그린다: 급수 승급(확률·천장)과 재능 재추첨. */
+export function redrawHero(state: GameState, heroId: string): ActionResult {
+  const check = canRedrawHero(state, heroId);
+  if (!check.ok) return { ok: false, reason: check.reason };
+  const hero = heroOf(state, heroId);
+  if (!hero) return { ok: false, reason: '보유하지 않은 영웅' };
+  pay(state, check.cost);
+  const before = hero.grade;
+  Object.assign(hero, redrawResult(state.seed, hero));
+  const promoted = hero.grade > before;
+  state.log.push({
+    at: state.clockMinutes,
+    text: `${heroDef(heroId)?.name ?? heroId} 초상화를 다시 그렸습니다${promoted ? ` — ${gradeName(before)} → ${gradeName(hero.grade)} 승급!` : ` (${gradeName(hero.grade)}, 재능 변경)`}.`,
+    kind: 'info',
+  });
+  return { ok: true, reason: null };
+}
+
+/** 다음 승급까지 남은 다시 그리기(천장). 운명이면 null. */
+export function redrawsToPity(hero: HeroState): number | null {
+  if (hero.grade >= maxGrade()) return null;
+  const pity = specs.management.talent.pityRedraws[gradeName(hero.grade)];
+  return pity === undefined ? null : Math.max(1, pity - hero.redraws);
 }
 
 export function canEmbody(state: GameState, heroId: string, soldierId: string): { ok: boolean; reason: string | null } {
@@ -570,6 +640,45 @@ export function equipmentUnlockLevel(item: Equipment): number {
   return item.unlock.smithyLevel ?? MGMT.buildings.smithy?.refineUnlockLevel ?? 1;
 }
 
+/** 재제작마다 자라는 장비(명광 갑옷·백참도)인가. */
+export function isGrowthItem(itemId: string): boolean {
+  return itemId in MGMT.craft.growthStats;
+}
+
+/** 일반 장비 효과 풀의 후보: 수치화된 일반 장비 효과(성장 장비 제외). */
+function poolCandidates(): string[] {
+  return specs.equipmentEffects.items
+    .filter((e) => e.kind === 'general' && e.effects.length > 0 && !isGrowthItem(e.id))
+    .map((e) => e.id);
+}
+
+/**
+ * 이번 대전에 등장하는 일반 장비 효과 8종(원작 규칙). 대전 시드로 정해져 세이브에 따로 두지 않는다.
+ */
+export function craftEffectPool(state: GameState): string[] {
+  const rng = mulberry32((state.seed ^ hashSeed('craft-effect-pool')) >>> 0);
+  return shuffle(rng, poolCandidates()).slice(0, MGMT.craft.effectPoolSize);
+}
+
+/** 풀 중 지금 대장간 레벨로 해금된 효과. */
+export function unlockedPoolEffects(state: GameState): string[] {
+  const level = smithyLevel(state);
+  return craftEffectPool(state).filter((id) => {
+    const item = equipmentDef(id);
+    return item ? level >= equipmentUnlockLevel(item) : false;
+  });
+}
+
+/** 전용 무기 제작 가능 수(대장간 Lv.10·18 에 하나씩). */
+export function exclusiveCraftLimit(state: GameState): number {
+  const levels = MGMT.buildings.smithy?.exclusiveUnlockLevels ?? [10];
+  return levels.filter((lv) => smithyLevel(state) >= lv).length;
+}
+
+export function exclusiveOwned(state: GameState): number {
+  return state.equipment.filter((e) => equipmentDef(e.itemId)?.kind === 'exclusive').length;
+}
+
 export function craftableEquipment(state: GameState): Equipment[] {
   const level = smithyLevel(state);
   return specs.equipment.equipment.filter((item) => level >= equipmentUnlockLevel(item));
@@ -580,16 +689,46 @@ export function craftCost(item: Equipment): Cost {
   return scaleCost(MGMT.craft.baseCost, mul);
 }
 
-export function canCraft(state: GameState, itemId: string): { ok: boolean; reason: string | null; cost: Cost } {
+export function canCraft(state: GameState, itemId: string): { ok: boolean; reason: string | null; cost: Cost; free: boolean } {
   const item = equipmentDef(itemId);
-  if (!item) return { ok: false, reason: '알 수 없는 장비', cost: {} };
+  const free = state.freebies.craft > 0;
+  if (!item) return { ok: false, reason: '알 수 없는 장비', cost: {}, free };
+  const cost = free ? {} : craftCost(item);
   if (smithyLevel(state) < equipmentUnlockLevel(item)) {
-    return { ok: false, reason: `대장간 Lv.${equipmentUnlockLevel(item)} 필요`, cost: craftCost(item) };
+    return { ok: false, reason: `대장간 Lv.${equipmentUnlockLevel(item)} 필요`, cost: craftCost(item), free };
   }
-  const cost = craftCost(item);
+  if (item.kind === 'exclusive' && exclusiveOwned(state) >= exclusiveCraftLimit(state)) {
+    const next = (MGMT.buildings.smithy?.exclusiveUnlockLevels ?? []).find((lv) => smithyLevel(state) < lv);
+    return { ok: false, reason: next ? `전용 무기는 대장간 Lv.${next}에 하나 더 해금됩니다` : '전용 무기를 더 만들 수 없습니다', cost, free };
+  }
   const lack = missingCost(state, cost);
-  if (Object.keys(lack).length > 0) return { ok: false, reason: `자원 부족: ${Object.keys(lack).join('·')}`, cost };
-  return { ok: true, reason: null, cost };
+  if (Object.keys(lack).length > 0) return { ok: false, reason: `자원 부족: ${Object.keys(lack).join('·')}`, cost, free };
+  return { ok: true, reason: null, cost, free };
+}
+
+function equipmentRng(state: GameState, salt: string): () => number {
+  return mulberry32((state.seed ^ hashSeed(salt)) >>> 0);
+}
+
+/** 일반 장비 효과 2개를 해금된 풀에서 무작위로 고른다(원작: 제작 시 8종 중 2가지). */
+function rollPoolEffects(state: GameState, rng: () => number): EquipmentEffectRef[] {
+  const pool = unlockedPoolEffects(state);
+  return shuffle(rng, pool)
+    .slice(0, MGMT.craft.effectsPerItem)
+    .map((id) => ({ itemId: id, roll: Math.round(rng() * 1000) / 1000 }));
+}
+
+function initialEffects(state: GameState, item: Equipment, rng: () => number): EquipmentEffectRef[] {
+  if (item.kind === 'exclusive' || isGrowthItem(item.id)) {
+    const mapped = (equipmentEffectEntry(item.id)?.effects.length ?? 0) > 0;
+    return mapped ? [{ itemId: item.id, roll: Math.round(rng() * 1000) / 1000 }] : [];
+  }
+  return rollPoolEffects(state, rng);
+}
+
+function useCraftCost(state: GameState, cost: Cost, free: boolean): void {
+  if (free) state.freebies.craft = Math.max(0, state.freebies.craft - 1);
+  else pay(state, cost);
 }
 
 export function craftEquipment(state: GameState, itemId: string): { ok: boolean; reason: string | null; inst: EquipmentInst | null } {
@@ -597,25 +736,34 @@ export function craftEquipment(state: GameState, itemId: string): { ok: boolean;
   if (!check.ok) return { ok: false, reason: check.reason, inst: null };
   const item = equipmentDef(itemId);
   if (!item) return { ok: false, reason: '알 수 없는 장비', inst: null };
-  pay(state, check.cost);
+  useCraftCost(state, check.cost, check.free);
+  const id = `eq:${state.seed}:${state.clockMinutes}:${state.equipment.length}`;
   const inst: EquipmentInst = {
-    id: `eq:${state.seed}:${state.clockMinutes}:${state.equipment.length}`,
+    id,
     itemId,
     refine: 0,
     hp: rollStat(state, itemId, 'hp'),
     atk: rollStat(state, itemId, 'atk'),
     equippedSoldierId: null,
+    effects: initialEffects(state, item, equipmentRng(state, `craft:${id}`)),
+    recrafts: 0,
+    growth: (MGMT.craft.growthStats[itemId] ?? []).map(() => 0),
   };
   state.equipment.push(inst);
-  state.log.push({ at: state.clockMinutes, text: `${item.name}을(를) 제작했습니다.`, kind: 'info' });
+  const names = inst.effects.map((e) => equipmentDef(e.itemId)?.name ?? e.itemId).join('·');
+  state.log.push({
+    at: state.clockMinutes,
+    text: `${item.name}을(를) 제작했습니다${names && item.kind === 'general' && !isGrowthItem(itemId) ? ` (효과: ${names})` : ''}${check.free ? ' — 무료 제작권 사용' : ''}.`,
+    kind: 'info',
+  });
   return { ok: true, reason: null, inst };
 }
 
-function rollStat(state: GameState, itemId: string, key: 'hp' | 'atk'): number {
+function rollStat(state: GameState, itemId: string, key: 'hp' | 'atk', salt = 0): number {
   const item = equipmentDef(itemId);
   const range = item?.stats[key];
   if (!range) return 0;
-  let h = state.seed ^ (state.equipment.length + 1) * 2654435761;
+  let h = state.seed ^ (state.equipment.length + 1) * 2654435761 ^ Math.imul(salt, 0x85ebca6b);
   for (const ch of itemId + key) h = Math.imul(h ^ ch.charCodeAt(0), 2246822519) >>> 0;
   const t = (h % 10000) / 10000;
   return Math.round(range.min + (range.max - range.min) * t);
@@ -625,6 +773,90 @@ export function equipmentOf(state: GameState, instId: string): EquipmentInst | u
   return state.equipment.find((e) => e.id === instId);
 }
 
+// ── 재제작 ──
+
+export function canRecraft(state: GameState, instId: string): { ok: boolean; reason: string | null; cost: Cost; free: boolean } {
+  const inst = equipmentOf(state, instId);
+  const free = state.freebies.craft > 0;
+  if (!inst) return { ok: false, reason: '알 수 없는 장비', cost: {}, free };
+  const item = equipmentDef(inst.itemId);
+  if (!item) return { ok: false, reason: '알 수 없는 장비', cost: {}, free };
+  const cost = free ? {} : { ...MGMT.craft.recraftCost };
+  if (item.kind === 'exclusive') return { ok: false, reason: '전용 무기는 재제작하지 않습니다', cost, free };
+  if (smithyLevel(state) < equipmentUnlockLevel(item)) return { ok: false, reason: `대장간 Lv.${equipmentUnlockLevel(item)} 필요`, cost, free };
+  if (isGrowthItem(inst.itemId) && inst.recrafts >= MGMT.craft.growthMaxRecrafts) {
+    return { ok: false, reason: `재제작 최대 ${MGMT.craft.growthMaxRecrafts}회`, cost, free };
+  }
+  const lack = missingCost(state, cost);
+  if (Object.keys(lack).length > 0) return { ok: false, reason: `자원 부족: ${Object.keys(lack).join('·')}`, cost, free };
+  return { ok: true, reason: null, cost, free };
+}
+
+/**
+ * 재제작: 일반 장비는 효과 2개·능력치를 다시 굴리고, 명광 갑옷·백참도는 두 속성 중 하나가 +1% 자란다.
+ * 정책 `재점화` 가 있으면 확률로 무료 재제작권을 1장 얻는다.
+ */
+export function recraftEquipment(state: GameState, instId: string): ActionResult {
+  const check = canRecraft(state, instId);
+  if (!check.ok) return { ok: false, reason: check.reason };
+  const inst = equipmentOf(state, instId);
+  if (!inst) return { ok: false, reason: '알 수 없는 장비' };
+  useCraftCost(state, check.cost, check.free);
+  inst.recrafts += 1;
+  const rng = equipmentRng(state, `recraft:${inst.id}:${inst.recrafts}`);
+  const name = equipmentDef(inst.itemId)?.name ?? inst.itemId;
+  let detail: string;
+  if (isGrowthItem(inst.itemId)) {
+    const stats = MGMT.craft.growthStats[inst.itemId];
+    while (inst.growth.length < stats.length) inst.growth.push(0);
+    const index = Math.floor(rng() * stats.length);
+    inst.growth[index] += MGMT.craft.growthPctPerRecraft;
+    detail = `${growthLabel(stats[index])} +${MGMT.craft.growthPctPerRecraft}%`;
+  } else {
+    inst.effects = rollPoolEffects(state, rng);
+    inst.hp = rollStat(state, inst.itemId, 'hp', inst.recrafts);
+    inst.atk = rollStat(state, inst.itemId, 'atk', inst.recrafts);
+    detail = `효과: ${inst.effects.map((e) => equipmentDef(e.itemId)?.name ?? e.itemId).join('·') || '없음'}`;
+  }
+  const refund = policyValueByKind(state, 'recraftFreeChance');
+  const lucky = refund > 0 && rng() * 100 < refund;
+  if (lucky) state.freebies.craft += 1;
+  state.log.push({
+    at: state.clockMinutes,
+    text: `${name} 재제작 ${inst.recrafts}회 (${detail})${lucky ? ' — 재점화: 무료 재제작권 +1' : ''}.`,
+    kind: 'info',
+  });
+  return { ok: true, reason: null };
+}
+
+function growthLabel(stat: string): string {
+  switch (stat) {
+    case 'atkPct':
+      return '공격력';
+    case 'hpPct':
+      return '최대 HP';
+    case 'lifestealPct':
+      return '흡혈률';
+    case 'damageReductionPct':
+      return '피해 감소율';
+    default:
+      return stat;
+  }
+}
+
+// ── 제련 ──
+
+/** 이 장비의 제련 상한(전용 무기는 대장간 Lv.14·18 단계). */
+export function refineCap(state: GameState, inst: EquipmentInst): number {
+  const item = equipmentDef(inst.itemId);
+  if (item?.kind !== 'exclusive') return MGMT.refine.maxLevel;
+  let cap = 0;
+  for (const [lv, max] of Object.entries(MGMT.craft.exclusiveRefineCaps)) {
+    if (smithyLevel(state) >= Number(lv)) cap = Math.max(cap, max);
+  }
+  return Math.min(MGMT.refine.maxLevel, cap);
+}
+
 export function canRefine(state: GameState, instId: string): { ok: boolean; reason: string | null; cost: Cost; refine: number } {
   const inst = equipmentOf(state, instId);
   if (!inst) return { ok: false, reason: '알 수 없는 장비', cost: {}, refine: 0 };
@@ -632,6 +864,11 @@ export function canRefine(state: GameState, instId: string): { ok: boolean; reas
   if (inst.refine >= MGMT.refine.maxLevel) return { ok: false, reason: `제련 최대 Lv.${MGMT.refine.maxLevel}`, cost: {}, refine: inst.refine };
   if (smithyLevel(state) < (MGMT.buildings.smithy?.refineUnlockLevel ?? 1)) {
     return { ok: false, reason: '대장간이 필요합니다', cost: {}, refine: inst.refine };
+  }
+  const cap = refineCap(state, inst);
+  if (inst.refine >= cap) {
+    const nextLv = Object.keys(MGMT.craft.exclusiveRefineCaps).map(Number).sort((a, b) => a - b).find((lv) => smithyLevel(state) < lv);
+    return { ok: false, reason: nextLv ? `전용 무기 제련은 대장간 Lv.${nextLv} 필요` : `제련 최대 Lv.${cap}`, cost: {}, refine: inst.refine };
   }
   const cost: Cost = { iron: MGMT.refine.ironPerLevel * next, coin: MGMT.refine.coinPerLevel * next };
   const lack = missingCost(state, cost);
@@ -659,6 +896,31 @@ export function equipmentStats(inst: EquipmentInst): { hp: number; atk: number }
   const mul = 1 + MGMT.refine.atkMulPerLevel * inst.refine;
   const hpMul = 1 + MGMT.refine.hpMulPerLevel * inst.refine;
   return { hp: Math.round(inst.hp * hpMul), atk: Math.round(inst.atk * mul) };
+}
+
+/** 장비 인스턴스의 전투 효과(굴림값·병사 레벨을 풀어서). 성장 장비는 성장치가 정적 효과가 된다. */
+export function equipmentCombatEffects(inst: EquipmentInst, level: number): CombatEffect[] {
+  const out: CombatEffect[] = [];
+  for (const ref of inst.effects ?? []) {
+    const entry = equipmentEffectEntry(ref.itemId);
+    for (const effect of entry?.effects ?? []) {
+      if (effect.kind === 'growth') continue;
+      out.push(resolveEffect(effect, ref.roll, level));
+    }
+  }
+  const stats = MGMT.craft.growthStats[inst.itemId] ?? [];
+  stats.forEach((kind, i) => {
+    const value = inst.growth?.[i] ?? 0;
+    if (value > 0) out.push({ kind, value, scope: 'unit' });
+  });
+  return out;
+}
+
+/** 패널 표시용 장비 효과 요약. */
+export function equipmentEffectSummary(inst: EquipmentInst, level = 1): string[] {
+  const lines = equipmentCombatEffects(inst, level).map((e) => effectLabel(e));
+  if (isGrowthItem(inst.itemId)) lines.unshift(`재제작 ${inst.recrafts}/${MGMT.craft.growthMaxRecrafts}`);
+  return lines;
 }
 
 export function canEquip(state: GameState, instId: string, soldierId: string): { ok: boolean; reason: string | null } {
@@ -800,6 +1062,7 @@ export function completePolicies(state: GameState): void {
     if (own.researchingUntil !== null && own.researchingUntil <= state.clockMinutes) {
       own.level += 1;
       own.researchingUntil = null;
+      grantPolicyTokens(state, own.id, own.level);
       state.log.push({
         at: state.clockMinutes,
         text: `${policyDef(own.id)?.name ?? own.id} Lv.${own.level} 반포 완료.`,
@@ -808,6 +1071,24 @@ export function completePolicies(state: GameState): void {
     }
   }
   state.policies = state.policies.filter((p) => p.level > 0 || p.researchingUntil !== null);
+}
+
+const TOKEN_KINDS: Record<string, keyof GameState['freebies']> = {
+  freeCraftTokens: 'craft',
+  freeRecruitTokens: 'recruit',
+  freeTrainTokens: 'train',
+};
+
+/** 무료 사용권 정책(천추백련·전쟁 준비·군웅 집결): 레벨이 오를 때 늘어난 만큼 지급한다. */
+function grantPolicyTokens(state: GameState, policyId: string, level: number): void {
+  const kind = policyEffect(policyId)?.kind;
+  const slot = kind ? TOKEN_KINDS[kind] : undefined;
+  const def = policyDef(policyId);
+  if (!slot || !def) return;
+  const gained = policyLevelValue(def, level) - (level > 1 ? policyLevelValue(def, level - 1) : 0);
+  if (gained <= 0) return;
+  state.freebies[slot] += gained;
+  state.log.push({ at: state.clockMinutes, text: `${def.name}: 무료 사용권 +${gained}.`, kind: 'info' });
 }
 
 export interface PolicyView {
@@ -849,7 +1130,7 @@ export function squadBattleMods(state: GameState, squad: SquadUnit, side: 'attac
 
   // 영웅
   if (squad.heroId) {
-    const bonus = heroBattleBonus(squad.heroId);
+    const bonus = heroBattleBonus(squad.heroId, heroOf(state, squad.heroId)?.grade);
     parts.push({ hpFlat: bonus.hp, atkFlat: bonus.atk });
   }
   // 장비
@@ -922,6 +1203,29 @@ export function squadBattleMods(state: GameState, squad: SquadUnit, side: 'attac
 
   const mods = mergeMods(...parts);
   return mods;
+}
+
+/**
+ * 부대의 재능·장비 전투 효과(M4).
+ * - 장비: 그 부대에 장착된 장비의 효과(굴림값·레벨 반영).
+ * - 재능: 출전 부대에 빙의한 모든 영웅의 재능 중, scope=unit 은 영웅의 부대에만,
+ *   scope=army 는 soldierId/classId 조건에 맞는 부대에 붙는다.
+ */
+export function squadCombatEffects(state: GameState, squad: SquadUnit): CombatEffect[] {
+  const out: CombatEffect[] = [];
+  for (const inst of equipmentFor(state, squad.soldierId)) out.push(...equipmentCombatEffects(inst, squad.level));
+  const classId = soldierClassOf(squad.soldierId);
+  for (const leader of state.army) {
+    if (!leader.heroId) continue;
+    const hero = heroOf(state, leader.heroId);
+    if (!hero) continue;
+    for (const effect of heroTalentEffects(hero)) {
+      if (effect.scope === 'unit' && leader !== squad) continue;
+      if (effect.scope === 'army' && !effectAppliesTo(effect, squad.soldierId, classId)) continue;
+      out.push(resolveEffect(effect, null, squad.level));
+    }
+  }
+  return out;
 }
 
 export function squadSummary(state: GameState, squad: SquadUnit, nameOf?: (soldierId: string) => string): BattleSummaryUnit {
