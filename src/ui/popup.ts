@@ -1,10 +1,10 @@
 import { button, el, span } from './dom';
+import { icon, type IconId } from './icons';
 import type { TileInfoModel } from './model';
 
 /**
  * 타일/거점 선택 팝업.
- * 선택 타일 바로 위에 `이름 · (x,y)` 말풍선을 띄우고, 그 아래 정보 카드(체력·레벨·소속·휴전·주둔)와
- * 액션 버튼(진입·행군·공격·확장)을 붙인다. 위치는 무대 기준 픽셀 좌표로 받는다.
+ * 위치는 무대 기준 픽셀 좌표(타일 중심)로 받는다.
  */
 export interface PopupHandlers {
   action(id: string, index: number): void;
@@ -15,42 +15,80 @@ export interface PopupPosition {
   /** 무대(stage) 좌상단 기준 타일 중심 x */
   x: number;
   y: number;
-  /** 무대 위쪽에 여유가 없으면 타일 아래로 뒤집는다 */
+  /** 무대 위쪽에 여유가 없으면 말풍선을 타일 아래로 뒤집는다 */
   below?: boolean;
+  /** 화면상 타일 한 변(px). 카드·버튼을 타일 좌우에 붙이는 데 쓴다 */
+  tile?: number;
+  /** 왼쪽에 카드 둘 자리가 없으면 카드↔버튼 좌우를 바꾼다 */
+  flip?: boolean;
 }
 
+const ROW_ICON: Record<string, IconId> = {
+  hp: 'heart',
+  owner: 'flag',
+  truce: 'shield',
+  garrison: 'helmet',
+  defense: 'capital',
+  troops: 'army',
+};
+
+const ACTION_ICON: Record<string, IconId> = { enter: 'enter', march: 'march', attack: 'attack', expand: 'flag' };
+
+/**
+ * 배치: 타일 위 말풍선(이름 / 좌표 두 줄), 타일 왼쪽 정보 카드(아이콘 + 값, 주둔 부대는 한 줄씩),
+ * 타일 오른쪽 세로 액션 버튼(아이콘 + 이름). 레벨은 첫 줄 오른쪽에 `Lv.N` 으로 붙인다.
+ */
 export function buildTilePopup(info: TileInfoModel, position: PopupPosition, handlers: PopupHandlers): HTMLElement {
-  const popup = el('div', { className: `popup${position.below ? ' below' : ''}` });
+  const popup = el('div', { className: `popup${position.below ? ' below' : ''}${position.flip ? ' flip' : ''}` });
   popup.dataset.tile = String(info.index);
   popup.style.left = `${Math.round(position.x)}px`;
   popup.style.top = `${Math.round(position.y)}px`;
+  popup.style.setProperty('--tile', `${Math.round(position.tile ?? 34)}px`);
 
   const bubble = el('div', { className: 'bubble' }, [
     el('b', { textContent: info.title }),
-    span(` · ${info.coords}`, 'bubble-coords'),
+    span(' · ', 'sr'),
+    span(info.coords, 'bubble-coords'),
   ]);
   if (info.accent) bubble.style.borderColor = info.accent;
 
   const rows = el('div', { className: 'popup-rows' });
+  const level = info.rows.find((r) => r.id === 'level');
   for (const row of info.rows) {
-    const line = el('div', { className: 'popup-row' }, [span(row.label, 'popup-label'), span(row.value, 'popup-value')]);
+    const label = el('span', { className: 'popup-label' });
+    const iconId = row.id ? ROW_ICON[row.id] : undefined;
+    if (iconId) label.append(icon(iconId, 'px-icon row-icon'));
+    label.append(span(row.label, iconId || row.id === 'level' ? 'sr' : 'popup-label-text'));
+    const value = el('span', { className: 'popup-value' });
+    if (row.id === 'garrison' && row.value.includes(', ')) {
+      for (const part of row.value.split(', ')) value.append(el('span', { className: 'team-line', textContent: part }));
+    } else {
+      value.textContent = row.value;
+    }
+    const line = el('div', { className: 'popup-row' }, [label, value]);
     line.dataset.row = row.label;
+    if (row.id) line.dataset.rowId = row.id;
+    if (row.id === 'hp' && level && level.value !== '—') line.append(span(`Lv.${level.value}`, 'popup-level'));
     rows.append(line);
   }
 
   const actions = el('div', { className: 'popup-actions' });
   for (const action of info.actions) {
-    const btn = button(action.label, () => handlers.action(action.id, info.index), {
+    const btn = button('', () => handlers.action(action.id, info.index), {
       class: `popup-action${action.primary ? ' primary' : ''}`,
       dataset: { action: action.id },
       ...(action.disabled ? { disabled: true, title: action.reason ?? '' } : {}),
     });
+    const iconId = ACTION_ICON[action.id];
+    if (iconId) btn.append(icon(iconId, 'px-icon action-icon'));
+    btn.append(span(action.label, 'action-label'));
     if (action.disabled && action.reason) btn.append(span(action.reason, 'action-reason'));
     actions.append(btn);
   }
 
-  const card = el('div', { className: 'popup-card' }, [rows, actions]);
+  const card = el('div', { className: 'popup-card' }, [rows]);
   const close = button('✕', () => handlers.close(), { class: 'popup-close', aria: { 'aria-label': '닫기' } });
-  popup.append(bubble, close, card);
+  bubble.append(close);
+  popup.append(bubble, card, actions);
   return popup;
 }

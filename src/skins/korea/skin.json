@@ -58,11 +58,11 @@
         "wind"
       ],
       "tile": {
-        "plain": "#B7CE86",
-        "forest": "#7FA35F",
-        "hill": "#C9BB8C",
-        "water": "#9BC0D4",
-        "mountain": "#B4AFA0"
+        "plain": "#8DC26F",
+        "forest": "#7FB664",
+        "hill": "#C4C186",
+        "water": "#6DB3DD",
+        "mountain": "#A9B39A"
       }
     },
     "summer": {
@@ -74,11 +74,11 @@
         "clear"
       ],
       "tile": {
-        "plain": "#8FB35A",
-        "forest": "#4F7A3D",
-        "hill": "#B7A469",
-        "water": "#6FA5C8",
-        "mountain": "#9C9787"
+        "plain": "#7DB560",
+        "forest": "#69A552",
+        "hill": "#B5B26E",
+        "water": "#5AA6D6",
+        "mountain": "#9CA58C"
       }
     },
     "autumn": {
@@ -90,8 +90,8 @@
         "clear"
       ],
       "tile": {
-        "plain": "#D2B366",
-        "forest": "#8E6C36",
+        "plain": "#C9B263",
+        "forest": "#B08A45",
         "hill": "#C6A259",
         "water": "#87A9BE",
         "mountain": "#A79D89"
@@ -263,5 +263,8 @@
         "src": "building.capital.svg"
       }
     }
+  },
+  "field": {
+    "terrainSprites": false
   }
 }

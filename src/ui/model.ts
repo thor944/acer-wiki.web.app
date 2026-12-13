@@ -330,7 +330,8 @@ export interface TileInfoModel {
   title: string;
   coords: string;
   bubble: string;
-  rows: { label: string; value: string }[];
+  /** id: hp·level·owner·truce·garrison·defense·troops (아이콘 선택용) */
+  rows: { id?: string; label: string; value: string }[];
   actions: TileActionModel[];
   accent: string | null;
 }
@@ -426,16 +427,16 @@ export function tileInfo(skin: Skin, state: GameState, index: number | null): Ti
     coords: `(${tile.x},${tile.y})`,
     bubble: `${title} · (${tile.x},${tile.y})`,
     rows: [
-      { label: t(skin, 'hp', '체력'), value: hp },
-      { label: t(skin, 'level', '레벨'), value: level },
-      { label: t(skin, 'owner', '소속'), value: tile.owner ? factionName(state, tile) : t(skin, 'unowned', '무주지') },
-      { label: t(skin, 'truce', '휴전'), value: truceMinutes > 0 ? `${truceMinutes}분 남음` : t(skin, 'noTruce', '없음') },
-      { label: t(skin, 'garrison', '주둔'), value: garrison },
+      { id: 'hp', label: t(skin, 'hp', '체력'), value: hp },
+      { id: 'level', label: t(skin, 'level', '레벨'), value: level },
+      { id: 'owner', label: t(skin, 'owner', '소속'), value: tile.owner ? factionName(state, tile) : t(skin, 'unowned', '무주지') },
+      { id: 'truce', label: t(skin, 'truce', '휴전'), value: truceMinutes > 0 ? `${truceMinutes}분 남음` : t(skin, 'noTruce', '없음') },
+      { id: 'garrison', label: t(skin, 'garrison', '주둔'), value: garrison },
       ...(tile.owner === state.playerId
-        ? [{ label: t(skin, 'tileDefense', '수비'), value: `${Math.round(playerDefenseBonus(state, tile) * 100)}%` }]
+        ? [{ id: 'defense', label: t(skin, 'tileDefense', '수비'), value: `${Math.round(playerDefenseBonus(state, tile) * 100)}%` }]
         : []),
       ...(ownerFaction && ownerFaction.kind === 'ai'
-        ? [{ label: t(skin, 'troops', '병력'), value: `${Math.round(ownerFaction.troops)}기` }]
+        ? [{ id: 'troops', label: t(skin, 'troops', '병력'), value: `${Math.round(ownerFaction.troops)}기` }]
         : []),
     ],
     actions,

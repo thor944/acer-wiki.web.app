@@ -97,4 +97,11 @@ export interface Skin {
   names: Record<string, string>;
   /** PNG/SVG 스프라이트 매핑. 없거나 미로드면 렌더러가 벡터로 그린다. */
   assets?: AssetManifest;
+  /** 필드 지도 그리기 옵션 */
+  field?: SkinFieldOptions;
+}
+
+export interface SkinFieldOptions {
+  /** 지형 바닥에 스프라이트(tile.*)를 쓸지. false 면 픽셀 장식 바닥만 그린다(기본 true). */
+  terrainSprites?: boolean;
 }

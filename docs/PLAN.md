@@ -111,7 +111,7 @@ acres-game/
 │   │   └── season/       # 계절·날씨 시간 계산, 파티클 모델, Canvas 오버레이
 │   ├── ui/               # app.ts(오케스트레이터) · hud.ts · popup.ts · modal.ts · panels.ts · model.ts · battle-view.ts · dom.ts · style.css
 │   └── main.ts
-├── tests/                # vitest 28파일 / 291 케이스
+├── tests/                # vitest 29파일 / 296 케이스
 ├── tools/                # fetch_wiki.py, build_specs.py, build_hero_effects.py, build_talent_effects.py, build_equipment_effects.py, cap-preload.cjs
 ├── android/              # Capacitor Android 프로젝트 (cap add android 결과)
 ├── capacitor.config.ts · vite.config.ts · vitest.config.ts · eslint.config.js · tsconfig.json
@@ -387,6 +387,23 @@ M2 에서 `inert` 로 남긴 24종 중 7종을 싱글모드 의미로 연결했�
 | 016 넘치는 자원 | 두루마리/철 100 초과 시 획득 +% | 철 100 초과 시 **철 생산 +%** |
 | 019 농사 달인 | 농장 확률 부산물 | 농장 자원지마다 **철 기댓값**(확률 × `byproductUnit`) |
 | 020 채석 달인 | 채석장 확률 철광 | 채석장 자원지마다 **철 기댓값** |
+
+### 5.13 필드 화면 비주얼 1차 개편
+
+장르의 일반적인 모바일 영지 게임 배치를 따르되, 그림은 모두 **자체 제작 픽셀 아트**다(원작 이미지·아이콘 복제 없음).
+
+- **지도**(`skins/default/renderer.ts` + `field-sprites.ts`): 격자선을 없애고 계절 바닥색 + 넓은 얼룩, 빈 땅에 풀·조약돌·꽃,
+  숲은 나무 1~2그루, 산은 바위산, 물은 물결. 자원지는 건초더미·덤불·바위·철광석 + 레벨 배지,
+  구조물(봉수대·폐허·요새)·야수도 픽셀 스프라이트. 영토는 옅은 색 + **이웃과 소유가 다른 변에만 경계선**.
+  스킨 `field.terrainSprites: false`(korea)면 tile.* 스프라이트 대신 픽셀 바닥을 쓴다.
+- **픽셀 아트 엔진**(`skins/assets/pixel.ts`): 문자열 격자 → 같은 색 run 묶음 → Canvas `fillRect` / 인라인 SVG.
+  이미지 파일·DOM 없이 동작해 테스트에서도 그대로 검증된다.
+- **HUD**(`ui/hud.ts` + `ui/icons.ts` 35종): 크림색 알약(자원 3종 `수량 +시간당` + 저장 상한 진행선, 엽전 + 초록 `+`,
+  날씨 아이콘 + 계절 4칸 표식), 어두운 반투명 알약(보조 재화, 세로 메뉴, 퀘스트 한 줄), 크림색 사각 아이콘 버튼.
+  버튼 이름은 화면 낭독용 `.sr` 텍스트·aria-label 로 남겨 접근성과 기존 테스트를 유지한다.
+- **타일 팝업**(`ui/popup.ts`): 타일 위 `이름 / 좌표` 말풍선, 왼쪽 정보 카드(하트·깃발·방패·투구 아이콘, `Lv.N`,
+  주둔 부대 한 줄씩), 오른쪽 세로 버튼(진입·행군·공격·확장). 화면 왼쪽 끝이면 좌우를 뒤집는다.
+- 다음 단계(대표님 지시 대기): 색·크기 미세 조정, 행군 경로 점선, 거점 이름표, 지도 줌 단계별 장식 밀도.
 
 ## 6. 데이터 스키마·검증
 

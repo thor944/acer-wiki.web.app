@@ -3,6 +3,8 @@ import { tileToScreen, visibleTileRange } from '../../core/view';
 import type { GameState, Tile } from '../../core/types';
 import type { SeasonId, Skin } from '../types';
 import { seasonTileColor } from '../season/defs';
+import { drawPixelArt } from '../assets/pixel';
+import { FIELD_SPRITES, type FieldSpriteId } from './field-sprites';
 import { buildingKey, plotKey, structureKey, tileKey, tileVariant, type SpriteAsset, type SpriteImage, type SpriteSource } from '../assets/registry';
 
 /**
@@ -60,6 +62,17 @@ function drawSprite(
   return true;
 }
 
+/** 빈 땅 장식(약 절반은 비워 둔다). */
+const DECOS: (FieldSpriteId | null)[] = ['tuft', 'tuftLight', 'pebbles', 'tuft', 'flower', null, null, 'tuftLight', null, null];
+const PLOT_ART: Record<string, FieldSpriteId> = { crop: 'crop', wood: 'wood', stone: 'stone', iron: 'iron' };
+
+function hash2(seed: number, x: number, y: number): number {
+  let h = (seed >>> 0) ^ Math.imul(x + 7, 0x9e3779b1) ^ Math.imul(y + 13, 0x85ebca6b);
+  h = Math.imul(h ^ (h >>> 15), 0x27d4eb2d);
+  h ^= h >>> 13;
+  return h >>> 0;
+}
+
 function structureGlyph(skin: Skin, tile: Tile): string {
   if (tile.structure === 'ruin') return skin.glyphs.ruin;
   if (tile.structure === 'fortress') return skin.glyphs.fortress;
@@ -94,6 +107,15 @@ export function renderMap(
   const ownerColor = new Map<string, string>();
   for (const f of state.factions) ownerColor.set(f.id, f.color);
 
+  const terrainSprites = skin.field?.terrainSprites !== false;
+  const ownerAt = (x: number, y: number): string | null => {
+    if (x < 0 || y < 0 || x >= mapW || y >= mapH) return null;
+    return state.tiles[y * mapW + x]?.owner ?? null;
+  };
+  const capitals = new Map<number, boolean>();
+  for (const f of state.factions) if (f.capital !== undefined && f.capital !== null) capitals.set(f.capital, f.id === state.playerId);
+
+  // 1패스: 바닥·지형·장식·자원지
   for (let y = range.y0; y <= range.y1; y += 1) {
     for (let x = range.x0; x <= range.x1; x += 1) {
       const tile = state.tiles[y * mapW + x];
@@ -101,44 +123,90 @@ export function renderMap(
       const p = origin(x, y);
       const w = scale;
       const variant = tileVariant(state.seed, tile.x, tile.y, season ?? 'spring');
+      const h = hash2(state.seed, tile.x, tile.y);
 
-      // 1) 바닥: 계절 스프라이트 → 계절 타일 색 → 기본 지형색
-      const painted = season
-        ? drawSprite(ctx, opts.sprites, tileKey(tile.terrain, season, variant), variant, p.x, p.y, w, 1)
-        : false;
+      // 1) 바닥: (스킨이 허용하면) 계절 스프라이트 → 계절 타일 색 + 넓은 얼룩
+      const painted =
+        season && terrainSprites
+          ? drawSprite(ctx, opts.sprites, tileKey(tile.terrain, season, variant), variant, p.x, p.y, w, 1)
+          : false;
       if (!painted) {
         ctx.fillStyle = seasonTileColor(skin, season, tile.terrain);
-        ctx.fillRect(p.x, p.y, w, w);
+        ctx.fillRect(p.x, p.y, w + 0.5, w + 0.5);
+        const patch = hash2(state.seed, Math.floor(tile.x / 3), Math.floor(tile.y / 3)) % 3;
+        if (patch !== 1) {
+          ctx.fillStyle = patch === 0 ? 'rgba(255,255,255,0.07)' : 'rgba(20,40,10,0.07)';
+          ctx.fillRect(p.x, p.y, w + 0.5, w + 0.5);
+        }
+        if (tile.terrain === 'water') {
+          ctx.fillStyle = 'rgba(255,255,255,0.35)';
+          ctx.fillRect(p.x + w * 0.18, p.y + w * 0.3, w * 0.22, Math.max(1, w * 0.05));
+          ctx.fillRect(p.x + w * 0.55, p.y + w * 0.62, w * 0.25, Math.max(1, w * 0.05));
+        }
       }
 
-      // 2) 자원지
+      const occupied = !!tile.plot || !!tile.structure || capitals.has(tile.index);
+      // 2) 지형 장식(숲·산) / 빈 땅 장식(풀·조약돌·꽃)
+      if (tile.terrain === 'forest' && !occupied) {
+        // 숲: 나무 1~2그루를 흩어 심는다(빽빽하지 않게)
+        const ox = ((h >>> 4) % 40) / 100;
+        const oy = ((h >>> 10) % 40) / 100;
+        if (h % 4 === 0) {
+          drawPixelArt(ctx, FIELD_SPRITES.tree, p.x + w * 0.04, p.y + w * 0.06, w * 0.46);
+          drawPixelArt(ctx, FIELD_SPRITES.tree, p.x + w * 0.48, p.y + w * 0.44, w * 0.46);
+        } else if (h % 4 === 3) {
+          drawPixelArt(ctx, FIELD_SPRITES.tuft, p.x + w * (0.15 + ox), p.y + w * (0.2 + oy), w * 0.3);
+        } else {
+          drawPixelArt(ctx, FIELD_SPRITES.tree, p.x + w * (0.08 + ox), p.y + w * (0.08 + oy), w * 0.5);
+        }
+      } else if (tile.terrain === 'mountain' && !occupied) {
+        drawPixelArt(ctx, FIELD_SPRITES.mountain, p.x + w * 0.08, p.y + w * 0.1, w * 0.84);
+      } else if (tile.terrain !== 'water' && !occupied && scale > 12) {
+        const deco = DECOS[h % DECOS.length];
+        if (deco) {
+          const ox = ((h >>> 4) % 50) / 100;
+          const oy = ((h >>> 10) % 50) / 100;
+          drawPixelArt(ctx, FIELD_SPRITES[deco], p.x + w * (0.1 + ox * 0.7), p.y + w * (0.12 + oy * 0.7), w * 0.3);
+        }
+      }
+
+      // 3) 자원지: 스프라이트 → 픽셀 아트 + 레벨 배지
       if (tile.plot) {
         const plotPainted = season
-        ? drawSprite(ctx, opts.sprites, plotKey(tile.plot.kind, season, variant), variant, p.x, p.y, w, 0.86)
-        : false;
+          ? drawSprite(ctx, opts.sprites, plotKey(tile.plot.kind, season, variant), variant, p.x, p.y, w, 0.86)
+          : false;
         if (!plotPainted) {
-          ctx.fillStyle = theme.plot[tile.plot.kind] ?? theme.structure;
-          const r = w * (0.12 + tile.plot.level * 0.05);
-          ctx.beginPath();
-          ctx.arc(p.x + w / 2, p.y + w / 2, r, 0, Math.PI * 2);
-          ctx.fill();
+          const art = FIELD_SPRITES[PLOT_ART[tile.plot.kind] ?? 'stone'];
+          const size = w * (0.5 + Math.min(tile.plot.level, 5) * 0.04);
+          drawPixelArt(ctx, art, p.x + (w - size) / 2, p.y + (w - size) / 2, size);
         }
         if (scale > 18) {
-          ctx.fillStyle = theme.background;
-          ctx.font = `bold ${Math.round(scale * 0.26)}px system-ui, sans-serif`;
+          const r = scale * 0.14;
+          const cx = p.x + w - r - 1;
+          const cy = p.y + w - r - 1;
+          ctx.fillStyle = theme.plot[tile.plot.kind] ?? theme.structure;
+          ctx.beginPath();
+          ctx.arc(cx, cy, r, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#ffffff';
+          ctx.font = `bold ${Math.round(scale * 0.2)}px system-ui, sans-serif`;
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
-          ctx.fillText(String(tile.plot.level), p.x + w / 2, p.y + w / 2);
+          ctx.fillText(String(tile.plot.level), cx, cy + 0.5);
         }
       }
 
-      // 3) 소유 표시(영토 경계: 아군/적군 색 외곽선)
+      // 4) 영토: 옅은 색 + 이웃과 소유가 다른 변에만 경계선
       if (tile.owner) {
-        ctx.fillStyle = `${ownerColor.get(tile.owner) ?? '#ffffff'}55`;
-        ctx.fillRect(p.x, p.y, w, w);
-        ctx.strokeStyle = ownerColor.get(tile.owner) ?? '#ffffff';
-        ctx.lineWidth = Math.max(1, scale * 0.04);
-        ctx.strokeRect(p.x + 0.5, p.y + 0.5, w - 1, w - 1);
+        const color = ownerColor.get(tile.owner) ?? '#ffffff';
+        ctx.fillStyle = `${color}26`;
+        ctx.fillRect(p.x, p.y, w + 0.5, w + 0.5);
+        const t = Math.max(2, scale * 0.07);
+        ctx.fillStyle = color;
+        if (ownerAt(x, y - 1) !== tile.owner) ctx.fillRect(p.x, p.y, w + 0.5, t);
+        if (ownerAt(x, y + 1) !== tile.owner) ctx.fillRect(p.x, p.y + w - t, w + 0.5, t);
+        if (ownerAt(x - 1, y) !== tile.owner) ctx.fillRect(p.x, p.y, t, w + 0.5);
+        if (ownerAt(x + 1, y) !== tile.owner) ctx.fillRect(p.x + w - t, p.y, t, w + 0.5);
       }
 
       if (tile.owner === state.playerId && tile.protectionUntil > state.clockMinutes) {
@@ -146,28 +214,32 @@ export function renderMap(
         ctx.fillRect(p.x, p.y, w, w);
       }
 
-      // 4) 구조물: 스프라이트 → 글리프
+      // 5) 구조물: 스프라이트 → 픽셀 아트
       if (tile.structure) {
         const structurePainted = drawSprite(ctx, opts.sprites, structureKey(tile.structure), 1, p.x, p.y, w, 0.92);
         if (!structurePainted) {
-          ctx.fillStyle = theme.structure;
-          ctx.font = `bold ${Math.round(scale * 0.36)}px system-ui, sans-serif`;
-          ctx.textAlign = 'center';
-          ctx.textBaseline = 'middle';
-          ctx.fillText(structureGlyph(skin, tile), p.x + w / 2, p.y + w * 0.74);
+          const art =
+            tile.structure === 'ruin'
+              ? FIELD_SPRITES.ruin
+              : tile.structure === 'fortress'
+                ? FIELD_SPRITES.fortress
+                : FIELD_SPRITES.watchtower;
+          drawPixelArt(ctx, art, p.x + w * 0.14, p.y + w * 0.12, w * 0.72);
+          if (scale <= 12) {
+            ctx.fillStyle = theme.structure;
+            ctx.font = `bold ${Math.round(scale * 0.36)}px system-ui, sans-serif`;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(structureGlyph(skin, tile), p.x + w / 2, p.y + w * 0.74);
+          }
         }
       }
 
       if (tile.beast) {
-        ctx.fillStyle = theme.beast;
-        ctx.font = `bold ${Math.round(scale * 0.4)}px system-ui, sans-serif`;
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillText(skin.glyphs.beast, p.x + w * 0.78, p.y + w * 0.24);
+        drawPixelArt(ctx, FIELD_SPRITES.beast, p.x + w * 0.56, p.y + w * 0.04, w * 0.4);
       }
 
-      const faction = tile.owner ? state.factions.find((f) => f.id === tile.owner) : undefined;
-      if (faction && faction.capital === tile.index) {
+      if (capitals.has(tile.index)) {
         const capitalPainted = drawSprite(ctx, opts.sprites, buildingKey('capital'), 1, p.x, p.y, w, 0.9);
         if (!capitalPainted) {
           ctx.fillStyle = theme.text;
@@ -175,35 +247,12 @@ export function renderMap(
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
           ctx.fillText(
-            tile.owner === state.playerId ? skin.glyphs.playerCapital : skin.glyphs.aiCapital,
+            capitals.get(tile.index) ? skin.glyphs.playerCapital : skin.glyphs.aiCapital,
             p.x + w / 2,
             p.y + w * (scale > 18 ? 0.3 : 0.5),
           );
         }
       }
-    }
-  }
-
-  // 격자
-  if (scale > 10) {
-    ctx.strokeStyle = theme.grid;
-    ctx.lineWidth = 1;
-    const start = origin(range.x0, range.y0);
-    const cols = range.x1 - range.x0 + 2;
-    const rows = range.y1 - range.y0 + 2;
-    for (let i = 0; i < cols; i += 1) {
-      const px = start.x + i * scale;
-      ctx.beginPath();
-      ctx.moveTo(px, start.y);
-      ctx.lineTo(px, start.y + rows * scale);
-      ctx.stroke();
-    }
-    for (let j = 0; j < rows; j += 1) {
-      const py = start.y + j * scale;
-      ctx.beginPath();
-      ctx.moveTo(start.x, py);
-      ctx.lineTo(start.x + cols * scale, py);
-      ctx.stroke();
     }
   }
 

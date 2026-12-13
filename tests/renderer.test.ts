@@ -12,10 +12,14 @@ function recordingContext(): { ctx: CanvasRenderingContext2D; calls: DrawCall[] 
   const record = (op: string) => (...args: unknown[]) => {
     calls.push({ op, args });
   };
-  const ctx = {
+  const ctx: Record<string, unknown> = {
     save: record('save'),
     restore: record('restore'),
-    fillRect: record('fillRect'),
+    fillRect: (...args: unknown[]) => {
+      // 배경 다음 첫 타일 바닥 색을 기록한다
+      if (calls.some((c) => c.op === 'fillRect') && ctx.firstGround === undefined) ctx.firstGround = ctx.fillStyle;
+      calls.push({ op: 'fillRect', args });
+    },
     strokeRect: record('strokeRect'),
     beginPath: record('beginPath'),
     arc: record('arc'),
@@ -31,8 +35,8 @@ function recordingContext(): { ctx: CanvasRenderingContext2D; calls: DrawCall[] 
     font: '',
     textAlign: 'left',
     textBaseline: 'alphabetic',
-  } as unknown as CanvasRenderingContext2D;
-  return { ctx, calls };
+  };
+  return { ctx: ctx as unknown as CanvasRenderingContext2D, calls };
 }
 
 describe('Canvas 렌더러 (기본 스킨)', () => {
@@ -84,7 +88,9 @@ describe('Canvas 렌더러 (기본 스킨)', () => {
       selected: null,
     });
     expect(a.calls.length).toBe(b.calls.length);
-    expect(a.ctx.fillStyle).not.toBe(b.ctx.fillStyle);
+    // 바닥은 스킨 지형색으로 칠한다(첫 타일 색이 스킨마다 다르다)
+    const first = (ctx: CanvasRenderingContext2D) => (ctx as unknown as { firstGround?: string }).firstGround;
+    expect(first(a.ctx)).not.toBe(first(b.ctx));
   });
 });
 
