@@ -1,6 +1,10 @@
 import { specs } from '../spec';
 import { advanceTime, canClaim, chooseStart, claimTile, createGame } from './game';
 import { attackTile } from './combat';
+import { tileGuards, tileLevel } from './territory';
+
+/** 봇이 영토 레벨을 얼마나 꺼리는가(점수 = 유적까지 거리×10 + 레벨×이 값). */
+export const LEVEL_WEIGHT = 6;
 import { neighbors } from './mapgen';
 import {
   canBuild,
@@ -73,6 +77,7 @@ function frontierToward(state: GameState): { index: number; enemy: boolean } | n
   const mine = state.tiles.filter((t) => t.owner === state.playerId);
   const targets = state.victory.ruins.filter((r) => state.tiles[r.index].owner !== state.playerId).map((r) => r.index);
   const seen = new Set<number>();
+  const armySize = state.army.reduce((n, q) => n + q.count, 0);
   let best: { index: number; enemy: boolean; score: number } | null = null;
   for (const t of mine) {
     for (const nb of neighbors(t.index, width, height)) {
@@ -82,9 +87,12 @@ function frontierToward(state: GameState): { index: number; enemy: boolean } | n
       if (tile.owner === state.playerId) continue;
       const enemy = tile.owner !== null;
       if (!enemy && !canClaim(state, nb).ok) continue;
+      // 영토 레벨: 토착 수비군이 부대보다 많으면 건너뛴다(사람처럼 약한 땅부터).
+      const guards = enemy ? null : tileGuards(state, nb);
+      if (guards && guards.count > armySize) continue;
       if (enemy && tile.protectionUntil > state.clockMinutes) continue;
       const toRuin = targets.reduce((m, r) => Math.min(m, dist(state, nb, r)), 999);
-      const score = toRuin * 10 + (enemy ? 25 : 0) - (tile.structure === 'ruin' ? 1000 : 0) - (tile.plot ? tile.plot.level * 3 : 0) + (tile.beast ? 15 : 0);
+      const score = toRuin * 10 + tileLevel(state, nb) * LEVEL_WEIGHT + (enemy ? 25 : 0) - (tile.structure === 'ruin' ? 1000 : 0) - (tile.plot ? tile.plot.level * 3 : 0) + (tile.beast ? 15 : 0);
       if (!best || score < best.score) best = { index: nb, enemy, score };
     }
   }

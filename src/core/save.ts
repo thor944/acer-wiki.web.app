@@ -2,7 +2,7 @@ import type { GameState } from './types';
 import { STATE_VERSION } from './game';
 import { assignAlliances, initVictoryState } from './victory';
 import { isTilePack, packTiles, unpackTiles } from './tile-pack';
-import { emptyCastle, syncCastleLayout } from './territory';
+import { emptyCastle, syncCastleLayout, syncHoldingLayout } from './territory';
 import { equipmentEffectEntry, specs } from '../spec';
 
 const specsInvasion = specs.invasion;
@@ -174,6 +174,7 @@ function normalize(state: GameState): GameState {
   state.marchSeq = typeof state.marchSeq === 'number' ? state.marchSeq : 1;
   state.castle = state.castle ?? emptyCastle();
   syncCastleLayout(state);
+  syncHoldingLayout(state);
   state.freebies = {
     craft: state.freebies?.craft ?? 0,
     recruit: state.freebies?.recruit ?? 0,

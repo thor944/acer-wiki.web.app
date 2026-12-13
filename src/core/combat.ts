@@ -4,7 +4,7 @@ import { makeBeastUnit, makeUnit, simulateBattle, type Unit } from './battle';
 import { mulberry32 } from './rng';
 import { neighbors } from './mapgen';
 import { isLeader, victoryTick } from './victory';
-import { holdingAt, palisadeDefense, wallDefense } from './territory';
+import { guardSoldierLevel, holdingAt, palisadeDefense, tileGuards, tileLevel, wallDefense } from './territory';
 import {
   buildingLevel,
   policyValueByKind,
@@ -105,7 +105,29 @@ export function defenderSide(state: GameState, tile: Tile, nameOf?: (soldierId: 
   }
   const faction = state.factions.find((f) => f.id === tile.owner);
   if (!faction || faction.kind === 'player') {
-    return { units: [], squads: [], label: '무주지', defense };
+    // 영토 레벨 2 이상 무주지: 토착 수비군
+    const guards = faction ? null : tileGuards(state, tile.index);
+    if (!guards) return { units: [], squads: [], label: '무주지', defense };
+    const units: Unit[] = [];
+    for (let i = 0; i < guards.count; i += 1) {
+      units.push(makeUnit(guards.soldierId, guards.level, 'defender', `guard-${tile.index}-${i}`, { pos: Math.floor(i / 4) }));
+    }
+    return {
+      units,
+      squads: [
+        {
+          id: guards.soldierId,
+          name: nameOf ? nameOf(guards.soldierId) : soldierById(guards.soldierId).name,
+          level: guards.level,
+          count: guards.count,
+          heroId: null,
+          heroName: null,
+          equipmentNames: [],
+        },
+      ],
+      label: '토착 수비군',
+      defense,
+    };
   }
   const rule = specs.management.battle.aiDefender;
   const soldierId = rule.soldierBySize[faction.size] ?? 'long_spear';
@@ -114,12 +136,17 @@ export function defenderSide(state: GameState, tile: Tile, nameOf?: (soldierId: 
   // M5 최후 혈전: 맹주 거점은 더 많은·더 단단한 수비대가 지킨다.
   const fb = specs.victory.finalBattle;
   const leaderSeat = isLeader(faction) && faction.capital === tile.index;
-  const count = leaderSeat ? Math.round(base * fb.leaderGarrisonMul) : base;
+  // 영토 레벨: 멀고 값진 땅일수록 수비대가 많고(레벨당 +n%) 병사 레벨도 오른다.
+  const level = tileLevel(state, tile.index);
+  const levelMul = 1 + specs.territory.tileLevel.enemyDefenderPerLevel * (level - 1);
+  const scaled = Math.round(base * levelMul);
+  const count = leaderSeat ? Math.round(scaled * fb.leaderGarrisonMul) : scaled;
+  const unitLevel = Math.max(rule.level, guardSoldierLevel(level));
   const hpMul = faction.hpMul * (leaderSeat ? fb.leaderHpMul : 1);
   const units: Unit[] = [];
   for (let i = 0; i < count; i += 1) {
     units.push(
-      makeUnit(soldierId, rule.level, 'defender', `${faction.id}-${i}`, {
+      makeUnit(soldierId, unitLevel, 'defender', `${faction.id}-${i}`, {
         pos: Math.floor(i / 4),
         mods: { atkMul: faction.atkMul, hpMul },
       }),
@@ -132,7 +159,7 @@ export function defenderSide(state: GameState, tile: Tile, nameOf?: (soldierId: 
       {
         id: soldierId,
         name: nameOf ? nameOf(soldierId) : soldier.name,
-        level: rule.level,
+        level: unitLevel,
         count,
         heroId: null,
         heroName: null,

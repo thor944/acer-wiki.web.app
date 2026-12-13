@@ -600,6 +600,25 @@ export interface TerritoryBuildingDef extends BuildingDef {
   unique?: boolean;
   /** 보급소: 레벨당 주둔 상한 */
   garrisonPerLevel?: number;
+  /** 레벨당 비용 배율(없으면 holding.costPerLevelMul) */
+  costPerLevelMul?: number;
+}
+
+export interface TileLevelSpec {
+  maxLevel: number;
+  ringSize: number;
+  plotBonus: number;
+  structureBonus: number;
+  claimFoodPerLevel: number;
+  enemyDefenderPerLevel: number;
+  guards: {
+    fromLevel: number;
+    soldiersPerLevel: number;
+    maxSoldiers: number;
+    levelStep: number;
+    soldierByLevel: Array<{ minLevel: number; soldierId: string }>;
+  };
+  note?: string;
 }
 
 export interface TerritorySpec {
@@ -627,7 +646,13 @@ export interface TerritorySpec {
     costPerLevelMul: number;
     note?: string;
     buildings: TerritoryBuildingDef[];
+    /** 건물별 고정 자리(3×3 칸 번호) */
+    layout: Record<string, number>;
+    /** 자원 건물(농장·벌목장·채석장) 전체 한도 */
+    resourceLimit: number;
+    resourceYieldPerTileLevel: number;
   };
+  tileLevel: TileLevelSpec;
   outpost: { speedMulByLevel: number[]; limitBase: number; limitPerCapitalLevels: number; limitMax: number; note?: string };
   march: { speedOptions: number[]; note?: string };
 }

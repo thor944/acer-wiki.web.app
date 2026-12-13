@@ -382,8 +382,8 @@ export class App {
         this.renderGame();
       },
       build: (id: string) => this.onYardBuild(id),
-      holdingBuild: (idx: number, id: string, cell?: number) => {
-        const result = startHoldingBuild(state, idx, id, cell);
+      holdingBuild: (idx: number, id: string) => {
+        const result = startHoldingBuild(state, idx, id);
         if (!result.ok) {
           this.showToast(`지을 수 없습니다: ${result.reason ?? ''}`);
           return;
@@ -418,9 +418,10 @@ export class App {
       tileAction: (id: string, idx: number) => {
         const marches = state.marches.length;
         const owner = state.tiles[idx]?.owner ?? null;
+        const report = state.lastReport;
         this.onTileAction(id, idx);
-        // 출정·확장이 시작되면 필드로 돌아가 행군을 보여 준다.
-        if (state.marches.length > marches || (state.tiles[idx]?.owner ?? null) !== owner) this.setView('field');
+        // 출정·확장(수비군 전투 포함)이 일어나면 필드로 돌아가 행군·전투 결과를 보여 준다.
+        if (state.marches.length > marches || (state.tiles[idx]?.owner ?? null) !== owner || state.lastReport !== report) this.setView('field');
       },
     };
     if (index === capital || index < 0 || !state.tiles[index]) {
