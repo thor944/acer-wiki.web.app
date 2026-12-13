@@ -2193,19 +2193,27 @@ button:disabled {
 .result-actions { display: flex; gap: 8px; justify-content: center; }
 .result-actions button { min-width: 96px; padding: 8px 12px; font-weight: 700; }
 
-/* ── 영토 선택: 흰색 격자 강조(깜빡임) + 진입/점령 토글 ── */
+/* ── 영토 선택: 코너 브래킷 강조(깜빡임) + 진입/점령 토글 ── */
 .tile-highlight {
+  /* 코너 브래킷: 네 모서리에 ㄱ자 흰 선 8개(배경 그라디언트) — 칸을 가리지 않는다 */
+  --bw: max(2px, calc(var(--cell, 34px) * 0.09));
+  --bl: max(6px, calc(var(--cell, 34px) * 0.34));
+  --bc: #fff;
   position: absolute;
   z-index: 4;
   pointer-events: none;
   box-sizing: border-box;
-  border: 2px solid #fff;
-  border-radius: 2px;
-  background-image:
-    repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.95) 0 1.5px, transparent 1.5px calc(var(--cell, 34px) / 4)),
-    repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.95) 0 1.5px, transparent 1.5px calc(var(--cell, 34px) / 4));
-  background-color: rgba(255, 255, 255, 0.18);
-  box-shadow: 0 0 0 1px rgba(59, 42, 30, 0.55), 0 0 8px 2px rgba(255, 255, 255, 0.85);
+  background:
+    linear-gradient(var(--bc), var(--bc)) left top / var(--bl) var(--bw),
+    linear-gradient(var(--bc), var(--bc)) left top / var(--bw) var(--bl),
+    linear-gradient(var(--bc), var(--bc)) right top / var(--bl) var(--bw),
+    linear-gradient(var(--bc), var(--bc)) right top / var(--bw) var(--bl),
+    linear-gradient(var(--bc), var(--bc)) left bottom / var(--bl) var(--bw),
+    linear-gradient(var(--bc), var(--bc)) left bottom / var(--bw) var(--bl),
+    linear-gradient(var(--bc), var(--bc)) right bottom / var(--bl) var(--bw),
+    linear-gradient(var(--bc), var(--bc)) right bottom / var(--bw) var(--bl);
+  background-repeat: no-repeat;
+  filter: drop-shadow(0 0 1px rgba(59, 42, 30, 0.9)) drop-shadow(0 0 3px rgba(255, 255, 255, 0.7));
   animation: tile-blink 0.9s steps(2, jump-none) infinite;
 }
 

@@ -279,11 +279,27 @@ export function renderMap(
   if (opts.selected !== null) {
     const tile = state.tiles[opts.selected];
     if (tile) {
-      // 흰 테두리(깜빡이는 흰색 격자는 UI 레이어 .tile-highlight 가 덮는다)
+      // 흰 코너 브래킷(시작 위치 고르기용. 대전 중 선택은 UI 레이어 .tile-highlight 가 깜빡이며 맡는다)
       const p = origin(tile.x, tile.y);
+      const w = Math.max(2, scale * 0.08);
+      const len = Math.max(5, scale * 0.32);
+      const x0 = p.x + w / 2;
+      const y0 = p.y + w / 2;
+      const x1 = p.x + scale - w / 2;
+      const y1 = p.y + scale - w / 2;
+      ctx.lineCap = 'square';
+      ctx.lineJoin = 'miter';
+      ctx.beginPath();
+      ctx.moveTo(x0, y0 + len); ctx.lineTo(x0, y0); ctx.lineTo(x0 + len, y0);
+      ctx.moveTo(x1 - len, y0); ctx.lineTo(x1, y0); ctx.lineTo(x1, y0 + len);
+      ctx.moveTo(x1, y1 - len); ctx.lineTo(x1, y1); ctx.lineTo(x1 - len, y1);
+      ctx.moveTo(x0 + len, y1); ctx.lineTo(x0, y1); ctx.lineTo(x0, y1 - len);
+      ctx.strokeStyle = 'rgba(59, 42, 30, 0.6)';
+      ctx.lineWidth = w + 2;
+      ctx.stroke();
       ctx.strokeStyle = '#ffffff';
-      ctx.lineWidth = Math.max(2, scale * 0.08);
-      ctx.strokeRect(p.x, p.y, scale, scale);
+      ctx.lineWidth = w;
+      ctx.stroke();
     }
   }
   ctx.restore();

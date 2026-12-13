@@ -230,7 +230,7 @@ describe('앱 통합: 핀치·휠 줌, 영토 선택 강조, 결과 화면', () 
     expect(popup.dataset.tile).toBe(String(expected.y * 300 + expected.x));
   });
 
-  it('영토를 고르면 흰색 격자 강조가 그 칸 위에서 깜빡이고, 진입/점령 토글이 뜬다', async () => {
+  it('영토를 고르면 코너 브래킷 강조가 그 칸 위에서 깜빡이고, 진입/점령 토글이 뜬다', async () => {
     const { app, root, canvas } = await loadApp();
     // 선택 전에는 강조도 토글도 없다
     expect(root.querySelector('.tile-highlight')).toBeNull();

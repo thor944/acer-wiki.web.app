@@ -52,7 +52,17 @@ describe('Canvas 렌더러 (기본 스킨)', () => {
       selected: state.startCandidates[0],
     });
     expect(calls.filter((c) => c.op === 'fillRect').length).toBeGreaterThan(100);
-    expect(calls.filter((c) => c.op === 'strokeRect').length).toBeGreaterThan(0);
+    // 선택 칸은 테두리 사각형 대신 코너 브래킷(ㄱ자 4개 = lineTo 8번)으로 그린다
+    const plain = recordingContext();
+    renderMap(plain.ctx, state, getSkin('default'), {
+      camera: { x: state.tiles[state.startCandidates[0]].x, y: state.tiles[state.startCandidates[0]].y, zoom: 1 },
+      viewport: { width: 800, height: 600 },
+      tilePx: specs.map.grid.tilePx,
+      selected: null,
+    });
+    const lines = (cs: DrawCall[]) => cs.filter((c) => c.op === 'lineTo').length;
+    expect(lines(calls) - lines(plain.calls)).toBe(8);
+    expect(calls.filter((c) => c.op === 'strokeRect').length).toBe(0);
     expect(calls.filter((c) => c.op === 'fillText').length).toBeGreaterThan(0);
     expect(calls.some((c) => c.op === 'save')).toBe(true);
     expect(calls.some((c) => c.op === 'restore')).toBe(true);

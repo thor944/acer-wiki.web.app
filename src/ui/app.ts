@@ -930,7 +930,9 @@ export class App {
       camera: this.camera,
       viewport: view,
       tilePx: specs.map.grid.tilePx,
-      selected: state.selectedTile,
+      // 대전 중 선택은 깜빡이는 .tile-highlight 브래킷이 맡는다(캔버스에도 그리면 깜빡임이 안 보인다).
+      // 시작 위치 고르기 단계에서만 캔버스가 고정 브래킷을 그린다.
+      selected: state.phase === 'choose-start' ? state.selectedTile : null,
       candidates: state.phase === 'choose-start' ? state.startCandidates : [],
       season,
       sprites: new ManifestSprites(this.skin.assets, this.loader, season),
@@ -939,7 +941,7 @@ export class App {
   }
 
   /**
-   * 선택한 영토를 흰색 격자로 덮고 계속 깜빡이게 한다(CSS 애니메이션 — 지도는 다시 그리지 않는다).
+   * 선택한 영토 네 모서리에 흰 코너 브래킷을 띄우고 계속 깜빡이게 한다(CSS 애니메이션 — 지도는 다시 그리지 않는다).
    * 카메라가 움직이거나 줌이 바뀔 때마다 draw() 끝에서 자리를 맞춘다.
    */
   private positionHighlight(): void {
