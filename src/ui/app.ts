@@ -1,6 +1,6 @@
 import { specs } from '../spec';
 import { advanceTime, canClaim, chooseStart, claimTile, createGame, factionTerritoryCount } from '../core/game';
-import { activeBuilds, acquireHero, buildingLevel, embodyHero, enactPolicy, craftEquipment, deploySquad, equipItem, recallSquad, recruitSoldiers, refineEquipment, startConstruction, trainSquad } from '../core/management';
+import { activeBuilds, acquireHero, buildingLevel, embodyHero, enactPolicy, craftEquipment, deploySquad, equipItem, recallSquad, recraftEquipment, recruitSoldiers, redrawHero, refineEquipment, startConstruction, trainSquad } from '../core/management';
 import { attackTile } from '../core/combat';
 import { clampCamera, screenToTile, tileToScreen, type Camera, type Viewport } from '../core/view';
 import { BrowserStorage, hasSave, loadGame, saveGame } from '../core/save';
@@ -680,7 +680,7 @@ export class App {
       return;
     }
 
-    const [verb, a, b] = actionId.split(':');
+    const [verb, a, b] = parseAction(actionId);
     let result: { ok: boolean; reason: string | null } = { ok: false, reason: '알 수 없는 동작' };
     switch (verb) {
       case 'build':
@@ -702,7 +702,7 @@ export class App {
         result = acquireHero(state, a);
         break;
       case 'embody':
-        result = embodyHero(state, a, b);
+        result = embodyHero(state, a, b ?? '');
         break;
       case 'craft':
         result = craftEquipment(state, a);
@@ -710,8 +710,14 @@ export class App {
       case 'refine':
         result = refineEquipment(state, a);
         break;
+      case 'recraft':
+        result = recraftEquipment(state, a);
+        break;
+      case 'redraw':
+        result = redrawHero(state, a);
+        break;
       case 'equip':
-        result = equipItem(state, a, b);
+        result = equipItem(state, a, b ?? '');
         break;
       case 'policy':
         result = enactPolicy(state, a);
@@ -738,6 +744,8 @@ export class App {
       hero: t(this.skin, 'acquireDone', '영웅을 공봉했습니다.'),
       embody: t(this.skin, 'embodyDone', '영웅이 빙의했습니다.'),
       craft: t(this.skin, 'craftDone', '장비를 제작했습니다.'),
+      recraft: t(this.skin, 'recraftDone', '장비를 재제작했습니다.'),
+      redraw: t(this.skin, 'redrawDone', '초상화를 다시 그렸습니다.'),
       refine: t(this.skin, 'refineDone', '제련했습니다.'),
       equip: t(this.skin, 'equipDone', '장비를 장착했습니다.'),
       policy: t(this.skin, 'policyStarted', '정책 반포를 시작했습니다.'),
@@ -889,3 +897,21 @@ export class App {
 }
 
 export { factionTerritoryCount, displayName };
+
+/**
+ * 모달 동작 id 를 (동사, 인자1, 인자2) 로 나눈다.
+ * 장비 인스턴스 id 는 `eq:시드:분:순번` 처럼 ':' 를 품으므로, 장비 동작은 인스턴스 id 를 통째로 보존한다.
+ */
+export function parseAction(actionId: string): [string, string, string | undefined] {
+  const sep = actionId.indexOf(':');
+  if (sep < 0) return [actionId, '', undefined];
+  const verb = actionId.slice(0, sep);
+  const rest = actionId.slice(sep + 1);
+  if (verb === 'refine' || verb === 'recraft') return [verb, rest, undefined];
+  if (verb === 'equip') {
+    const last = rest.lastIndexOf(':');
+    return last < 0 ? [verb, rest, undefined] : [verb, rest.slice(0, last), rest.slice(last + 1)];
+  }
+  const [a, b] = rest.split(':');
+  return [verb, a ?? '', b];
+}

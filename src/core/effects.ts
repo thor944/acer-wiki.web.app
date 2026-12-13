@@ -137,7 +137,7 @@ export function buildKit(effects: CombatEffect[]): CombatKit {
 
 /** 패널 표시용 한 줄 요약. */
 export function effectLabel(effect: CombatEffect): string {
-  const v = Math.round(effect.value * 100) / 100;
+  const v = Math.round(effect.value * 10) / 10;
   const sign = v >= 0 ? '+' : '';
   const chance = effect.chancePct !== undefined && effect.chancePct < 100 ? `${Math.round(effect.chancePct)}% 확률 ` : '';
   switch (effect.kind) {

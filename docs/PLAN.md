@@ -1,7 +1,7 @@
 # 《아사달 연대기》 — 기획·설계서 (PLAN)
 
 > **정식 타이틀: 《아사달 연대기》** (2026-12-12 총괄 확정, 배경: 한국사 삼국시대~조선)
-> 원작 《9만 에이커》 스타일의 싱글모드 영토 쟁탈·오토배틀 게임 · 저장소: `thor944/acer-wiki.web.app` (비공개) · 문서 버전 0.5 · 작성 2026-12-12 (M3 갱신)
+> 원작 《9만 에이커》 스타일의 싱글모드 영토 쟁탈·오토배틀 게임 · 저장소: `thor944/acer-wiki.web.app` (비공개) · 문서 버전 0.6 · 작성 2026-12-13 (M4 갱신)
 > 대상 플랫폼: Android (Capacitor APK/AAB) · 웹 브라우저에서 즉시 플레이 가능
 > 이 문서는 1단계 MVP 코드와 함께 커밋되며, 이후 마일스톤마다 갱신한다.
 
@@ -20,7 +20,7 @@
 | 플레이 규칙 | `src/core/` — 스펙을 읽어 계산만 한다(수치 하드코딩 금지) |
 | 저장 | `localStorage`(웹) / Capacitor Preferences(앱) — `StorageAdapter` 로 분리 |
 | CI | GitHub Actions → 웹 빌드 + 테스트 + Android APK/AAB (`docs/ci/ci.yml`) |
-| 현재 상태 | M1 + M1.5 + M2 + **M3(AI 세력 병력·확장·침공, 봉수대 경보, 자동 방어전·휴전·거점 함락, 영웅 스킬 59명 수치 효과, 스펙 스키마 7종)** 동작, 테스트 253개 통과 |
+| 현재 상태 | M1 + M1.5 + M2 + M3 + **M4(영웅 초상화 급수·재능 3단계 1191/1311 수치화, 장비 효과 54/66 수치화·대전 효과 풀 8종·제작 시 2종·재제작·전용 무기 단계, 정책 대체 효과 7종, 전투 효과 엔진 89종)** 동작, 테스트 291개 통과 |
 
 ---
 
@@ -90,8 +90,8 @@
 ```
 acres-game/
 ├── data/
-│   ├── specs/            # 게임의 유일한 수치 원천 (12개 파일: soldiers·heroes·equipment·policies·monsters·battle·map·difficulty + management·policy-effects + hero-effects·invasion)
-│   ├── schema/           # 위 파일들의 JSON Schema 7종 (검증은 tests/schema.test.ts)
+│   ├── specs/            # 게임의 유일한 수치 원천 (14개 파일: soldiers·heroes·equipment·policies·monsters·battle·map·difficulty + management·policy-effects + hero-effects·invasion + talent-effects·equipment-effects)
+│   ├── schema/           # 위 파일들의 JSON Schema 9종 (검증은 tests/schema.test.ts)
 │   └── sources/          # 조사 원문 스냅샷 (acer-wiki 212p, namu 5p) — 재생성 가능
 ├── docs/
 │   ├── PLAN.md           # 이 문서
@@ -101,8 +101,8 @@ acres-game/
 ├── public/
 │   └── sprites/          # 스킨 스프라이트(PNG/SVG). orig=기본 예시, korea=한국사 예시
 ├── src/
-│   ├── core/             # rng, types, mapgen, game, battle, combat, management, save, view, ai, hero-skills
-│   ├── spec/             # JSON 로더·타입·수치 해석 헬퍼
+│   ├── core/             # rng, types, mapgen, game, battle, combat, management, save, view, ai, hero-skills, effects, talents
+│   ├── spec/             # JSON 로더·타입·수치 해석 헬퍼 + combat-effects(재능·장비 공통 효과 어휘)
 │   ├── skins/
 │   │   ├── default/      # skin.json + Canvas 렌더러
 │   │   ├── steppe/       # 명칭·테마만 바꾼 예시 스킨
@@ -111,8 +111,8 @@ acres-game/
 │   │   └── season/       # 계절·날씨 시간 계산, 파티클 모델, Canvas 오버레이
 │   ├── ui/               # app.ts(오케스트레이터) · hud.ts · popup.ts · modal.ts · panels.ts · model.ts · battle-view.ts · dom.ts · style.css
 │   └── main.ts
-├── tests/                # vitest 26파일 / 253 케이스
-├── tools/                # fetch_wiki.py, build_specs.py, build_hero_effects.py, cap-preload.cjs
+├── tests/                # vitest 28파일 / 291 케이스
+├── tools/                # fetch_wiki.py, build_specs.py, build_hero_effects.py, build_talent_effects.py, build_equipment_effects.py, cap-preload.cjs
 ├── android/              # Capacitor Android 프로젝트 (cap add android 결과)
 ├── capacitor.config.ts · vite.config.ts · vitest.config.ts · eslint.config.js · tsconfig.json
 └── package.json
@@ -317,12 +317,83 @@ HUD 는 `pointer-events: none` 오버레이이고 버튼만 입력을 받는다.
 - **검증**: 같은 시드에서 영웅 스킬이 있는 쪽이 더 많은 피해·더 이른 처형을 내는지
   `tests/hero-skills.test.ts` 가 고정한다.
 
+### 5.9 영웅 재능·초상화 급수 (M4)
+
+원작(나무위키 영웅): 초상화를 다시 그릴 때마다 재능이 무작위로 바뀌고, **6·4·2급**에 초급/중급/고급 재능이 해금되며
+**운명**에 고급 재능이 하나 더 열린다. 5·3·1급·운명에서는 속성이 강화된다. 이 규칙을 `management.json` `talent` 로 옮겼다.
+
+| 항목 | 값 | 출처 |
+|---|---|---|
+| 급수 | 7급 → 6 → 5 → 4 → 3 → 2 → 1급 → 운명 | 위키 |
+| 첫 그리기(공봉 시) | 6급 24% · 5급 0.92% … 나머지 7급 | 위키 '해제 전' 행 |
+| 승급 확률 | 급수별 표(예: 7급에서 6급 70%·5급 10%…) | 위키 |
+| 천장 | 7급 1회 · 6급 4 · 5급 8 · 4급 12 · 3급 20 · 2급 25 · 1급 35회 안에 반드시 승급 | 위키 |
+| 비용 | 잔편 3/5/7개 → **코인 환산**(`coinPerFragment` 8) | 위키 + 설계(싱글모드에 잔편 없음) |
+| 재능 칸 | 초급 3 · 중급 2 · 고급 1(+운명 1), 같은 재능은 `maxStack` 까지 중첩 | 설계 |
+| 강화 | 5·3·1급·운명마다 영웅 HP·공격력 +10% | 설계 |
+
+- **재능 해석표**: `tools/build_talent_effects.py` 가 1,311개 재능 문장을 **주어**(병사(X)·기병(X)→병종,
+  창병/방패병/궁병/기병→병과, 영웅→빙의 부대, 전체 아군→아군 전체)와 **서술**(정규식 60여 개)로 나눠
+  `talent-effects.json` 을 만든다. **1,191개(90.8%)** 가 수치 효과로 연결되고, 나머지 120개는 병종 고유
+  스킬 세부 동작(난무·찌르기·연사·손도끼·화염·중독 등 — 그리드 전장 필요)이라 `inert` 와 사유를 남긴다.
+- **적용**: 출전 부대에 **빙의한** 영웅의 재능만 전투에 들어간다. 병종·병과 조건 재능은 조건에 맞는
+  모든 출전 부대에, '영웅이…' 재능은 빙의 부대에 붙는다(`squadCombatEffects`).
+- **UI**: 영웅 패널에 초상화 급수·승급 보장까지 남은 횟수·재능 목록(단계 색·중첩 n/m·미연결 재능은 흐리게)·
+  다시 그리기 버튼.
+
+### 5.10 대장간: 장비 효과 풀·재제작·전용 무기 (M4)
+
+원작(나무위키 장비): "각 대전에서 모든 일반 장비 효과 중 무작위로 **8가지** 효과가 등장하며, 제작 시
+무작위로 그중 **2가지**가 선택된다." 전용 무기는 **대장간 10·18레벨에 하나씩 해금**되고 **14·18레벨에 제련**한다.
+명광 갑옷·백참도는 재제작마다 두 속성 중 하나가 +1%(최대 50회) 자란다.
+
+- **효과 풀**: 대전 시드로 정해지는 8종(`craftEffectPool`, 세이브에 따로 저장하지 않음). 대장간 레벨로
+  해금된 효과만 붙는다.
+- **일반 장비 제작**: 고른 장비는 **능력치·슬롯**을 정하고, **효과 2개는 풀에서 무작위**다. 효과마다 0~1
+  굴림값을 저장해 스펙 범위(`[20-50]%` 등)를 보간한다.
+- **재제작**: 효과 2개·능력치를 다시 굴린다(비용 `recraftCost`). 성장 장비는 성장치만 오른다.
+- **전용 무기**: 제작 가능 수 = 도달한 `exclusiveUnlockLevels` 수(10→1개, 18→2개), 제련 상한
+  `exclusiveRefineCaps`(14→3, 18→5). 액티브 스킬 강화형 효과(기절·보호막·흡혈·회복·대상 +1 등)로 연결.
+- **장비 효과 해석표**: `tools/build_equipment_effects.py` → `equipment-effects.json`. 66종 중 **54종** 수치화,
+  12종(군기 드롭·피해 상한·분심·시간 깃발·격퇴·받아넘기기 등)은 사유와 함께 `inert`.
+
+### 5.11 전투 효과 엔진 (M4)
+
+재능·장비는 같은 어휘 `src/spec/combat-effects.ts`(**89종**)를 쓴다. 유닛은 `kit`(kind → 합산 수치)와
+전투 중 상태 `fx` 를 가지며, `battle.ts` 의 훅이 다음을 계산한다.
+
+- 피해: 주는/받는 피해 ±%, 조건부(공격 측·몬스터·기절 대상·HP 최대·HP 높은 대상·수적 열세·N라운드 후·
+  첫 N회·잃은 HP 비례·거리 비례·새 대상·근접 대상), 치명타, 피해 감면 무시, 고정 피해 전환(지형 방어 무시),
+  고정 피해 추가(확률·현재/최대 HP 비례·새 대상), 주변 추가 피해·처치 시 주변 피해, 즉시 처치, 반사.
+- 생존: 회피·회피 무시·적중 시 회피 버프, 턴당 회복(고정·최대/현재 HP %·저HP), 받는 회복 증감,
+  HP 임계 1회 회복·강화, 보호막(시작·주기·아군 부여·적중 시·흡혈 초과분), 피격 중첩(다음 공격·흡혈·피해 감소).
+- 분노: 공격 시 추가, 스킬 후 보류, 최대 분노 ±, 초기 분노 최대, 스킬 후 확률 환급, 아군 분노 부여.
+- 행동: 확률 추가 행동(모래시계), 이동 +, 디버프 면역(기절·약화).
+- **결정론 유지**: 회피·치명타·확률 효과는 그 효과를 가진 유닛에서만 난수를 소비한다. 효과가 없는 전투는
+  M3 와 같은 결과가 나온다(기존 253개 테스트 무수정 통과).
+- **버그 수정**: `simulateBattle` 이 유닛을 복사할 때 `mods` 를 공유하던 문제(전투 시작 흡혈 버프가 원본에
+  누적)를 복사로 바로잡았다.
+
+### 5.12 정책 대체 효과 (M4)
+
+M2 에서 `inert` 로 남긴 24종 중 7종을 싱글모드 의미로 연결했다(나머지 17종은 사유 갱신).
+
+| 정책 | 원작 | 대체 효과 |
+|---|---|---|
+| 014 재점화 | 재제작 시 확률로 무료 재제작 | 재제작 시 확률로 **무료 제작·재제작권 +1** |
+| 036 천추백련 | 무료 제작/재제작 3/6/9회 | 반포 레벨만큼 **무료 제작·재제작권** |
+| 037 전쟁 준비 | 무료 모집 10/20/30회 | 반포 레벨만큼 **무료 모집권**(1회 비용 면제) |
+| 038 군웅 집결 | 무료 훈련 10/20/30회 | 반포 레벨만큼 **무료 훈련권** |
+| 016 넘치는 자원 | 두루마리/철 100 초과 시 획득 +% | 철 100 초과 시 **철 생산 +%** |
+| 019 농사 달인 | 농장 확률 부산물 | 농장 자원지마다 **철 기댓값**(확률 × `byproductUnit`) |
+| 020 채석 달인 | 채석장 확률 철광 | 채석장 자원지마다 **철 기댓값** |
+
 ## 6. 데이터 스키마·검증
 
-- JSON Schema 7종: `data/schema/{soldiers,heroes,equipment,policies,game,management,policy-effects,hero-effects,invasion}.schema.json`
+- JSON Schema 9종: `data/schema/{soldiers,heroes,equipment,policies,game,management,policy-effects,hero-effects,invasion,talent-effects,equipment-effects}.schema.json`
   (game 은 map·battle·difficulty·monsters 를 `definitions` 로 함께 담는다).
 - 스키마 검증: `src/spec/schema.ts` 의 draft-07 부분집합 검증기로 `tests/schema.test.ts` 가
-  **모든 스펙 JSON 12개**를 스키마와 대조한다(`npm run specs:validate`). management·policy-effects·
+  **모든 스펙 JSON 14개**를 스키마와 대조한다(`npm run specs:validate`). management·policy-effects·
   hero-effects·invasion 이 M3 에 추가된 스키마다. 검증기 자기 검증(잘못된 값 탐지)도 포함한다.
 - 런타임·테스트 검증: `tests/spec.test.ts` 가 다음을 강제한다.
   - 병종 26 / 영웅 59 / 장비 42+24 / 정책 51 개수와 id 유일성
@@ -332,6 +403,8 @@ HUD 는 `pointer-events: none` 오버레이이고 버튼만 입력을 받는다.
   - 맵·난이도 필수 필드 존재
 - 원작 스펙 재생성: `python3 tools/fetch_wiki.py && python3 tools/build_specs.py` (원문 스냅샷 `data/sources/` 기준, 네트워크 없이도 `build_specs.py` 만으로 재생성 가능).
 - M3 해석표 재생성: `python3 tools/build_hero_effects.py` — `heroes.json` 59명과 표가 어긋나면 실패한다(누락·초과 id 검사).
+- M4 해석표 재생성: `npm run specs:talents` · `npm run specs:equipment-effects`. 효과 kind 는 스키마 enum 과
+  `COMBAT_EFFECT_KINDS` 가 같아야 하며 `tests/m4-talents-equipment.test.ts` 가 대조한다.
 
 ---
 
@@ -391,11 +464,15 @@ HUD 는 `pointer-events: none` 오버레이이고 버튼만 입력을 받는다.
 - 수용: AI 가 30분×48틱 무인 진행에서 서로 및 플레이어와 교전(로그·결정론 테스트), 같은 시드에서
   영웅 스킬 적용 시 피해·처형이 늘어남, 스키마 검증 전부 통과.
 
-### M4 — 영웅 재능·장비·정책 심화
-- 영웅 재능 3단계·중첩(스펙 문장 → 수치 해석)과 전용 장비 효과 연동.
-- 대장간 제작(효과 2개 무작위 선택 — 원작 규칙), 전용 무기 해금·제련.
-- 정책 51종 중 싱글모드 범위 밖으로 남긴 효과의 대체 설계, 효과 적용 지점 확대.
-- 수용: 재능·장비·정책 효과가 전투 수치에 반영되고, 스펙 JSON 만 바꿔도 결과가 바뀐다.
+### M4 — 영웅 재능·장비·정책 심화 (**완료**)
+- 영웅 초상화 급수(7급~운명)·다시 그리기(승급 확률·천장)·재능 3단계 해금/추첨·중첩, 급수 강화 — §5.9.
+- 재능 1,311개 중 1,191개 수치화(`talent-effects.json`), 장비 66종 중 54종(`equipment-effects.json`).
+- 대장간: 대전 효과 풀 8종·제작 시 2종 무작위, 재제작, 명광 갑옷·백참도 성장, 전용 무기 10/18 해금·14/18 제련 — §5.10.
+- 전투 효과 엔진 89종(회피·치명타·고정 피해·분노·보호막·피격 반응·스킬 강화) — §5.11.
+- 정책 대체 효과 7종(무료 제작/모집/훈련권·넘치는 자원·농사/채석 달인) — §5.12. inert 24 → 17.
+- 세이브 v4(영웅 급수·재능, 장비 효과·재제작·성장, 무료권) + v3 마이그레이션.
+- UI: 영웅 패널 초상화·재능·다시 그리기, 대장간 효과 풀·장비 효과 수치·재제작, 전장 `회피` 로그.
+- 수용: 재능·장비·정책 효과가 전투 수치에 반영되고(테스트), **스펙 JSON 의 재능 수치만 바꿔도 전투 수치가 바뀐다**(테스트).
 
 ### M5 — 승리 조건·콘텐츠 볼륨·배포 준비
 - 유적 건설·점령, 겨울 결산, 최후 혈전(맹주 거점) 승리 조건.
@@ -425,8 +502,9 @@ cd android && ./gradlew bundleRelease     # AAB
 ```
 
 ### 8.2 GitHub Actions
-- 워크플로 정의: **`docs/ci/ci.yml`** (저장소에도 `.github/workflows/ci.yml` 로 커밋 시도).
-- 현재 GitHub App 권한에 `workflows` 쓰기가 없어 `.github/workflows/*` 푸시가 **403** 으로 거부될 수 있다. 그 경우 대표님 PC에서 아래로 직접 올린다.
+- 워크플로 정의: **`.github/workflows/ci.yml`** (저장소에 반영 완료, `docs/ci/ci.yml` 은 같은 내용의 사본).
+- `main` 푸시·PR 마다 `web`·`android` 잡이 돌고 `web-dist`·`acres-debug-apk` 아티팩트가 올라간다(M3 머지 커밋에서 확인).
+- 워크플로 파일을 고칠 때 GitHub App 에 `workflows` 쓰기 권한이 없으면 푸시가 **403** 으로 거부될 수 있다. 그 경우 대표님 PC에서 아래로 직접 올린다.
   ```bash
   mkdir -p .github/workflows && cp docs/ci/ci.yml .github/workflows/ci.yml
   git add .github/workflows/ci.yml && git commit -m "ci: android apk workflow" && git push
@@ -469,13 +547,15 @@ cd android && ./gradlew bundleRelease     # AAB
 | 영웅 스킬 수치 | 59명 해석 커버리지, 패시브·전투 시작·기절·취약·중첩·처형이 피해/전투에 반영, 진영 격리 | `tests/hero-skills.test.ts` |
 | 스펙 스키마 | 스펙 12종 × Schema 7종, 자기 검증, 건물·영웅·정책·난이도 연결 | `tests/schema.test.ts` |
 | M3 UI | 침공 경보 HUD 배너, 세력·침공 경보·방어 기록 탭, 방어전 오버레이(플레이어 기준), 영웅 적용 수치 | `tests/m3-ui.test.ts` |
+| M4 재능·장비 | 해석표 커버리지·kind 대조, 급수 천장·재능 칸·중첩, 재능 병종/병과 적용·스펙 변경 반영, 효과 엔진(회피·치명타·고정 피해·분노·보호막·상태 격리), 효과 풀·재제작·성장·전용 무기 단계, 정책 대체 효과, v3→v4 마이그레이션 | `tests/m4-talents-equipment.test.ts` |
+| M4 UI | 영웅 초상화·다시 그리기, 대장간 효과 풀 8종·재제작·제련·장착 버튼(장비 id 콜론 파싱) | `tests/m4-ui.test.ts` |
 
-**2026-12-12 실행 결과 (M3)**
+**2026-12-13 실행 결과 (M4)**
 ```
 tsc --noEmit      : 통과
 eslint .          : 통과 (0 problems)
-vitest run        : Test Files 26 passed (26) / Tests 253 passed (253)
-vite build        : ✓ built (dist JS ~445KB, gzip 91KB / CSS 28KB)
+vitest run        : Test Files 28 passed (28) / Tests 291 passed (291)
+vite build        : ✓ built (dist JS 719KB, gzip 119KB / CSS 29KB)
 npx cap sync      : ✔ copy + update android (public/sprites 포함)
 GitHub Actions    : web / android (PR CI)
 ```
@@ -496,6 +576,9 @@ GitHub Actions    : web / android (PR CI)
 10. **AI 전투 해석**: AI 끼리의 교전은 30분 틱당 **결정론적 병력 비교**로 처리한다(전장 시뮬레이션은 플레이어 공격·방어전에만 쓴다). AI 수비대는 여전히 영지 규모로 만든 고정 편성이며, AI 부대의 이동·증원·후퇴는 모델링하지 않는다. 침공은 세력→플레이어 1방향 계획이고, 플레이어가 AI 영토를 공격하는 것은 기존 규칙(인접·보호 종료)을 따른다.
 11. **그리드 전장·중독**: M3 로드맵의 '타일 위 그리드 전장(칸 단위 이동·공격 범위)'과 '중독' 상태이상은 이번 PR 범위 밖이다. 사거리 2 이상 원거리 사격, 스킬 최대 대상 수(스펙 상한), 보호막·기절·취약·최대 HP 감소는 엔진에 들어갔지만, 진형은 기존의 앞줄 거리·줄 간격 모델을 유지한다. 그리드 전장으로 바꾸면 전투 UI·기존 테스트·밸런스를 함께 재작성해야 하므로 M4 이후 별도 단계로 둔다.
 12. **영웅 스킬 생성기**: `hero-effects.json` 은 `tools/build_hero_effects.py` 의 표에서 생성된다. `heroes.json` 이 갱신되어 영웅이 추가되면 표도 함께 늘려야 하며, 생성기는 누락·초과 id 에서 실패한다.
+13. **재능·장비 해석의 단순화(M4)**: 재능 120개·장비 12종은 그리드 전장·상태이상(중독·출혈·화염)·전장 오브젝트가 필요해 `inert` 다. 수치화된 효과 중에도 덩굴/무쇠 방패의 HP 50% 조건, 사슬갑옷 중첩, 용연검 턴당 성장, 천기산 '무작위 2배' 등은 `note` 에 적은 대로 단순화했다. 재능 칸 수(초급 3·중급 2·고급 1)·급수 강화 +10%·재제작 비용·잔편 코인 환산은 설계값이다.
+14. **재능 문장의 명칭**: 재능·장비 효과 문장(원문)은 원작 병종 이름(예: `병사(장검)`)을 그대로 담고 있어 스킨 명칭으로 바뀌지 않는다. 배포 스킨에서는 문장 치환 또는 스킨별 설명문이 필요하다(M5 명칭 전수 스캔 대상).
+15. **UI 동작 파서 버그(수정)**: 장비 인스턴스 id 가 `eq:시드:분:순번` 처럼 `:` 를 품어, M2 부터 모달의 제련·장착 버튼이 잘못된 인자를 받고 있었다. `parseAction` 으로 고치고 `tests/m4-ui.test.ts` 로 고정했다.
 
 ---
 
@@ -506,7 +589,9 @@ GitHub Actions    : web / android (PR CI)
 - [x] M2: 건물·자원 루프, 징집/배치, 영웅/장비/정책, 스펙 기반 오토배틀, 한국사 명칭 262키 — 건설 슬롯·모달 CTA·퀘스트를 실제 데이터로 연결.
 - [x] M3: AI 병력·확장·침공, 봉수대 경보·자동 방어전·휴전·거점 함락, 영웅 스킬 59명 수치 효과, 스펙 스키마 7종.
 - [ ] M3 화면 실기기 확인(침공 경보 배너 위치·방어전 오버레이·세력 패널 탭).
-- [ ] M4: 영웅 재능 3단계·전용 장비 효과, 남은 정책 효과 설계.
-- [ ] `.github/workflows/ci.yml` 푸시(권한 필요) 및 첫 APK 아티팩트 확인.
+- [x] M4: 영웅 초상화 급수·재능 3단계, 장비 효과 풀·재제작·전용 무기 단계, 전투 효과 엔진, 정책 대체 효과 7종.
+- [ ] M4 화면 실기기 확인(영웅 패널 재능 목록 길이·대장간 효과 풀 2열 배치).
+- [ ] 재능 칸 수·급수 강화·재제작 비용 등 M4 설계값 밸런싱(M5 자동 시뮬레이션 리포트와 함께).
+- [x] `.github/workflows/ci.yml` 반영 및 APK 아티팩트(`acres-debug-apk`) 확인.
 - [ ] 실기기(안드로이드)에서 APK 설치·플레이 확인.
 - [ ] 배포용 스킨 1차 명칭 세트 확정.
