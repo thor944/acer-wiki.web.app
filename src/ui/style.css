@@ -1869,3 +1869,34 @@ button:disabled {
 .battle-log-line.debuff .log-kind { color: #7a4f9c; font-weight: 600; }
 .battle-log-line.stun .log-text { color: #6b3f8c; font-weight: 600; }
 .battle-log-line.debuff .log-text { color: #8a5a2a; }
+
+/* ── M4: 장비 효과 풀·재제작 ── */
+.equipment-effects,
+.equipment-effect-numbers { grid-column: 1 / -1; font-size: 9px; line-height: 1.4; }
+.equipment-effect-numbers { color: #2f6b4f; font-weight: 600; }
+.effect-pool { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin: 4px 0; }
+.effect-chip {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 4px 6px;
+  border-radius: 6px;
+  background: rgba(255, 248, 230, 0.8);
+  border: 1px solid var(--ui-wood-light, #c9a57a);
+}
+.effect-chip.locked { opacity: 0.45; }
+.effect-name { font-size: 10px; font-weight: 600; }
+.effect-text { font-size: 8.5px; color: var(--ui-ink-soft, #7c6a55); line-height: 1.35; }
+
+/* ── M4: 영웅 초상화 급수·재능 ── */
+.hero-grade { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 3px; margin-top: 4px; }
+.hero-grade-name { font-size: 10px; font-weight: 700; color: #8a3b1c; }
+.hero-grade-pity { font-size: 8.5px; color: var(--ui-ink-soft, #7c6a55); }
+.talent-list { display: flex; flex-direction: column; gap: 2px; }
+.talent-item { display: grid; grid-template-columns: auto 1fr auto; gap: 4px; align-items: baseline; font-size: 9px; }
+.talent-item.inert { opacity: 0.5; }
+.talent-tier { font-weight: 700; color: #2f6b4f; }
+.talent-item.intermediate .talent-tier { color: #2c5d8a; }
+.talent-item.advanced .talent-tier { color: #8a3b1c; }
+.talent-stacks { color: var(--ui-ink-soft, #7c6a55); }
+.battle-log-line.evade .log-kind { color: #2c5d8a; }

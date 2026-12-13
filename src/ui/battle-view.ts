@@ -55,6 +55,14 @@ function logLine(skin: Skin, line: BattleReportLine): HTMLElement {
     );
     return node;
   }
+  if (line.action === 'evade') {
+    node.append(
+      span(`${line.round}`, 'log-round'),
+      span(t(skin, 'evade', '회피'), 'log-kind'),
+      span(`${line.targetName} ← ${line.attackerName}`, 'log-text'),
+    );
+    return node;
+  }
   if (line.action === 'stun') {
     node.append(
       span(`${line.round}`, 'log-round'),

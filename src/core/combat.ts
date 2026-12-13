@@ -7,6 +7,7 @@ import {
   buildingLevel,
   policyValueByKind,
   squadBattleMods,
+  squadCombatEffects,
   squadSummary,
   territoryCount,
   playerTiles,
@@ -39,6 +40,7 @@ export function playerArmySide(
   let slot = 0;
   for (const squad of state.army) {
     const mods = squadBattleMods(state, squad, side);
+    const effects = squadCombatEffects(state, squad);
     squads.push(squadSummary(state, squad, nameOf));
     for (let i = 0; i < squad.count; i += 1) {
       units.push(
@@ -46,6 +48,7 @@ export function playerArmySide(
           mods,
           pos: squads.length - 1,
           heroId: squad.heroId ?? undefined,
+          effects,
         }),
       );
     }

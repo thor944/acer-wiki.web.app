@@ -190,7 +190,7 @@ describe('방어전 전장 오버레이', () => {
 describe('영웅 패널 수치 표시', () => {
   it('보유 영웅에 적용 수치 요약이 붙는다', () => {
     const state = started();
-    state.heroes.push({ id: 'hero_011', level: 1, acquiredAt: 0 });
+    state.heroes.push({ id: 'hero_011', level: 1, acquiredAt: 0, grade: 0, redraws: 0, draws: 0, talents: [] });
     const body = panelFor('heroes', context(state)).body;
     expect(body.textContent).toContain('적용 수치');
     expect(body.textContent).toContain('공격력 +22%');

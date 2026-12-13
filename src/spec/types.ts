@@ -1,3 +1,5 @@
+import type { CombatEffect } from './combat-effects';
+
 /**
  * data/specs/*.json 의 타입. 스펙 JSON 이 유일한 수치 원천이며 코드에는 수치를 하드코딩하지 않는다.
  */
@@ -254,7 +256,20 @@ export interface ManagementSpec {
   build: BuildRule;
   recruit: RecruitRule;
   buildings: Record<string, BuildingRule>;
-  craft: { baseCost: Record<string, number>; costMulByKind: Record<string, number>; note?: string };
+  craft: {
+    baseCost: Record<string, number>;
+    costMulByKind: Record<string, number>;
+    effectPoolSize: number;
+    effectsPerItem: number;
+    recraftCost: Record<string, number>;
+    growthMaxRecrafts: number;
+    growthPctPerRecraft: number;
+    growthStats: Record<string, ('atkPct' | 'hpPct' | 'lifestealPct' | 'damageReductionPct')[]>;
+    exclusiveRefineCaps: Record<string, number>;
+    rules?: string[];
+    note?: string;
+  };
+  talent: TalentRules;
   refine: { maxLevel: number; ironPerLevel: number; coinPerLevel: number; atkMulPerLevel: number; hpMulPerLevel: number };
   hero: { cost: Record<string, number>; maxStacks: number; note?: string };
   policy: { maxActive: number; costPerLevel: Record<string, number>; minutesPerLevel: number };
@@ -276,6 +291,66 @@ export interface ManagementSpec {
     note?: string;
   };
   rewards: { captureCoin: number; captureRewardPoint: number; beastCoin: number; beastFood: number; capitalCoin: number };
+}
+
+export type TalentTier = 'basic' | 'intermediate' | 'advanced';
+
+/** 영웅 초상화 급수·다시 그리기·재능 해금 규칙(M4, management.json talent). */
+export interface TalentRules {
+  provenance?: string;
+  grades: string[];
+  firstDrawOdds: Record<string, number>;
+  promoteOdds: Record<string, Record<string, number>>;
+  pityRedraws: Record<string, number>;
+  fragmentsPerRedraw: Record<string, number>;
+  coinPerFragment: number;
+  tierUnlockGrade: Record<TalentTier, string>;
+  fateExtraAdvanced: number;
+  slotsPerTier: Record<TalentTier, number>;
+  enhanceGrades: string[];
+  statPctPerEnhance: number;
+  rules?: string[];
+}
+
+/* ── 재능·장비 전투 효과 해석표 (M4) ──────────────────────────────────────── */
+
+export interface TalentEffectRow {
+  text: string;
+  maxStack: number;
+  effects: CombatEffect[];
+  inert?: string;
+}
+
+export interface TalentEffectEntry {
+  id: string;
+  name: string;
+  boundSoldierId: string | null;
+  tiers: Record<TalentTier, TalentEffectRow[]>;
+}
+
+export interface TalentEffectsSpec {
+  specVersion: string;
+  provenance: string;
+  notes?: string[];
+  coverage: { total: number; mapped: number };
+  heroes: TalentEffectEntry[];
+}
+
+export interface EquipmentEffectEntry {
+  id: string;
+  name: string;
+  kind: 'general' | 'exclusive';
+  source?: string;
+  effects: CombatEffect[];
+  inert?: string;
+}
+
+export interface EquipmentEffectsSpec {
+  specVersion: string;
+  provenance: string;
+  notes?: string[];
+  coverage: { total: number; mapped: number };
+  items: EquipmentEffectEntry[];
 }
 
 /* ── 정책 효과 해석표 (data/specs/policy-effects.json) ──────────────────── */
@@ -304,6 +379,12 @@ export type PolicyEffectKind =
   | 'classDamageTakenPct'
   | 'classDamagePct'
   | 'classStatPct'
+  | 'recraftFreeChance'
+  | 'freeCraftTokens'
+  | 'freeRecruitTokens'
+  | 'freeTrainTokens'
+  | 'productionPctIfAbove'
+  | 'byproductPct'
   | 'inert';
 
 export interface PolicyEffectDef {
@@ -312,12 +393,19 @@ export interface PolicyEffectDef {
   classId?: string;
   stats?: ('hp' | 'atk')[];
   reason?: string;
+  /** M4 대체 효과: 부산물의 원천 자원지 자원 */
+  sourceResource?: string;
+  /** M4 대체 효과: 보유량 임계 */
+  threshold?: number;
+  note?: string;
 }
 
 export interface PolicyEffectsSpec {
   specVersion: string;
   provenance: string;
   note?: string;
+  /** 부산물 기댓값 단위(정책 019·020 대체 효과) */
+  byproductUnit?: number;
   effects: Record<string, PolicyEffectDef>;
 }
 
@@ -472,4 +560,6 @@ export interface SpecSet {
   policyEffects: PolicyEffectsSpec;
   heroEffects: HeroEffectsSpec;
   invasion: InvasionSpec;
+  talentEffects: TalentEffectsSpec;
+  equipmentEffects: EquipmentEffectsSpec;
 }

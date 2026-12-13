@@ -1,6 +1,6 @@
 import type { GameState } from './types';
 import { STATE_VERSION } from './game';
-import { specs } from '../spec';
+import { equipmentEffectEntry, specs } from '../spec';
 
 const specsInvasion = specs.invasion;
 
@@ -63,12 +63,13 @@ export async function loadGame(storage: StorageAdapter): Promise<GameState | nul
 /**
  * 저장 포맷 마이그레이션.
  * v1(M1.5) 에는 M2 의 건물·모집·영웅·장비·정책 필드가 없고,
- * v2(M2) 에는 M3 의 AI 병력·침공 상태가 없다. 빈 값으로 채워 이어서 플레이할 수 있게 한다.
+ * v2(M2) 에는 M3 의 AI 병력·침공 상태가 없고, v3(M3) 에는 M4 의 초상화 급수·재능·장비 효과·무료 사용권이 없다.
+ * 빈 값으로 채워 이어서 플레이할 수 있게 한다.
  * 알 수 없는 버전은 버린다.
  */
 export function migrate(state: GameState): GameState | null {
   if (state.version === STATE_VERSION) return normalize(state);
-  if (state.version !== 1 && state.version !== 2) return null;
+  if (state.version !== 1 && state.version !== 2 && state.version !== 3) return null;
   const upgraded: GameState = {
     ...state,
     version: STATE_VERSION,
@@ -108,6 +109,30 @@ function normalize(state: GameState): GameState {
   state.invasion.threats = state.invasion.threats ?? [];
   state.invasion.records = state.invasion.records ?? [];
   state.invasion.nextId = state.invasion.nextId ?? 1;
+  // M4: 초상화 급수·재능이 없는 영웅은 7급·재능 없음으로 시작한다(다시 그리기로 해금).
+  state.heroes = state.heroes.map((hero) => ({
+    ...hero,
+    grade: typeof hero.grade === 'number' ? hero.grade : 0,
+    redraws: typeof hero.redraws === 'number' ? hero.redraws : 0,
+    draws: typeof hero.draws === 'number' ? hero.draws : 1,
+    talents: Array.isArray(hero.talents) ? hero.talents : [],
+  }));
+  // M4: 효과가 없는 예전 장비는 자기 효과(중간값)를 하나 붙인다.
+  state.equipment = state.equipment.map((inst) => ({
+    ...inst,
+    effects: Array.isArray(inst.effects)
+      ? inst.effects
+      : (equipmentEffectEntry(inst.itemId)?.effects.length ?? 0) > 0
+        ? [{ itemId: inst.itemId, roll: 0.5 }]
+        : [],
+    recrafts: typeof inst.recrafts === 'number' ? inst.recrafts : 0,
+    growth: Array.isArray(inst.growth) ? inst.growth : (specs.management.craft.growthStats[inst.itemId] ?? []).map(() => 0),
+  }));
+  state.freebies = {
+    craft: state.freebies?.craft ?? 0,
+    recruit: state.freebies?.recruit ?? 0,
+    train: state.freebies?.train ?? 0,
+  };
   return state;
 }
 

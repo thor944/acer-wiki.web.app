@@ -10,6 +10,8 @@ import managementJson from '../../data/specs/management.json';
 import policyEffectsJson from '../../data/specs/policy-effects.json';
 import heroEffectsJson from '../../data/specs/hero-effects.json';
 import invasionJson from '../../data/specs/invasion.json';
+import talentEffectsJson from '../../data/specs/talent-effects.json';
+import equipmentEffectsJson from '../../data/specs/equipment-effects.json';
 import type {
   SpecSet,
   Soldier,
@@ -22,6 +24,8 @@ import type {
   BuildingRule,
   PolicyEffectDef,
   InvasionSpec,
+  TalentEffectEntry,
+  EquipmentEffectEntry,
 } from './types';
 
 /**
@@ -42,6 +46,8 @@ export const specs: SpecSet = {
   policyEffects: policyEffectsJson as unknown as SpecSet['policyEffects'],
   heroEffects: heroEffectsJson as unknown as SpecSet['heroEffects'],
   invasion: invasionJson as unknown as SpecSet['invasion'],
+  talentEffects: talentEffectsJson as unknown as SpecSet['talentEffects'],
+  equipmentEffects: equipmentEffectsJson as unknown as SpecSet['equipmentEffects'],
 };
 
 export function soldierById(id: string): Soldier {
@@ -77,6 +83,16 @@ export function difficultyById(id: string): DifficultyDef {
 /** 영웅 스킬 수치 효과 해석(hero-effects.json). 없으면 null. */
 export function heroEffectEntry(heroId: string): HeroEffectEntry | null {
   return specs.heroEffects.heroes.find((h) => h.id === heroId) ?? null;
+}
+
+/** 영웅 재능 전투 효과 해석(talent-effects.json, M4). */
+export function talentEffectEntry(heroId: string): TalentEffectEntry | null {
+  return specs.talentEffects.heroes.find((h) => h.id === heroId) ?? null;
+}
+
+/** 장비 효과 전투 효과 해석(equipment-effects.json, M4). */
+export function equipmentEffectEntry(itemId: string): EquipmentEffectEntry | null {
+  return specs.equipmentEffects.items.find((e) => e.id === itemId) ?? null;
 }
 
 /** 난이도별 AI 침공 배율. 어떤 난이도든 normal 로 폴백한다. */

@@ -1,0 +1,1070 @@
+{
+  "specVersion": "1.0.0",
+  "provenance": "design",
+  "source": {
+    "equipment": "data/specs/equipment.json effectText",
+    "generator": "tools/build_equipment_effects.py"
+  },
+  "notes": [
+    "effectText 를 전투 효과로 해석한 설계값이다. range 는 제작 굴림값(0~1)으로 보간한다.",
+    "원작 규칙: 대전마다 일반 장비 효과 중 8가지가 등장하고, 제작 시 그중 2가지가 선택된다(management.json craft)."
+  ],
+  "coverage": {
+    "total": 66,
+    "mapped": 54
+  },
+  "items": [
+    {
+      "id": "eq_001",
+      "name": "가시공",
+      "kind": "general",
+      "source": "대상을 처치할 시, 대상 주변 2칸 범위 내 최대 8명의 적에게 [[50-100]%*공격력]에 해당하는 추가 고정 피해를 입힌다.",
+      "effects": [
+        {
+          "kind": "killSplashAtkPct",
+          "scope": "unit",
+          "range": [
+            50,
+            100
+          ],
+          "value": 75,
+          "targets": 8
+        }
+      ]
+    },
+    {
+      "id": "eq_002",
+      "name": "갈고리검",
+      "kind": "general",
+      "source": "[15-35]% 확률로 대상 최대 HP의 (2+자신 레벨)%에 해당하는 고정 피해를 입히며, 원거리 대상일 경우, 해당 비율은 (1+자신 레벨)%로 변경된다.",
+      "effects": [
+        {
+          "kind": "maxHpFixedPct",
+          "scope": "unit",
+          "value": 2,
+          "chanceRange": [
+            15,
+            35
+          ],
+          "chancePct": 25,
+          "perLevel": 1,
+          "note": "원거리 대상 (1+레벨)% 감소 규칙은 단순화해 근접 기준 비율을 쓴다"
+        }
+      ]
+    },
+    {
+      "id": "ex_003",
+      "name": "강화 쇠뇌",
+      "kind": "exclusive",
+      "source": "끝까지 당기기 : 최대 사거리 내에 있는 대상을 1칸 격퇴시킨다. (방어 자세 상태의 대상 및 병기 제외)",
+      "effects": [],
+      "inert": "격퇴(칸 밀어내기)는 그리드 전장(칸 단위 배치) 단계에서 연결합니다"
+    },
+    {
+      "id": "ex_004",
+      "name": "개산부",
+      "kind": "exclusive",
+      "source": "절단 : 절단 발동 시, 대상 1명 적중할 때마다 보호막을 6 획득하며, 적중 대상이 없을 경우 피해가 30% 증가한다.",
+      "effects": [
+        {
+          "kind": "skillShieldPerTarget",
+          "scope": "unit",
+          "value": 6
+        }
+      ]
+    },
+    {
+      "id": "eq_005",
+      "name": "건곤도",
+      "kind": "general",
+      "source": "일반 공격 시, 대상 주변 1칸 범위 내 최대 4병의 적군에게 공격력의 [30-60]%에 해당하는 추가 고정 피해를 입힌다.",
+      "effects": [
+        {
+          "kind": "splashAtkPct",
+          "scope": "unit",
+          "range": [
+            30,
+            60
+          ],
+          "value": 45,
+          "targets": 4
+        }
+      ]
+    },
+    {
+      "id": "ex_006",
+      "name": "검&방패",
+      "kind": "exclusive",
+      "source": "수호의 검 : 자신 이외의 턴에서 피해를 받을 때마다 다음 공격으로 주는 피해 +3%",
+      "effects": [
+        {
+          "kind": "nextAttackOnHitTakenPct",
+          "scope": "unit",
+          "value": 3
+        }
+      ]
+    },
+    {
+      "id": "ex_007",
+      "name": "곡궁",
+      "kind": "exclusive",
+      "source": "게릴라 : 근접 대상을 상대할 시 공격력 +20%",
+      "effects": [
+        {
+          "kind": "vsMeleeAtkPct",
+          "scope": "unit",
+          "value": 20
+        }
+      ]
+    },
+    {
+      "id": "eq_008",
+      "name": "구겸",
+      "kind": "general",
+      "source": "([4-8]*자신 레벨)%*대상 공격력에 해당하는 피해를 입힌다.",
+      "effects": [
+        {
+          "kind": "targetAtkBonusPct",
+          "scope": "unit",
+          "value": 0,
+          "perLevel": 6,
+          "note": "([4-8]×레벨)% × 대상 공격력 — 중간값 6 사용"
+        }
+      ]
+    },
+    {
+      "id": "eq_009",
+      "name": "구리 방패",
+      "kind": "general",
+      "source": "HP가 처음 50% 미만으로 떨어질 시 자신의 최대 HP [5-15]%에 해당하는 보호막을 획득하고 최대 HP의 30%에 해당하는 HP를 회복한다.",
+      "effects": [
+        {
+          "kind": "firstBelowHeal",
+          "scope": "unit",
+          "value": 30,
+          "thresholdPct": 50,
+          "extraRange": [
+            5,
+            15
+          ],
+          "extra": 10,
+          "note": "extra = 보호막(최대 HP %)"
+        }
+      ]
+    },
+    {
+      "id": "eq_010",
+      "name": "군기",
+      "kind": "general",
+      "source": "전사 시, [2-4]의 HP를 가진 군기가 드롭된다. 주변 2칸 범위 내 아군이 부여하는 피해 +20%, 적이 부여하는 피해 -20%, 한 위치에는 군기 하나만 존재 할 수 있다.",
+      "effects": [],
+      "inert": "군기 드롭(전장 위치 오브젝트)은 그리드 전장(칸 단위 배치) 단계에서 연결합니다"
+    },
+    {
+      "id": "eq_011",
+      "name": "금 사슬갑옷",
+      "kind": "general",
+      "source": "받는 피해가 [15-30]을(를) 초과하지 않고, 초과분 피해는 이어지는 몇 턴 동안 지속적으로 계산된다(턴당 [50%*초과분 피해]만큼 HP 감소, [15-30] 미만일 경우, 한꺼번에 전부 계산).",
+      "effects": [],
+      "inert": "피해 상한·이연 피해는 M5 밸런싱에서 연결합니다"
+    },
+    {
+      "id": "ex_012",
+      "name": "긴창",
+      "kind": "exclusive",
+      "source": "투사 : 투사 시[아군 병사 수(최대40)* 자신레벨]에 해당하는 추가 피해를 입힌다.",
+      "effects": [
+        {
+          "kind": "skillExtraPerAllyLevel",
+          "scope": "unit",
+          "value": 1,
+          "extra": 40,
+          "note": "(아군 병사 수, 최대 40) × 레벨"
+        }
+      ]
+    },
+    {
+      "id": "ex_013",
+      "name": "나무 방패",
+      "kind": "exclusive",
+      "source": "보호막 : 보호막 부여 시, 보호막 수치가 추가로 [자신 최대HP*5%]만큼 증가한다.",
+      "effects": [
+        {
+          "kind": "startShieldPctMaxHp",
+          "scope": "unit",
+          "value": 5,
+          "note": "보호막 부여 시 +최대 HP 5% → 전투 시작 보호막으로 단순화"
+        }
+      ]
+    },
+    {
+      "id": "eq_014",
+      "name": "낭아봉",
+      "kind": "general",
+      "source": "대상에게 현재 HP의 [1-5]%에 해당하는 추가 피해를 입힌다.",
+      "effects": [
+        {
+          "kind": "currentHpBonusPct",
+          "scope": "unit",
+          "range": [
+            1,
+            5
+          ],
+          "value": 3
+        }
+      ]
+    },
+    {
+      "id": "eq_015",
+      "name": "다트",
+      "kind": "general",
+      "source": "준 피해의 [20-50]%가 고정 피해로 전환된다.",
+      "effects": [
+        {
+          "kind": "fixedConvertPct",
+          "scope": "unit",
+          "range": [
+            20,
+            50
+          ],
+          "value": 35
+        }
+      ]
+    },
+    {
+      "id": "ex_016",
+      "name": "대검",
+      "kind": "exclusive",
+      "source": "도약 베기 : 도약 베기로 대상을 처치하면 85% 확률로 1번 추가 시전할 수 있다.",
+      "effects": [],
+      "inert": "도약 베기 연속 시전은 그리드 전장(칸 단위 배치) 단계에서 연결합니다"
+    },
+    {
+      "id": "eq_017",
+      "name": "덩굴 방패",
+      "kind": "general",
+      "source": "원거리 피해 -[30-60]%, HP가 50% 미만일 경우 효과가 절반으로 감소.",
+      "effects": [
+        {
+          "kind": "rangedTakenPct",
+          "scope": "unit",
+          "range": [
+            -60,
+            -30
+          ],
+          "value": -45,
+          "note": "HP 50% 미만 시 절반 — 단순화해 상시 적용"
+        }
+      ]
+    },
+    {
+      "id": "ex_018",
+      "name": "도끼&방패",
+      "kind": "exclusive",
+      "source": "강화 : 손도끼 투척 시 손도끼가 추가로 2회 튕긴다. 방패 공격으로 대상을 기절시키는 확률이 20% 증가한다.",
+      "effects": [],
+      "inert": "손도끼 튕김은 그리드 전장(칸 단위 배치) 단계에서 연결합니다"
+    },
+    {
+      "id": "eq_019",
+      "name": "도끼",
+      "kind": "general",
+      "source": "처음으로 HP가 50%로 떨어질 시 (3*자신 레벨)에 해당하는 공격력이 증가하며, [10-30]%의 흡혈 효과를 획득한다.",
+      "effects": [
+        {
+          "kind": "firstBelowBoost",
+          "scope": "unit",
+          "value": 0,
+          "thresholdPct": 50,
+          "extraRange": [
+            10,
+            30
+          ],
+          "extra": 20,
+          "perLevel": 3,
+          "note": "value = 공격력 +(3×레벨), extra = 흡혈 %"
+        }
+      ]
+    },
+    {
+      "id": "ex_020",
+      "name": "독궁",
+      "kind": "exclusive",
+      "source": "독화살 : 독화살은[10*자신 레벨]% 확률로 대상을 1턴 동안 마비시켜 움직이거나 공격할 수 없게 만든다. 대상이 여러 번 연속으로 마비되면 취약 상태가 적용되어 받는 피해가 30% 증가한다.",
+      "effects": [
+        {
+          "kind": "skillStunChancePct",
+          "scope": "unit",
+          "value": 0,
+          "rounds": 1,
+          "perLevel": 10
+        }
+      ]
+    },
+    {
+      "id": "ex_021",
+      "name": "망치",
+      "kind": "exclusive",
+      "source": "충돌 : 부딪친 대상을 1턴 동안 기절시킨다.",
+      "effects": [
+        {
+          "kind": "skillStunChancePct",
+          "scope": "unit",
+          "value": 100,
+          "rounds": 1
+        }
+      ]
+    },
+    {
+      "id": "ex_022",
+      "name": "맥도",
+      "kind": "exclusive",
+      "source": "안정 공격 : 처음 3번의 공격은 랜덤 범위내 최대 피해를 입히고, 대상 처치 후 다음 공격 시에도 최대 피해가 적용된다.",
+      "effects": [
+        {
+          "kind": "firstAttacksDealtPct",
+          "scope": "unit",
+          "value": 20,
+          "rounds": 3,
+          "note": "'최대 피해' 를 +20% 로 환산(설계값)"
+        }
+      ]
+    },
+    {
+      "id": "eq_023",
+      "name": "명광 갑옷",
+      "kind": "general",
+      "source": "최대 HP +0%, 피해 감소율 +0%, 재제작 1회당 최대 HP, 피해 감소율 중 무작위로 1가지 속성 +1%(최대 50회 재제작 가능)",
+      "effects": [
+        {
+          "kind": "growth",
+          "scope": "unit",
+          "value": 0,
+          "note": "재제작마다 최대 HP·피해 감소율 중 하나 +1% (최대 50회)"
+        }
+      ]
+    },
+    {
+      "id": "eq_024",
+      "name": "모래시계",
+      "kind": "general",
+      "source": "[5-25]% 확률로 2턴 동안 행동한다.",
+      "effects": [
+        {
+          "kind": "extraActionPct",
+          "scope": "unit",
+          "range": [
+            5,
+            25
+          ],
+          "value": 15,
+          "note": "확률적으로 같은 라운드에 한 번 더 행동"
+        }
+      ]
+    },
+    {
+      "id": "ex_025",
+      "name": "무거운 방패",
+      "kind": "exclusive",
+      "source": "방어 자세 : 시전 시 주위의 적 1명당 받는 피해 -5%",
+      "effects": [],
+      "inert": "방어 자세(주변 적 수)는 그리드 전장(칸 단위 배치) 단계에서 연결합니다"
+    },
+    {
+      "id": "eq_026",
+      "name": "무쇠 방패",
+      "kind": "general",
+      "source": "근접 피해 -[10-35]%, HP가 50% 미만일 경우, 효과가 두 배로 증가 된다.",
+      "effects": [
+        {
+          "kind": "meleeTakenPct",
+          "scope": "unit",
+          "range": [
+            -35,
+            -10
+          ],
+          "value": -22.5,
+          "note": "HP 50% 미만 시 두 배 — 단순화해 상시 적용"
+        }
+      ]
+    },
+    {
+      "id": "ex_027",
+      "name": "무쇠망치",
+      "kind": "exclusive",
+      "source": "지진 해머 : 범위 내 분노가 절반 미만인 아군에게 분노치를 1 증가시킨다.",
+      "effects": [
+        {
+          "kind": "skillRageAllies",
+          "scope": "unit",
+          "value": 1,
+          "note": "분노가 절반 미만인 아군 분노 +1"
+        }
+      ]
+    },
+    {
+      "id": "eq_028",
+      "name": "백사 채찍",
+      "kind": "general",
+      "source": "일반 공격 시, 공격 대상을 무작위로 공격 범위 내의 가장 가까운 대상으로 선택하고, 새로운 목표일 경우 입히는 피해가 [20-50]% 증가한다.",
+      "effects": [
+        {
+          "kind": "newTargetDealtPct",
+          "scope": "unit",
+          "range": [
+            20,
+            50
+          ],
+          "value": 35
+        }
+      ]
+    },
+    {
+      "id": "eq_029",
+      "name": "백참도",
+      "kind": "general",
+      "source": "공격력 +0%, 흡혈률 +0%, 재제작 1회당 공격력, 흡혈률 중 무작위로 1가지 속성 +1%(최대 50회 재제작 가능)",
+      "effects": [
+        {
+          "kind": "growth",
+          "scope": "unit",
+          "value": 0,
+          "note": "재제작마다 공격력·흡혈률 중 하나 +1% (최대 50회)"
+        }
+      ]
+    },
+    {
+      "id": "eq_030",
+      "name": "분노의 허리띠",
+      "kind": "general",
+      "source": "스킬 시전 후 최대 HP 4%와 공격력 40%의 합에 해당하는 HP를 회복하고, 공격 피해를 입을 때마다 [30-50]% 확률로 분노치가 1 추가 증가한다.",
+      "effects": [
+        {
+          "kind": "skillHealSelf",
+          "scope": "unit",
+          "value": 4,
+          "extra": 40,
+          "note": "value = 최대 HP %, extra = 공격력 %"
+        },
+        {
+          "kind": "rageOnHitTakenPct",
+          "scope": "unit",
+          "range": [
+            30,
+            50
+          ],
+          "value": 40
+        }
+      ]
+    },
+    {
+      "id": "eq_031",
+      "name": "분심계",
+      "kind": "general",
+      "source": "스킬이 대상 명중 시 50% 확률로 분심을 부여하여, 매 턴 공격력 [20-40]%의 추가 고정 피해를 준다. 또한 턴 내에 받은 고정 피해가 1칸 내 최대 4명의 적에게 (자신의 레벨x10)% 확산되며 3턴간 지속된다.",
+      "effects": [],
+      "inert": "분심(지속 피해·확산)은 상태이상 단계에서 연결합니다"
+    },
+    {
+      "id": "ex_032",
+      "name": "사냥활",
+      "kind": "exclusive",
+      "source": "격려 : 모든 아군의 HP를 추가로 [1+자신의 레벨]만큼 회복시킨다.",
+      "effects": [
+        {
+          "kind": "skillHealArmyFlat",
+          "scope": "unit",
+          "value": 1,
+          "perLevel": 1
+        }
+      ]
+    },
+    {
+      "id": "eq_033",
+      "name": "사슬갑옷",
+      "kind": "general",
+      "source": "받는 피해가 5 감소하고, 유효 공격을 받을 때마다 [5-20]% 확률로 받는 피해가 1씩 감소한다. 또한, 자신의 HP 속성에 따라, 50당 해당 효과의 중첩 가능 횟수가 1씩 증가한다.",
+      "effects": [
+        {
+          "kind": "flatDamageTaken",
+          "scope": "unit",
+          "value": 5,
+          "note": "중첩 감소는 단순화해 고정 -5 만 적용"
+        }
+      ]
+    },
+    {
+      "id": "ex_034",
+      "name": "삭",
+      "kind": "exclusive",
+      "source": "돌격 : 돌격 시 대상에게[자신의 최대HP*5%]에 해당하는 추가 피해를 입힌다.",
+      "effects": [
+        {
+          "kind": "skillBonusMaxHpPct",
+          "scope": "unit",
+          "value": 5
+        }
+      ]
+    },
+    {
+      "id": "ex_035",
+      "name": "쇠뇌",
+      "kind": "exclusive",
+      "source": "민첩 : 피격 시 30% 확률로 회피하는데, 공격자와 거리에 따라 1칸당 회피 확률이 10% 감소한다.",
+      "effects": [
+        {
+          "kind": "evasionPct",
+          "scope": "unit",
+          "value": 30,
+          "note": "거리당 -10% 는 단순화"
+        }
+      ]
+    },
+    {
+      "id": "eq_036",
+      "name": "술 조롱박",
+      "kind": "general",
+      "source": "턴이 시작될 때마다 최대 HP의 [1-4]%에 해당하는 HP를 회복한다",
+      "effects": [
+        {
+          "kind": "regenPctMaxHp",
+          "scope": "unit",
+          "range": [
+            1,
+            4
+          ],
+          "value": 2.5
+        }
+      ]
+    },
+    {
+      "id": "eq_037",
+      "name": "시간 깃발",
+      "kind": "general",
+      "source": "다음 중 무작위로 1개 출현 HP만 제공하며, 계절당 HP가 [(3+자신 레벨)*10]만큼 증가한다. 공격력만 제공하며, 계절당 공격력이 [3+자신 레벨]만큼 증가한다.",
+      "effects": [],
+      "inert": "계절 성장은 겨울 결산(M5)에서 연결합니다"
+    },
+    {
+      "id": "ex_038",
+      "name": "쌍극",
+      "kind": "exclusive",
+      "source": "난무 : 난무 시전 후 [받아넘기기] 지속시간 +1턴",
+      "effects": [],
+      "inert": "받아넘기기는 그리드 전장(칸 단위 배치) 단계에서 연결합니다"
+    },
+    {
+      "id": "eq_039",
+      "name": "쌍도끼",
+      "kind": "general",
+      "source": "공격할 때마다 분노치 1 추가 획득. 스킬 시전 후 [20-50]% 확률로 분노를 50% 추가 획득한다.",
+      "effects": [
+        {
+          "kind": "rageOnAttack",
+          "scope": "unit",
+          "value": 1
+        },
+        {
+          "kind": "skillRageRefundPct",
+          "scope": "unit",
+          "value": 50,
+          "chanceRange": [
+            20,
+            50
+          ],
+          "chancePct": 35
+        }
+      ]
+    },
+    {
+      "id": "ex_040",
+      "name": "양손검",
+      "kind": "exclusive",
+      "source": "폭풍참 : 2칸 내 적에게 부여된 출혈 효과가 발동될 시, 자신은 해당 출혈 피해의 40%에 해당하는 HP를 회복한다.",
+      "effects": [],
+      "inert": "출혈 회복은 상태이상 단계에서 연결합니다"
+    },
+    {
+      "id": "ex_041",
+      "name": "언월도",
+      "kind": "exclusive",
+      "source": "찍기 : 대상을 변경할 시 중첩된 피해의 50%를 비축한다.",
+      "effects": [],
+      "inert": "찍기 비축은 그리드 전장(칸 단위 배치) 단계에서 연결합니다"
+    },
+    {
+      "id": "eq_042",
+      "name": "옥패",
+      "kind": "general",
+      "source": "첫 턴이 시작될 시 가장 가까운 3명의 아군에게 자신 최대 HP의 [5-10]%에 해당하는 보호막을 부여하는 동시에, 액티브 스킬 공격을 1회 막아낸다. (10턴간 지속)",
+      "effects": [
+        {
+          "kind": "startShieldAlliesPctMaxHp",
+          "scope": "unit",
+          "range": [
+            5,
+            10
+          ],
+          "value": 7.5,
+          "targets": 3,
+          "note": "액티브 스킬 1회 방어는 단순화해 생략"
+        }
+      ]
+    },
+    {
+      "id": "eq_043",
+      "name": "용연검",
+      "kind": "general",
+      "source": "공격력 +[10-20]%. 매 턴 첫 공격 후 30% 확률로 공격력이 1%씩 추가 증가한다(무한 중첩 가능).",
+      "effects": [
+        {
+          "kind": "atkPct",
+          "scope": "unit",
+          "range": [
+            10,
+            20
+          ],
+          "value": 15,
+          "note": "턴마다 +1% 중첩은 생략"
+        }
+      ]
+    },
+    {
+      "id": "eq_044",
+      "name": "월아도",
+      "kind": "general",
+      "source": "주는 피해가 [20-50]% 증가하고, 피해 감소율을 20% 무시하며, 받는 피해가 100% 증가한다.",
+      "effects": [
+        {
+          "kind": "dealtPct",
+          "scope": "unit",
+          "range": [
+            20,
+            50
+          ],
+          "value": 35
+        },
+        {
+          "kind": "ignoreReductionPct",
+          "scope": "unit",
+          "value": 20
+        },
+        {
+          "kind": "takenPct",
+          "scope": "unit",
+          "value": 100
+        }
+      ]
+    },
+    {
+      "id": "eq_045",
+      "name": "유성추",
+      "kind": "general",
+      "source": "공격 범위 +1. 공격 시 대상의 [30-70]% 회피 무시.",
+      "effects": [
+        {
+          "kind": "rangeBonus",
+          "scope": "unit",
+          "value": 1
+        },
+        {
+          "kind": "ignoreEvasionPct",
+          "scope": "unit",
+          "range": [
+            30,
+            70
+          ],
+          "value": 50
+        }
+      ]
+    },
+    {
+      "id": "ex_046",
+      "name": "장과",
+      "kind": "exclusive",
+      "source": "무장해제 : 대상주변 1칸 내에 있는 최대 4명의 적을 무장 해제시킨다.",
+      "effects": [
+        {
+          "kind": "skillDisarmPct",
+          "scope": "unit",
+          "value": 30,
+          "rounds": 2,
+          "targets": 4,
+          "note": "무장 해제 = 2턴간 공격력 -30%(설계값)"
+        }
+      ]
+    },
+    {
+      "id": "ex_047",
+      "name": "장궁",
+      "kind": "exclusive",
+      "source": "분산 사격 : 추가 공격의 대상이 4명으로 변경된다.",
+      "effects": [
+        {
+          "kind": "skillTargetsBonus",
+          "scope": "unit",
+          "value": 1,
+          "note": "추가 공격 대상 4명 → 스킬 대상 +1"
+        }
+      ]
+    },
+    {
+      "id": "ex_048",
+      "name": "장극",
+      "kind": "exclusive",
+      "source": "스위프 : 스위프 시 20%의 흡혈률이 추가 적용된다.",
+      "effects": [
+        {
+          "kind": "skillLifestealPct",
+          "scope": "unit",
+          "value": 20
+        }
+      ]
+    },
+    {
+      "id": "ex_049",
+      "name": "장창",
+      "kind": "exclusive",
+      "source": "찌르기 : 목표방향으로 찌르는 칸수 +1. 또한, 하나의 대상을 적중할 때마다 3턴간 회피율 + 15%",
+      "effects": [
+        {
+          "kind": "evasionOnHitPct",
+          "scope": "unit",
+          "value": 15,
+          "rounds": 3
+        }
+      ]
+    },
+    {
+      "id": "eq_050",
+      "name": "적금순",
+      "kind": "general",
+      "source": "3턴마다 [4%*최대 HP]에 해당하는 보호막을 획득하고, 보유 중인 임의 보호막 효과가 [20-50]% 증가한다.",
+      "effects": [
+        {
+          "kind": "shieldEvery",
+          "scope": "unit",
+          "value": 4,
+          "everyRounds": 3
+        },
+        {
+          "kind": "shieldBonusPct",
+          "scope": "unit",
+          "range": [
+            20,
+            50
+          ],
+          "value": 35
+        }
+      ]
+    },
+    {
+      "id": "eq_051",
+      "name": "정심회",
+      "kind": "general",
+      "source": "최대 HP +[10-20]%, 5턴마다 자신 및 주변 최대 4명의 아군에게 각자 잃은 HP의 20%에 해당하는 HP를 회복시킨다.",
+      "effects": [
+        {
+          "kind": "hpPct",
+          "scope": "unit",
+          "range": [
+            10,
+            20
+          ],
+          "value": 15
+        },
+        {
+          "kind": "healAlliesEvery",
+          "scope": "unit",
+          "value": 20,
+          "everyRounds": 5,
+          "targets": 5,
+          "note": "자신 + 주변 최대 4명, 잃은 HP 20%"
+        }
+      ]
+    },
+    {
+      "id": "eq_052",
+      "name": "천기산",
+      "kind": "general",
+      "source": "전투 시작 시 공격력 +[5-15]%, 받는 피해 -[5-15]%. 또한, 두 효과 중 무작위로 한 효과를 2배로 강화시킨다.",
+      "effects": [
+        {
+          "kind": "atkPct",
+          "scope": "unit",
+          "range": [
+            5,
+            15
+          ],
+          "value": 10
+        },
+        {
+          "kind": "takenPct",
+          "scope": "unit",
+          "range": [
+            -15,
+            -5
+          ],
+          "value": -10,
+          "note": "두 효과 중 하나 2배 강화는 공격력 쪽으로 고정"
+        }
+      ]
+    },
+    {
+      "id": "eq_053",
+      "name": "치료검",
+      "kind": "general",
+      "source": "공격 시 유효 피해를 입히면 HP를 [4-10] 회복하며, 40% 확률로 5칸 내 HP(%)가 가장 낮은 아군 1명에게 동일한 HP를 회복시킨다. 해당 효과로 병기를 회복시킬 수는 없으며, 공격 범위가 2보다 높을 경우, 회복량이 절반으로 감소한다.",
+      "effects": [
+        {
+          "kind": "healOnAttack",
+          "scope": "unit",
+          "range": [
+            4,
+            10
+          ],
+          "value": 7,
+          "note": "40% 아군 회복·원거리 반감은 단순화"
+        }
+      ]
+    },
+    {
+      "id": "eq_054",
+      "name": "태양 갑옷",
+      "kind": "general",
+      "source": "턴 시작 시마다 [20-50]% 확률로 1칸 범위 내 최대 4명의 적에게 (자신의 최대 HP*4%)에 해당하는 고정 피해를 입힌다.",
+      "effects": [
+        {
+          "kind": "turnStartAoeMaxHpPct",
+          "scope": "unit",
+          "value": 4,
+          "chanceRange": [
+            20,
+            50
+          ],
+          "chancePct": 35,
+          "targets": 4
+        }
+      ]
+    },
+    {
+      "id": "eq_055",
+      "name": "피해 반사 갑옷",
+      "kind": "general",
+      "source": "피격 시 [20-40]% 확률로 공격자에게 고정 피해를 5 반사하며, 자신의 최대 HP 속성에 따라, 50당 반사하는 피해가 1씩 증가한다.",
+      "effects": [
+        {
+          "kind": "reflectFlat",
+          "scope": "unit",
+          "value": 5,
+          "chanceRange": [
+            20,
+            40
+          ],
+          "chancePct": 30,
+          "extra": 1,
+          "note": "extra = 최대 HP 50당 +1"
+        }
+      ]
+    },
+    {
+      "id": "eq_056",
+      "name": "현목 영락",
+      "kind": "general",
+      "source": "피격당해 고정 피해를 받을 시, [10-35]% 확률로 공격자를 1턴간 기절시킨다.",
+      "effects": [
+        {
+          "kind": "stunOnFixedTakenPct",
+          "scope": "unit",
+          "range": [
+            10,
+            35
+          ],
+          "value": 22.5
+        }
+      ]
+    },
+    {
+      "id": "eq_057",
+      "name": "현철 지팡이",
+      "kind": "general",
+      "source": "새로운 대상을 공격할 때마다 해당 대상 최대 HP의 [10-25]%에 해당하는 추가 고정 피해를 입히고, 피해량의 40%에 해당하는 보호막을 획득한다. 단, 각 대상을 상대로 해당 효과를 최대 1회씩 발동시킬 수 있다.",
+      "effects": [
+        {
+          "kind": "newTargetMaxHpFixedPct",
+          "scope": "unit",
+          "range": [
+            10,
+            25
+          ],
+          "value": 17.5,
+          "extra": 40,
+          "note": "extra = 피해량의 보호막 %"
+        }
+      ]
+    },
+    {
+      "id": "eq_058",
+      "name": "혈적자",
+      "kind": "general",
+      "source": "대상의 HP가 [5-20]% 미만일 경우 즉시 처치하고, 공격력 +1(전투가 종료될 때까지 지속)",
+      "effects": [
+        {
+          "kind": "executeBelowPct",
+          "scope": "unit",
+          "range": [
+            5,
+            20
+          ],
+          "value": 12.5,
+          "extra": 1,
+          "note": "extra = 처치 시 공격력 +"
+        }
+      ]
+    },
+    {
+      "id": "eq_059",
+      "name": "호심경",
+      "kind": "general",
+      "source": "다른 대상의 공격을 받을 시, 피해 감소율 4% 획득, 최대 [10-15]회 중첩된다. 8회 중첩 시 최대 HP+10%",
+      "effects": [
+        {
+          "kind": "reductionPerHitTaken",
+          "scope": "unit",
+          "value": 4,
+          "extra": 12,
+          "note": "extra = 최대 중첩([10-15] 중간값)"
+        }
+      ]
+    },
+    {
+      "id": "ex_060",
+      "name": "화궁",
+      "kind": "exclusive",
+      "source": "요원 : 화염 발동 시 추가로 주변 아군의 화염을 추가 발동시킨다. 1회 추가 발동 될 때마다 해당 회차의 화염 피해가 20% 증가한다.",
+      "effects": [],
+      "inert": "화염 연쇄는 상태이상 단계에서 연결합니다"
+    },
+    {
+      "id": "eq_061",
+      "name": "환도",
+      "kind": "general",
+      "source": "공격을 받을 때마다 다음 공격 시의 흡혈률 +[4-10]% (최대 60%까지 중첩 가능), 30%까지 중첩될 시, 다음 공격으로 주는 피해 +30%",
+      "effects": [
+        {
+          "kind": "lifestealPerHitTaken",
+          "scope": "unit",
+          "range": [
+            4,
+            10
+          ],
+          "value": 7,
+          "extra": 60,
+          "note": "extra = 최대 흡혈 %"
+        }
+      ]
+    },
+    {
+      "id": "eq_062",
+      "name": "황월",
+      "kind": "general",
+      "source": "대상에게 유효 피해를 입힐 시 [50-80]% 확률로 대상 최대 HP(4+자신 레벨)의 %에 해당하는 보호막을 획득한다(중첩 불가).",
+      "effects": [
+        {
+          "kind": "shieldOnHitMaxHpPct",
+          "scope": "unit",
+          "value": 4,
+          "chanceRange": [
+            50,
+            80
+          ],
+          "chancePct": 65,
+          "perLevel": 1
+        }
+      ]
+    },
+    {
+      "id": "eq_063",
+      "name": "회심검",
+      "kind": "general",
+      "source": "[20-40]% 확률로 [150-180]%의 치명타 피해를 입힌다.",
+      "effects": [
+        {
+          "kind": "critChancePct",
+          "scope": "unit",
+          "range": [
+            20,
+            40
+          ],
+          "value": 30,
+          "extraRange": [
+            150,
+            180
+          ],
+          "extra": 165,
+          "note": "extra = 치명타 피해 %"
+        }
+      ]
+    },
+    {
+      "id": "eq_064",
+      "name": "회피 신발",
+      "kind": "general",
+      "source": "[10-35]% 확률로 모든 피해를 회피한다.",
+      "effects": [
+        {
+          "kind": "evasionPct",
+          "scope": "unit",
+          "range": [
+            10,
+            35
+          ],
+          "value": 22.5
+        }
+      ]
+    },
+    {
+      "id": "eq_065",
+      "name": "흑요석 갑옷",
+      "kind": "general",
+      "source": "전투 시작 후 첫 5턴 동안 피해 감소율이 [40-80]% 증가하고, 6번째 턴부터 전투가 종료되기까지 받는 피해가 50% 증가 한다.",
+      "effects": [
+        {
+          "kind": "takenBeforeRoundPct",
+          "scope": "unit",
+          "range": [
+            -80,
+            -40
+          ],
+          "value": -60,
+          "rounds": 5
+        },
+        {
+          "kind": "takenAfterRoundPct",
+          "scope": "unit",
+          "value": 50,
+          "rounds": 5
+        }
+      ]
+    },
+    {
+      "id": "eq_066",
+      "name": "흡혈검",
+      "kind": "general",
+      "source": "공격 시 피해량의 [10-50]%에 해당하는 HP를 회복하고 초과된 HP는 보호막으로 전환된다. (최대 [6*자신 레벨]에 해당하는 보호막 저장 가능)",
+      "effects": [
+        {
+          "kind": "lifestealToShield",
+          "scope": "unit",
+          "range": [
+            10,
+            50
+          ],
+          "value": 30,
+          "extra": 6,
+          "note": "value = 흡혈 %, extra × 레벨 = 보호막 상한"
+        }
+      ]
+    }
+  ]
+}

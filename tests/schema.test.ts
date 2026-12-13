@@ -20,6 +20,8 @@ const PAIRS = [
   ['data/schema/policy-effects.schema.json', 'data/specs/policy-effects.json'],
   ['data/schema/hero-effects.schema.json', 'data/specs/hero-effects.json'],
   ['data/schema/invasion.schema.json', 'data/specs/invasion.json'],
+  ['data/schema/talent-effects.schema.json', 'data/specs/talent-effects.json'],
+  ['data/schema/equipment-effects.schema.json', 'data/specs/equipment-effects.json'],
 ] as const;
 
 /** game.schema.json 은 루트 정의(definitions.map 등)로 세 파일을 함께 검증한다. */

@@ -1,7 +1,7 @@
 {
   "specVersion": "1.0.0",
   "provenance": "design",
-  "note": "정책 51종의 효과 해석표. 수치는 policies.json 의 levelValues(1/2/3레벨)를 그대로 쓰고, 이 파일은 '어디에 어떻게 적용하는지'의 의미만 정한다. kind=inert 는 싱글모드 범위 밖(상인·연맹·부상병·확률 생산 등)이라는 뜻이며 UI 에 사유를 보여준다.",
+  "note": "정책 51종의 효과 해석표. 수치는 policies.json 의 levelValues(1/2/3레벨)를 그대로 쓰고, 이 파일은 '어디에 어떻게 적용하는지'의 의미만 정한다. kind=inert 는 싱글모드 범위 밖(상인·연맹·부상병·확률 생산 등)이라는 뜻이며 UI 에 사유를 보여준다. M4: 재점화·천추백련·전쟁 준비·군웅 집결·넘치는 자원·농사/채석 달인은 싱글모드 대체 효과로 연결했다(note 참고).",
   "effects": {
     "policy_001": {
       "kind": "productionFlat",
@@ -15,7 +15,7 @@
     },
     "policy_004": {
       "kind": "inert",
-      "reason": "행군 시간은 필드 행군 시스템(M3)에서 연결됩니다"
+      "reason": "행군(필드 이동)은 싱글모드 확장 단계에서 연결합니다"
     },
     "policy_005": {
       "kind": "recruitTimePct"
@@ -38,7 +38,7 @@
     },
     "policy_011": {
       "kind": "inert",
-      "reason": "행군 속도는 필드 행군 시스템(M3)에서 연결됩니다"
+      "reason": "행군(필드 이동)은 싱글모드 확장 단계에서 연결합니다"
     },
     "policy_012": {
       "kind": "buildTimePct"
@@ -47,35 +47,41 @@
       "kind": "captureRewardPct"
     },
     "policy_014": {
-      "kind": "inert",
-      "reason": "재제작 횟수는 대장간 재제작(M3)에서 연결됩니다"
+      "kind": "recraftFreeChance",
+      "note": "싱글모드 대체(M4): 재제작 시 확률로 무료 재제작권 1장"
     },
     "policy_015": {
       "kind": "productionPct",
       "resource": "iron"
     },
     "policy_016": {
-      "kind": "inert",
-      "reason": "보유량 조건부 획득은 싱글모드 범위 밖입니다"
+      "kind": "productionPctIfAbove",
+      "resource": "iron",
+      "threshold": 100,
+      "note": "싱글모드 대체(M4): 철 보유 100 초과 시 철 생산 +%(경험치 두루마리 없음)"
     },
     "policy_017": {
       "kind": "recruitQueue"
     },
     "policy_018": {
       "kind": "inert",
-      "reason": "초소 레벨은 초소 건설(M3)에서 연결됩니다"
+      "reason": "성 공성·방어 구조물 전투는 M5(유적·최후 혈전)에서 연결합니다"
     },
     "policy_019": {
-      "kind": "inert",
-      "reason": "확률 부산물 생산은 싱글모드 범위 밖입니다"
+      "kind": "byproductPct",
+      "sourceResource": "food",
+      "resource": "iron",
+      "note": "싱글모드 대체(M4): 농장 자원지마다 시간당 확률×byproductUnit 의 철(기댓값)"
     },
     "policy_020": {
-      "kind": "inert",
-      "reason": "확률 부산물 생산은 싱글모드 범위 밖입니다"
+      "kind": "byproductPct",
+      "sourceResource": "stone",
+      "resource": "iron",
+      "note": "싱글모드 대체(M4): 채석장 자원지마다 시간당 확률×byproductUnit 의 철(기댓값)"
     },
     "policy_021": {
       "kind": "inert",
-      "reason": "확률 부산물 생산은 싱글모드 범위 밖입니다"
+      "reason": "경험치 두루마리 자원은 싱글모드 범위 밖입니다"
     },
     "policy_022": {
       "kind": "inert",
@@ -83,7 +89,7 @@
     },
     "policy_023": {
       "kind": "inert",
-      "reason": "건물 상한 확장은 M5 밸런싱에서 연결됩니다"
+      "reason": "건물 상한 확장은 M5 밸런싱에서 연결합니다"
     },
     "policy_024": {
       "kind": "inert",
@@ -127,16 +133,16 @@
       "reason": "부상병 치료는 싱글모드 범위 밖입니다"
     },
     "policy_036": {
-      "kind": "inert",
-      "reason": "무료 재제작은 대장간 재제작(M3)에서 연결됩니다"
+      "kind": "freeCraftTokens",
+      "note": "싱글모드 대체(M4): 반포 레벨 값만큼 무료 제작·재제작권 지급"
     },
     "policy_037": {
-      "kind": "inert",
-      "reason": "무료 모집 횟수는 싱글모드 범위 밖입니다"
+      "kind": "freeRecruitTokens",
+      "note": "싱글모드 대체(M4): 반포 레벨 값만큼 무료 모집권(1회 모집 비용 면제) 지급"
     },
     "policy_038": {
-      "kind": "inert",
-      "reason": "무료 훈련 횟수는 싱글모드 범위 밖입니다"
+      "kind": "freeTrainTokens",
+      "note": "싱글모드 대체(M4): 반포 레벨 값만큼 무료 훈련권 지급"
     },
     "policy_039": {
       "kind": "inert",
@@ -151,7 +157,7 @@
     },
     "policy_042": {
       "kind": "inert",
-      "reason": "건물 공성 피해는 성 공성(M3)에서 연결됩니다"
+      "reason": "성 공성·방어 구조물 전투는 M5(유적·최후 혈전)에서 연결합니다"
     },
     "policy_043": {
       "kind": "regenPerTurn"
@@ -164,11 +170,11 @@
     },
     "policy_046": {
       "kind": "inert",
-      "reason": "투석차 해제는 병기 운용(M3)에서 연결됩니다"
+      "reason": "성 공성·방어 구조물 전투는 M5(유적·최후 혈전)에서 연결합니다"
     },
     "policy_047": {
       "kind": "inert",
-      "reason": "성벽·요새 연속 공격은 성 공성(M3)에서 연결됩니다"
+      "reason": "성 공성·방어 구조물 전투는 M5(유적·최후 혈전)에서 연결합니다"
     },
     "policy_048": {
       "kind": "classLifestealPct",
@@ -190,5 +196,6 @@
         "atk"
       ]
     }
-  }
+  },
+  "byproductUnit": 10
 }

@@ -2,6 +2,7 @@ import { specs } from '../spec';
 import { factionTerritoryCount, ownedTiles } from '../core/game';
 import { beaconWarnMinutes, threatViews } from '../core/ai';
 import { heroSkillSummary } from '../core/hero-skills';
+import { gradeName, talentSlots, talentViews } from '../core/talents';
 import {
   activeBuilds,
   armyCap,
@@ -13,9 +14,18 @@ import {
   canEmbody,
   canEnact,
   canRecruit,
+  canRecraft,
+  canRedrawHero,
   canRefine,
   canTrain,
+  craftEffectPool,
   craftableEquipment,
+  equipmentEffectSummary,
+  exclusiveCraftLimit,
+  exclusiveOwned,
+  isGrowthItem,
+  redrawsToPity,
+  unlockedPoolEffects,
   equipmentDef,
   equipmentFor,
   equipmentStats,
@@ -510,7 +520,22 @@ function buildingBody(ctx: PanelContext, tab: string): HTMLElement {
   if (tab === 'equipment') {
     const level = smithyLevel(state);
     body.append(row(t(skin, 'smithy', '대장간'), `Lv.${level}`));
-    const craftable = craftableEquipment(state);
+    if (state.freebies.craft > 0) body.append(row(t(skin, 'freeCraft', '무료 제작·재제작권'), `${state.freebies.craft}`));
+    const unlocked = new Set(unlockedPoolEffects(state));
+    const pool = craftEffectPool(state);
+    body.append(sectionTitle(t(skin, 'effectPool', '이번 대전 장비 효과'), `${unlocked.size}/${pool.length}`));
+    const poolList = el('div', { className: 'effect-pool' });
+    for (const id of pool) {
+      const def = equipmentDef(id);
+      if (!def) continue;
+      const chip = el('div', { className: `effect-chip${unlocked.has(id) ? '' : ' locked'}` });
+      chip.dataset.effect = id;
+      chip.append(span(equipmentName(skin, def), 'effect-name'), span(def.effectText, 'effect-text'));
+      poolList.append(chip);
+    }
+    body.append(poolList);
+    body.append(el('p', { className: 'panel-note', textContent: t(skin, 'effectPoolNote', '일반 장비를 제작하면 위 효과 중 해금된 것에서 2가지가 무작위로 붙습니다. 재제작하면 효과와 능력치를 다시 굴립니다.') }));
+    const craftable = craftableEquipment(state).filter((item) => item.kind !== 'exclusive');
     body.append(sectionTitle(t(skin, 'craftable', '제작 가능'), `${craftable.length}/${specs.equipment.equipment.length}`));
     const list = el('div', { className: 'equipment-list' });
     for (const item of craftable) {
@@ -519,10 +544,10 @@ function buildingBody(ctx: PanelContext, tab: string): HTMLElement {
       line.dataset.item = item.id;
       line.append(
         span(equipmentName(skin, item), 'equipment-name'),
-        span(item.kind === 'exclusive' ? t(skin, 'exclusive', '전용') : t(skin, 'general', '일반'), 'equipment-kind'),
-        span(item.effectText, 'equipment-effect'),
+        span(isGrowthItem(item.id) ? t(skin, 'growthItem', '성장') : t(skin, 'general', '일반'), 'equipment-kind'),
+        span(isGrowthItem(item.id) ? item.effectText : t(skin, 'poolEffects', '효과: 이번 대전 효과 중 2가지 무작위'), 'equipment-effect'),
       );
-      line.append(actionRow(actButton(ctx, t(skin, 'craft', '제작'), `craft:${item.id}`, !check.ok, check.reason ?? ''), span(costText(skin, check.cost), 'action-hint')));
+      line.append(actionRow(actButton(ctx, t(skin, 'craft', '제작'), `craft:${item.id}`, !check.ok, check.reason ?? ''), span(check.free ? t(skin, 'free', '무료') : costText(skin, check.cost), 'action-hint')));
       list.append(line);
     }
     body.append(list);
@@ -534,14 +559,25 @@ function buildingBody(ctx: PanelContext, tab: string): HTMLElement {
       if (!def) continue;
       const stats = equipmentStats(inst);
       const refineCheck = canRefine(state, inst.id);
+      const recraftCheck = canRecraft(state, inst.id);
       const item = el('div', { className: 'equipment-item' });
       item.dataset.instance = inst.id;
+      const effectNames = inst.effects.map((ref) => {
+        const src = equipmentDef(ref.itemId);
+        return src ? equipmentName(skin, src) : ref.itemId;
+      });
+      const squadLevel = state.army.find((s) => s.soldierId === inst.equippedSoldierId)?.level ?? 1;
       item.append(
         span(`${equipmentName(skin, def)} +${inst.refine}`, 'equipment-name'),
         span(`${t(skin, 'atk', '공격')} +${stats.atk} · ${t(skin, 'hp', '체력')} +${stats.hp}`, 'equipment-stat'),
+        span(def.kind === 'general' && !isGrowthItem(def.id) ? `${t(skin, 'effects', '효과')}: ${effectNames.join(' · ') || '—'}` : '', 'equipment-effects'),
+        span(equipmentEffectSummary(inst, squadLevel).join(' · '), 'equipment-effect-numbers'),
         span(inst.equippedSoldierId ? `${t(skin, 'equipped', '장착')}: ${soldierLabel(ctx, inst.equippedSoldierId)}` : t(skin, 'unequipped', '미장착'), 'equipment-state'),
       );
       const buttons: HTMLElement[] = [actButton(ctx, t(skin, 'refine', '제련'), `refine:${inst.id}`, !refineCheck.ok, refineCheck.reason ?? '')];
+      if (def.kind !== 'exclusive') {
+        buttons.push(actButton(ctx, `${t(skin, 'recraft', '재제작')}${recraftCheck.free ? ` (${t(skin, 'free', '무료')})` : ''}`, `recraft:${inst.id}`, !recraftCheck.ok, recraftCheck.reason ?? ''));
+      }
       for (const squad of state.army) {
         buttons.push(actButton(ctx, `${t(skin, 'equip', '장착')}: ${soldierLabel(ctx, squad.soldierId)}`, `equip:${inst.id}:${squad.soldierId}`));
       }
@@ -556,6 +592,7 @@ function buildingBody(ctx: PanelContext, tab: string): HTMLElement {
   // 전용 무기
   const exclusives = specs.equipment.equipment.filter((e) => e.kind === 'exclusive');
   body.append(row(t(skin, 'smithy', '대장간'), `Lv.${smithyLevel(state)}`));
+  body.append(row(t(skin, 'exclusiveSlots', '전용 무기 제작'), `${exclusiveOwned(state)}/${exclusiveCraftLimit(state)}`));
   const list = el('div', { className: 'equipment-list' });
   for (const item of exclusives) {
     const check = canCraft(state, item.id);
@@ -679,6 +716,7 @@ function heroesBody(ctx: PanelContext): HTMLElement {
       span(hero.skill?.description ?? '', 'hero-effect'),
       ...(heroSkillSummary(hero.id) ? [span(`적용 수치 · ${heroSkillSummary(hero.id)}`, 'hero-skill-numbers')] : []),
     );
+    item.append(heroGradeBlock(ctx, own));
     const squad = state.army.find((s) => s.soldierId === hero.boundSoldierId);
     if (squad) {
       const check = canEmbody(state, hero.id, squad.soldierId);
@@ -707,8 +745,51 @@ function heroesBody(ctx: PanelContext): HTMLElement {
   }
   if (candidates.length === 0) pool.append(el('p', { className: 'panel-note', textContent: t(skin, 'noCandidate', '공봉할 수 있는 영웅이 없습니다(보유 병종·영웅 전당 확인).') }));
   body.append(pool);
-  body.append(el('p', { className: 'panel-note', textContent: t(skin, 'heroNote', '영웅은 영웅 전당 레벨만큼 보유하고, 빙의 병종이 일치해야 부대에 붙습니다. 영웅의 HP·공격력은 스펙 범위의 중간값으로 적용됩니다.') }));
+  body.append(el('p', { className: 'panel-note', textContent: t(skin, 'heroNote', '영웅은 영웅 전당 레벨만큼 보유하고, 빙의 병종이 일치해야 부대에 붙습니다. 영웅의 HP·공격력은 스펙 범위의 중간값으로 적용되고, 초상화 5·3·1급·운명에서 강화됩니다. 다시 그릴 때마다 재능이 바뀝니다.') }));
   return body;
+}
+
+/** 초상화 급수·재능 칸·다시 그리기(M4). */
+function heroGradeBlock(ctx: PanelContext, own: GameState['heroes'][number]): HTMLElement {
+  const { skin, state } = ctx;
+  const block = el('div', { className: 'hero-grade' });
+  block.dataset.grade = String(own.grade);
+  const pity = redrawsToPity(own);
+  block.append(
+    span(`${t(skin, 'portrait', '초상화')} ${gradeName(own.grade)}`, 'hero-grade-name'),
+    span(pity === null ? t(skin, 'gradeMax', '최고 급수') : `${t(skin, 'pity', '승급 보장까지')} ${pity}${t(skin, 'times', '회')}`, 'hero-grade-pity'),
+  );
+  const slots = talentSlots(own.grade);
+  const tierLabel: Record<string, string> = {
+    basic: t(skin, 'talentBasic', '초급'),
+    intermediate: t(skin, 'talentIntermediate', '중급'),
+    advanced: t(skin, 'talentAdvanced', '고급'),
+  };
+  const talents = el('div', { className: 'talent-list' });
+  for (const view of talentViews(own)) {
+    const line = el('div', { className: `talent-item ${view.tier}${view.active ? '' : ' inert'}` });
+    line.dataset.talent = `${view.tier}:${view.index}`;
+    line.append(
+      span(tierLabel[view.tier], 'talent-tier'),
+      span(view.text, 'talent-text'),
+      span(view.maxStack > 1 ? `${view.stacks}/${view.maxStack}` : '', 'talent-stacks'),
+    );
+    if (!view.active && view.reason) line.title = view.reason;
+    talents.append(line);
+  }
+  const open = slots.basic + slots.intermediate + slots.advanced;
+  if (open === 0) {
+    talents.append(el('p', { className: 'panel-note', textContent: t(skin, 'talentLocked', '재능은 초상화 6급부터 해금됩니다. 다시 그려서 승급하세요.') }));
+  }
+  block.append(talents);
+  const check = canRedrawHero(state, own.id);
+  block.append(
+    actionRow(
+      actButton(ctx, t(skin, 'redraw', '다시 그리기'), `redraw:${own.id}`, !check.ok, check.reason ?? ''),
+      span(costText(skin, check.cost), 'action-hint'),
+    ),
+  );
+  return block;
 }
 
 // ── 상점(=자원 현황) ─────────────────────────────────────────────────────────
