@@ -2135,32 +2135,6 @@ button:disabled {
 .match-status .px-icon { width: 12px; height: 12px; flex: none; }
 .match-status.ended { background: rgba(34, 34, 34, 0.6); }
 
-.zoom-ctl {
-  position: absolute;
-  /* 오른쪽 세로 메뉴·왼쪽 아래 버튼과 겹치지 않는 왼쪽 가운데 */
-  left: 10px;
-  top: 46%;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  z-index: 12;
-  pointer-events: auto;
-}
-.zoom-btn {
-  width: 32px;
-  height: 32px;
-  border: 2px solid var(--pill-line);
-  border-radius: 10px;
-  background: var(--pill-bg);
-  color: var(--text);
-  font-size: 18px;
-  font-weight: 700;
-  line-height: 1;
-  box-shadow: 0 2px 0 var(--pill-shadow);
-  touch-action: manipulation;
-}
-.zoom-btn:active { transform: translateY(1px); box-shadow: none; }
-
 .victory-head { display: flex; flex-wrap: wrap; gap: 6px; align-items: baseline; margin-bottom: 6px; font-size: 11px; }
 .victory-milestone, .victory-outcome { font-weight: 700; color: var(--ui-flag, #C0392B); }
 .victory-outcome.victory { color: #2f6b4f; }
@@ -2207,3 +2181,42 @@ button:disabled {
 .result-row.me { outline: 2px solid var(--ui-flag, #C0392B); }
 .result-actions { display: flex; gap: 8px; justify-content: center; }
 .result-actions button { min-width: 96px; padding: 8px 12px; font-weight: 700; }
+
+/* ── 영토 선택: 흰색 격자 강조(깜빡임) + 진입/점령 토글 ── */
+.tile-highlight {
+  position: absolute;
+  z-index: 4;
+  pointer-events: none;
+  box-sizing: border-box;
+  border: 2px solid #fff;
+  border-radius: 2px;
+  background-image:
+    repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.95) 0 1.5px, transparent 1.5px calc(var(--cell, 34px) / 4)),
+    repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.95) 0 1.5px, transparent 1.5px calc(var(--cell, 34px) / 4));
+  background-color: rgba(255, 255, 255, 0.18);
+  box-shadow: 0 0 0 1px rgba(59, 42, 30, 0.55), 0 0 8px 2px rgba(255, 255, 255, 0.85);
+  animation: tile-blink 0.9s steps(2, jump-none) infinite;
+}
+
+@keyframes tile-blink {
+  0% { opacity: 1; }
+  100% { opacity: 0.15; }
+}
+
+.popup-toggle {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 2px solid var(--ui-wood-dark, #6b4e38);
+  border-radius: 12px;
+  box-shadow: 0 3px 0 rgba(59, 42, 30, 0.35);
+}
+.popup-toggle .toggle-btn {
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+.popup-toggle .toggle-btn + .toggle-btn {
+  border-top: 2px solid var(--ui-wood-dark, #6b4e38);
+}

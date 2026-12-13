@@ -39,16 +39,16 @@ describe('UI 흐름 (jsdom 스모크)', () => {
     expect(root.querySelector('.log')?.textContent).toContain('시작 거점을');
   });
 
-  it('시작하지 않고 확장을 누르면 안내만 하고 예외가 없다', async () => {
+  it('하단 바에는 상시 확장 버튼이 없다(점령은 영토를 선택했을 때 팝업 토글로만)', async () => {
     const root = document.getElementById('app') as HTMLElement;
     const app = new App(root);
     await app.start();
     const normal = [...root.querySelectorAll('button')].find((b) => (b.textContent ?? '').includes('보통')) as HTMLButtonElement;
     normal.click();
     await vi.waitFor(() => expect(root.querySelector('canvas')).toBeTruthy());
-    const claim = [...root.querySelectorAll('.controls button')].find((b) => (b.textContent ?? '').includes('확장')) as HTMLButtonElement;
-    claim.click();
-    expect(document.querySelector('.toast')?.textContent).toContain('시작');
+    const claim = [...root.querySelectorAll('.controls button')].find((b) => /확장|점령/.test(b.textContent ?? ''));
+    expect(claim).toBeUndefined();
+    expect(root.querySelector('.popup')).toBeNull();
   });
 
   it('시간 보내기를 누르면 시각이 30분 늘어난다', async () => {

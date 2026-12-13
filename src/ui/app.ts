@@ -13,7 +13,6 @@ import {
   screenToTile,
   tileToScreen,
   zoomAt,
-  ZOOM_STEP,
   type Camera,
   type PinchStart,
   type ScreenPoint,
@@ -301,7 +300,6 @@ export class App {
     }
 
     const controls = el('div', { className: 'controls' });
-    const claimBtn = button(t(this.skin, 'claim', '확장'), () => this.onClaim(), { class: 'primary' });
     const timeBtn = button(t(this.skin, 'endTurn', '시간 보내기'), () => {
       const hadResult = state.victory.result !== null;
       const beforeThreats = state.invasion.threats.length;
@@ -330,7 +328,7 @@ export class App {
       void saveGame(state, storage).then(() => this.showToast('저장했습니다.'));
     });
     const newBtn = button(t(this.skin, 'newGame', '새 게임'), () => this.backToTitle());
-    controls.append(claimBtn, timeBtn, saveBtn, newBtn);
+    controls.append(timeBtn, saveBtn, newBtn);
     if (state.phase === 'choose-start') {
       controls.prepend(span(t(this.skin, 'chooseStartHint', '후보를 눌러 거점을 세우세요.'), 'hint'));
     }
@@ -442,7 +440,7 @@ export class App {
   }
 
   // ── 캔버스 상호작용
-  /** 현재 대전 지도의 격자 크기(v4 세이브는 48×48, 새 대전은 96×96). */
+  /** 현재 대전 지도의 격자 크기(v4 세이브는 48×48, 새 대전은 300×300). */
   private grid(): { w: number; h: number; tilePx: number } {
     const g = this.state?.mapSpec.grid ?? specs.map.grid;
     return { w: g.mvpWidth, h: g.mvpHeight, tilePx: specs.map.grid.tilePx };
@@ -455,7 +453,7 @@ export class App {
     this.draw();
   }
 
-  /** 화면 가운데(버튼) 또는 지정한 지점(휠 커서)을 기준으로 확대/축소한다. */
+  /** 지정한 지점(휠 커서, 없으면 화면 가운데)을 기준으로 확대/축소한다. 줌은 두 손가락 핀치와 휠로만 한다. */
   private zoomBy(factor: number, anchor?: ScreenPoint): void {
     const canvas = this.canvas;
     if (!canvas || !this.state) return;
@@ -711,10 +709,6 @@ export class App {
       this.showToast('내 거점으로 이동했습니다.');
       return;
     }
-    if (action === 'zoom-in' || action === 'zoom-out') {
-      this.zoomBy(action === 'zoom-in' ? ZOOM_STEP : 1 / ZOOM_STEP);
-      return;
-    }
     if (action === 'close-modal') {
       this.closePanel();
     }
@@ -923,10 +917,14 @@ export class App {
     const canvas = this.canvas;
     const ctx = this.ctx;
     const state = this.state;
-    if (!canvas || !ctx || !state) return;
+    if (!canvas || !state) return;
     const view = this.viewport(canvas);
     const g = this.grid();
     this.camera = clampCamera(this.camera, view, g.w, g.h, g.tilePx);
+    if (!ctx) {
+      this.positionHighlight();
+      return;
+    }
     const season = this.season();
     renderMap(ctx, state, this.skin, {
       camera: this.camera,
@@ -937,6 +935,42 @@ export class App {
       season,
       sprites: new ManifestSprites(this.skin.assets, this.loader, season),
     });
+    this.positionHighlight();
+  }
+
+  /**
+   * 선택한 영토를 흰색 격자로 덮고 계속 깜빡이게 한다(CSS 애니메이션 — 지도는 다시 그리지 않는다).
+   * 카메라가 움직이거나 줌이 바뀔 때마다 draw() 끝에서 자리를 맞춘다.
+   */
+  private positionHighlight(): void {
+    const stage = this.stage;
+    const canvas = this.canvas;
+    const state = this.state;
+    if (!stage || !canvas) return;
+    let mark = stage.querySelector<HTMLElement>('.tile-highlight');
+    const index = state && state.phase !== 'choose-start' ? state.selectedTile : null;
+    if (index === null || index === undefined || !state?.tiles[index]) {
+      mark?.remove();
+      return;
+    }
+    if (!mark) {
+      mark = el('div', { className: 'tile-highlight' });
+      mark.setAttribute('aria-hidden', 'true');
+      // 날씨 레이어 위, HUD·팝업 아래
+      const weather = stage.querySelector('.weather-canvas');
+      if (weather?.nextSibling) stage.insertBefore(mark, weather.nextSibling);
+      else stage.append(mark);
+    }
+    const tile = state.tiles[index];
+    const cell = this.grid().tilePx * this.camera.zoom;
+    const p = tileToScreen(tile.x, tile.y, this.camera, this.viewport(canvas), this.grid().tilePx);
+    mark.dataset.tile = String(index);
+    // tileToScreen 은 칸의 가운데(렌더러와 같은 기준)
+    mark.style.left = `${p.x - cell / 2}px`;
+    mark.style.top = `${p.y - cell / 2}px`;
+    mark.style.width = `${cell}px`;
+    mark.style.height = `${cell}px`;
+    mark.style.setProperty('--cell', `${cell}px`);
   }
 
   /** 날씨 레이어: 날씨/계절/설정이 바뀔 때만 파티클을 다시 만들고, 프레임마다 진행시킨다. */

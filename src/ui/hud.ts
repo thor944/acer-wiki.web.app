@@ -217,13 +217,6 @@ export function buildHud(model: HudModel, palette: SkinUiTheme, handlers: HudHan
     }),
   );
 
-  // 줌 +/- (핀치·휠과 같은 배율 범위)
-  const zoom = el('div', { className: 'zoom-ctl' }, [
-    button('+', () => handlers.action('zoom-in'), { class: 'zoom-btn', dataset: { action: 'zoom-in' }, aria: { 'aria-label': '확대' } }),
-    button('−', () => handlers.action('zoom-out'), { class: 'zoom-btn', dataset: { action: 'zoom-out' }, aria: { 'aria-label': '축소' } }),
-  ]);
-  hud.append(zoom);
-
   const right = el('div', { className: 'hud-right' });
   const bottom: [string, IconId, string][] = [
     [skin.strings.heroes ?? '영웅', 'heroes', 'open:heroes'],

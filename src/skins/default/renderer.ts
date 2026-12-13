@@ -279,9 +279,10 @@ export function renderMap(
   if (opts.selected !== null) {
     const tile = state.tiles[opts.selected];
     if (tile) {
+      // 흰 테두리(깜빡이는 흰색 격자는 UI 레이어 .tile-highlight 가 덮는다)
       const p = origin(tile.x, tile.y);
-      ctx.strokeStyle = theme.accent;
-      ctx.lineWidth = Math.max(2, scale * 0.1);
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = Math.max(2, scale * 0.08);
       ctx.strokeRect(p.x, p.y, scale, scale);
     }
   }

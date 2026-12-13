@@ -317,8 +317,8 @@ function defenseBody(ctx: PanelContext): HTMLElement {
 function helpBody(_ctx: PanelContext): HTMLElement {
   const body = el('div', { className: 'panel-body help' });
   body.append(
-    el('p', { textContent: '· 타일을 누르면 이름·좌표 말풍선과 정보 카드가 뜹니다. 드래그로 지도를 옮기고, 휠/두 손가락으로 확대합니다.' }),
-    el('p', { textContent: '· 무주지가 내 영지와 맞닿아 있으면 [확장]으로 점령합니다. 야수가 있으면 오토배틀을 먼저 치릅니다.' }),
+    el('p', { textContent: '· 영토를 누르면 그 칸이 흰색 격자로 깜빡이고, 정보 카드와 [진입 | 점령] 토글이 뜹니다. 드래그로 지도를 옮기고, 두 손가락(PC 는 휠)으로 확대합니다.' }),
+    el('p', { textContent: '· 무주지가 내 영지와 맞닿아 있으면 [점령]으로 차지합니다. 야수가 있으면 오토배틀을 먼저 치르고, 적 영지는 [점령]이 공격이 됩니다.' }),
     el('p', { textContent: '· 적 세력 땅은 [공격]으로 오토배틀을 치르고, 이기면 점령·보상을 받습니다. 결과 화면에서 턴·스킬 로그를 볼 수 있습니다.' }),
     el('p', { textContent: '· [내성]에서 건물을 건설·업그레이드하고, 병력을 모집해 부대에 배치합니다. 영웅을 빙의시키고 장비를 장착·제련하며 정책을 반포합니다.' }),
     el('p', { textContent: '· 아래 [시간 보내기]로 30분을 진행합니다. 건설·모집·정책 연구가 끝나면 자동으로 완료됩니다.' }),

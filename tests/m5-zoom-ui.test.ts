@@ -9,6 +9,7 @@ import {
   pinchCamera,
   screenToTile,
   screenToWorld,
+  tileToScreen,
   zoomAt,
   type Camera,
 } from '../src/core/view';
@@ -26,7 +27,7 @@ import { matchCalendar } from '../src/core/victory';
 import { specs } from '../src/spec';
 
 /**
- * M5 맵 줌(핀치·휠·버튼)과 대전 UI(HUD 대전 상태·유적 건설 액션·결과 화면).
+ * M5 맵 줌(두 손가락 핀치·휠 — 줌 버튼 없음)과 대전 UI(HUD 대전 상태·영토 선택 강조·진입/점령 토글·결과 화면).
  */
 
 const skin = getSkin('default');
@@ -76,10 +77,11 @@ describe('줌 계산(core/view)', () => {
       const scale = tilePx * cam.zoom;
       expect(cam.x - view.width / (2 * scale)).toBeGreaterThanOrEqual(-1e-9);
       expect(cam.y + view.height / (2 * scale)).toBeLessThanOrEqual(96 + 1e-9);
-      // 타일 (20,30) 의 가운데를 누르면 그 타일이 골라진다
-      const sx = view.width / 2 + (20.5 - cam.x) * scale;
-      const sy = view.height / 2 + (30.5 - cam.y) * scale;
-      expect(screenToTile(sx, sy, cam, view, tilePx)).toEqual({ x: 20, y: 30 });
+      // 렌더러가 그린 타일 (20,30) 의 가운데·모서리 안쪽을 누르면 그 타일이 골라진다
+      for (const [ox, oy] of [[0, 0], [-0.45, -0.45], [0.45, 0.45]]) {
+        const c = tileToScreen(20 + ox, 30 + oy, cam, view, tilePx);
+        expect(screenToTile(c.x, c.y, cam, view, tilePx)).toEqual({ x: 20, y: 30 });
+      }
     }
   });
 
@@ -97,7 +99,7 @@ function playing() {
 }
 
 describe('대전 HUD·유적 팝업', () => {
-  it('HUD 에 다음 판정까지 남은 시간과 줌 버튼이 있다', () => {
+  it('HUD 에 다음 판정까지 남은 시간이 있고, 줌 버튼은 없다(핀치·휠로만 줌)', () => {
     const state = playing();
     const model = buildHudModel(skin, state, weatherView(skin, state, DEFAULT_UI_SETTINGS), 'field');
     const action = vi.fn();
@@ -106,9 +108,7 @@ describe('대전 HUD·유적 팝업', () => {
     expect(status.textContent).toContain('겨울 진입');
     expect(status.dataset.action).toBe('open:ranking');
     expect(matchStatus(state).minutesLeft).toBe(specs.victory.calendar.minutesPerSeason * 3);
-    (hud.querySelector('[data-action="zoom-in"]') as HTMLButtonElement).click();
-    (hud.querySelector('[data-action="zoom-out"]') as HTMLButtonElement).click();
-    expect(action.mock.calls.map((c) => c[0])).toEqual(['zoom-in', 'zoom-out']);
+    expect(hud.querySelector('[data-action="zoom-in"], [data-action="zoom-out"], .zoom-ctl')).toBeNull();
   });
 
   it('내 유적을 고르면 레벨과 건설 액션이 뜬다', () => {
@@ -158,7 +158,7 @@ describe('대전 결과 화면', () => {
   });
 });
 
-describe('앱 통합: 핀치·휠·버튼 줌과 결과 화면', () => {
+describe('앱 통합: 핀치·휠 줌, 영토 선택 강조, 결과 화면', () => {
   beforeEach(() => {
     document.body.innerHTML = '<div id="app"></div>';
     localStorage.clear();
@@ -201,7 +201,7 @@ describe('앱 통합: 핀치·휠·버튼 줌과 결과 화면', () => {
     expect(root.querySelector('.popup')).toBeNull();
   });
 
-  it('마우스 휠은 커서 위치를 기준으로, HUD +/- 는 화면 가운데를 기준으로 확대·축소한다', async () => {
+  it('마우스 휠은 커서 위치를 기준으로 확대·축소하고, 배율 한계를 넘지 않는다', async () => {
     const { app, root, canvas } = await loadApp();
     const z0 = camera(app).zoom;
     const anchor = { x: 120, y: 200 };
@@ -210,21 +210,56 @@ describe('앱 통합: 핀치·휠·버튼 줌과 결과 화면', () => {
     expect(camera(app).zoom).toBeGreaterThan(z0);
     expect(screenToTile(anchor.x, anchor.y, camera(app), view, tilePx)).toEqual(tileBefore);
     const z1 = camera(app).zoom;
-    (root.querySelector('[data-action="zoom-out"]') as HTMLButtonElement).click();
+    canvas.dispatchEvent(new WheelEvent('wheel', { deltaY: 100, clientX: anchor.x, clientY: anchor.y, cancelable: true }));
     expect(camera(app).zoom).toBeLessThan(z1);
-    for (let i = 0; i < 20; i += 1) (root.querySelector('[data-action="zoom-in"]') as HTMLButtonElement).click();
+    for (let i = 0; i < 30; i += 1) canvas.dispatchEvent(new WheelEvent('wheel', { deltaY: -100, clientX: 195, clientY: 346, cancelable: true }));
     expect(camera(app).zoom).toBe(MAX_ZOOM);
+    expect(root.querySelector('[data-action="zoom-in"], [data-action="zoom-out"]')).toBeNull();
   });
 
   it('확대한 상태에서도 탭한 지점의 타일이 선택된다', async () => {
     const { app, root, canvas } = await loadApp();
-    (root.querySelector('[data-action="zoom-in"]') as HTMLButtonElement).click();
+    canvas.dispatchEvent(new WheelEvent('wheel', { deltaY: -100, clientX: 195, clientY: 346, cancelable: true }));
     const expected = screenToTile(100, 500, camera(app), view, tilePx);
     canvas.dispatchEvent(pointer('pointerdown', 1, 100, 500));
     canvas.dispatchEvent(pointer('pointerup', 1, 100, 500));
     await vi.waitFor(() => expect(root.querySelector('.popup')).toBeTruthy());
     const popup = root.querySelector('.popup') as HTMLElement;
-    expect(popup.dataset.tile).toBe(String(expected.y * 96 + expected.x));
+    expect(popup.dataset.tile).toBe(String(expected.y * 300 + expected.x));
+  });
+
+  it('영토를 고르면 흰색 격자 강조가 그 칸 위에서 깜빡이고, 진입/점령 토글이 뜬다', async () => {
+    const { app, root, canvas } = await loadApp();
+    // 선택 전에는 강조도 토글도 없다
+    expect(root.querySelector('.tile-highlight')).toBeNull();
+    expect(root.querySelector('.popup-toggle')).toBeNull();
+    const expected = screenToTile(120, 420, camera(app), view, tilePx);
+    canvas.dispatchEvent(pointer('pointerdown', 1, 120, 420));
+    canvas.dispatchEvent(pointer('pointerup', 1, 120, 420));
+    await vi.waitFor(() => expect(root.querySelector('.tile-highlight')).toBeTruthy());
+    const mark = root.querySelector('.tile-highlight') as HTMLElement;
+    const index = expected.y * 300 + expected.x;
+    expect(mark.dataset.tile).toBe(String(index));
+    // 칸 크기·자리가 현재 배율의 타일과 같다
+    const cell = tilePx * camera(app).zoom;
+    expect(parseFloat(mark.style.width)).toBeCloseTo(cell, 3);
+    const left = parseFloat(mark.style.left);
+    expect(screenToTile(left + cell / 2, parseFloat(mark.style.top) + cell / 2, camera(app), view, tilePx)).toEqual(expected);
+    // 렌더러가 그 칸을 그리는 자리(가운데 기준)와 강조 상자가 일치한다
+    const center = tileToScreen(expected.x, expected.y, camera(app), view, tilePx);
+    expect(left).toBeCloseTo(center.x - cell / 2, 3);
+    // 토글: 진입·점령 두 버튼
+    const toggle = root.querySelector('.popup .popup-toggle') as HTMLElement;
+    const labels = [...toggle.querySelectorAll('.toggle-btn .action-label')].map((n) => n.textContent);
+    expect(labels).toEqual(['진입', '점령']);
+    // 휠로 줌해도 강조가 같은 칸을 따라간다
+    canvas.dispatchEvent(new WheelEvent('wheel', { deltaY: -100, clientX: 40, clientY: 40, cancelable: true }));
+    const moved = root.querySelector('.tile-highlight') as HTMLElement;
+    const cell2 = tilePx * camera(app).zoom;
+    expect(screenToTile(parseFloat(moved.style.left) + cell2 / 2, parseFloat(moved.style.top) + cell2 / 2, camera(app), view, tilePx)).toEqual(expected);
+    // 닫으면 강조도 사라진다
+    (root.querySelector('.popup-close') as HTMLButtonElement)?.click();
+    expect(root.querySelector('.tile-highlight')).toBeNull();
   });
 
   it('대전이 끝난 세이브를 불러오면 결과 화면이 뜨고, 지도 보기로 닫는다', async () => {

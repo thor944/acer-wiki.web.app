@@ -356,6 +356,8 @@ export interface TileActionModel {
   primary?: boolean;
   disabled?: boolean;
   reason?: string;
+  /** 진입/점령 토글 쌍에 속하는 버튼 */
+  toggle?: boolean;
 }
 
 export interface TileInfoModel {
@@ -421,35 +423,44 @@ export function tileInfo(skin: Skin, state: GameState, index: number | null): Ti
   const claim = canClaim(state, tile.index);
   const enemy = tile.owner !== null && tile.owner !== state.playerId;
 
-  if (tile.owner === state.playerId || isCapital || structure) {
-    actions.push({ id: 'enter', label: t(skin, 'enter', '진입'), primary: true });
-  }
-  if (tile.owner === state.playerId && !isCapital) {
-    actions.push({ id: 'march', label: t(skin, 'march', '행군'), disabled: true, reason: t(skin, 'marchPending', '행군은 다음 단계에서 연결됩니다') });
-  }
+  // 영토를 선택했을 때만 뜨는 [진입 | 점령] 토글. 항상 두 버튼이 같은 자리에 나오고, 할 수 없는 쪽은 사유와 함께 잠긴다.
+  const mine = tile.owner === state.playerId;
+  actions.push({
+    id: 'enter',
+    label: t(skin, 'enter', '진입'),
+    primary: mine,
+    disabled: !mine,
+    toggle: true,
+    ...(mine ? {} : { reason: t(skin, 'enterOwnOnly', '내 영토만 진입') }),
+  });
   if (enemy) {
     const armyReady = state.army.length > 0;
     const truce = tile.protectionUntil > state.clockMinutes;
+    const ok = armyReady && !truce;
     actions.push({
       id: 'attack',
-      label: t(skin, 'attack', '공격'),
-      primary: armyReady && !truce,
-      disabled: !armyReady || truce,
-      ...(armyReady && !truce ? {} : { reason: !armyReady ? t(skin, 'noArmy', '출전 부대 없음') : t(skin, 'truce', '휴전 중') }),
+      label: t(skin, 'occupy', '점령'),
+      primary: ok,
+      disabled: !ok,
+      toggle: true,
+      ...(ok ? {} : { reason: !armyReady ? t(skin, 'noArmy', '출전 부대 없음') : t(skin, 'truce', '휴전 중') }),
     });
-  }
-  if (tile.owner === null && tile.beast === null) {
+  } else if (mine) {
+    actions.push({ id: 'expand', label: t(skin, 'occupy', '점령'), disabled: true, toggle: true, reason: t(skin, 'alreadyMine', '이미 내 영토') });
+  } else {
     actions.push({
       id: 'expand',
-      label: t(skin, 'expand', '확장'),
+      label: t(skin, 'occupy', '점령'),
       primary: claim.ok,
       disabled: !claim.ok,
+      toggle: true,
       ...(claim.ok ? {} : { reason: claim.reason ?? '' }),
     });
   }
-  if (ruin && tile.owner === state.playerId) {
+  // 내 유적이면 토글 아래에 유적 건설을 덧붙인다(승리 조건).
+  if (ruin && mine) {
     const check = canBuildRuin(state, tile.index);
-    actions.unshift({
+    actions.push({
       id: 'build-ruin',
       label: `${t(skin, 'buildRuin', '유적 건설')} Lv.${ruin.level + 1}`,
       primary: check.ok,
@@ -457,15 +468,6 @@ export function tileInfo(skin: Skin, state: GameState, index: number | null): Ti
       ...(check.ok
         ? {}
         : { reason: check.reason === '자원 부족' ? `자원 부족 (목재 ${check.cost.wood}·석재 ${check.cost.stone})` : (check.reason ?? '') }),
-    });
-  }
-  if (tile.beast) {
-    actions.push({
-      id: 'expand',
-      label: t(skin, 'expand', '확장'),
-      primary: claim.ok,
-      disabled: !claim.ok,
-      ...(claim.ok ? {} : { reason: claim.reason ?? '' }),
     });
   }
 

@@ -16,8 +16,6 @@ export interface Viewport {
 /** 줌 배율 한계(핀치·휠·버튼 공통). 0.35 면 96칸 맵의 약 1/3, 3 이면 화면에 3~4칸이 들어온다. */
 export const MIN_ZOOM = 0.35;
 export const MAX_ZOOM = 3;
-/** HUD +/- 버튼 한 번의 배율 */
-export const ZOOM_STEP = 1.25;
 
 export function clampZoom(zoom: number): number {
   if (!Number.isFinite(zoom)) return 1;
@@ -108,7 +106,9 @@ export function screenToTile(
   const scale = tilePx * camera.zoom;
   const worldX = camera.x + (screenX - view.width / 2) / scale;
   const worldY = camera.y + (screenY - view.height / 2) / scale;
-  return { x: Math.floor(worldX), y: Math.floor(worldY) };
+  // 렌더러는 타일 (x,y) 의 **가운데**를 월드 좌표 (x,y) 에 그린다(칸 = x−0.5 ~ x+0.5).
+  // 그래서 내림이 아니라 반올림해야 눌린 칸과 그려진 칸이 같다.
+  return { x: Math.floor(worldX + 0.5), y: Math.floor(worldY + 0.5) };
 }
 
 export function tileToScreen(
