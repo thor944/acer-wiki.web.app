@@ -27,7 +27,7 @@ import { mulberry32 } from '../src/core/rng';
 
 /**
  * 계절·날씨·파티클 테스트.
- * 계절은 10일, 날씨 슬롯은 3시간(180분). 같은 세이브(시드)면 같은 날씨가 나와야 한다.
+ * 계절은 30분×4일(=대전 달력 120분), 날씨 슬롯은 30분. 같은 세이브(시드)면 같은 날씨가 나와야 한다.
  */
 
 const DAY = DEFAULT_SEASON_CLOCK.minutesPerDay;
@@ -97,8 +97,9 @@ describe('날씨 결정', () => {
     const spring = new Set<string>();
     const winter = new Set<string>();
     for (let slot = 0; slot < 120; slot += 1) {
-      spring.add(weatherAt(slot * 7, slot * 180, skins.default).id);
-      winter.add(weatherAt(slot * 7, SEASON * 3 + slot * 180, skins.default).id);
+      // 시드를 바꿔 가며 계절 안의 슬롯(30분 × 4)을 고른다.
+      spring.add(weatherAt(slot * 7, (slot % 4) * 30, skins.default).id);
+      winter.add(weatherAt(slot * 7, SEASON * 3 + (slot % 4) * 30, skins.default).id);
     }
     expect(spring.has('blossom')).toBe(true);
     expect(winter.has('snow')).toBe(true);

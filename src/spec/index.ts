@@ -12,6 +12,7 @@ import heroEffectsJson from '../../data/specs/hero-effects.json';
 import invasionJson from '../../data/specs/invasion.json';
 import talentEffectsJson from '../../data/specs/talent-effects.json';
 import equipmentEffectsJson from '../../data/specs/equipment-effects.json';
+import victoryJson from '../../data/specs/victory.json';
 import type {
   SpecSet,
   Soldier,
@@ -48,6 +49,7 @@ export const specs: SpecSet = {
   invasion: invasionJson as unknown as SpecSet['invasion'],
   talentEffects: talentEffectsJson as unknown as SpecSet['talentEffects'],
   equipmentEffects: equipmentEffectsJson as unknown as SpecSet['equipmentEffects'],
+  victory: victoryJson as unknown as SpecSet['victory'],
 };
 
 export function soldierById(id: string): Soldier {

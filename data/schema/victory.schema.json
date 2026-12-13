@@ -1,0 +1,91 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://github.com/thor944/acer-wiki.web.app/data/schema/victory.schema.json",
+  "title": "victory.json — 대전 달력·유적·결산·최후 혈전 규칙 (M5)",
+  "type": "object",
+  "required": ["specVersion", "provenance", "source", "calendar", "ruins", "victory", "finalBattle"],
+  "properties": {
+    "specVersion": { "type": "string" },
+    "provenance": { "enum": ["wiki", "secondary", "design"] },
+    "source": {
+      "type": "object",
+      "required": ["rules"],
+      "properties": { "rules": { "type": "string" }, "note": { "type": "string" } }
+    },
+    "calendar": {
+      "type": "object",
+      "required": ["minutesPerSeason", "order"],
+      "properties": {
+        "minutesPerSeason": { "type": "integer", "minimum": 10 },
+        "order": {
+          "type": "array",
+          "items": { "enum": ["spring", "summer", "autumn", "winter"] },
+          "minItems": 4,
+          "maxItems": 4
+        },
+        "note": { "type": "string" }
+      }
+    },
+    "ruins": {
+      "type": "object",
+      "required": ["startLevel", "maxLevel", "winLevel", "tripleLevel", "tripleCount", "recaptureLevelLoss", "minRuins", "build", "aiGrowthPerHour", "aiGrowthByDifficulty", "aiClaimChancePerHour", "aiClaimRadius", "aiRuinTargetBonus"],
+      "properties": {
+        "startLevel": { "type": "integer", "minimum": 1 },
+        "maxLevel": { "type": "integer", "minimum": 1 },
+        "winLevel": { "type": "integer", "minimum": 1 },
+        "tripleLevel": { "type": "integer", "minimum": 1 },
+        "tripleCount": { "type": "integer", "minimum": 1 },
+        "recaptureLevelLoss": { "type": "integer", "minimum": 0 },
+        "minRuins": { "type": "integer", "minimum": 0 },
+        "build": {
+          "type": "object",
+          "required": ["baseMinutes", "minutesPerLevel", "cost"],
+          "properties": {
+            "baseMinutes": { "type": "number", "minimum": 0 },
+            "minutesPerLevel": { "type": "number", "minimum": 0 },
+            "cost": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "array",
+                "items": { "type": "number", "minimum": 0 },
+                "minItems": 2,
+                "maxItems": 2
+              }
+            },
+            "note": { "type": "string" }
+          }
+        },
+        "aiGrowthPerHour": { "type": "object", "additionalProperties": { "type": "number", "minimum": 0 } },
+        "aiGrowthByDifficulty": { "type": "object", "additionalProperties": { "type": "number", "minimum": 0 } },
+        "aiClaimChancePerHour": { "type": "number", "minimum": 0, "maximum": 1 },
+        "aiRuinTargetBonus": { "type": "number", "minimum": 0 },
+        "aiClaimRadius": { "type": "integer", "minimum": 1 },
+        "note": { "type": "string" }
+      }
+    },
+    "victory": {
+      "type": "object",
+      "required": ["winterSoleHolder", "settlementOrder"],
+      "properties": {
+        "winterSoleHolder": { "type": "boolean" },
+        "settlementOrder": {
+          "type": "array",
+          "items": { "enum": ["maxRuinLevel", "totalRuinLevel", "territory"] },
+          "minItems": 1
+        },
+        "note": { "type": "string" }
+      }
+    },
+    "finalBattle": {
+      "type": "object",
+      "required": ["leaderSize", "leaderGarrisonMul", "leaderHpMul", "membersLeaveOnLeaderFall"],
+      "properties": {
+        "leaderSize": { "enum": ["small", "medium", "large"] },
+        "leaderGarrisonMul": { "type": "number", "minimum": 1 },
+        "leaderHpMul": { "type": "number", "minimum": 1 },
+        "membersLeaveOnLeaderFall": { "type": "boolean" },
+        "note": { "type": "string" }
+      }
+    }
+  }
+}

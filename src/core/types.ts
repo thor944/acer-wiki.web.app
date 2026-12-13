@@ -53,6 +53,10 @@ export interface Faction {
   nextInvasionAt: number;
   /** 다음 AI 간 교전 시각 */
   nextSkirmishAt: number;
+  /** M5: 소속 연맹의 맹주 세력 id(맹주는 자기 id, 플레이어는 없음) */
+  leaderId?: string | null;
+  /** M5: 맹주 거점 함락 등으로 대전에서 이탈한 시각 */
+  eliminatedAt?: number | null;
 }
 
 export interface Resources {
@@ -253,6 +257,68 @@ export interface BattleReport {
   heroSkills?: string[];
 }
 
+/* ── M5 승리 조건 ── */
+
+/** 유적(고도 터) 한 곳의 상태. 소유자는 타일 owner 를 따른다. */
+export interface RuinState {
+  index: number;
+  level: number;
+  /** 마지막으로 확인한 소유자(바뀌면 재점령 규칙 적용) */
+  owner: string | null;
+  /** 플레이어 건설 완료 시각 */
+  buildEndsAt: number | null;
+  /** AI 성장 누적치(1 이 되면 레벨 +1) */
+  progress: number;
+}
+
+export type VictoryReason =
+  | 'ruinMaxLevel'
+  | 'ruinTriple'
+  | 'winterSoleHolder'
+  | 'winterSettlement'
+  | 'finalBattle'
+  | 'capitalLost';
+
+export interface RankingRow {
+  factionId: string;
+  name: string;
+  maxRuinLevel: number;
+  totalRuinLevel: number;
+  ruins: number;
+  territory: number;
+  eliminated: boolean;
+}
+
+export interface MatchResult {
+  outcome: 'victory' | 'defeat';
+  reason: VictoryReason;
+  winnerId: string;
+  winnerName: string;
+  at: number;
+  /** 플레이어 순위(1부터) */
+  playerRank: number;
+  rankings: RankingRow[];
+  summary: {
+    territory: number;
+    ruins: number;
+    maxRuinLevel: number;
+    leadersDefeated: number;
+    leadersTotal: number;
+    battlesWon: number;
+    defensesWon: number;
+  };
+}
+
+export interface VictoryState {
+  /** 대전 달력 기준 시각(새 대전 0, v4 세이브는 불러온 시각) */
+  startedAt: number;
+  ruins: RuinState[];
+  /** 겨울 진입 판정을 끝낸 연도 */
+  winterCheckedYear: number;
+  result: MatchResult | null;
+  battlesWon: number;
+}
+
 export interface GameState {
   version: number;
   seed: number;
@@ -282,4 +348,6 @@ export interface GameState {
   invasion: InvasionState;
   /** M4: 무료 제작·모집·훈련권 */
   freebies: Freebies;
+  /** M5: 유적·결산·결과 */
+  victory: VictoryState;
 }

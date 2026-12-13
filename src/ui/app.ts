@@ -1,8 +1,24 @@
 import { specs } from '../spec';
+import { buildRuin } from '../core/victory';
+import { buildResultOverlay } from './result-view';
+import { skinDom, skinText } from './naming';
 import { advanceTime, canClaim, chooseStart, claimTile, createGame, factionTerritoryCount } from '../core/game';
 import { activeBuilds, acquireHero, buildingLevel, embodyHero, enactPolicy, craftEquipment, deploySquad, equipItem, recallSquad, recraftEquipment, recruitSoldiers, redrawHero, refineEquipment, startConstruction, trainSquad } from '../core/management';
 import { attackTile } from '../core/combat';
-import { clampCamera, screenToTile, tileToScreen, type Camera, type Viewport } from '../core/view';
+import {
+  clampCamera,
+  distance,
+  midpoint,
+  pinchCamera,
+  screenToTile,
+  tileToScreen,
+  zoomAt,
+  ZOOM_STEP,
+  type Camera,
+  type PinchStart,
+  type ScreenPoint,
+  type Viewport,
+} from '../core/view';
 import { BrowserStorage, hasSave, loadGame, saveGame } from '../core/save';
 import {
   DEFAULT_SKIN_ID,
@@ -84,6 +100,8 @@ export class App {
   private weatherCtx: CanvasRenderingContext2D | null = null;
   private toastText = '';
   private toastTimer: number | null = null;
+  /** 결과 화면을 `지도 보기`로 닫았는지(새 대전/불러오기 때 초기화) */
+  private resultDismissed = false;
   private dragging: { x: number; y: number; camX: number; camY: number; moved: number } | null = null;
   private settings: UiSettings = DEFAULT_UI_SETTINGS;
   private viewMode: 'field' | 'interior' = 'field';
@@ -224,6 +242,7 @@ export class App {
     this.viewMode = 'field';
     this.panel = null;
     this.panelHistory = [];
+    this.resultDismissed = false;
     this.renderGame();
   }
 
@@ -234,11 +253,19 @@ export class App {
       return;
     }
     this.state = loaded;
+    this.resultDismissed = false;
     this.panel = null;
     this.panelHistory = [];
     const cap = loaded.factions.find((f) => f.id === loaded.playerId)?.capital ?? 0;
     if (cap >= 0) this.camera = { x: loaded.tiles[cap].x, y: loaded.tiles[cap].y, zoom: 1 };
     this.renderGame();
+  }
+
+  private backToTitle(): void {
+    this.state = null;
+    this.panel = null;
+    this.resultDismissed = false;
+    void this.start();
   }
 
   // ── 게임 화면
@@ -276,6 +303,7 @@ export class App {
     const controls = el('div', { className: 'controls' });
     const claimBtn = button(t(this.skin, 'claim', '확장'), () => this.onClaim(), { class: 'primary' });
     const timeBtn = button(t(this.skin, 'endTurn', '시간 보내기'), () => {
+      const hadResult = state.victory.result !== null;
       const beforeThreats = state.invasion.threats.length;
       const beforeRecords = state.invasion.records.length;
       advanceTime(state, 30);
@@ -293,16 +321,15 @@ export class App {
       } else if (state.invasion.threats.length > beforeThreats) {
         this.showToast('봉수대 경보: 적의 침공이 포착되었습니다.');
       }
-      if (state.phase === 'defeat') this.showToast('거점이 함락되어 패배했습니다.');
+      if (state.victory.result && !hadResult) {
+        this.resultDismissed = false;
+        this.renderGame();
+      } else if (state.phase === 'defeat') this.showToast('거점이 함락되어 패배했습니다.');
     });
     const saveBtn = button(t(this.skin, 'save', '저장'), () => {
       void saveGame(state, storage).then(() => this.showToast('저장했습니다.'));
     });
-    const newBtn = button(t(this.skin, 'newGame', '새 게임'), () => {
-      this.state = null;
-      this.panel = null;
-      void this.start();
-    });
+    const newBtn = button(t(this.skin, 'newGame', '새 게임'), () => this.backToTitle());
     controls.append(claimBtn, timeBtn, saveBtn, newBtn);
     if (state.phase === 'choose-start') {
       controls.prepend(span(t(this.skin, 'chooseStartHint', '후보를 눌러 거점을 세우세요.'), 'hint'));
@@ -320,10 +347,23 @@ export class App {
         }),
       );
     }
+    if (state.victory.result && !this.resultDismissed) {
+      stage.append(
+        buildResultOverlay(this.skin, state.victory.result, state.playerId, {
+          newGame: () => this.backToTitle(),
+          close: () => {
+            this.resultDismissed = true;
+            this.renderGame();
+          },
+        }),
+      );
+    }
     if (this.toastText) stage.append(el('div', { className: 'toast', textContent: this.toastText }));
 
     wrap.append(stage);
     if (this.panel) wrap.append(this.buildModalNode());
+    // 코어 로그·전장 보고·결과 화면 등에 남은 원작 명칭을 스킨 명칭으로 바꾼다.
+    skinDom(this.skin, wrap);
     this.root.append(wrap);
 
     this.attachCanvasEvents(canvas);
@@ -402,13 +442,52 @@ export class App {
   }
 
   // ── 캔버스 상호작용
+  /** 현재 대전 지도의 격자 크기(v4 세이브는 48×48, 새 대전은 96×96). */
+  private grid(): { w: number; h: number; tilePx: number } {
+    const g = this.state?.mapSpec.grid ?? specs.map.grid;
+    return { w: g.mvpWidth, h: g.mvpHeight, tilePx: specs.map.grid.tilePx };
+  }
+
+  private setCamera(next: Camera, canvas: HTMLElement): void {
+    const g = this.grid();
+    this.camera = clampCamera(next, this.viewport(canvas), g.w, g.h, g.tilePx);
+    this.stage?.querySelector('.popup')?.remove();
+    this.draw();
+  }
+
+  /** 화면 가운데(버튼) 또는 지정한 지점(휠 커서)을 기준으로 확대/축소한다. */
+  private zoomBy(factor: number, anchor?: ScreenPoint): void {
+    const canvas = this.canvas;
+    if (!canvas || !this.state) return;
+    const view = this.viewport(canvas);
+    const point = anchor ?? { x: view.width / 2, y: view.height / 2 };
+    this.setCamera(zoomAt(this.camera, view, this.grid().tilePx, factor, point), canvas);
+    if (this.state.selectedTile !== null) this.drawPopup();
+  }
+
   private attachCanvasEvents(canvas: HTMLCanvasElement): void {
+    // 활성 포인터(손가락/마우스)들의 화면 좌표. 두 개가 되면 핀치 줌.
+    const pointers = new Map<number, ScreenPoint>();
+    let pinch: PinchStart | null = null;
+    // 핀치를 한 번이라도 했으면 마지막 손가락을 뗄 때 탭으로 처리하지 않는다.
+    let gestureWasPinch = false;
+
+    const startDrag = (point: ScreenPoint): void => {
+      this.dragging = { x: point.x, y: point.y, camX: this.camera.x, camY: this.camera.y, moved: 0 };
+    };
+    const startPinch = (): void => {
+      const [a, b] = [...pointers.values()];
+      pinch = { camera: { ...this.camera }, mid: midpoint(a, b), dist: Math.max(1, distance(a, b)) };
+      this.dragging = null;
+      gestureWasPinch = true;
+    };
+
     canvas.addEventListener('pointerdown', (e) => {
       if (!this.state) return;
-      const { x, y } = this.eventPoint(canvas, e);
-      const tile = screenToTile(x, y, this.camera, this.viewport(canvas), specs.map.grid.tilePx);
-      const idx = this.tileIndex(tile.x, tile.y);
+      const point = this.eventPoint(canvas, e);
       if (this.state.phase === 'choose-start') {
+        const tile = screenToTile(point.x, point.y, this.camera, this.viewport(canvas), this.grid().tilePx);
+        const idx = this.tileIndex(tile.x, tile.y);
         if (idx !== null && this.state.startCandidates.includes(idx)) {
           chooseStart(this.state, idx);
           void saveGame(this.state, storage);
@@ -416,56 +495,80 @@ export class App {
         }
         return;
       }
-      this.dragging = { x: e.clientX, y: e.clientY, camX: this.camera.x, camY: this.camera.y, moved: 0 };
-    });
-
-    canvas.addEventListener('pointermove', (e) => {
-      if (!this.dragging || !this.state) return;
-      const scale = specs.map.grid.tilePx * this.camera.zoom;
-      const dx = (e.clientX - this.dragging.x) / scale;
-      const dy = (e.clientY - this.dragging.y) / scale;
-      this.dragging.moved = Math.abs(e.clientX - this.dragging.x) + Math.abs(e.clientY - this.dragging.y);
-      if (this.dragging.moved > 6) {
-        this.camera = clampCamera(
-          { ...this.camera, x: this.dragging.camX - dx, y: this.dragging.camY - dy },
-          this.viewport(canvas),
-          specs.map.grid.mvpWidth,
-          specs.map.grid.mvpHeight,
-          specs.map.grid.tilePx,
-        );
-        // 지도를 끌고 있는 동안에는 선택 팝업을 띄우지 않는다(손가락을 떼면 그 자리를 다시 고른다).
-        this.stage?.querySelector('.popup')?.remove();
-        this.draw();
+      try {
+        // 손가락이 캔버스 밖으로 나가도 끌기/핀치가 이어지게 한다.
+        canvas.setPointerCapture?.(e.pointerId);
+      } catch {
+        /* 합성 이벤트(테스트) 등 캡처할 수 없는 포인터는 무시 */
+      }
+      pointers.set(e.pointerId, point);
+      if (pointers.size === 1) {
+        gestureWasPinch = false;
+        startDrag(point);
+      } else if (pointers.size === 2) {
+        startPinch();
       }
     });
 
-    canvas.addEventListener('pointerup', (e) => {
+    canvas.addEventListener('pointermove', (e) => {
+      if (!this.state || !pointers.has(e.pointerId)) return;
+      const point = this.eventPoint(canvas, e);
+      pointers.set(e.pointerId, point);
+      if (pinch && pointers.size >= 2) {
+        const [a, b] = [...pointers.values()];
+        this.setCamera(pinchCamera(pinch, midpoint(a, b), distance(a, b), this.viewport(canvas), this.grid().tilePx), canvas);
+        return;
+      }
+      const drag = this.dragging;
+      if (!drag) return;
+      // 화면 1px 이동 = 1/(tilePx·zoom) 타일: 어떤 배율에서도 손가락 아래 지점이 따라온다.
+      const scale = this.grid().tilePx * this.camera.zoom;
+      drag.moved = Math.max(drag.moved, Math.abs(point.x - drag.x) + Math.abs(point.y - drag.y));
+      if (drag.moved > 6) {
+        this.setCamera({ ...this.camera, x: drag.camX - (point.x - drag.x) / scale, y: drag.camY - (point.y - drag.y) / scale }, canvas);
+      }
+    });
+
+    const release = (e: PointerEvent, cancelled: boolean): void => {
+      if (!pointers.has(e.pointerId)) return;
+      pointers.delete(e.pointerId);
+      if (pointers.size >= 2) {
+        startPinch();
+        return;
+      }
+      if (pointers.size === 1) {
+        // 핀치 중 한 손가락을 떼면 남은 손가락으로 이어서 끌기
+        pinch = null;
+        startDrag([...pointers.values()][0]);
+        return;
+      }
+      pinch = null;
       const wasDrag = (this.dragging?.moved ?? 0) > 6;
       this.dragging = null;
-      if (wasDrag || !this.state || this.state.phase === 'choose-start') return;
+      if (cancelled || wasDrag || gestureWasPinch || !this.state || this.state.phase === 'choose-start') return;
       // 탭: 손을 뗀 지점의 타일을 고른다.
       const { x, y } = this.eventPoint(canvas, e);
-      const tile = screenToTile(x, y, this.camera, this.viewport(canvas), specs.map.grid.tilePx);
+      const tile = screenToTile(x, y, this.camera, this.viewport(canvas), this.grid().tilePx);
       const idx = this.tileIndex(tile.x, tile.y);
       if (idx !== null) this.selectTile(idx);
-    });
+    };
+    canvas.addEventListener('pointerup', (e) => release(e, false));
+    canvas.addEventListener('pointercancel', (e) => release(e, true));
 
-    canvas.addEventListener('pointerleave', () => {
-      this.dragging = null;
-    });
-
-    canvas.addEventListener('wheel', (e) => {
-      e.preventDefault();
-      const factor = e.deltaY < 0 ? 1.1 : 0.9;
-      this.camera = clampCamera(
-        { ...this.camera, zoom: this.camera.zoom * factor },
-        this.viewport(canvas),
-        specs.map.grid.mvpWidth,
-        specs.map.grid.mvpHeight,
-        specs.map.grid.tilePx,
-      );
-      this.draw();
-    }, { passive: false });
+    canvas.addEventListener(
+      'wheel',
+      (e) => {
+        e.preventDefault();
+        // 트랙패드 핀치(ctrlKey)는 deltaY 가 작으므로 연속 배율로, 마우스 휠은 한 칸에 1.15배.
+        const factor = e.ctrlKey ? Math.exp(-e.deltaY / 100) : e.deltaY < 0 ? 1.15 : 1 / 1.15;
+        this.zoomBy(factor, this.eventPoint(canvas, e));
+      },
+      { passive: false },
+    );
+    // iOS Safari/WebView 의 페이지 확대 제스처를 막는다(지도 핀치와 충돌 방지).
+    for (const type of ['gesturestart', 'gesturechange']) {
+      canvas.addEventListener(type, (e) => e.preventDefault(), { passive: false });
+    }
   }
 
   private selectTile(index: number): void {
@@ -505,7 +608,7 @@ export class App {
         close: () => this.closePopup(),
       },
     );
-    stage.append(popup);
+    stage.append(skinDom(this.skin, popup));
   }
 
   private onTileAction(id: string, index: number): void {
@@ -517,6 +620,17 @@ export class App {
     }
     if (id === 'enter') {
       this.openPanel('building', 'building');
+      return;
+    }
+    if (id === 'build-ruin') {
+      const result = buildRuin(state, index);
+      if (!result.ok) {
+        this.showToast(`유적을 건설할 수 없습니다: ${result.reason ?? ''}`);
+        return;
+      }
+      this.showToast(`유적 건설 시작 · ${result.minutes}분 뒤 완료`);
+      void saveGame(state, storage);
+      this.renderGame();
       return;
     }
     if (id === 'attack') {
@@ -595,6 +709,10 @@ export class App {
       this.camera = { x: state.tiles[capital].x, y: state.tiles[capital].y, zoom: 1.3 };
       this.draw();
       this.showToast('내 거점으로 이동했습니다.');
+      return;
+    }
+    if (action === 'zoom-in' || action === 'zoom-out') {
+      this.zoomBy(action === 'zoom-in' ? ZOOM_STEP : 1 / ZOOM_STEP);
       return;
     }
     if (action === 'close-modal') {
@@ -771,8 +889,7 @@ export class App {
   }
 
   private tileIndex(x: number, y: number): number | null {
-    const w = specs.map.grid.mvpWidth;
-    const h = specs.map.grid.mvpHeight;
+    const { w, h } = this.grid();
     if (x < 0 || y < 0 || x >= w || y >= h) return null;
     return y * w + x;
   }
@@ -808,7 +925,8 @@ export class App {
     const state = this.state;
     if (!canvas || !ctx || !state) return;
     const view = this.viewport(canvas);
-    this.camera = clampCamera(this.camera, view, specs.map.grid.mvpWidth, specs.map.grid.mvpHeight, specs.map.grid.tilePx);
+    const g = this.grid();
+    this.camera = clampCamera(this.camera, view, g.w, g.h, g.tilePx);
     const season = this.season();
     renderMap(ctx, state, this.skin, {
       camera: this.camera,
@@ -891,7 +1009,7 @@ export class App {
     const stage = this.stage;
     if (!stage) return;
     stage.querySelector('.toast')?.remove();
-    stage.append(el('div', { className: 'toast', textContent: text }));
+    stage.append(el('div', { className: 'toast', textContent: skinText(this.skin, text) }));
     if (this.toastTimer) window.clearTimeout(this.toastTimer);
     if (!keep) {
       this.toastTimer = window.setTimeout(() => {

@@ -13,11 +13,84 @@ export interface Viewport {
   height: number;
 }
 
-export const MIN_ZOOM = 0.4;
-export const MAX_ZOOM = 2.5;
+/** 줌 배율 한계(핀치·휠·버튼 공통). 0.35 면 96칸 맵의 약 1/3, 3 이면 화면에 3~4칸이 들어온다. */
+export const MIN_ZOOM = 0.35;
+export const MAX_ZOOM = 3;
+/** HUD +/- 버튼 한 번의 배율 */
+export const ZOOM_STEP = 1.25;
+
+export function clampZoom(zoom: number): number {
+  if (!Number.isFinite(zoom)) return 1;
+  return Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, zoom));
+}
+
+export interface ScreenPoint {
+  x: number;
+  y: number;
+}
+
+/** 화면 좌표 → 월드(타일 단위 실수) 좌표 */
+export function screenToWorld(point: ScreenPoint, camera: Camera, view: Viewport, tilePx: number): ScreenPoint {
+  const scale = tilePx * camera.zoom;
+  return { x: camera.x + (point.x - view.width / 2) / scale, y: camera.y + (point.y - view.height / 2) / scale };
+}
+
+/**
+ * `anchor`(화면 좌표) 아래의 월드 지점을 그대로 둔 채 `factor` 배 확대/축소한다.
+ * 휠은 커서 위치, 버튼은 화면 가운데를 앵커로 쓴다.
+ */
+export function zoomAt(camera: Camera, view: Viewport, tilePx: number, factor: number, anchor: ScreenPoint): Camera {
+  const zoom = clampZoom(camera.zoom * factor);
+  const world = screenToWorld(anchor, camera, view, tilePx);
+  const scale = tilePx * zoom;
+  return {
+    x: world.x - (anchor.x - view.width / 2) / scale,
+    y: world.y - (anchor.y - view.height / 2) / scale,
+    zoom,
+  };
+}
+
+export interface PinchStart {
+  camera: Camera;
+  mid: ScreenPoint;
+  dist: number;
+}
+
+export function midpoint(a: ScreenPoint, b: ScreenPoint): ScreenPoint {
+  return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+}
+
+export function distance(a: ScreenPoint, b: ScreenPoint): number {
+  return Math.hypot(a.x - b.x, a.y - b.y);
+}
+
+/**
+ * 두 손가락 핀치: 시작할 때 두 손가락 중간점 아래에 있던 월드 지점이
+ * 지금 중간점 아래에 오도록 카메라를 옮긴다(확대 + 두 손가락 이동을 한 번에 처리).
+ */
+export function pinchCamera(start: PinchStart, mid: ScreenPoint, dist: number, view: Viewport, tilePx: number): Camera {
+  const ratio = start.dist > 0 ? dist / start.dist : 1;
+  const zoom = clampZoom(start.camera.zoom * ratio);
+  const world = screenToWorld(start.mid, start.camera, view, tilePx);
+  const scale = tilePx * zoom;
+  return {
+    x: world.x - (mid.x - view.width / 2) / scale,
+    y: world.y - (mid.y - view.height / 2) / scale,
+    zoom,
+  };
+}
+
+/** 화면상 타일 크기(px)에 따른 장식 밀도: far 는 장식 없음, mid 는 절반, near 는 전부. */
+export type DetailLevel = 'far' | 'mid' | 'near';
+
+export function detailLevel(tileScreenPx: number): DetailLevel {
+  if (tileScreenPx < 16) return 'far';
+  if (tileScreenPx < 26) return 'mid';
+  return 'near';
+}
 
 export function clampCamera(camera: Camera, view: Viewport, mapW: number, mapH: number, tilePx: number): Camera {
-  const zoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, camera.zoom));
+  const zoom = clampZoom(camera.zoom);
   const halfW = view.width / (2 * tilePx * zoom);
   const halfH = view.height / (2 * tilePx * zoom);
   const x = halfW * 2 >= mapW ? mapW / 2 : Math.min(mapW - halfW, Math.max(halfW, camera.x));

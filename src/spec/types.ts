@@ -547,6 +547,47 @@ export interface InvasionSpec {
   >;
 }
 
+/* ── 승리 조건 (data/specs/victory.json, M5) ─────────────────────────── */
+
+export type SeasonKey = 'spring' | 'summer' | 'autumn' | 'winter';
+export type SettlementKey = 'maxRuinLevel' | 'totalRuinLevel' | 'territory';
+
+export interface VictorySpec {
+  specVersion: string;
+  provenance: string;
+  source: { rules: string; note?: string };
+  calendar: { minutesPerSeason: number; order: SeasonKey[]; note?: string };
+  ruins: {
+    startLevel: number;
+    maxLevel: number;
+    winLevel: number;
+    tripleLevel: number;
+    tripleCount: number;
+    recaptureLevelLoss: number;
+    minRuins: number;
+    build: {
+      baseMinutes: number;
+      minutesPerLevel: number;
+      cost: Record<string, [number, number]>;
+      note?: string;
+    };
+    aiGrowthPerHour: Record<string, number>;
+    aiGrowthByDifficulty: Record<string, number>;
+    aiClaimChancePerHour: number;
+    aiClaimRadius: number;
+    aiRuinTargetBonus: number;
+    note?: string;
+  };
+  victory: { winterSoleHolder: boolean; settlementOrder: SettlementKey[]; note?: string };
+  finalBattle: {
+    leaderSize: string;
+    leaderGarrisonMul: number;
+    leaderHpMul: number;
+    membersLeaveOnLeaderFall: boolean;
+    note?: string;
+  };
+}
+
 export interface SpecSet {
   soldiers: SoldiersSpec;
   heroes: HeroesSpec;
@@ -562,4 +603,5 @@ export interface SpecSet {
   invasion: InvasionSpec;
   talentEffects: TalentEffectsSpec;
   equipmentEffects: EquipmentEffectsSpec;
+  victory: VictorySpec;
 }

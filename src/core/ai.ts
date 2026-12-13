@@ -85,7 +85,7 @@ function playerTarget(state: GameState, faction: Faction): number | null {
       if (target.owner !== state.playerId) continue;
       if (target.protectionUntil > state.clockMinutes) continue;
       const capitalBonus = state.factions.find((f) => f.id === state.playerId)?.capital === nb ? 100 : 0;
-      const plotScore = target.plot ? target.plot.level * 10 : 0;
+      const plotScore = (target.plot ? target.plot.level * 10 : 0) + (target.structure === 'ruin' ? specs.victory.ruins.aiRuinTargetBonus : 0);
       const capital = state.tiles[faction.capital];
       const dist = capital ? Math.abs(target.x - capital.x) + Math.abs(target.y - capital.y) : 0;
       candidates.push({ index: nb, score: capitalBonus + plotScore - dist * 0.1 });

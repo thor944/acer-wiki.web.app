@@ -1,0 +1,77 @@
+{
+  "specVersion": "1.0.0",
+  "provenance": "design",
+  "source": {
+    "rules": "나무위키 §7.2 유적 건설 · §7.3 최후 혈전 (data/sources/namu/main.md)",
+    "note": "원작 규칙 문장은 위키 확인값이고, 레벨 수치(20·12·3개·-3)도 위키 값이다. 대전 달력(계절 길이)·유적 건설 비용·AI 유적 성장 속도·맹주 거점 수비 배율은 싱글모드 설계값이다."
+  },
+  "calendar": {
+    "minutesPerSeason": 120,
+    "order": [
+      "spring",
+      "summer",
+      "autumn",
+      "winter"
+    ],
+    "note": "한 대전 = 1년(봄·여름·가을·겨울). 계절 하나가 게임 시간 2시간이라 겨울은 6시간째 시작되고 8시간째 끝난다. 겨울이 끝나면 결산으로 대전이 반드시 끝난다(8시간 세션)."
+  },
+  "ruins": {
+    "startLevel": 1,
+    "maxLevel": 20,
+    "winLevel": 20,
+    "tripleLevel": 12,
+    "tripleCount": 3,
+    "recaptureLevelLoss": 3,
+    "minRuins": 12,
+    "build": {
+      "baseMinutes": 4,
+      "minutesPerLevel": 1,
+      "cost": {
+        "wood": [
+          30,
+          10
+        ],
+        "stone": [
+          30,
+          10
+        ],
+        "food": [
+          10,
+          5
+        ]
+      },
+      "note": "Lv.n → n+1 비용 = base + perLevel × n, 시간 = baseMinutes + minutesPerLevel × n 분."
+    },
+    "aiGrowthPerHour": {
+      "small": 0.7,
+      "medium": 1.1,
+      "large": 1.6
+    },
+    "aiClaimChancePerHour": 0.6,
+    "aiRuinTargetBonus": 60,
+    "note": "유적은 맵의 '고도 터' 구조물이다. 무주 유적을 차지하면 Lv.startLevel 로 시작하고, 이미 점령된 유적을 빼앗으면 recaptureLevelLoss 만큼 떨어진다(최소 1). AI 는 자기 유적을 aiGrowthPerHour(규모별) × aiGrowthByDifficulty(난이도별) 속도로 키우고, 영지에서 aiClaimRadius 칸 안의 무주 유적을 시간당 aiClaimChancePerHour 확률로 차지한다(가장 가까운 세력).",
+    "aiClaimRadius": 6,
+    "aiGrowthByDifficulty": {
+      "easy": 0.55,
+      "normal": 0.8,
+      "hard": 1.0,
+      "brutal": 1.25
+    }
+  },
+  "victory": {
+    "winterSoleHolder": true,
+    "settlementOrder": [
+      "maxRuinLevel",
+      "totalRuinLevel",
+      "territory"
+    ],
+    "note": "① 유적 Lv.20 선점 ② Lv.12 이상 유적 3개 보유 ③ 겨울 진입 시 유적을 가진 세력이 하나뿐이면 그 세력 ④ 겨울이 끝나면 유적 레벨 순위(같으면 영지 순위) 1위 ⑤ 다른 맹주 거점을 모두 함락. 플레이어 거점이 함락되면 즉시 패배한다."
+  },
+  "finalBattle": {
+    "leaderSize": "large",
+    "leaderGarrisonMul": 1.5,
+    "leaderHpMul": 1.2,
+    "membersLeaveOnLeaderFall": true,
+    "note": "대형 세력이 연맹 맹주이고, 나머지 세력은 가장 가까운 맹주의 연맹원이다. 맹주 거점은 수비 병력 ×leaderGarrisonMul, 체력 ×leaderHpMul 로 지킨다(최후 혈전). 맹주 거점이 함락되면 그 연맹원은 결산하고 대전에서 이탈한다(영지는 무주지가 된다)."
+  }
+}

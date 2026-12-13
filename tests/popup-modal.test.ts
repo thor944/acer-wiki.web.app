@@ -212,9 +212,15 @@ describe('모달 패널', () => {
     const alliance = panelFor('alliance', ctx);
     expect(alliance.body.querySelectorAll('.faction-item').length).toBe(state.factions.length);
 
-    const ranking = panelFor('ranking', ctx);
+    const ranking = panelFor('ranking', ctx, 'rank');
     const tiles = [...ranking.body.querySelectorAll('.rank-tiles')].map((n) => Number((n.textContent ?? '0').replace('칸', '')));
     expect(tiles).toEqual([...tiles].sort((a, b) => b - a));
+    expect(tiles.length).toBe(state.factions.length);
+    const board = panelFor('ranking', ctx);
+    expect(board.activeTab).toBe('victory');
+    expect(board.body.querySelectorAll('.victory-row').length).toBe(state.factions.length);
+    expect(board.body.querySelector('.victory-row.me')).toBeTruthy();
+    expect(board.body.querySelector('.victory-milestone')?.textContent).toMatch(/겨울 (진입|결산)까지/);
 
     const minimap = panelFor('minimap', ctx);
     const cells = minimap.body.querySelectorAll('.minimap-cell');

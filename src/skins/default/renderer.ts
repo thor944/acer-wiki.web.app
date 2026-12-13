@@ -1,5 +1,5 @@
 import type { Camera, Viewport } from '../../core/view';
-import { tileToScreen, visibleTileRange } from '../../core/view';
+import { detailLevel, tileToScreen, visibleTileRange } from '../../core/view';
 import type { GameState, Tile } from '../../core/types';
 import type { SeasonId, Skin } from '../types';
 import { seasonTileColor } from '../season/defs';
@@ -108,6 +108,8 @@ export function renderMap(
   for (const f of state.factions) ownerColor.set(f.id, f.color);
 
   const terrainSprites = skin.field?.terrainSprites !== false;
+  // 줌아웃할수록 장식을 줄인다(far: 장식 없음, mid: 절반)
+  const detail = detailLevel(scale);
   const ownerAt = (x: number, y: number): string | null => {
     if (x < 0 || y < 0 || x >= mapW || y >= mapH) return null;
     return state.tiles[y * mapW + x]?.owner ?? null;
@@ -147,11 +149,13 @@ export function renderMap(
 
       const occupied = !!tile.plot || !!tile.structure || capitals.has(tile.index);
       // 2) 지형 장식(숲·산) / 빈 땅 장식(풀·조약돌·꽃)
-      if (tile.terrain === 'forest' && !occupied) {
+      if (tile.terrain === 'forest' && !occupied && detail === 'far') {
+        if (h % 3 === 0) drawPixelArt(ctx, FIELD_SPRITES.tree, p.x + w * 0.2, p.y + w * 0.15, w * 0.6);
+      } else if (tile.terrain === 'forest' && !occupied) {
         // 숲: 나무 1~2그루를 흩어 심는다(빽빽하지 않게)
         const ox = ((h >>> 4) % 40) / 100;
         const oy = ((h >>> 10) % 40) / 100;
-        if (h % 4 === 0) {
+        if (h % 4 === 0 && detail === 'near') {
           drawPixelArt(ctx, FIELD_SPRITES.tree, p.x + w * 0.04, p.y + w * 0.06, w * 0.46);
           drawPixelArt(ctx, FIELD_SPRITES.tree, p.x + w * 0.48, p.y + w * 0.44, w * 0.46);
         } else if (h % 4 === 3) {
@@ -161,7 +165,7 @@ export function renderMap(
         }
       } else if (tile.terrain === 'mountain' && !occupied) {
         drawPixelArt(ctx, FIELD_SPRITES.mountain, p.x + w * 0.08, p.y + w * 0.1, w * 0.84);
-      } else if (tile.terrain !== 'water' && !occupied && scale > 12) {
+      } else if (tile.terrain !== 'water' && !occupied && detail !== 'far' && (detail === 'near' || (h >>> 3) % 2 === 0)) {
         const deco = DECOS[h % DECOS.length];
         if (deco) {
           const ox = ((h >>> 4) % 50) / 100;

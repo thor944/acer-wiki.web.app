@@ -20,6 +20,7 @@ const PAIRS = [
   ['data/schema/policy-effects.schema.json', 'data/specs/policy-effects.json'],
   ['data/schema/hero-effects.schema.json', 'data/specs/hero-effects.json'],
   ['data/schema/invasion.schema.json', 'data/specs/invasion.json'],
+  ['data/schema/victory.schema.json', 'data/specs/victory.json'],
   ['data/schema/talent-effects.schema.json', 'data/specs/talent-effects.json'],
   ['data/schema/equipment-effects.schema.json', 'data/specs/equipment-effects.json'],
 ] as const;

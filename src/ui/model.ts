@@ -3,6 +3,7 @@ import { canClaim, ownedTiles, plotCounts } from '../core/game';
 import { activeBuilds, buildingDef, buildingLevel, hourlyProduction, storageCapFor } from '../core/management';
 import { playerDefenseBonus } from '../core/combat';
 import { threatViews } from '../core/ai';
+import { canBuildRuin, isLeader, nextMilestone, ruinAt, ruinsOf } from '../core/victory';
 import type { GameState, Tile } from '../core/types';
 import {
   SEASON_ORDER,
@@ -68,7 +69,9 @@ export interface WeatherView {
 }
 
 export function weatherView(skin: Skin, state: GameState, settings: UiSettings): WeatherView {
-  const auto = seasonAt(state.clockMinutes);
+  // 화면의 계절은 대전 달력(시작 시각 기준 경과 시간)과 같게 흐른다.
+  const elapsed = Math.max(0, state.clockMinutes - (state.victory?.startedAt ?? 0));
+  const auto = seasonAt(elapsed);
   const season: SeasonState =
     settings.seasonPreview === 'auto'
       ? auto
@@ -77,7 +80,7 @@ export function weatherView(skin: Skin, state: GameState, settings: UiSettings):
           id: settings.seasonPreview,
           index: SEASON_ORDER.indexOf(settings.seasonPreview),
         };
-  const autoWeather = weatherAt(state.seed, state.clockMinutes, skin);
+  const autoWeather = weatherAt(state.seed, elapsed, skin);
   const weather: WeatherState =
     settings.weatherPreview === 'auto'
       ? autoWeather
@@ -178,6 +181,36 @@ export interface HudModel {
   viewMode: 'field' | 'interior';
   /** 봉수대 침공 경보(없으면 null) */
   invasion: InvasionAlertModel | null;
+  /** M5: 다음 이정표(겨울 진입·결산)와 내 유적 */
+  match: MatchStatusModel;
+}
+
+export interface MatchStatusModel {
+  label: string;
+  minutesLeft: number;
+  /** `h:mm` */
+  timeLeft: string;
+  ruins: number;
+  maxRuinLevel: number;
+  ended: boolean;
+}
+
+export function fmtDuration(minutes: number): string {
+  const m = Math.max(0, Math.round(minutes));
+  return `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`;
+}
+
+export function matchStatus(state: GameState): MatchStatusModel {
+  const milestone = nextMilestone(state);
+  const mine = ruinsOf(state, state.playerId);
+  return {
+    label: milestone.label,
+    minutesLeft: milestone.minutesLeft,
+    timeLeft: fmtDuration(milestone.minutesLeft),
+    ruins: mine.length,
+    maxRuinLevel: mine.reduce((m, r) => Math.max(m, r.level), 0),
+    ended: !!state.victory.result,
+  };
 }
 
 const RESOURCE_ORDER = ['food', 'wood', 'stone'] as const;
@@ -313,6 +346,7 @@ export function buildHudModel(
     territory: ownedTiles(state).length,
     viewMode,
     invasion: invasionAlert(state),
+    match: matchStatus(state),
   };
 }
 
@@ -363,6 +397,8 @@ export function tileInfo(skin: Skin, state: GameState, index: number | null): Ti
   if (structure) title = structureName(skin, structure.id, structure.name);
   if (tile.beast) title = monsterName(skin, tile.beast.name);
   if (isCapital) title = `${capitalFaction?.kind === 'player' ? '내' : capitalFaction?.name ?? '적'} 거점`;
+  if (isCapital && isLeader(capitalFaction)) title = `맹주 ${title}`;
+  const ruin = ruinAt(state, tile.index);
 
   const hp = tile.beast ? String(tile.beast.hp) : plot ? String(plot.defenseBase) : '—';
   const level = tile.plot ? String(tile.plot.level) : '—';
@@ -411,6 +447,18 @@ export function tileInfo(skin: Skin, state: GameState, index: number | null): Ti
       ...(claim.ok ? {} : { reason: claim.reason ?? '' }),
     });
   }
+  if (ruin && tile.owner === state.playerId) {
+    const check = canBuildRuin(state, tile.index);
+    actions.unshift({
+      id: 'build-ruin',
+      label: `${t(skin, 'buildRuin', '유적 건설')} Lv.${ruin.level + 1}`,
+      primary: check.ok,
+      disabled: !check.ok,
+      ...(check.ok
+        ? {}
+        : { reason: check.reason === '자원 부족' ? `자원 부족 (목재 ${check.cost.wood}·석재 ${check.cost.stone})` : (check.reason ?? '') }),
+    });
+  }
   if (tile.beast) {
     actions.push({
       id: 'expand',
@@ -437,6 +485,18 @@ export function tileInfo(skin: Skin, state: GameState, index: number | null): Ti
         : []),
       ...(ownerFaction && ownerFaction.kind === 'ai'
         ? [{ id: 'troops', label: t(skin, 'troops', '병력'), value: `${Math.round(ownerFaction.troops)}기` }]
+        : []),
+      ...(ruin
+        ? [
+            {
+              id: 'ruin',
+              label: t(skin, 'ruin', '유적'),
+              value:
+                ruin.buildEndsAt !== null
+                  ? `Lv.${ruin.level} · 건설 ${Math.max(0, ruin.buildEndsAt - state.clockMinutes)}분`
+                  : `Lv.${ruin.level} / ${specs.victory.ruins.winLevel}`,
+            },
+          ]
         : []),
     ],
     actions,
