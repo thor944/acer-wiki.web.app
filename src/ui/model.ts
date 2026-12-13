@@ -6,6 +6,7 @@ import { threatViews } from '../core/ai';
 import { canBuildRuin, isLeader, nextMilestone, ruinAt, ruinsOf } from '../core/victory';
 import { canMarchAttack, fmtDuration as fmtDurationSec, marchSpeedOptions } from '../core/march';
 import type { GameState, Tile } from '../core/types';
+import { tileGuards, tileLevel } from '../core/territory';
 import {
   SEASON_ORDER,
   buildingName,
@@ -385,6 +386,15 @@ function factionName(state: GameState, tile: Tile): string {
   return faction.kind === 'player' ? `${faction.name} 영지` : faction.name;
 }
 
+/** 무주지 토착 수비군 요약(`토착 수비군 장창 Lv.2 ×6`). 없으면 '—'. */
+function guardText(skin: Skin, state: GameState, tile: Tile): string {
+  if (state.phase !== 'playing') return '—';
+  const guards = tileGuards(state, tile.index);
+  if (!guards) return tile.owner === null && !tile.beast ? t(skin, 'noGuards', '수비군 없음') : '—';
+  const soldier = specs.soldiers.soldiers.find((s) => s.id === guards.soldierId);
+  return `${t(skin, 'tileGuards', '토착 수비군')} ${soldier ? soldierName(skin, soldier) : guards.soldierId} Lv.${guards.level} ×${guards.count}`;
+}
+
 export function tileInfo(skin: Skin, state: GameState, index: number | null): TileInfoModel | null {
   if (index === null) return null;
   const tile = state.tiles[index];
@@ -409,7 +419,8 @@ export function tileInfo(skin: Skin, state: GameState, index: number | null): Ti
   const ruin = ruinAt(state, tile.index);
 
   const hp = tile.beast ? String(tile.beast.hp) : plot ? String(plot.defenseBase) : '—';
-  const level = tile.plot ? String(tile.plot.level) : '—';
+  // 영토 레벨(점령 난이도). 자원지 레벨은 제목에 붙는다.
+  const level = state.phase === 'playing' ? String(tileLevel(state, tile.index)) : '—';
   const truceMinutes = Math.max(0, tile.protectionUntil - state.clockMinutes);
   const ownerFaction = tile.owner ? state.factions.find((f) => f.id === tile.owner) : null;
   const garrison = isCapital
@@ -423,7 +434,7 @@ export function tileInfo(skin: Skin, state: GameState, index: number | null): Ti
             .join(', ')
         : t(skin, 'noGarrison', '주둔 부대 없음')
       : t(skin, 'noGarrison', '주둔 부대 없음')
-    : '—';
+    : guardText(skin, state, tile);
 
   const actions: TileActionModel[] = [];
   const claim = canClaim(state, tile.index);
@@ -464,7 +475,12 @@ export function tileInfo(skin: Skin, state: GameState, index: number | null): Ti
       primary: claim.ok,
       disabled: !claim.ok,
       toggle: true,
-      ...(claim.ok ? {} : { reason: claim.reason ?? '' }),
+      ...(claim.ok
+        ? (() => {
+            const guards = tileGuards(state, tile.index);
+            return { detail: guards ? `Lv.${tileLevel(state, tile.index)} · ${t(skin, 'guardsShort', '수비군')} ${guards.count}기` : `${t(skin, 'food', '식량')} ${claim.foodCost}` };
+          })()
+        : { reason: claim.reason ?? '' }),
     });
   }
   // 내 영토면 세 번째 토글 `건설`: 유적 건설(승리 조건)이 여기에 들어간다.

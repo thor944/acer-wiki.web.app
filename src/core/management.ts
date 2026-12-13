@@ -1,3 +1,4 @@
+import { resourceBuildingProduction } from './territory';
 import { buildingRule, classById, equipmentEffectEntry, policyEffect, policyLevelValue, soldierById, specs } from '../spec';
 import type { BuildingDef, Equipment, Hero, Policy, Soldier } from '../spec/types';
 import { mergeMods, type UnitMods } from './battle';
@@ -264,13 +265,9 @@ export function baseProduction(state: GameState): ProductionRates {
     if (!(key in rates)) continue;
     rates[key] += def.yieldPerHour * scale;
   }
-  // v6: 본성 마당의 자원 건물(농장·벌목장·채석장·제철소)
-  for (const def of specs.territory.castle.resourceBuildings) {
-    const key = def.resource as keyof ProductionRates | undefined;
-    if (!key || !(key in rates)) continue;
-    const level = state.buildings.find((b) => b.id === def.id)?.level ?? 0;
-    rates[key] += (def.yieldPerLevel ?? 0) * level;
-  }
+  // v6: 본성 자원 건물(제철소) + 외부 영토 자원 건물(농장·벌목장·채석장, 영토 레벨 보너스)
+  const extra = resourceBuildingProduction(state);
+  for (const key of Object.keys(rates) as (keyof ProductionRates)[]) rates[key] += extra[key];
   return rates;
 }
 

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { specs } from '../src/spec';
 import { corridor } from './support-territory';
-import { advanceSeconds, advanceTime, chooseStart, createGame, STATE_VERSION } from '../src/core/game';
+import { advanceSeconds, advanceTime, chooseStart, claimTile, createGame, STATE_VERSION } from '../src/core/game';
 import {
   armyAway,
   canMarchAttack,
@@ -26,6 +26,9 @@ import {
   outpostLimit,
   outpostSpeedMul,
   castleCellOf,
+  resourceBuildingCount,
+  tileGuards,
+  tileLevel,
   yardBuildingIds as yardIds,
   startHoldingBuild,
   syncCastleLayout,
@@ -50,7 +53,8 @@ function started(seed = 77, difficultyId = 'easy'): GameState {
 function buildOutpost(state: GameState, index: number, level = 1): void {
   for (let lv = 0; lv < level; lv += 1) {
     const holding = holdingAt(state, index);
-    const r = startHoldingBuild(state, index, 'outpost', holding?.buildings.find((b) => b.id === 'outpost') ? undefined : 0);
+    const r = startHoldingBuild(state, index, 'outpost');
+    void holding;
     expect(r).toEqual({ ok: true, reason: null });
     advanceTime(state, 60);
   }
@@ -127,18 +131,17 @@ describe('외부 영토 — 초소·목책·보급소', () => {
   it('본성이 아닌 내 영토에만 짓고, 초소 수는 거점 레벨로 제한되며, 레벨별 ×4 → ×5 → ×6 가속', () => {
     const state = started();
     const capital = capitalIndex(state);
-    expect(canBuildHolding(state, capital, 'outpost', 0).reason).toBe('본성이 아닌 내 영토에만 짓습니다');
+    expect(canBuildHolding(state, capital, 'outpost').reason).toBe('본성이 아닌 내 영토에만 짓습니다');
     const { end, path } = corridor(state, 10);
-    expect(canBuildHolding(state, end, 'outpost', specs.territory.holding.coreCell).reason).toBe('지을 수 없는 칸');
     expect(outpostLimit(state)).toBe(1);
     buildOutpost(state, end, 1);
     expect(outpostSpeedMul(holdingAt(state, end))).toBe(4);
     // 두 번째 초소는 거점 레벨이 오를 때까지 막힌다.
     const other = path[3];
-    expect(canBuildHolding(state, other, 'outpost', 0).reason).toMatch(/초소는 1곳까지/);
+    expect(canBuildHolding(state, other, 'outpost').reason).toMatch(/초소는 1곳까지/);
     buildingOf(state, 'capital').level = 5;
     expect(outpostLimit(state)).toBe(2);
-    expect(canBuildHolding(state, other, 'outpost', 0).ok).toBe(true);
+    expect(canBuildHolding(state, other, 'outpost').ok).toBe(true);
     buildOutpost(state, end, 2);
     expect(outpostSpeedMul(holdingAt(state, end))).toBe(6);
     expect(canBuildHolding(state, end, 'outpost').reason).toBe('최대 레벨입니다');
@@ -147,13 +150,13 @@ describe('외부 영토 — 초소·목책·보급소', () => {
   it('한 영토에서는 한 번에 하나만 짓고, 보급소가 주둔 상한을, 목책이 수비를 올린다', () => {
     const state = started();
     const { end } = corridor(state, 5);
-    expect(startHoldingBuild(state, end, 'palisade', 1).ok).toBe(true);
-    expect(canBuildHolding(state, end, 'depot', 2).reason).toBe('이 영토에서 다른 건물을 짓는 중입니다');
+    expect(startHoldingBuild(state, end, 'palisade').ok).toBe(true);
+    expect(canBuildHolding(state, end, 'depot').reason).toBe('이 영토에서 다른 건물을 짓는 중입니다');
     const before = playerDefenseBonus(state, state.tiles[end]);
     advanceTime(state, 60);
     expect(playerDefenseBonus(state, state.tiles[end])).toBeCloseTo(Math.min(0.8, before + 0.05), 5);
     const cap = garrisonCap(holdingAt(state, end));
-    expect(startHoldingBuild(state, end, 'depot', 2).ok).toBe(true);
+    expect(startHoldingBuild(state, end, 'depot').ok).toBe(true);
     advanceTime(state, 60);
     expect(garrisonCap(holdingAt(state, end))).toBe(cap + 20);
   });
@@ -274,14 +277,14 @@ describe('본성 마당', () => {
     }
     expect(new Set(cells).size).toBe(cells.length);
     // 짓기 전에는 빈 터, 짓기 시작하면 자기 자리에 선다.
-    const farmCell = castleCellOf('farm')!;
-    expect(castleBuildingAt(state, farmCell)).toBeNull();
-    const food = baseProduction(state).food;
-    expect(startConstruction(state, 'farm')).toEqual({ ok: true, reason: null });
+    const ironCell = castleCellOf('ironworks')!;
+    expect(castleBuildingAt(state, ironCell)).toBeNull();
+    const iron = baseProduction(state).iron;
+    expect(startConstruction(state, 'ironworks')).toEqual({ ok: true, reason: null });
     syncCastleLayout(state);
-    expect(castleBuildingAt(state, farmCell)).toBe('farm');
+    expect(castleBuildingAt(state, ironCell)).toBe('ironworks');
     advanceTime(state, 60);
-    expect(baseProduction(state).food).toBe(food + 24);
+    expect(baseProduction(state).iron).toBe(iron + 8);
   });
 
   it('성벽도 건물이다: 거점 레벨을 넘지 못하고, 올리면 본성 수비가 오른다', () => {
@@ -345,3 +348,65 @@ describe('세이브 v5 → v6 호환', () => {
     expect(loaded.marches.filter((m) => m.kind === 'attack')).toHaveLength(0);
   });
 });
+
+describe('외부 영토 — 자원 건물(농장·벌목장·채석장) · 한도 · 영토 레벨', () => {
+  it('농장·벌목장·채석장은 본성이 아닌 외부 영토의 정해진 자리에 짓고, 전체 5개까지다', () => {
+    const state = started();
+    expect(yardIds()).not.toContain('farm');
+    expect(yardIds()).toContain('ironworks');
+    const { path, end } = corridor(state, 8);
+    expect(canBuildHolding(state, capitalIndex(state), 'farm').reason).toBe('본성이 아닌 내 영토에만 짓습니다');
+    const food = baseProduction(state).food;
+    expect(startHoldingBuild(state, end, 'farm')).toEqual({ ok: true, reason: null });
+    expect(holdingAt(state, end)?.buildings.find((b) => b.id === 'farm')?.cell).toBe(specs.territory.holding.layout.farm);
+    advanceTime(state, 60);
+    const bonus = 1 + specs.territory.holding.resourceYieldPerTileLevel * (tileLevel(state, end) - 1);
+    expect(baseProduction(state).food).toBe(food + Math.round(24 * bonus));
+    // 영토마다 한 번에 하나씩 → 서로 다른 영토에 나눠 지어 한도 5에 닿는다.
+    const others = path.filter((i) => i !== end && i !== capitalIndex(state)).slice(0, 4);
+    for (const idx of others) expect(startHoldingBuild(state, idx, 'quarry').ok).toBe(true);
+    expect(resourceBuildingCount(state)).toBe(5);
+    expect(canBuildHolding(state, end, 'lumberMill').reason).toBe('자원 건물은 5개까지');
+    // 이미 지은 자원 건물은 한도와 상관없이 레벨을 올린다.
+    expect(canBuildHolding(state, end, 'farm').ok).toBe(true);
+  });
+
+  it('영토 레벨은 거점에서 멀수록·자원지일수록 높고, 높은 무주지는 토착 수비군을 이겨야 얻는다', () => {
+    const state = started();
+    const cap = state.tiles[capitalIndex(state)];
+    const L = specs.territory.tileLevel;
+    const at = (dx: number) => state.tiles.find((t) => t.y === cap.y && t.x === cap.x + dx && !t.plot && !t.structure && !t.beast);
+    const near = at(1);
+    const far = at(L.ringSize * 3) ?? at(L.ringSize * 3 + 1);
+    if (near) expect(tileLevel(state, near.index)).toBe(1);
+    if (far) {
+      expect(tileLevel(state, far.index)).toBeGreaterThanOrEqual(4);
+      far.owner = null;
+      const guards = tileGuards(state, far.index)!;
+      expect(guards.count).toBe(Math.round((tileLevel(state, far.index) - 1) * L.guards.soldiersPerLevel));
+      expect(guards.level).toBeGreaterThanOrEqual(2);
+    }
+    // 레벨 1 무주지는 수비군이 없다(예전처럼 바로 확장)
+    if (near && near.owner === null) expect(tileGuards(state, near.index)).toBeNull();
+  });
+
+  it('토착 수비군이 지키는 땅에서 지면 얻지 못하고 부대만 잃는다', () => {
+    const state = started();
+    const cap = state.tiles[capitalIndex(state)];
+    const target = state.tiles.find((t) => t.owner === null && !t.beast && Math.abs(t.x - cap.x) + Math.abs(t.y - cap.y) === 2 && isAdjacentToMe(state, t.index))!;
+    target.plot = { kind: 'crop', level: 3 };
+    target.structure = 'watchtower';
+    const lv = tileLevel(state, target.index);
+    expect(lv).toBeGreaterThanOrEqual(4);
+    state.army = [{ ...state.army[0], count: 1 }];
+    const res = claimTile(state, target.index);
+    expect(res.report).not.toBeNull();
+    expect(res.claimed).toBe(false);
+    expect(target.owner).toBeNull();
+  });
+});
+
+function isAdjacentToMe(state: GameState, index: number): boolean {
+  const t = state.tiles[index];
+  return state.tiles.some((o) => o.owner === state.playerId && Math.abs(o.x - t.x) + Math.abs(o.y - t.y) === 1);
+}

@@ -53,7 +53,7 @@
     "aiClaimRadius": 6,
     "aiGrowthByDifficulty": {
       "easy": 0.5,
-      "normal": 0.69,
+      "normal": 0.685,
       "hard": 0.75,
       "brutal": 0.9
     }

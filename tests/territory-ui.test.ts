@@ -67,7 +67,7 @@ describe('진입: 팝업 목록 대신 전용 화면으로 전환', () => {
     expect((root.querySelector('.stage') as HTMLElement).dataset.view).toBe('field');
   });
 
-  it('외부 영토에서 진입 → 3×3 배치 화면: 가운데 주둔 표식, 빈 칸에 초소를 짓는다', async () => {
+  it('외부 영토에서 진입 → 3×3 배치 화면: 가운데 주둔 표식, 건설 팝업에서 초소를 짓는다', async () => {
     const { state, end } = base();
     const { root, internals } = await loadApp(state);
     internals.selectTile(end);
@@ -75,15 +75,21 @@ describe('진입: 팝업 목록 대신 전용 화면으로 전환', () => {
     const view = root.querySelector('.holding-view') as HTMLElement;
     expect(view).toBeTruthy();
     expect(view.dataset.index).toBe(String(end));
-    expect(view.querySelectorAll('.holding-yard .yard-cell')).toHaveLength(specs.territory.holding.cols * specs.territory.holding.rows);
+    // 빈 터(+) 없이 가운데 표식 + 빈 자리. 건물은 건설 팝업에서 고르면 정해진 자리에 선다.
+    expect(view.querySelector('.holding-yard .yard-empty')).toBeNull();
+    expect(view.querySelectorAll('.holding-yard .yard-cell, .holding-yard .yard-lot')).toHaveLength(specs.territory.holding.cols * specs.territory.holding.rows);
     expect(view.querySelector(`.yard-core[data-cell="${specs.territory.holding.coreCell}"]`)).toBeTruthy();
     // 기본 시트는 수비 부대(주둔) 배치
     expect(root.querySelector('.yard-sheet[data-sheet="garrison"]')).toBeTruthy();
-    (view.querySelector('.yard-empty[data-cell="0"]') as HTMLButtonElement).click();
-    const pick = root.querySelector('.yard-sheet.pick') as HTMLElement;
-    expect([...pick.querySelectorAll<HTMLElement>('.sheet-pick')].map((b) => b.dataset.action)).toEqual(['hplace:outpost', 'hplace:palisade', 'hplace:depot']);
-    (pick.querySelector('[data-action="hplace:outpost"]') as HTMLButtonElement).click();
-    await vi.waitFor(() => expect(saved().holdings.find((h) => h.index === end)?.buildings[0]).toMatchObject({ id: 'outpost', cell: 0, level: 0 }));
+    (view.querySelector('[data-action="open-build"]') as HTMLButtonElement).click();
+    const popup = root.querySelector('.build-popup.holding-build') as HTMLElement;
+    expect([...popup.querySelectorAll<HTMLElement>('.build-row')].map((r) => r.dataset.building)).toEqual(['outpost', 'palisade', 'depot']);
+    (root.querySelector('.build-tab[data-tab="resource"]') as HTMLButtonElement).click();
+    expect([...root.querySelectorAll<HTMLElement>('.build-popup .build-row')].map((r) => r.dataset.building)).toEqual(['farm', 'lumberMill', 'quarry']);
+    expect(root.querySelector('.build-popup .build-slots')?.textContent).toContain('자원 건물 0/5');
+    (root.querySelector('.build-tab[data-tab="facility"]') as HTMLButtonElement).click();
+    (root.querySelector('.build-popup [data-action="hbuild:outpost"]') as HTMLButtonElement).click();
+    await vi.waitFor(() => expect(saved().holdings.find((h) => h.index === end)?.buildings[0]).toMatchObject({ id: 'outpost', cell: specs.territory.holding.layout.outpost, level: 0 }));
     expect(root.querySelector('.holding-yard [data-building="outpost"].building')).toBeTruthy();
   });
 });
