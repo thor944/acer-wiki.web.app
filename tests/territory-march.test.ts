@@ -25,8 +25,8 @@ import {
   isKeepCell,
   outpostLimit,
   outpostSpeedMul,
-  placeBuilding,
-  placeableBuildings,
+  castleCellOf,
+  yardBuildingIds as yardIds,
   startHoldingBuild,
   syncCastleLayout,
 } from '../src/core/territory';
@@ -258,19 +258,28 @@ describe('수비 — 출정 중에는 주둔 병력이 막는다', () => {
 });
 
 describe('본성 마당', () => {
-  it('내성 칸은 거점이고, 빈 칸에 병영·대장간·창고·자원 건물을 놓고 지을 수 있다', () => {
+  it('내성 칸은 거점이고, 마당 건물은 저마다 정해진 자리에 지으면 선다', () => {
     const state = started();
-    for (const cell of specs.territory.castle.keepCells) {
+    const C = specs.territory.castle;
+    for (const cell of C.keepCells) {
       expect(isKeepCell(cell)).toBe(true);
       expect(castleBuildingAt(state, cell)).toBe('capital');
     }
-    for (const id of ['drill', 'barracks', 'smithy', 'warehouse', 'farm', 'quarry']) expect(placeableBuildings(state)).toContain(id);
-    expect(placeBuilding(state, 'farm', specs.territory.castle.keepCells[0]).reason).toBe('이미 건물이 있는 칸');
-    expect(placeBuilding(state, 'farm', 7)).toEqual({ ok: true, reason: null });
-    expect(castleBuildingAt(state, 7)).toBe('farm');
-    expect(placeBuilding(state, 'quarry', 7).reason).toBe('이미 건물이 있는 칸');
+    // 모든 마당 건물에 자리가 있고, 자리는 서로 다르며 내성·마당 밖이 아니다.
+    const cells = yardIds().map((id) => castleCellOf(id));
+    for (const cell of cells) {
+      expect(cell).not.toBeNull();
+      expect(isKeepCell(cell!)).toBe(false);
+      expect(cell!).toBeLessThan(C.cols * C.rows);
+    }
+    expect(new Set(cells).size).toBe(cells.length);
+    // 짓기 전에는 빈 터, 짓기 시작하면 자기 자리에 선다.
+    const farmCell = castleCellOf('farm')!;
+    expect(castleBuildingAt(state, farmCell)).toBeNull();
     const food = baseProduction(state).food;
     expect(startConstruction(state, 'farm')).toEqual({ ok: true, reason: null });
+    syncCastleLayout(state);
+    expect(castleBuildingAt(state, farmCell)).toBe('farm');
     advanceTime(state, 60);
     expect(baseProduction(state).food).toBe(food + 24);
   });
@@ -286,13 +295,13 @@ describe('본성 마당', () => {
     expect(canBuild(state, 'castleWall').reason).toBe('거점 Lv.2 필요');
   });
 
-  it('건물 화면에서 바로 지은 건물도 마당 빈 칸에 자동 배치된다', () => {
+  it('건물 화면에서 바로 지은 건물도, 예전 세이브의 직접 고른 칸도 고정 자리로 간다', () => {
     const state = started();
     startConstruction(state, 'barracks');
+    state.castle.cells = { barracks: 29, quarry: 0 };
     syncCastleLayout(state);
-    const cell = state.castle.cells.barracks;
-    expect(cell).toBeGreaterThanOrEqual(0);
-    expect(isKeepCell(cell)).toBe(false);
+    expect(state.castle.cells).toEqual({ ...Object.fromEntries(Object.entries(state.castle.cells).filter(([id]) => id !== 'barracks')), barracks: castleCellOf('barracks') });
+    expect(state.castle.cells.quarry).toBeUndefined();
   });
 });
 

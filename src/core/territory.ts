@@ -107,50 +107,30 @@ export function castleBuildingAt(state: GameState, cell: number): string | null 
   return null;
 }
 
-export function freeCastleCells(state: GameState): number[] {
-  const out: number[] = [];
-  for (let cell = 0; cell < castleCellCount(); cell += 1) if (castleBuildingAt(state, cell) === null) out.push(cell);
-  return out;
+/** 건물의 고정 마당 자리(스펙 `castle.layout`). 마당 건물이 아니면 null. */
+export function castleCellOf(id: string): number | null {
+  const cell = T().castle.layout[id];
+  return cell === undefined ? null : cell;
 }
 
-/** 빈 칸에 세울 수 있는 건물(아직 배치되지 않은 것). */
-export function placeableBuildings(state: GameState): string[] {
-  return yardBuildingIds().filter((id) => state.castle.cells[id] === undefined);
+/** 마당에 서 있는 건물인가(지었거나 건설 중). */
+function standsInYard(state: GameState, id: string): boolean {
+  const b = state.buildings.find((x) => x.id === id);
+  return !!b && (b.level > 0 || b.buildEndsAt !== null);
 }
 
 /**
- * 예전 세이브·새 대전: 이미 지은(레벨 > 0 또는 건설 중) 건물이 마당에 없으면 빈 칸에 차례로 놓는다.
+ * 마당 배치 = 고정 자리. 지었거나 짓는 중인 건물만 자기 자리에 놓는다.
+ * 예전 세이브(직접 고른 칸)도 불러올 때 고정 자리로 옮긴다.
  */
 export function syncCastleLayout(state: GameState): void {
   state.castle = state.castle ?? emptyCastle();
-  state.castle.cells = state.castle.cells ?? {};
-  for (const [id, cell] of Object.entries(state.castle.cells)) {
-    if (!yardBuildingIds().includes(id) || isKeepCell(cell) || cell < 0 || cell >= castleCellCount()) delete state.castle.cells[id];
+  const cells: Record<string, number> = {};
+  for (const id of yardBuildingIds()) {
+    const cell = castleCellOf(id);
+    if (cell !== null && standsInYard(state, id)) cells[id] = cell;
   }
-  for (const building of state.buildings) {
-    if (building.id === 'capital' || !yardBuildingIds().includes(building.id)) continue;
-    if (state.castle.cells[building.id] !== undefined) continue;
-    if (building.level <= 0 && building.buildEndsAt === null) continue;
-    const free = freeCastleCells(state)[0];
-    if (free === undefined) break;
-    state.castle.cells[building.id] = free;
-  }
-}
-
-/** 빈 마당 칸에 건물을 배치한다(건설 시작은 management.startConstruction). */
-export function placeBuilding(state: GameState, id: string, cell: number): ActionResult {
-  if (!yardBuildingIds().includes(id)) return { ok: false, reason: '마당에 세울 수 없는 건물' };
-  if (cell < 0 || cell >= castleCellCount()) return { ok: false, reason: '없는 칸' };
-  if (castleBuildingAt(state, cell) !== null) return { ok: false, reason: '이미 건물이 있는 칸' };
-  if (state.castle.cells[id] !== undefined) return { ok: false, reason: '이미 마당에 있는 건물' };
-  state.castle.cells[id] = cell;
-  return { ok: true, reason: null };
-}
-
-/** 배치만 하고 아직 짓지 않은(레벨 0·건설 전) 건물을 마당에서 치운다. */
-export function unplaceIfUnbuilt(state: GameState, id: string): void {
-  const building = state.buildings.find((b) => b.id === id);
-  if (!building || (building.level === 0 && building.buildEndsAt === null)) delete state.castle.cells[id];
+  state.castle.cells = cells;
 }
 
 /** 자원 건물 시간 생산량. */

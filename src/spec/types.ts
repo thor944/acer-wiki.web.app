@@ -612,6 +612,8 @@ export interface TerritorySpec {
     rows: number;
     keepCells: number[];
     note?: string;
+    /** 건물별 고정 마당 자리(칸 번호 = 행×cols+열) */
+    layout: Record<string, number>;
     wall: TerritoryBuildingDef;
     resourceBuildings: TerritoryBuildingDef[];
   };
