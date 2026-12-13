@@ -6,7 +6,7 @@ import { advanceSeconds, advanceTime, canClaim, chooseStart, claimTile, createGa
 import { acquireHero, embodyHero, enactPolicy, craftEquipment, deploySquad, equipItem, recallSquad, recraftEquipment, recruitSoldiers, redrawHero, refineEquipment, startConstruction, trainSquad } from '../core/management';
 import { MARCH_KIND_LABEL, fmtDuration, marchPosition, marchSpeedOptions, nowSec, startAttackMarch, startRecall, startTransfer } from '../core/march';
 import { capitalIndex, outposts, placeBuilding, startHoldingBuild, syncCastleLayout, unplaceIfUnbuilt } from '../core/territory';
-import { buildCastleView, buildHoldingView, type YardSelection } from './territory-view';
+import { buildCastleView, buildScoutView, buildHoldingView, type YardSelection } from './territory-view';
 import {
   clampCamera,
   distance,
@@ -415,11 +415,20 @@ export class App {
         this.renderGame();
       },
       openPanel: (id: 'building' | 'army', tab?: string) => this.openPanel(id, tab),
+      tileAction: (id: string, idx: number) => {
+        const marches = state.marches.length;
+        const owner = state.tiles[idx]?.owner ?? null;
+        this.onTileAction(id, idx);
+        // 출정·확장이 시작되면 필드로 돌아가 행군을 보여 준다.
+        if (state.marches.length > marches || (state.tiles[idx]?.owner ?? null) !== owner) this.setView('field');
+      },
     };
-    if (index === capital || index < 0 || state.tiles[index]?.owner !== state.playerId) {
+    if (index === capital || index < 0 || !state.tiles[index]) {
       syncCastleLayout(state);
       return buildCastleView(this.skin, state, this.yardSel, handlers);
     }
+    // 아직 내 땅이 아니면 정찰 화면(수비군·야수를 보여 주고 점령 버튼)
+    if (state.tiles[index].owner !== state.playerId) return buildScoutView(this.skin, state, index, handlers);
     return buildHoldingView(this.skin, state, index, this.yardSel, handlers, this.transferDraft);
   }
 

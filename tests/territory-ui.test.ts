@@ -139,3 +139,53 @@ describe('행군 UI: 1칸 시간·카운트다운·배속', () => {
     expect(root.querySelector('.march-list')).toBeNull();
   });
 });
+
+describe('v6.1 영토 장면: 본성 성벽 · 외부 영토 판 · 미점령 영지 적군', () => {
+  it('본성은 탑·성벽·성문으로 둘러싼 마당이고, 본청은 위쪽 가운데 2칸이다', async () => {
+    const { state } = base();
+    const { root, internals } = await loadApp(state);
+    internals.selectTile(capitalIndex(state));
+    [...root.querySelectorAll<HTMLButtonElement>('.popup .toggle-btn')].find((b) => b.textContent?.includes('진입'))!.click();
+    const castle = root.querySelector('.castle-scene .castle') as HTMLElement;
+    const C = specs.territory.castle;
+    // 모서리 4 + 좌우 가운데 2 = 탑 6개, 성문 1개(성벽 버튼)
+    expect(castle.querySelectorAll('.wall-piece.tower')).toHaveLength(6);
+    expect(castle.querySelectorAll('.castle-wall')).toHaveLength(1);
+    expect(castle.querySelectorAll('.wall-piece.wallH, .wall-piece.wallV').length).toBe(2 * C.cols + 2 * (C.rows - 1) - 2);
+    expect(castle.querySelector('.yard-keep .scene-sprite svg')).toBeTruthy();
+    // 성벽 조각을 눌러도 성벽 정보 시트가 뜬다
+    (castle.querySelector('.wall-piece.tower') as HTMLElement).click();
+    expect(root.querySelector('.yard-sheet[data-sheet="castleWall"]')).toBeTruthy();
+  });
+
+  it('외부 영토 판에 주둔 병력이 아군 병사 그림으로 선다', async () => {
+    const { state, end } = base();
+    const holding = ensureHolding(state, end);
+    holding.garrison.push({ soldierId: 'long_spear', level: 1, count: 6 });
+    const { root, internals } = await loadApp(state);
+    internals.selectTile(end);
+    [...root.querySelectorAll<HTMLButtonElement>('.popup .toggle-btn')].find((b) => b.textContent?.includes('진입'))!.click();
+    const units = root.querySelectorAll<HTMLElement>('.holding-yard .scene-unit.ally');
+    expect(units.length).toBe(6);
+    expect([...units].reduce((s, u) => s + Number(u.querySelector('.scene-count')?.textContent), 0)).toBe(6);
+  });
+
+  it('미점령 적 영지에 진입하면 적군이 판 위에 서고, 점령을 누르면 출정해 필드로 돌아간다', async () => {
+    const { state, enemy } = base();
+    const { root, internals } = await loadApp(state);
+    internals.selectTile(enemy);
+    const enter = [...root.querySelectorAll<HTMLButtonElement>('.popup .toggle-btn')].find((b) => b.textContent?.includes('진입'))!;
+    expect(enter.disabled).toBe(false);
+    enter.click();
+    const view = root.querySelector('.scout-view') as HTMLElement;
+    expect(view).toBeTruthy();
+    expect(view.dataset.index).toBe(String(enemy));
+    const units = view.querySelectorAll<HTMLElement>('.scout-board .scene-unit.enemy');
+    expect(units.length).toBeGreaterThan(0);
+    const total = [...units].reduce((s, u) => s + Number(u.querySelector('.scene-count')?.textContent), 0);
+    expect(view.querySelector('.yard-sheet[data-sheet="scout"] .sheet-lv')?.textContent).toContain(`${total}기`);
+    (view.querySelector('[data-action="attack"]') as HTMLButtonElement).click();
+    expect(root.querySelector('.territory-view')).toBeNull();
+    expect(internals.state.marches[0]).toMatchObject({ kind: 'attack', to: enemy });
+  });
+});

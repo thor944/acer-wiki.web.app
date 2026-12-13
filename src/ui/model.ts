@@ -430,14 +430,16 @@ export function tileInfo(skin: Skin, state: GameState, index: number | null): Ti
   const enemy = tile.owner !== null && tile.owner !== state.playerId;
 
   // 영토를 선택했을 때만 뜨는 [진입 | 점령] 토글. 항상 두 버튼이 같은 자리에 나오고, 할 수 없는 쪽은 사유와 함께 잠긴다.
+  // 진입은 늘 열려 있다(내 땅 = 영토 화면, 남의 땅 = 정찰 화면).
   const mine = tile.owner === state.playerId;
   actions.push({
     id: 'enter',
     label: t(skin, 'enter', '진입'),
     primary: mine,
-    disabled: !mine,
+    disabled: false,
     toggle: true,
-    ...(mine ? {} : { reason: t(skin, 'enterOwnOnly', '내 영토만 진입') }),
+    // 남의 땅·무주지도 진입할 수 있다: 수비군(적군)·야수를 판 위에서 정찰한다.
+    ...(mine ? {} : { detail: t(skin, 'scout', '정찰') }),
   });
   if (enemy) {
     // v6: 점령 = 본성에서 출정(행군). 도착 예상 시각과 초소 경유 여부를 함께 보여 준다.
