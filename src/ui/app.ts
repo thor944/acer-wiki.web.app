@@ -493,7 +493,13 @@ export class App {
     const screen = tileToScreen(tile.x, tile.y, this.camera, this.viewport(stage), specs.map.grid.tilePx);
     const popup = buildTilePopup(
       info,
-      { x: screen.x, y: screen.y, below: screen.y < 210 },
+      {
+        x: screen.x,
+        y: screen.y,
+        below: screen.y < 120,
+        tile: specs.map.grid.tilePx * this.camera.zoom,
+        flip: screen.x < 170,
+      },
       {
         action: (id, index) => this.onTileAction(id, index),
         close: () => this.closePopup(),
