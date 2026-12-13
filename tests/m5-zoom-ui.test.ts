@@ -111,14 +111,16 @@ describe('대전 HUD·유적 팝업', () => {
     expect(hud.querySelector('[data-action="zoom-in"], [data-action="zoom-out"], .zoom-ctl')).toBeNull();
   });
 
-  it('내 유적을 고르면 레벨과 건설 액션이 뜬다', () => {
+  it('내 유적을 고르면 레벨과 건설 토글이 뜬다', () => {
     const state = playing();
     const ruin = state.victory.ruins[0];
     state.tiles[ruin.index].owner = state.playerId;
     const info = tileInfo(skin, state, ruin.index)!;
     expect(info.rows.find((r) => r.id === 'ruin')?.value).toContain(`Lv.${ruin.level}`);
     const build = info.actions.find((a) => a.id === 'build-ruin');
-    expect(build?.label).toContain(`Lv.${ruin.level + 1}`);
+    expect(build?.toggle).toBe(true);
+    expect(build?.label).toBe('건설');
+    expect(build?.detail).toBe(`유적 건설 Lv.${ruin.level + 1}`);
   });
 });
 

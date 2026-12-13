@@ -77,7 +77,7 @@ export function buildTilePopup(info: TileInfoModel, position: PopupPosition, han
   // 진입/점령은 한 줄짜리 토글(세그먼트)로 묶는다.
   const toggle = el('div', { className: 'popup-toggle' });
   toggle.setAttribute('role', 'group');
-  toggle.setAttribute('aria-label', '진입·점령');
+  toggle.setAttribute('aria-label', '진입·점령·건설');
   for (const action of info.actions) {
     const btn = button('', () => handlers.action(action.id, info.index), {
       class: `popup-action${action.primary ? ' primary' : ''}`,
@@ -87,6 +87,7 @@ export function buildTilePopup(info: TileInfoModel, position: PopupPosition, han
     const iconId = ACTION_ICON[action.id];
     if (iconId) btn.append(icon(iconId, 'px-icon action-icon'));
     btn.append(span(action.label, 'action-label'));
+    if (action.detail) btn.append(span(action.detail, 'action-detail'));
     if (action.disabled && action.reason) btn.append(span(action.reason, 'action-reason'));
     if (action.toggle) {
       btn.classList.add('toggle-btn');

@@ -1,8 +1,10 @@
+// @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
 import { chooseStart, createGame } from '../src/core/game';
 import { MemoryStorage, deserializeState, loadGame, saveGame, serializeState } from '../src/core/save';
 import { packTiles, unpackTiles } from '../src/core/tile-pack';
 import { tileInfo } from '../src/ui/model';
+import { buildTilePopup } from '../src/ui/popup';
 import { getSkin } from '../src/skins';
 import { specs } from '../src/spec';
 
@@ -74,15 +76,41 @@ describe('영토 선택: 진입/점령 토글', () => {
     expect(info.actions.some((a) => a.id === 'march')).toBe(false);
   });
 
-  it('내 거점: 진입이 켜지고 점령은 잠긴다', () => {
+  it('내 거점: [진입 | 점령 | 건설] 세 토글, 진입만 켜지고 건설은 유적에서만', () => {
     const state = playing();
     const capital = state.factions.find((f) => f.id === state.playerId)!.capital;
     const info = tileInfo(skin, state, capital)!;
-    const [enter, occupy] = info.actions.filter((a) => a.toggle);
+    const toggle = info.actions.filter((a) => a.toggle);
+    expect(toggle.map((a) => [a.id, a.label])).toEqual([
+      ['enter', '진입'],
+      ['expand', '점령'],
+      ['build-ruin', '건설'],
+    ]);
+    const [enter, occupy, build] = toggle;
     expect(enter.disabled).toBe(false);
     expect(enter.primary).toBe(true);
     expect(occupy.disabled).toBe(true);
     expect(occupy.reason).toBe('이미 내 영토');
+    expect(build.disabled).toBe(true);
+    expect(build.reason).toBe('유적에서만 건설');
+    expect(info.actions.filter((a) => !a.toggle).some((a) => a.id === 'build-ruin')).toBe(false);
+  });
+
+  it('남의 영토에는 건설 토글이 없다', () => {
+    const state = playing();
+    const enemy = state.tiles.find((t) => t.owner && t.owner !== state.playerId)!;
+    expect(tileInfo(skin, state, enemy.index)!.actions.some((a) => a.id === 'build-ruin')).toBe(false);
+  });
+
+  it('팝업: 건설 토글은 진입·점령과 같은 묶음에 세 번째로 그려진다', () => {
+    const state = playing();
+    const ruin = state.victory.ruins[0];
+    state.tiles[ruin.index].owner = state.playerId;
+    const info = tileInfo(skin, state, ruin.index)!;
+    const popup = buildTilePopup(info, { x: 100, y: 200, tile: 40, flip: false }, { action: () => {}, close: () => {} });
+    const btns = [...popup.querySelectorAll('.popup-toggle .toggle-btn')];
+    expect(btns.map((b) => b.querySelector('.action-label')?.textContent)).toEqual(['진입', '점령', '건설']);
+    expect(btns[2].querySelector('.action-detail')?.textContent).toBe(`유적 건설 Lv.${ruin.level + 1}`);
   });
 
   it('적 영지: 점령은 공격으로 연결된다', () => {

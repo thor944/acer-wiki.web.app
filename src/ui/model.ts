@@ -356,8 +356,10 @@ export interface TileActionModel {
   primary?: boolean;
   disabled?: boolean;
   reason?: string;
-  /** 진입/점령 토글 쌍에 속하는 버튼 */
+  /** 진입/점령(/건설) 토글 묶음에 속하는 버튼 */
   toggle?: boolean;
+  /** 라벨 아래 작은 보조 설명(예: `유적 건설 Lv.3`) */
+  detail?: string;
 }
 
 export interface TileInfoModel {
@@ -457,18 +459,25 @@ export function tileInfo(skin: Skin, state: GameState, index: number | null): Ti
       ...(claim.ok ? {} : { reason: claim.reason ?? '' }),
     });
   }
-  // 내 유적이면 토글 아래에 유적 건설을 덧붙인다(승리 조건).
-  if (ruin && mine) {
-    const check = canBuildRuin(state, tile.index);
-    actions.push({
-      id: 'build-ruin',
-      label: `${t(skin, 'buildRuin', '유적 건설')} Lv.${ruin.level + 1}`,
-      primary: check.ok,
-      disabled: !check.ok,
-      ...(check.ok
-        ? {}
-        : { reason: check.reason === '자원 부족' ? `자원 부족 (목재 ${check.cost.wood}·석재 ${check.cost.stone})` : (check.reason ?? '') }),
-    });
+  // 내 영토면 세 번째 토글 `건설`: 유적 건설(승리 조건)이 여기에 들어간다.
+  if (mine) {
+    const label = t(skin, 'build', '건설');
+    if (ruin) {
+      const check = canBuildRuin(state, tile.index);
+      actions.push({
+        id: 'build-ruin',
+        label,
+        detail: `${t(skin, 'buildRuin', '유적 건설')} Lv.${ruin.level + 1}`,
+        primary: check.ok,
+        disabled: !check.ok,
+        toggle: true,
+        ...(check.ok
+          ? {}
+          : { reason: check.reason === '자원 부족' ? `자원 부족 (목재 ${check.cost.wood}·석재 ${check.cost.stone})` : (check.reason ?? '') }),
+      });
+    } else {
+      actions.push({ id: 'build-ruin', label, disabled: true, toggle: true, reason: t(skin, 'buildRuinOnly', '유적에서만 건설') });
+    }
   }
 
   return {

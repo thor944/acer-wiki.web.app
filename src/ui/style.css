@@ -913,6 +913,17 @@ button:disabled {
   opacity: 0.6;
 }
 
+.action-detail {
+  flex-basis: 100%;
+  font-size: 9px;
+  font-weight: 600;
+  color: #6b4e38;
+}
+
+.popup-action:disabled .action-detail {
+  color: #8f8170;
+}
+
 .action-reason {
   flex-basis: 100%;
   font-size: 9px;
