@@ -5,7 +5,7 @@ import { skinDom, skinText } from './naming';
 import { advanceSeconds, advanceTime, canClaim, chooseStart, claimTile, createGame, factionTerritoryCount } from '../core/game';
 import { acquireHero, embodyHero, enactPolicy, craftEquipment, deploySquad, equipItem, recallSquad, recraftEquipment, recruitSoldiers, redrawHero, refineEquipment, startConstruction, trainSquad } from '../core/management';
 import { MARCH_KIND_LABEL, fmtDuration, marchPosition, marchSpeedOptions, nowSec, startAttackMarch, startRecall, startTransfer } from '../core/march';
-import { capitalIndex, outposts, placeBuilding, startHoldingBuild, syncCastleLayout, unplaceIfUnbuilt } from '../core/territory';
+import { capitalIndex, outposts, startHoldingBuild, syncCastleLayout } from '../core/territory';
 import { buildCastleView, buildScoutView, buildHoldingView, type YardSelection } from './territory-view';
 import {
   clampCamera,
@@ -381,7 +381,7 @@ export class App {
         this.yardSel = sel;
         this.renderGame();
       },
-      build: (id: string, cell?: number) => this.onYardBuild(id, cell),
+      build: (id: string) => this.onYardBuild(id),
       holdingBuild: (idx: number, id: string, cell?: number) => {
         const result = startHoldingBuild(state, idx, id, cell);
         if (!result.ok) {
@@ -432,24 +432,16 @@ export class App {
     return buildHoldingView(this.skin, state, index, this.yardSel, handlers, this.transferDraft);
   }
 
-  /** 본성 마당: 빈 칸이면 배치 후 건설, 아니면 그 건물 업그레이드. */
-  private onYardBuild(id: string, cell?: number): void {
+  /** 본성: 건설 팝업·건물 시트에서 짓기/올리기. 건물은 스펙에 정해진 자기 자리에 선다. */
+  private onYardBuild(id: string): void {
     const state = this.state;
     if (!state) return;
-    if (cell !== undefined) {
-      const placed = placeBuilding(state, id, cell);
-      if (!placed.ok) {
-        this.showToast(`배치할 수 없습니다: ${placed.reason ?? ''}`);
-        return;
-      }
-    }
     const result = startConstruction(state, id);
     if (!result.ok) {
-      unplaceIfUnbuilt(state, id);
       this.showToast(`지을 수 없습니다: ${result.reason ?? ''}`);
-      this.renderGame();
       return;
     }
+    syncCastleLayout(state);
     this.yardSel = { kind: 'building', id };
     void saveGame(state, storage);
     this.showToast('건설을 시작했습니다.');

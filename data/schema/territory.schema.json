@@ -29,11 +29,16 @@
     },
     "castle": {
       "type": "object",
-      "required": ["cols", "rows", "keepCells", "wall", "resourceBuildings"],
+      "required": ["cols", "rows", "keepCells", "layout", "wall", "resourceBuildings"],
       "properties": {
         "cols": { "type": "integer", "minimum": 3 },
         "rows": { "type": "integer", "minimum": 3 },
         "keepCells": { "type": "array", "minItems": 1, "items": { "type": "integer", "minimum": 0 } },
+        "layout": {
+          "type": "object",
+          "minProperties": 1,
+          "additionalProperties": { "type": "integer", "minimum": 0 }
+        },
         "wall": {
           "allOf": [
             { "$ref": "#/definitions/building" },

@@ -94,27 +94,34 @@ describe('내성(영지) 배치도', () => {
     expect(keep).toBeTruthy();
     expect(Number(keep.dataset.cell)).toBe(C.keepCells[0]);
     expect(view.querySelector('.castle-wall[data-building="castleWall"]')).toBeTruthy();
-    const cells = view.querySelectorAll('.castle-yard .yard-cell');
-    expect(cells.length).toBe(C.cols * C.rows - C.keepCells.length + 1);
+    // 빈 터는 누를 수 없다(+ 없음). 마당 = 서 있는 건물 + 빈 터 + 본청.
+    expect(view.querySelector('.yard-empty')).toBeNull();
+    expect(view.querySelectorAll('.castle-yard .yard-cell, .castle-yard .yard-lot').length).toBe(C.cols * C.rows - C.keepCells.length + 1);
     expect(view.querySelector('.territory-head')?.textContent).toContain('거점');
     expect(view.querySelector('.territory-back')).toBeTruthy();
 
-    // 빈 칸 → 건물 목록 → 훈련장(연병장) 세우기. 이미 지은 군영(병영)은 마당에 자동 배치돼 있다.
-    (view.querySelector('.yard-empty[data-cell="7"]') as HTMLButtonElement).click();
-    const sheet = root.querySelector('.yard-sheet.pick') as HTMLElement;
-    expect(sheet).toBeTruthy();
-    const picks = [...sheet.querySelectorAll<HTMLButtonElement>('.sheet-pick')].map((b) => b.dataset.action);
-    // 마당 건물(연병장·병영·대장간·창고·자원 건물 등)은 모두 '이미 배치' 아니면 '세울 목록' 에 있다.
-    const placed = [...root.querySelectorAll<HTMLElement>('.castle-yard .yard-building')].map((n) => n.dataset.building);
-    for (const id of yardBuildingIds()) expect(placed.includes(id) || picks.includes(`place:${id}`)).toBe(true);
-    for (const id of ['farm', 'lumberMill', 'quarry', 'ironworks']) expect(picks).toContain(`place:${id}`);
-    (sheet.querySelector('[data-action="place:drill"]') as HTMLButtonElement).click();
+    // [건설] → 건설 팝업(군사·경제·문화 탭) → 훈련장(연병장) 짓기 → 정해진 자리에 선다.
+    (view.querySelector('[data-action="open-build"]') as HTMLButtonElement).click();
+    const popup = root.querySelector('.build-popup') as HTMLElement;
+    expect(popup).toBeTruthy();
+    expect([...popup.querySelectorAll<HTMLElement>('.build-tab')].map((b) => b.textContent)).toEqual(['군사', '경제', '문화']);
+    const listed: string[] = [];
+    for (const tab of ['military', 'economy', 'culture']) {
+      (root.querySelector(`.build-tab[data-tab="${tab}"]`) as HTMLButtonElement).click();
+      listed.push(...[...root.querySelectorAll<HTMLElement>('.build-popup .build-row')].map((r) => r.dataset.building!));
+    }
+    // 마당 건물이 모두 한 번씩 팝업에 있다(자원 건물 포함).
+    expect(listed.sort()).toEqual([...yardBuildingIds()].sort());
+    (root.querySelector('.build-tab[data-tab="military"]') as HTMLButtonElement).click();
+    (root.querySelector('.build-popup [data-action="build:drill"]') as HTMLButtonElement).click();
+    const drillCell = specs.territory.castle.layout.drill;
     await vi.waitFor(() => {
       const saved = savedState();
-      expect(saved.castle.cells.drill).toBe(7);
+      expect(saved.castle.cells.drill).toBe(drillCell);
       expect(saved.buildings.find((b) => b.id === 'drill')?.buildEndsAt).toBeGreaterThan(0);
     });
-    expect(root.querySelector('.castle-yard [data-cell="7"][data-building="drill"]')).toBeTruthy();
+    expect(root.querySelector('.build-popup')).toBeNull();
+    expect(root.querySelector(`.castle-yard [data-cell="${drillCell}"][data-building="drill"].selected`)).toBeTruthy();
 
     // 성벽·내성도 눌러서 정보·업그레이드
     (root.querySelector('.castle-wall') as HTMLButtonElement).click();
