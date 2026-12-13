@@ -52,8 +52,8 @@
     "note": "유적은 맵의 '고도 터' 구조물이다. 무주 유적을 차지하면 Lv.startLevel 로 시작하고, 이미 점령된 유적을 빼앗으면 recaptureLevelLoss 만큼 떨어진다(최소 1). AI 는 자기 유적을 aiGrowthPerHour(규모별) × aiGrowthByDifficulty(난이도별) 속도로 키우고, 영지에서 aiClaimRadius 칸 안의 무주 유적을 시간당 aiClaimChancePerHour 확률로 차지한다(가장 가까운 세력).",
     "aiClaimRadius": 6,
     "aiGrowthByDifficulty": {
-      "easy": 0.55,
-      "normal": 0.68,
+      "easy": 0.5,
+      "normal": 0.69,
       "hard": 0.75,
       "brutal": 0.9
     }

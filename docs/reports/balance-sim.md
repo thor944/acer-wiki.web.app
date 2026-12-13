@@ -1,6 +1,6 @@
 # M5 밸런스 시뮬레이션 리포트
 
-- 생성: `npm run sim:report` (tools/sim_report.ts) · 시드 12개 × 난이도 4종 · 실행 32.9초
+- 생성: `npm run sim:report` (tools/sim_report.ts) · 시드 12개 × 난이도 4종 · 실행 33.1초
 - 세션: 게임 시간 8시간(대전 1년 = 계절 120분 × 4), 10분 단위로 진행
 - 맵 300×300, 봇 전략: 유적에 가까운 후보에서 시작 → 가장 높은 유적 집중 건설 → 가까운 유적 쪽으로 확장·공격 → 장창병 보충
 - 봇은 사람보다 단순하므로 승률은 "같은 전략일 때 난이도별 상대 난도"로 읽는다.
@@ -9,8 +9,8 @@
 
 | 난이도 | AI 세력 | 승리 | 패배 | 승률 | 주요 사유 |
 |---|---|---|---|---|---|
-| 쉬움 | 14 | 7 | 5 | 58% | 승·겨울 결산 7, 패·겨울 결산 5 |
-| 보통 | 20 | 8 | 4 | 67% | 승·겨울 결산 8, 패·겨울 결산 4 |
+| 쉬움 | 14 | 9 | 3 | 75% | 승·겨울 결산 9, 패·겨울 결산 3 |
+| 보통 | 20 | 6 | 6 | 50% | 승·겨울 결산 6, 패·겨울 결산 6 |
 | 어려움 | 26 | 1 | 11 | 8% | 패·겨울 결산 11, 승·겨울 결산 1 |
 | 매우 어려움 | 32 | 0 | 12 | 0% | 패·겨울 결산 12 |
 
@@ -22,10 +22,10 @@
 |---|---|---|---|---|---|---|---|---|---|---|
 | easy | 1 | 3 | 승리 | winterSettlement | 8:00 | 1/15 | 54 | 7 | 6 | 플레이어 |
 | easy | 2 | 3 | 승리 | winterSettlement | 8:00 | 1/15 | 59 | 4 | 9 | 플레이어 |
-| easy | 3 | 3 | 패배 | winterSettlement | 8:00 | 2/15 | 27 | 2 | 6 | 세력 13 |
+| easy | 3 | 3 | 승리 | winterSettlement | 8:00 | 1/15 | 27 | 2 | 6 | 플레이어 |
 | easy | 4 | 3 | 패배 | winterSettlement | 8:00 | 2/15 | 29 | 3 | 6 | 세력 14 |
 | easy | 5 | 3 | 승리 | winterSettlement | 8:00 | 1/15 | 54 | 5 | 6 | 플레이어 |
-| easy | 6 | 3 | 패배 | winterSettlement | 8:00 | 2/15 | 24 | 2 | 7 | 세력 14 |
+| easy | 6 | 3 | 승리 | winterSettlement | 8:00 | 1/15 | 24 | 2 | 7 | 플레이어 |
 | easy | 7 | 3 | 승리 | winterSettlement | 8:00 | 1/15 | 54 | 6 | 6 | 플레이어 |
 | easy | 8 | 3 | 승리 | winterSettlement | 8:00 | 1/15 | 22 | 2 | 7 | 플레이어 |
 | easy | 9 | 3 | 승리 | winterSettlement | 8:00 | 1/15 | 54 | 3 | 12 | 플레이어 |
@@ -37,12 +37,12 @@
 | normal | 3 | 3 | 승리 | winterSettlement | 8:00 | 1/21 | 27 | 2 | 6 | 플레이어 |
 | normal | 4 | 3 | 승리 | winterSettlement | 8:00 | 1/21 | 29 | 3 | 6 | 플레이어 |
 | normal | 5 | 3 | 패배 | winterSettlement | 8:00 | 2/21 | 44 | 4 | 6 | 세력 18 |
-| normal | 6 | 3 | 승리 | winterSettlement | 8:00 | 1/21 | 24 | 2 | 7 | 플레이어 |
+| normal | 6 | 3 | 패배 | winterSettlement | 8:00 | 2/21 | 24 | 2 | 7 | 세력 15 |
 | normal | 7 | 3 | 승리 | winterSettlement | 8:00 | 1/21 | 44 | 3 | 6 | 플레이어 |
 | normal | 8 | 3 | 패배 | winterSettlement | 8:00 | 3/21 | 44 | 2 | 6 | 세력 20 |
 | normal | 9 | 3 | 패배 | winterSettlement | 8:00 | 3/21 | 10 | 1 | 6 | 세력 17 |
 | normal | 10 | 3 | 승리 | winterSettlement | 8:00 | 1/21 | 24 | 2 | 5 | 플레이어 |
-| normal | 11 | 3 | 승리 | winterSettlement | 8:00 | 1/21 | 25 | 3 | 6 | 플레이어 |
+| normal | 11 | 3 | 패배 | winterSettlement | 8:00 | 2/21 | 25 | 3 | 6 | 세력 14 |
 | normal | 12 | 3 | 승리 | winterSettlement | 8:00 | 1/21 | 23 | 2 | 6 | 플레이어 |
 | hard | 1 | 3 | 패배 | winterSettlement | 8:00 | 2/27 | 34 | 4 | 6 | 세력 15 |
 | hard | 2 | 3 | 패배 | winterSettlement | 8:00 | 4/27 | 34 | 4 | 6 | 세력 19 |
