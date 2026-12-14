@@ -1105,8 +1105,7 @@ export class App {
               const tile = state.tiles[index];
               // 내 땅·지나갈 수 없는 칸(물·산)은 칠하지 않는다.
               if (!tile || tile.owner === state.playerId || !passable(specs.map, tile)) return null;
-              const { tier, sub } = tileLevelTier(tileLevel(state, index));
-              return { color: tier.color, sub, label: `${tier.name}${sub}`, short: `${tier.name.slice(0, 1)}${sub}` };
+              return { color: tileLevelTier(tileLevel(state, index)).tier.color };
             }
           : undefined,
     });

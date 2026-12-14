@@ -91,7 +91,9 @@ describe('행군 1칸 이동시간', () => {
 describe('공격 행군 — 실시간 진행·도착 전투·귀환', () => {
   it('출정하면 부대가 행군 중이 되고, 초 단위로 다가가다가 도착 시 전투 후 귀환한다', () => {
     const state = started();
-    state.army[0].count = 12;
+    // 목표 영지 레벨(무작위)에 상관없이 살아 돌아오도록 넉넉한 부대
+    state.army[0].count = 40;
+    state.army[0].level = 6;
     const { enemy } = corridor(state, 6);
     const check = canMarchAttack(state, enemy);
     expect(check.ok).toBe(true);
@@ -403,7 +405,7 @@ describe('외부 영토 — 자원 건물(농장·벌목장·채석장) · 한�
     expect(prev.count).toBeGreaterThan(5);
   });
 
-  it('무작위 생성: 입문·일반이 가장 많고 쉬움은 그보다 적으며 어려움·지옥이 가장 적다 · 거점 주변 4칸은 쉬움 · 멀수록 어렵다', () => {
+  it('무작위 생성: 입문·일반이 가장 많고 어려움·지옥도 넉넉하며 쉬움이 가장 적다 · 거점 주변 4칸은 쉬움 · 멀수록 어렵다', () => {
     const L = specs.territory.tileLevel;
     for (const seed of [77, 5, 123]) {
       const state = started(seed);
@@ -426,9 +428,9 @@ describe('외부 영토 — 자원 건물(농장·벌목장·채석장) · 한�
         tierCounts[tileLevelTier(lv).tierIndex] += 1;
       }
       const [easy, novice, normal, hard, hell] = tierCounts;
-      expect(Math.min(novice, normal)).toBeGreaterThan(easy); // 입문·일반 > 쉬움
-      expect(easy).toBeGreaterThan(hard); // 쉬움 > 어려움
-      expect(hard).toBeGreaterThan(hell); // 어려움 > 지옥
+      expect(Math.min(novice, normal)).toBeGreaterThan(Math.max(easy, hard, hell)); // 입문·일반 최다
+      expect(Math.min(hard, hell)).toBeGreaterThan(easy); // 어려움·지옥 > 쉬움(쉬움이 가장 적다)
+      expect(hard + hell).toBeGreaterThan((novice + normal) / 2); // 어려움·지옥도 넉넉하다
       for (let lv = 1; lv <= L.maxLevel; lv += 1) expect(levelCounts[lv]).toBeGreaterThan(0); // 쉬움1 … 지옥5 모두 나온다
       // 멀수록 일반 이상 땅의 비율이 늘어난다
       expect(hardShare(5, 15)).toBeLessThan(hardShare(25, 35));
@@ -438,7 +440,7 @@ describe('외부 영토 — 자원 건물(농장·벌목장·채석장) · 한�
     expect(tileTierShares(L.safeRadius)[0]).toBe(1);
     const far = tileTierShares(200);
     expect(Math.min(far[1], far[2])).toBeGreaterThan(Math.max(far[0], far[3], far[4]));
-    expect(far[4]).toBeLessThan(far[3]);
+    expect(far[0]).toBeLessThan(Math.min(far[3], far[4]));
     expect(tileLevelShares(200)).toHaveLength(L.maxLevel);
   });
 
