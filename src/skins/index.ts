@@ -164,10 +164,22 @@ export {
   variantFromKey,
   resolveAsset,
   resolveAssetWithFallback,
+  resolveAssetUrl,
   assetSrc,
   manifestKeys,
   validateManifest,
 } from './assets/registry';
 export type { AssetManifest, SpriteAsset, SpriteEntry, SpriteFrame, SpriteSource, SpriteImage } from './assets/registry';
+export {
+  soldierSpriteKey,
+  soldierSpriteUrl,
+  monsterSpriteKey,
+  monsterSpriteUrl,
+  heroSpriteStyle,
+  heroSpriteKey,
+  heroSpriteUrl,
+  spriteUrl,
+} from './assets/units';
+export type { HeroSpriteStyle } from './assets/units';
 export { SpriteLoader, ManifestSprites } from './assets/loader';
 export type { SpriteImageLike, SpriteLoaderOptions } from './assets/loader';

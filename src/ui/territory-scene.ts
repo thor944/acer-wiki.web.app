@@ -4,6 +4,7 @@ import { FIELD_SPRITES } from '../skins/default/field-sprites';
 import { SCENE_SPRITES, soldierArt, type SceneSpriteId, type Team } from '../skins/default/scene-sprites';
 import type { Tile } from '../core/types';
 import { el, span } from './dom';
+import { spriteImage } from './sprites';
 
 /**
  * 영토 진입 화면의 픽셀 장면 조각(스프라이트·체력 막대·병사 배치·지형 장식).
@@ -130,11 +131,14 @@ export const FIGURE_SLOTS: ReadonlyArray<readonly [number, number]> = [
   [5, 4],
 ];
 
-export function figureNode(f: Figure, team: Team, name: string): HTMLElement {
+export function figureNode(f: Figure, team: Team, name: string, pngUrl: string | null = null): HTMLElement {
   const node = el('div', { className: `scene-unit ${team}` });
   node.dataset.soldier = f.soldierId;
   node.title = `${name} Lv.${f.level} × ${f.count}`;
-  node.append(hpBar(1), span(String(f.count), 'scene-count'), sprite(soldierArt(f.classId, team), 'unit-sprite'));
+  const pixelArt = sprite(soldierArt(f.classId, team), 'unit-sprite');
+  node.append(hpBar(1), span(String(f.count), 'scene-count'), pixelArt);
+  // 병종 PNG 가 있으면 그 위에 덮고, 로드에 실패하면 픽셀아트가 다시 드러난다.
+  if (pngUrl) node.append(spriteImage(pngUrl, 'unit-sprite unit-sprite-png', pixelArt));
   return node;
 }
 

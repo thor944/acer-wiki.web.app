@@ -61,7 +61,7 @@ src/core/      규칙·계산 — game·battle·combat·management·ai·hero-ski
 src/skins/     테마·글리프·문자열·명칭 오버라이드 (default, steppe, korea=아사달 연대기·기본 스킨, names.json 262키) + assets/(스프라이트) + season/(계절·날씨)
 src/ui/        화면·입력 (app·hud·popup·modal·panels·model·battle-view·result-view·territory-view·naming)
 assets/        앱 아이콘·스플래시 원본(@capacitor/assets 규격, tools/make_app_assets.py 로 생성)
-public/sprites/ 스킨 PNG/SVG (없으면 벡터 폴백)
+public/sprites/ 스킨 PNG/SVG (없으면 벡터 폴백) — korea/units/ 에 병종 26·몹 2·산적 두목·영웅 초상 3 (2등신 도트)
 tools/         위키 수집·스펙 생성 스크립트(영웅 스킬·재능·장비 효과 해석표 포함)
 ```
 

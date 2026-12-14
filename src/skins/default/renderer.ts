@@ -6,6 +6,7 @@ import { seasonTileColor } from '../season/defs';
 import { drawPixelArt } from '../assets/pixel';
 import { FIELD_SPRITES, type FieldSpriteId } from './field-sprites';
 import { buildingKey, plotKey, structureKey, tileKey, tileVariant, type SpriteAsset, type SpriteImage, type SpriteSource } from '../assets/registry';
+import { monsterSpriteKey } from '../assets/units';
 
 /**
  * 기본 스킨의 Canvas 렌더러.
@@ -262,7 +263,10 @@ export function renderMap(
       }
 
       if (tile.beast) {
-        drawPixelArt(ctx, FIELD_SPRITES.beast, p.x + w * 0.56, p.y + w * 0.04, w * 0.4);
+        // 몹 그림(멧돼지·곰·산적 두목)이 준비돼 있으면 그것을, 아니면 기존 픽셀 그림을 쓴다.
+        const beastKey = monsterSpriteKey(tile.beast.name);
+        const beastPainted = beastKey ? drawSprite(ctx, opts.sprites, beastKey, 1, p.x, p.y, w, 0.62) : false;
+        if (!beastPainted) drawPixelArt(ctx, FIELD_SPRITES.beast, p.x + w * 0.56, p.y + w * 0.04, w * 0.4);
       }
 
       if (capitals.has(tile.index)) {

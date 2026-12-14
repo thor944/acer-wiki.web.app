@@ -31,8 +31,9 @@ import { SCENE_SPRITES, type SceneSpriteId, type Team } from '../skins/default/s
 import { FIGURE_SLOTS, buildingArt, figureNode, hpBar, placeAt, sceneSprite, sprite, terrainDecor, toFigures, type TroopGroup } from './territory-scene';
 import { icon } from './icons';
 import { tileInfo } from './model';
-import { buildingName, t, type Skin } from '../skins';
+import { buildingName, monsterSpriteUrl, t, type Skin } from '../skins';
 import { button, el, span } from './dom';
+import { spriteImage, unitSpriteUrlFor } from './sprites';
 import { costText } from './panels';
 
 /**
@@ -507,10 +508,10 @@ function setGround(skin: Skin, view: HTMLElement, tile: Tile): void {
   if (ground) view.style.setProperty('--ground', ground);
 }
 
-function addFigures(board: HTMLElement, groups: TroopGroup[], team: Team): void {
+function addFigures(board: HTMLElement, groups: TroopGroup[], team: Team, skin: Skin): void {
   toFigures(groups, FIGURE_SLOTS.length).forEach((f, i) => {
     const [col, row] = FIGURE_SLOTS[i];
-    board.append(placeAt(figureNode(f, team, soldierNameOf(f.soldierId)), col, row));
+    board.append(placeAt(figureNode(f, team, soldierNameOf(f.soldierId), unitSpriteUrlFor(skin, f.soldierId)), col, row));
   });
 }
 
@@ -583,7 +584,7 @@ export function buildHoldingView(
       ),
     );
   }
-  addFigures(board, holding?.garrison ?? [], 'ally');
+  addFigures(board, holding?.garrison ?? [], 'ally', skin);
   view.append(fieldScene(tile, board));
   view.append(holdingSheet(skin, state, index, sel, handlers, draft));
   view.append(actionBar(skin, handlers, false, 'facility'));
@@ -618,17 +619,22 @@ export function buildScoutView(skin: Skin, state: GameState, index: number, hand
           : owner
             ? SCENE_SPRITES.campEnemy
             : null;
+  const beastUrl = tile.beast ? monsterSpriteUrl(skin, tile.beast.name) : null;
   if (coreArt) {
     const core = el('div', { className: `scene-core${tile.beast ? ' beast' : ''}` });
-    core.append(hpBar(1), sprite(coreArt, 'cell-sprite'));
+    const art = sprite(coreArt, 'cell-sprite');
+    core.append(hpBar(1), art);
+    // 몹 그림이 있으면(멧돼지·곰·산적 두목) 픽셀 그림 위에 덮는다. 실패하면 픽셀 그림이 남는다.
+    if (beastUrl) core.append(spriteImage(beastUrl, 'cell-sprite cell-sprite-png', art));
     if (tile.beast) core.append(span(String(tile.beast.level), 'scene-count'));
     board.append(placeAt(core, center, center));
   }
   if (!tile.beast) {
     addFigures(
       board,
-      side.squads.map((q) => ({ soldierId: q.id, level: q.level, count: q.count })),
+      side.squads.map((q) => ({ soldierId: q.id.replace(/^garrison:/, ''), level: q.level, count: q.count })),
       'enemy',
+      skin,
     );
   }
   view.append(fieldScene(tile, board));

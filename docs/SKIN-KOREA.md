@@ -112,8 +112,10 @@ UI 는 `soldierName` · `heroName` · `equipmentName` · `policyName` · `monste
 | 자원지 | `plot.<plot>.<season>.<variant>` | `plot.crop.autumn.1.svg` |
 | 구조물 | `structure.<ruin\|fortress\|watchtower>` | `structure.ruin.svg` |
 | 건물 | `building.<buildingId>` | `building.capital.svg` |
-| 병종 | `soldier.<soldierId>` | `soldier.long_spear.svg` |
-| 영웅 | `hero.<heroId>` | `hero.hero_004.svg` |
+| 병종 | `soldier.<soldierId>` | `units/soldier_long_spear.png` |
+| 몹 | `monster.boar` · `monster.bear` · `enemy.bandit_chief` | `units/monster_boar.png` |
+| 영웅 그림 | `hero.general` · `hero.strategist` · `hero.archer` | `units/hero_general.png` |
+| 영웅(규격) | `hero.<heroId>` | `hero.hero_004.svg` |
 | UI | `ui.<name>` | `ui.frame.svg` |
 
 `terrain` = `plain·forest·hill·water·mountain`, `season` = `spring·summer·autumn·winter`,
@@ -152,6 +154,26 @@ tile.plain.spring.2  →  tile.plain.spring(배열 [1,2,3])  →  tile.plain  �
 
 * `basePath` 는 `public/` 아래 경로. 빌드되면 `dist/sprites/...` 로 복사되고, Capacitor 앱에도 그대로 들어간다.
 * `frame` 을 주면 스프라이트 시트의 한 칸을 잘라 쓴다(px). `scale` 은 타일 한 칸 대비 배율, `anchor: bottom` 은 아래 정렬.
+
+### 4.4 유닛·몹·영웅 도트 그림 (32종)
+
+한국사 스킨은 병종·몹·영웅을 2등신 도트 PNG 로 그린다. 파일은 `public/sprites/korea/units/` 에 있고,
+`skin.json` 의 `assets.sprites` 가 스펙 id 와 1:1 로 잇는다.
+
+| 그림 | 키 | 파일 | 쓰이는 곳 |
+|---|---|---|---|
+| 병종 26 | `soldier.<soldierId>` | `units/soldier_<soldierId>.png` | 영토 판 병사·정찰 판 수비군·부대/모집 목록·전장 요약 |
+| 몹 | `monster.boar`(멧돼지) · `monster.bear`(곰) · `enemy.bandit_chief`(도적 두목) | `units/monster_*.png` · `units/enemy_bandit_chief.png` | 필드 지도 야수 표식·정찰 판 가운데 |
+| 영웅 | `hero.general` · `hero.strategist` · `hero.archer` | `units/hero_*.png` | 영웅 패널 초상 |
+
+* 그림 조회는 `src/skins/assets/units.ts` 한 곳을 지난다(`soldierSpriteUrl`·`monsterSpriteUrl`·`heroSpriteUrl`).
+* 몹은 그림이 준비된 3종만 표에 있고, 나머지 몹은 null 이라 렌더러가 기존 픽셀 그림(`FIELD_SPRITES.beast`)을 그린다.
+* 영웅은 그림이 3종뿐이라 영웅 id 가 아니라 **모습**으로 고른다: 아군을 돕는 스킬(버프·회복·보호막)은 책사,
+  궁병 계열은 여궁수, 나머지는 장군. 표시 전용이며 수치·판정에는 영향이 없다.
+* 그림이 없거나(다른 스킨) 404 면 `<img>` 가 스스로 사라지고 픽셀아트(`soldierArt`)가 드러난다(`src/ui/sprites.ts`).
+* 원본은 500px 안팎의 투명 PNG 다. 게임용 파일은 투명 여백을 자른 뒤 정사각 캔버스 아래 가운데에 붙이고
+  긴 변을 192px 로 줄여 저장했다. 정사각이 아니면 정사각 상자에 그릴 때 캐릭터가 늘어난다(32장 합계 1.5MB).
+  다시 만들 때는 워크스페이스 `downloads/asadal_sprites/prepare_unit_sprites.py`(Pillow)를 쓴다 — 원본 32장이 같은 폴더에 있다.
 
 ---
 
