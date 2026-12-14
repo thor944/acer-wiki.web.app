@@ -163,28 +163,31 @@ function hash01(seed: number, x: number, y: number): number {
   return ((h ^ (h >>> 15)) >>> 0) / 4294967296;
 }
 
-/** 거점에서 d 칸 떨어진 곳의 레벨 분포: 나올 수 있는 최고 레벨과 감소 비율. */
-export function tileLevelOdds(d: number): { cap: number; ratio: number } {
+/**
+ * 거점에서 d 칸 떨어진 곳의 단계(쉬움·입문·일반·어려움·지옥) 몫(합 1).
+ * 거점 주변 safeRadius 칸은 쉬움만, 그 밖은 near → far 비중으로 farDistance 칸까지 서서히 바뀐다.
+ */
+export function tileTierShares(d: number): number[] {
   const L = T().tileLevel;
-  const t = Math.min(1, d / L.ratio.farDistance);
-  const ratio = L.ratio.near + (L.ratio.far - L.ratio.near) * t;
-  const cap = d <= L.safeRadius ? L.safeMaxLevel : Math.min(L.maxLevel, L.safeMaxLevel + Math.ceil((d - L.safeRadius) * L.capPerTile));
-  return { cap, ratio };
-}
-
-/** 레벨 1..cap 의 비율(∝ ratio^(L-1), 합 1): 레벨이 오를수록 적다. */
-export function tileLevelShares(d: number): number[] {
-  const { cap, ratio } = tileLevelOdds(d);
-  const w = Array.from({ length: cap }, (_, i) => ratio ** i);
-  const sum = w.reduce((x, y) => x + y, 0);
+  const W = L.tierWeights;
+  if (d <= L.safeRadius) return L.tiers.map((_, i) => (i === 0 ? 1 : 0));
+  const t = Math.min(1, (d - L.safeRadius) / Math.max(1, W.farDistance - L.safeRadius));
+  const w = L.tiers.map((_, i) => (W.near[i] ?? 0) + ((W.far[i] ?? 0) - (W.near[i] ?? 0)) * t);
+  const sum = w.reduce((x, y) => x + y, 0) || 1;
   return w.map((x) => x / sum);
 }
 
+/** 레벨 1~25 의 몫(합 1): 단계 몫을 세부 단계 1~5 에 고르게 나눈다. */
+export function tileLevelShares(d: number): number[] {
+  const L = T().tileLevel;
+  return tileTierShares(d).flatMap((share) => Array.from({ length: L.subLevels }, () => share / L.subLevels));
+}
+
 /**
- * 영토 레벨(1~25 = 쉬움1 … 지옥5). 칸마다 무작위(시드 고정)로 뽑는다.
- * - 레벨 L 이 나올 몫은 ratio^(L-1) 라 어느 거리에서든 레벨이 오를수록 칸 수가 적다(쉬움 최다, 지옥 최소).
- * - 멀어질수록 나올 수 있는 최고 레벨(cap)이 오르고 감소 비율(ratio)도 완만해져 높은 땅이 늘어난다.
- * - 거점 주변 safeRadius 칸은 쉬움(safeMaxLevel 이하)만. 자원지·구조물은 레벨이 조금 더 높다.
+ * 영토 레벨(1~25 = 쉬움1~5 · 입문1~5 · 일반1~5 · 어려움1~5 · 지옥1~5). 칸마다 무작위(시드 고정)로 뽑는다.
+ * - 단계 몫(tierWeights)은 입문·일반이 가장 많고, 쉬움은 그보다 적으며, 어려움·지옥이 가장 적다.
+ * - 거점 주변 safeRadius 칸은 쉬움만, 멀어질수록 near → far 비중으로 높은 단계가 늘어난다.
+ * - 자원지·구조물은 레벨이 조금 더 높다.
  * 점령 난이도(토착 수비군·적 수비대 규모와 병사 레벨, 확장 식량)가 이 레벨을 따른다.
  */
 export function tileLevel(state: GameState, index: number): number {
