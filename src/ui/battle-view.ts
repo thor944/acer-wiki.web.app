@@ -1,6 +1,7 @@
 import { specs } from '../spec';
 import { button, el, span } from './dom';
 import { monsterName, soldierName, t, type Skin } from '../skins';
+import { unitThumb, unitSpriteUrlFor } from './sprites';
 import type { BattleReport, BattleReportLine } from '../core/types';
 
 /**
@@ -29,7 +30,9 @@ function squadCard(skin: Skin, title: string, squads: BattleReport['attackerSqua
   }
   for (const squad of squads) {
     const line = el('div', { className: 'battle-squad-row' });
+    const art = unitThumb(unitSpriteUrlFor(skin, squad.id), 'battle-unit-sprite');
     line.append(
+      ...(art ? [art] : []),
       span(squad.name, 'battle-unit-name'),
       span(`Lv.${squad.level} ×${squad.count}`, 'battle-unit-count'),
       ...(squad.heroName ? [span(`${t(skin, 'hero', '영웅')}: ${squad.heroName}`, 'battle-unit-hero')] : []),

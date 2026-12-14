@@ -164,6 +164,16 @@ export function assetSrc(manifest: AssetManifest, asset: SpriteAsset): string {
   return `${base.replace(/\/+$/, '')}/${src.replace(/^\.\//, '')}`;
 }
 
+/**
+ * 키 하나를 실제 요청 URL 로 바꾼다(`basePath` 포함). 매니페스트에 없으면 null.
+ * DOM 에서 `<img src>` 로 바로 쓰는 유닛·영웅 그림이 이 통로를 쓴다.
+ */
+export function resolveAssetUrl(manifest: AssetManifest | undefined, key: string, variant?: number): string | null {
+  if (!manifest) return null;
+  const asset = resolveAssetWithFallback(manifest, key, variant);
+  return asset ? assetSrc(manifest, asset) : null;
+}
+
 export function manifestKeys(manifest: AssetManifest): string[] {
   return Object.keys(manifest.sprites);
 }

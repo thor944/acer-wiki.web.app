@@ -1823,6 +1823,37 @@ button:disabled {
 .equipment-name,
 .hero-name,
 .army-name { font-size: 11px; font-weight: 600; }
+
+/* 2등신 도트 스프라이트(병종·영웅) — 패널 한 줄의 작은 그림. */
+.unit-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.unit-thumb {
+  flex: 0 0 auto;
+  width: 26px;
+  height: 26px;
+  object-fit: contain;
+  object-position: bottom center;
+}
+
+.hero-portrait {
+  flex: 0 0 auto;
+  width: 38px;
+  height: 38px;
+  object-fit: contain;
+  object-position: bottom center;
+}
+
+.battle-unit-sprite {
+  flex: 0 0 auto;
+  width: 24px;
+  height: 24px;
+  object-fit: contain;
+  object-position: bottom center;
+}
 .equipment-kind,
 .hero-bound,
 .army-level,
@@ -2683,6 +2714,15 @@ button:disabled {
 .scene-unit .unit-sprite {
   position: absolute;
   inset: 4% 2% 0;
+}
+
+/* 도트 유닛 PNG: 상자에 맞추되 비율을 지키고 발밑을 칸 아래에 붙인다. */
+.scene-unit .unit-sprite-png,
+.scene-core .cell-sprite-png {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  object-position: bottom center;
 }
 
 .scene-count {

@@ -51,16 +51,19 @@ import {
   classLabel,
   equipmentName,
   heroName,
+  heroSpriteUrl,
   policyName,
   resourceName,
   skins,
   soldierName,
+  soldierSpriteUrl,
   t,
   type SeasonId,
   type Skin,
   type WeatherId,
 } from '../skins';
 import { button, el, span } from './dom';
+import { unitThumb } from './sprites';
 import { skinDom } from './naming';
 import { buildQuests, fmtClock, fmtDuration, tileInfo, type UiSettings } from './model';
 import { nextMilestone, rankings, ruinsOf, stateCalendar, VICTORY_REASON_TEXT } from '../core/victory';
@@ -691,6 +694,24 @@ function soldierLabel(ctx: PanelContext, soldierId: string): string {
 
 // ── 부대 편성 ────────────────────────────────────────────────────────────────
 
+/** 병종 이름 앞에 2등신 도트 그림을 붙인다. 그림이 없으면 이름만 남는다. */
+function unitHead(ctx: PanelContext, soldierId: string, nameNode: HTMLElement, className = 'unit-thumb'): HTMLElement {
+  const thumb = unitThumb(soldierSpriteUrl(ctx.skin, soldierId), className);
+  return el('div', { className: 'unit-head' }, thumb ? [thumb, nameNode] : [nameNode]);
+}
+
+/** 영웅 그림 3종(장군·책사·여궁수) 중 담당 병종·스킬에 맞는 하나. */
+function heroHead(
+  ctx: PanelContext,
+  hero: { boundSoldierId: string | null; skill?: { description?: string } | null },
+  nameNode: HTMLElement,
+): HTMLElement {
+  const classId = specs.soldiers.soldiers.find((s) => s.id === hero.boundSoldierId)?.classId ?? '';
+  const url = heroSpriteUrl(ctx.skin, classId, hero.skill?.description ?? '');
+  const portrait = unitThumb(url, 'hero-portrait');
+  return el('div', { className: 'unit-head' }, portrait ? [portrait, nameNode] : [nameNode]);
+}
+
 function squadLine(ctx: PanelContext, squad: SquadUnit): HTMLElement {
   const { skin, state } = ctx;
   const soldier = specs.soldiers.soldiers.find((s) => s.id === squad.soldierId);
@@ -702,7 +723,7 @@ function squadLine(ctx: PanelContext, squad: SquadUnit): HTMLElement {
     return def ? `${equipmentName(skin, def)} +${inst.refine}` : inst.itemId;
   });
   item.append(
-    span(soldier ? soldierName(skin, soldier) : squad.soldierId, 'army-name'),
+    unitHead(ctx, squad.soldierId, span(soldier ? soldierName(skin, soldier) : squad.soldierId, 'army-name')),
     span(`Lv.${squad.level}`, 'army-level'),
     span(`×${squad.count}`, 'army-count'),
     span(hero ? `${t(skin, 'hero', '영웅')}: ${heroName(skin, hero)}` : '', 'army-hero'),
@@ -737,7 +758,7 @@ function armyBody(ctx: PanelContext): HTMLElement {
   for (const squad of state.reserve) {
     const item = el('div', { className: 'army-item reserve' });
     item.dataset.soldier = squad.soldierId;
-    item.append(span(soldierLabel(ctx, squad.soldierId), 'army-name'), span(`Lv.${squad.level}`, 'army-level'), span(`×${squad.count}`, 'army-count'));
+    item.append(unitHead(ctx, squad.soldierId, span(soldierLabel(ctx, squad.soldierId), 'army-name')), span(`Lv.${squad.level}`, 'army-level'), span(`×${squad.count}`, 'army-count'));
     item.append(actionRow(actButton(ctx, `${t(skin, 'deploy', '배치')} 5`, `deploy:${squad.soldierId}:5`), actButton(ctx, t(skin, 'all', '전부'), `deploy:${squad.soldierId}:${squad.count}`)));
     reserve.append(item);
   }
@@ -754,7 +775,7 @@ function armyBody(ctx: PanelContext): HTMLElement {
     item.dataset.recruit = soldier.id;
     const buildingNameText = building ? (buildingDef(building.id) ? buildingName(skin, buildingDef(building.id)!) : building.id) : '-';
     item.append(
-      span(soldierName(skin, soldier), 'recruit-name'),
+      unitHead(ctx, soldier.id, span(soldierName(skin, soldier), 'recruit-name')),
       span(`${classLabel(skin, soldier.classId, soldier.className)} · ${buildingNameText} Lv.${building?.level ?? 0}`, 'recruit-class'),
       span(`${t(skin, 'maxLevelShort', '훈련 상한')} Lv.${soldierLevelCap(state, soldier.id)}`, 'recruit-cap'),
     );
@@ -785,7 +806,7 @@ function heroesBody(ctx: PanelContext): HTMLElement {
     const item = el('div', { className: 'hero-item' });
     item.dataset.hero = hero.id;
     item.append(
-      span(heroName(skin, hero), 'hero-name'),
+      heroHead(ctx, hero, span(heroName(skin, hero), 'hero-name')),
       span(hero.boundSoldierId ? soldierLabel(ctx, hero.boundSoldierId) : t(skin, 'noSoldier', '병종 없음'), 'hero-bound'),
       span(hero.skill?.name ?? '—', 'hero-skill'),
       span(hero.skill?.description ?? '', 'hero-effect'),
@@ -811,7 +832,7 @@ function heroesBody(ctx: PanelContext): HTMLElement {
     const item = el('div', { className: 'hero-item' });
     item.dataset.candidate = hero.id;
     item.append(
-      span(heroName(skin, hero), 'hero-name'),
+      heroHead(ctx, hero, span(heroName(skin, hero), 'hero-name')),
       span(hero.boundSoldierId ? soldierLabel(ctx, hero.boundSoldierId) : t(skin, 'noSoldier', '병종 없음'), 'hero-bound'),
       span(hero.skill?.name ?? '—', 'hero-skill'),
     );
