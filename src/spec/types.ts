@@ -620,10 +620,8 @@ export interface TileLevelSpec {
   /** 거점 주변 이 칸(체비쇼프) 안은 safeMaxLevel 이하 */
   safeRadius: number;
   safeMaxLevel: number;
-  /** 바깥에서 1칸 멀어질 때 열리는 최고 레벨 */
-  capPerTile: number;
-  /** 레벨 L 몫 ∝ ratio^(L-1): near(거점) → far(farDistance 칸) */
-  ratio: { near: number; far: number; farDistance: number };
+  /** 단계(tiers 순) 비중: 거점 근처 near → farDistance 칸부터 far */
+  tierWeights: { near: number[]; far: number[]; farDistance: number };
   /** 자원지·구조물 추가 레벨 */
   plotBonus: number;
   structureBonus: number;

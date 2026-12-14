@@ -92,11 +92,16 @@
     ],
     "safeRadius": 4,
     "safeMaxLevel": 5,
-    "capPerTile": 0.6,
-    "ratio": {
-      "near": 0.55,
-      "far": 0.88,
-      "farDistance": 60
+    "tierWeights": {
+      "near": [
+        60,
+        32,
+        8,
+        0,
+        0
+      ],
+      "far": [18, 32, 29, 14, 7],
+      "farDistance": 50
     },
     "plotBonus": 1,
     "structureBonus": 2,
@@ -126,7 +131,7 @@
       ]
     },
     "enemyDefenderPerLevel": 0.025,
-    "note": "영토 레벨 1~25 = 5단계(tiers: 쉬움·입문·일반·어려움·지옥) × 세부 subLevels 단계(쉬움1 … 지옥5). 칸마다 시드 고정 무작위로 뽑는다. 거점에서 d 칸(체비쇼프) 떨어진 칸은 레벨 1..cap 중 하나이고, 레벨 L 이 나올 몫은 ratio^(L-1) 에 비례한다(ratio < 1 → 어느 거리에서든 레벨이 오를수록 칸 수가 적다: 쉬움 최다, 지옥 최소). 멀어질수록 cap = safeMaxLevel + ceil((d - safeRadius) × capPerTile)(최대 maxLevel)로 높은 레벨이 열리고, ratio 가 near → far 로(farDistance 칸에서 최대) 완만해져 높은 땅이 늘어난다. 거점 주변 safeRadius 칸 안은 쉬움(safeMaxLevel 이하)만 나온다. 자원지 +plotBonus·구조물 +structureBonus 레벨. 무주지는 fromLevel(입문1) 이상이면 토착 수비군이 지킨다(쉬움 땅은 식량만 내면 얻는다): 병사 수 = round((레벨-1) × soldiersPerLevel)(최대 maxSoldiers), 병사 레벨 = 1 + floor((레벨-1)/levelStep)(최대 6), 병종은 레벨 구간별. 확장 식량 = 기존 + (레벨-1) × claimFoodPerLevel. 적 세력 영지 수비대는 레벨마다 enemyDefenderPerLevel 만큼 늘고 병사 레벨도 같은 식으로 오른다."
+    "note": "영토 레벨 1~25 = 5단계(tiers: 쉬움·입문·일반·어려움·지옥) × 세부 subLevels 단계: 쉬움1~5(1~5) · 입문1~5(6~10) · 일반1~5(11~15) · 어려움1~5(16~20) · 지옥1~5(21~25). 칸마다 시드 고정 무작위로 뽑는다. 단계 몫은 tierWeights(쉬움·입문·일반·어려움·지옥 순 비중)를 따르고, 세부 단계 1~5 는 고르게 나온다. 거점에서 safeRadius 칸(체비쇼프) 안은 쉬움만, 그 밖은 near → far 비중으로 farDistance 칸까지 서서히 바뀐다(멀수록 높은 단계가 늘어난다). far 비중이 입문·일반 최다, 쉬움은 그보다 적고, 어려움·지옥이 가장 적어 지도 대부분이 이 비율을 따른다. 자원지 +plotBonus·구조물 +structureBonus 레벨. 무주지는 fromLevel(입문1) 이상이면 토착 수비군이 지킨다(쉬움 땅은 식량만 내면 얻는다): 병사 수 = round((레벨-1) × soldiersPerLevel)(최대 maxSoldiers), 병사 레벨 = 1 + floor((레벨-1)/levelStep)(최대 6), 병종은 레벨 구간별. 확장 식량 = 기존 + (레벨-1) × claimFoodPerLevel. 적 세력 영지 수비대는 레벨마다 enemyDefenderPerLevel 만큼 늘고 병사 레벨도 같은 식으로 오른다."
   },
   "outpost": {
     "speedMulByLevel": [4, 5, 6],

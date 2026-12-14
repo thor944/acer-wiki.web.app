@@ -33,6 +33,7 @@ import {
   tileLevel,
   tileLevelLabel,
   tileLevelShares,
+  tileTierShares,
   tileLevelTier,
   yardBuildingIds as yardIds,
   startHoldingBuild,
@@ -402,46 +403,43 @@ describe('외부 영토 — 자원 건물(농장·벌목장·채석장) · 한�
     expect(prev.count).toBeGreaterThan(5);
   });
 
-  it('거점 주변 4칸은 쉬움만, 멀어질수록 어려운 땅이 늘고, 레벨이 오를수록 칸 수가 적다(무작위)', () => {
+  it('무작위 생성: 입문·일반이 가장 많고 쉬움은 그보다 적으며 어려움·지옥이 가장 적다 · 거점 주변 4칸은 쉬움 · 멀수록 어렵다', () => {
     const L = specs.territory.tileLevel;
     for (const seed of [77, 5, 123]) {
       const state = started(seed);
       const cap = state.tiles[capitalIndex(state)];
-      const counts = new Array<number>(L.maxLevel + 1).fill(0);
       const tierCounts = new Array<number>(L.tiers.length).fill(0);
+      const levelCounts = new Array<number>(L.maxLevel + 1).fill(0);
       const hardShare = (lo: number, hi: number) => {
         const band = state.tiles.filter((t) => {
           const d = Math.max(Math.abs(t.x - cap.x), Math.abs(t.y - cap.y));
           return d >= lo && d < hi && !t.plot && !t.structure;
         });
-        return band.filter((t) => tileLevel(state, t.index) > L.subLevels).length / band.length;
+        return band.filter((t) => tileLevel(state, t.index) > 2 * L.subLevels).length / band.length;
       };
       for (const t of state.tiles) {
-        if (!passable(specs.map, t) || t.plot || t.structure) continue;
+        if (!passable(specs.map, t)) continue;
         const lv = tileLevel(state, t.index);
         const d = Math.max(Math.abs(t.x - cap.x), Math.abs(t.y - cap.y));
         if (d <= L.safeRadius) expect(lv).toBeLessThanOrEqual(L.safeMaxLevel);
-        counts[lv] += 1;
+        levelCounts[lv] += 1;
         tierCounts[tileLevelTier(lv).tierIndex] += 1;
       }
-      // 쉬움 > 입문 > 일반 > 어려움 > 지옥, 그리고 레벨마다도 줄어든다(쉬움1 최다 … 지옥5 최소)
-      for (let i = 1; i < tierCounts.length; i += 1) expect(tierCounts[i]).toBeLessThan(tierCounts[i - 1]);
-      for (let lv = 2; lv <= L.maxLevel; lv += 1) expect(counts[lv]).toBeLessThanOrEqual(counts[lv - 1]);
-      expect(counts[L.maxLevel]).toBeGreaterThan(0); // 지옥5도 어딘가엔 있다
-      // 멀수록 쉬움이 아닌 땅의 비율이 늘어난다
+      const [easy, novice, normal, hard, hell] = tierCounts;
+      expect(Math.min(novice, normal)).toBeGreaterThan(easy); // 입문·일반 > 쉬움
+      expect(easy).toBeGreaterThan(hard); // 쉬움 > 어려움
+      expect(hard).toBeGreaterThan(hell); // 어려움 > 지옥
+      for (let lv = 1; lv <= L.maxLevel; lv += 1) expect(levelCounts[lv]).toBeGreaterThan(0); // 쉬움1 … 지옥5 모두 나온다
+      // 멀수록 일반 이상 땅의 비율이 늘어난다
       expect(hardShare(5, 15)).toBeLessThan(hardShare(25, 35));
       expect(hardShare(25, 35)).toBeLessThan(hardShare(60, 80));
-      // 같은 거리라도 무작위로 섞인다(가까운 곳에도 입문, 먼 곳에도 쉬움)
-      expect(hardShare(60, 80)).toBeLessThan(0.8);
-      expect(hardShare(5, 15)).toBeGreaterThan(0);
     }
-    // 분포 정의: 어느 거리에서든 레벨이 오를수록 몫이 줄고, 멀수록 높은 레벨이 열린다
-    for (const d of [0, 5, 10, 30, 80]) {
-      const shares = tileLevelShares(d);
-      for (let i = 1; i < shares.length; i += 1) expect(shares[i]).toBeLessThan(shares[i - 1]);
-    }
-    expect(tileLevelShares(4)).toHaveLength(L.safeMaxLevel);
-    expect(tileLevelShares(80)).toHaveLength(L.maxLevel);
+    // 단계 몫: 거점 주변은 쉬움만, 먼 곳은 입문·일반 최다
+    expect(tileTierShares(L.safeRadius)[0]).toBe(1);
+    const far = tileTierShares(200);
+    expect(Math.min(far[1], far[2])).toBeGreaterThan(Math.max(far[0], far[3], far[4]));
+    expect(far[4]).toBeLessThan(far[3]);
+    expect(tileLevelShares(200)).toHaveLength(L.maxLevel);
   });
 
   it('쉬움 땅은 수비군이 없고, 입문 이상 무주지는 토착 수비군을 이겨야 얻으며 지면 부대만 잃는다', () => {
