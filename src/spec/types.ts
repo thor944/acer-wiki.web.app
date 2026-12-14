@@ -648,8 +648,8 @@ export interface TerritorySpec {
     buildings: TerritoryBuildingDef[];
     /** 건물별 고정 자리(3×3 칸 번호) */
     layout: Record<string, number>;
-    /** 자원 건물(농장·벌목장·채석장) 전체 한도 */
-    resourceLimit: number;
+    /** 자원 건물(농장·벌목장·채석장) 종류별 한도(외부 영토 전체) */
+    resourceLimitPerType: number;
     resourceYieldPerTileLevel: number;
   };
   tileLevel: TileLevelSpec;

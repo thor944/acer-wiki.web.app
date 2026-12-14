@@ -1,3 +1,4 @@
+import { buildingDef } from './management';
 import type { GameState } from './types';
 import { STATE_VERSION } from './game';
 import { assignAlliances, initVictoryState } from './victory';
@@ -111,7 +112,8 @@ export function migrate(state: GameState): GameState | null {
 function normalize(state: GameState): GameState {
   state.reserve = (state.reserve ?? []).map((squad) => ({ ...squad, heroId: squad.heroId ?? null, equipmentIds: squad.equipmentIds ?? [] }));
   state.army = (state.army ?? []).map((squad) => ({ ...squad, heroId: squad.heroId ?? null, equipmentIds: squad.equipmentIds ?? [] }));
-  state.buildings = state.buildings ?? [];
+  // 없어진 건물(예: v6 초기 본성 마당의 농장·벌목장·채석장·제철소)은 버린다.
+  state.buildings = (state.buildings ?? []).filter((b) => buildingDef(b.id) !== null);
   state.recruits = state.recruits ?? [];
   state.heroes = state.heroes ?? [];
   state.equipment = state.equipment ?? [];

@@ -86,7 +86,7 @@ describe('진입: 팝업 목록 대신 전용 화면으로 전환', () => {
     expect([...popup.querySelectorAll<HTMLElement>('.build-row')].map((r) => r.dataset.building)).toEqual(['outpost', 'palisade', 'depot']);
     (root.querySelector('.build-tab[data-tab="resource"]') as HTMLButtonElement).click();
     expect([...root.querySelectorAll<HTMLElement>('.build-popup .build-row')].map((r) => r.dataset.building)).toEqual(['farm', 'lumberMill', 'quarry']);
-    expect(root.querySelector('.build-popup .build-slots')?.textContent).toContain('자원 건물 0/5');
+    expect(root.querySelector('.build-popup .build-slots')?.textContent).toContain('농장 0/5 · 벌목장 0/5 · 채석장 0/5');
     (root.querySelector('.build-tab[data-tab="facility"]') as HTMLButtonElement).click();
     (root.querySelector('.build-popup [data-action="hbuild:outpost"]') as HTMLButtonElement).click();
     await vi.waitFor(() => expect(saved().holdings.find((h) => h.index === end)?.buildings[0]).toMatchObject({ id: 'outpost', cell: specs.territory.holding.layout.outpost, level: 0 }));
