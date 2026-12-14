@@ -13,8 +13,9 @@ import {
   hourlyProduction,
   storageCapFor,
 } from './management';
-import { completeHoldingBuilds, emptyCastle, startSquare, syncCastleLayout } from './territory';
+import { completeHoldingBuilds, emptyCastle, startSquare, syncCastleLayout, tileGuards, tileLevel, tileLevelLabel } from './territory';
 import { armyAway, resolveMarches } from './march';
+import { aiInterval } from './pace';
 import type {
   BattleReport,
   Faction,
@@ -193,8 +194,8 @@ export function createGame(
       troops: Math.round(territory.length * specs.invasion.growth.troopCapPerTile * 0.4),
       food: specs.invasion.growth.expansionFoodCost * 2,
       truceUntil: 0,
-      nextInvasionAt: specs.invasion.invasion.firstInvasionMinutes + lordNo * 10,
-      nextSkirmishAt: specs.invasion.invasion.aiVsAiDelayMinutes + lordNo * 15,
+      nextInvasionAt: aiInterval(specs.invasion.invasion.firstInvasionMinutes) + lordNo * 10,
+      nextSkirmishAt: aiInterval(specs.invasion.invasion.aiVsAiDelayMinutes) + lordNo * 15,
     });
     lordNo += 1;
   }
@@ -275,7 +276,7 @@ export interface ClaimCheck {
 /** 영토 확장 가능 여부. 인접·통행 가능·무주(無主) 땅만 점령할 수 있다. */
 export function canClaim(state: GameState, index: number, mapSpec: MapSpec = specs.map): ClaimCheck {
   const tile = state.tiles[index];
-  const foodCost = claimFoodCost(tile, mapSpec);
+  const foodCost = tile ? claimFoodCost(tile, mapSpec) + (tileLevel(state, index) - 1) * specs.territory.tileLevel.claimFoodPerLevel : 0;
   const rewardCost = mapSpec.capture.rewardPointCostPerTile;
   if (!tile) return { ok: false, reason: '없는 타일', foodCost, rewardCost };
   if (!passable(mapSpec, tile)) return { ok: false, reason: '지나갈 수 없는 지형', foodCost, rewardCost };
@@ -322,6 +323,25 @@ export function claimTile(state: GameState, index: number, seed = state.seed): {
   }
   const tile = state.tiles[index];
   let report: BattleReport | null = null;
+
+  // 영토 레벨 2 이상 무주지는 토착 수비군을 이겨야 얻는다.
+  const guards = tileGuards(state, index);
+  if (guards) {
+    if (armyAway(state)) {
+      state.log.push({ at: state.clockMinutes, text: '부대가 행군 중이라 수비군과 싸울 수 없습니다.', kind: 'error' });
+      return { state, report: null, claimed: false };
+    }
+    if (state.army.length === 0) {
+      state.log.push({ at: state.clockMinutes, text: `${tileLevelLabel(tileLevel(state, index))} 땅은 수비군 ${guards.count}기가 지킵니다. 출전 부대가 필요합니다.`, kind: 'error' });
+      return { state, report: null, claimed: false };
+    }
+    report = resolveBattle(state, tile, seed);
+    if (!report.won) {
+      state.log.push({ at: state.clockMinutes, text: `${tileLevelLabel(tileLevel(state, index))} 땅의 수비군에게 패배했습니다.`, kind: 'battle' });
+      return { state, report, claimed: false };
+    }
+    if (state.victory) state.victory.battlesWon += 1;
+  }
 
   if (tile.beast) {
     const beastName = tile.beast.name;

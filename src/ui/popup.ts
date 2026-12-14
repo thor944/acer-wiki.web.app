@@ -69,7 +69,11 @@ export function buildTilePopup(info: TileInfoModel, position: PopupPosition, han
     const line = el('div', { className: 'popup-row' }, [label, value]);
     line.dataset.row = row.label;
     if (row.id) line.dataset.rowId = row.id;
-    if (row.id === 'hp' && level && level.value !== '—') line.append(span(`Lv.${level.value}`, 'popup-level'));
+    if (row.id === 'hp' && level && level.value !== '—') {
+      const badge = span(level.value, 'popup-level');
+      if (level.accent) badge.style.setProperty('--tier', level.accent);
+      line.append(badge);
+    }
     rows.append(line);
   }
 

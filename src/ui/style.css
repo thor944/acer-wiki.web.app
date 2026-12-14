@@ -650,6 +650,15 @@ button:disabled {
   background: #ffe08a;
 }
 
+/* 난이도 보기: 켜지면 쉬움→지옥 색 띠 */
+.controls button.level-overlay-toggle.on {
+  border-color: #3b2a1e;
+  background: linear-gradient(90deg, #79c95f, #4fb3c8, #e6c443, #e5823a, #c9372f);
+  color: #fff;
+  font-weight: 700;
+  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.5);
+}
+
 .controls .hint {
   font-size: 9px;
   align-self: center;
@@ -847,8 +856,13 @@ button:disabled {
 
 .popup-level {
   margin-left: auto;
-  color: #a09080;
-  font-size: 12px;
+  padding: 0 5px;
+  border-radius: 4px;
+  background: var(--tier, #a09080);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.35);
 }
 
 .popup-row[data-row-id='truce'] .popup-value {
@@ -3025,3 +3039,193 @@ button:disabled {
   background: #2f6b4f;
   transition: width 0.9s linear;
 }
+
+/* ── 본성 건설 팝업(건물별 고정 자리) ── */
+.territory-actions .interior-build {
+  background: var(--ui-cta, #f9ca53);
+}
+
+.build-popup {
+  position: absolute;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 10px;
+  background: rgba(30, 22, 14, 0.45);
+}
+
+.build-panel {
+  width: 100%;
+  max-height: 78%;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 10px 12px;
+  background: var(--ui-paper, #fbf5e6);
+  border: 3px solid #6b5a4a;
+  border-radius: 14px;
+  box-shadow: 0 6px 0 #b9a990, 0 10px 24px rgba(0, 0, 0, 0.35);
+}
+
+.build-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.build-head h3 {
+  margin: 0;
+  font-size: 15px;
+}
+
+.build-head-icon {
+  width: 22px;
+  height: 22px;
+}
+
+.build-slots {
+  margin-left: auto;
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--ui-ink-soft, #8a7458);
+}
+
+.build-close {
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  font-size: 14px;
+  font-weight: 900;
+  color: #fff;
+  background: #d9473a;
+  border: 2px solid #6e2a20;
+  border-radius: 8px;
+}
+
+.build-tabs {
+  display: flex;
+  gap: 4px;
+}
+
+.build-tab {
+  flex: 1;
+  text-align: center;
+  padding: 6px 0;
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--ui-ink-soft, #8a7458);
+  background: #efe4c8;
+  border: 2px solid #cdb98f;
+  border-radius: 8px 8px 4px 4px;
+}
+
+.build-tab.active {
+  color: #3e3229;
+  background: #fff;
+  border-color: #6b5a4a;
+}
+
+.build-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  overflow-y: auto;
+  min-height: 0;
+}
+
+.build-row {
+  display: grid;
+  grid-template-columns: 44px 1fr auto;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  background: #fff;
+  border: 2px solid #dccda6;
+  border-radius: 10px;
+}
+
+.build-row.built {
+  background: #f4f9ea;
+  border-color: #b9d38c;
+}
+
+.build-sprite {
+  width: 44px;
+  height: 44px;
+  padding: 3px;
+  background: #d7dba6;
+  border-radius: 8px;
+}
+
+.build-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.build-name {
+  display: flex;
+  gap: 6px;
+  align-items: baseline;
+  font-size: 12.5px;
+  font-weight: 800;
+}
+
+.build-lv {
+  font-size: 10px;
+  font-weight: 800;
+  color: #2f6b4f;
+}
+
+.build-effect {
+  font-size: 10px;
+  color: var(--ui-ink-soft, #8a7458);
+}
+
+.build-act {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+  max-width: 108px;
+  text-align: right;
+}
+
+.build-go {
+  min-width: 64px;
+  padding: 5px 10px;
+  font-size: 12px;
+  font-weight: 900;
+  color: #3e3229;
+  background: var(--ui-cta, #f9ca53);
+  border: 2px solid #6b5a4a;
+  border-radius: 8px;
+  box-shadow: 0 2px 0 #b9a990;
+}
+
+.build-go.upgrade {
+  color: #fff;
+  background: #2f8f5b;
+  border-color: #1e5a3a;
+}
+
+.build-go:disabled {
+  color: #a3967e;
+  background: #eee6d3;
+  border-color: #cdbfa2;
+  box-shadow: none;
+}
+
+.build-cost,
+.build-reason,
+.build-busy {
+  font-size: 9.5px;
+  font-weight: 700;
+}
+
+.build-cost { color: var(--ui-ink-soft, #8a7458); }
+.build-reason { color: #b4442f; }
+.build-busy { color: #c98f1d; }

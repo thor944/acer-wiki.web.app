@@ -5,7 +5,7 @@ import type { SeasonId, Skin, WeatherId } from '../types';
  * 게임 시계 → 계절·날씨.
  *
  * 규칙(설계값, 표현 계층 전용)
- * - M5 대전 달력(`specs.victory.calendar`)과 같게 한 계절 = 120분(30분 × 4일) → 1년(한 대전) = 8시간.
+ * - M5 대전 달력(`specs.victory.calendar`)과 같게 한 계절 = 2일(1440분 × 2) → 1년(한 대전) = 8일.
  *   UI 는 대전 시작 시각(`victory.startedAt`)을 뺀 경과 시간을 넘겨 화면의 계절과 승패 판정 계절을 맞춘다.
  * - 날씨는 30분 슬롯마다 시드·슬롯 해시로 정해진다. 같은 세이브를 다시 열면 같은 날씨가 나온다.
  * - 계절·날씨는 표시 계층에만 쓰인다. 게임 규칙(수치·승패)은 여기 값을 읽지 않는다.
@@ -16,7 +16,7 @@ export interface SeasonClockConfig {
   daysPerSeason: number;
 }
 
-export const DEFAULT_SEASON_CLOCK: SeasonClockConfig = { minutesPerDay: 30, daysPerSeason: 4 };
+export const DEFAULT_SEASON_CLOCK: SeasonClockConfig = { minutesPerDay: 1440, daysPerSeason: 2 };
 
 export interface SeasonState {
   id: SeasonId;

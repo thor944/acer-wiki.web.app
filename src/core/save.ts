@@ -1,8 +1,10 @@
+import { buildingDef } from './management';
 import type { GameState } from './types';
 import { STATE_VERSION } from './game';
+import { aiInterval } from './pace';
 import { assignAlliances, initVictoryState } from './victory';
 import { isTilePack, packTiles, unpackTiles } from './tile-pack';
-import { emptyCastle, syncCastleLayout } from './territory';
+import { emptyCastle, syncCastleLayout, syncHoldingLayout } from './territory';
 import { equipmentEffectEntry, specs } from '../spec';
 
 const specsInvasion = specs.invasion;
@@ -111,7 +113,8 @@ export function migrate(state: GameState): GameState | null {
 function normalize(state: GameState): GameState {
   state.reserve = (state.reserve ?? []).map((squad) => ({ ...squad, heroId: squad.heroId ?? null, equipmentIds: squad.equipmentIds ?? [] }));
   state.army = (state.army ?? []).map((squad) => ({ ...squad, heroId: squad.heroId ?? null, equipmentIds: squad.equipmentIds ?? [] }));
-  state.buildings = state.buildings ?? [];
+  // 없어진 건물(예: v6 초기 본성 마당의 농장·벌목장·채석장·제철소)은 버린다.
+  state.buildings = (state.buildings ?? []).filter((b) => buildingDef(b.id) !== null);
   state.recruits = state.recruits ?? [];
   state.heroes = state.heroes ?? [];
   state.equipment = state.equipment ?? [];
@@ -126,8 +129,8 @@ function normalize(state: GameState): GameState {
     faction.troops = typeof faction.troops === 'number' ? faction.troops : faction.kind === 'ai' ? Math.round(tiles * capPerTile * 0.4) : 0;
     faction.food = typeof faction.food === 'number' ? faction.food : faction.kind === 'ai' ? specsInvasion.growth.expansionFoodCost * 2 : 0;
     faction.truceUntil = typeof faction.truceUntil === 'number' ? faction.truceUntil : 0;
-    faction.nextInvasionAt = typeof faction.nextInvasionAt === 'number' ? faction.nextInvasionAt : state.clockMinutes + specsInvasion.invasion.firstInvasionMinutes;
-    faction.nextSkirmishAt = typeof faction.nextSkirmishAt === 'number' ? faction.nextSkirmishAt : state.clockMinutes + specsInvasion.invasion.aiVsAiDelayMinutes;
+    faction.nextInvasionAt = typeof faction.nextInvasionAt === 'number' ? faction.nextInvasionAt : state.clockMinutes + aiInterval(specsInvasion.invasion.firstInvasionMinutes);
+    faction.nextSkirmishAt = typeof faction.nextSkirmishAt === 'number' ? faction.nextSkirmishAt : state.clockMinutes + aiInterval(specsInvasion.invasion.aiVsAiDelayMinutes);
   }
   state.invasion = state.invasion ?? { threats: [], records: [], nextId: 1 };
   state.invasion.threats = state.invasion.threats ?? [];
@@ -174,6 +177,7 @@ function normalize(state: GameState): GameState {
   state.marchSeq = typeof state.marchSeq === 'number' ? state.marchSeq : 1;
   state.castle = state.castle ?? emptyCastle();
   syncCastleLayout(state);
+  syncHoldingLayout(state);
   state.freebies = {
     craft: state.freebies?.craft ?? 0,
     recruit: state.freebies?.recruit ?? 0,

@@ -2,10 +2,10 @@ import { specs } from '../spec';
 import { buildRuin } from '../core/victory';
 import { buildResultOverlay } from './result-view';
 import { skinDom, skinText } from './naming';
-import { advanceSeconds, advanceTime, canClaim, chooseStart, claimTile, createGame, factionTerritoryCount } from '../core/game';
+import { advanceSeconds, advanceTime, canClaim, chooseStart, claimTile, createGame, factionTerritoryCount, passable } from '../core/game';
 import { acquireHero, embodyHero, enactPolicy, craftEquipment, deploySquad, equipItem, recallSquad, recraftEquipment, recruitSoldiers, redrawHero, refineEquipment, startConstruction, trainSquad } from '../core/management';
 import { MARCH_KIND_LABEL, fmtDuration, marchPosition, marchSpeedOptions, nowSec, startAttackMarch, startRecall, startTransfer } from '../core/march';
-import { capitalIndex, outposts, placeBuilding, startHoldingBuild, syncCastleLayout, unplaceIfUnbuilt } from '../core/territory';
+import { capitalIndex, outposts, startHoldingBuild, syncCastleLayout, tileLevel, tileLevelTier } from '../core/territory';
 import { buildCastleView, buildScoutView, buildHoldingView, type YardSelection } from './territory-view';
 import {
   clampCamera,
@@ -321,6 +321,18 @@ export class App {
     });
     const newBtn = button(t(this.skin, 'newGame', '새 게임'), () => this.backToTitle());
     controls.append(timeBtn, saveBtn, newBtn);
+    if (state.phase === 'playing') {
+      const on = this.settings.levelOverlay;
+      const levelBtn = button(t(this.skin, 'levelOverlay', '난이도'), () => {
+        this.updateSettings({ levelOverlay: !this.settings.levelOverlay });
+        this.showToast(this.settings.levelOverlay ? '난이도 보기: 쉬움(초록)→입문→일반→어려움→지옥(빨강)' : '난이도 보기 끔');
+      }, {
+        class: `level-overlay-toggle${on ? ' on' : ''}`,
+        dataset: { action: 'level-overlay' },
+        aria: { 'aria-pressed': on ? 'true' : 'false' },
+      });
+      controls.prepend(levelBtn);
+    }
     if (state.phase === 'choose-start') {
       controls.prepend(span(t(this.skin, 'chooseStartHint', '후보를 눌러 거점을 세우세요.'), 'hint'));
     }
@@ -381,9 +393,9 @@ export class App {
         this.yardSel = sel;
         this.renderGame();
       },
-      build: (id: string, cell?: number) => this.onYardBuild(id, cell),
-      holdingBuild: (idx: number, id: string, cell?: number) => {
-        const result = startHoldingBuild(state, idx, id, cell);
+      build: (id: string) => this.onYardBuild(id),
+      holdingBuild: (idx: number, id: string) => {
+        const result = startHoldingBuild(state, idx, id);
         if (!result.ok) {
           this.showToast(`지을 수 없습니다: ${result.reason ?? ''}`);
           return;
@@ -418,9 +430,10 @@ export class App {
       tileAction: (id: string, idx: number) => {
         const marches = state.marches.length;
         const owner = state.tiles[idx]?.owner ?? null;
+        const report = state.lastReport;
         this.onTileAction(id, idx);
-        // 출정·확장이 시작되면 필드로 돌아가 행군을 보여 준다.
-        if (state.marches.length > marches || (state.tiles[idx]?.owner ?? null) !== owner) this.setView('field');
+        // 출정·확장(수비군 전투 포함)이 일어나면 필드로 돌아가 행군·전투 결과를 보여 준다.
+        if (state.marches.length > marches || (state.tiles[idx]?.owner ?? null) !== owner || state.lastReport !== report) this.setView('field');
       },
     };
     if (index === capital || index < 0 || !state.tiles[index]) {
@@ -432,24 +445,16 @@ export class App {
     return buildHoldingView(this.skin, state, index, this.yardSel, handlers, this.transferDraft);
   }
 
-  /** 본성 마당: 빈 칸이면 배치 후 건설, 아니면 그 건물 업그레이드. */
-  private onYardBuild(id: string, cell?: number): void {
+  /** 본성: 건설 팝업·건물 시트에서 짓기/올리기. 건물은 스펙에 정해진 자기 자리에 선다. */
+  private onYardBuild(id: string): void {
     const state = this.state;
     if (!state) return;
-    if (cell !== undefined) {
-      const placed = placeBuilding(state, id, cell);
-      if (!placed.ok) {
-        this.showToast(`배치할 수 없습니다: ${placed.reason ?? ''}`);
-        return;
-      }
-    }
     const result = startConstruction(state, id);
     if (!result.ok) {
-      unplaceIfUnbuilt(state, id);
       this.showToast(`지을 수 없습니다: ${result.reason ?? ''}`);
-      this.renderGame();
       return;
     }
+    syncCastleLayout(state);
     this.yardSel = { kind: 'building', id };
     void saveGame(state, storage);
     this.showToast('건설을 시작했습니다.');
@@ -1094,6 +1099,15 @@ export class App {
         };
       }),
       outposts: outposts(state).map((h) => h.index),
+      tierOverlay:
+        this.settings.levelOverlay && state.phase === 'playing'
+          ? (index) => {
+              const tile = state.tiles[index];
+              // 내 땅·지나갈 수 없는 칸(물·산)은 칠하지 않는다.
+              if (!tile || tile.owner === state.playerId || !passable(specs.map, tile)) return null;
+              return { color: tileLevelTier(tileLevel(state, index)).tier.color };
+            }
+          : undefined,
     });
     this.positionHighlight();
   }

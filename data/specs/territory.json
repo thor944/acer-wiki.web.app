@@ -13,7 +13,22 @@
     "cols": 6,
     "rows": 5,
     "keepCells": [2, 3],
-    "note": "본성 진입 화면: 사각 성벽 안 6×5 마당. 맨 윗줄 가운데 두 칸은 내성(본청)이 차지한다. 빈 칸을 눌러 건물을 세운다.",
+    "note": "본성 진입 화면: 사각 성벽 안 6×5 마당. 맨 윗줄 가운데 두 칸은 내성(본청)이 차지한다. 건물마다 마당 자리가 정해져 있고(layout, 칸 번호 = 행×cols+열), 건설 팝업에서 고르면 그 자리에 선다. 자원 건물(농장·벌목장·채석장)은 본성이 아니라 외부 영토(holding)에 짓는다.",
+    "layout": {
+      "heroHall": 0,
+      "research": 1,
+      "embassy": 4,
+      "unionMarket": 5,
+      "barracks": 6,
+      "stable": 7,
+      "drill": 8,
+      "smithy": 9,
+      "factory": 10,
+      "watchtower": 11,
+      "barn": 12,
+      "warehouse": 13,
+      "frontier": 17
+    },
     "wall": {
       "id": "castleWall",
       "name": "성벽",
@@ -22,12 +37,7 @@
       "effect": "본성 수비 피해 감소 +2%/레벨",
       "defensePerLevel": 0.02
     },
-    "resourceBuildings": [
-      { "id": "farm", "name": "농장", "maxLevel": 20, "cost": { "wood": 60, "stone": 30 }, "effect": "식량 생산 +24/시간/레벨", "resource": "food", "yieldPerLevel": 24 },
-      { "id": "lumberMill", "name": "벌목장", "maxLevel": 20, "cost": { "wood": 30, "stone": 60 }, "effect": "목재 생산 +18/시간/레벨", "resource": "wood", "yieldPerLevel": 18 },
-      { "id": "quarry", "name": "채석장", "maxLevel": 20, "cost": { "wood": 60, "stone": 30 }, "effect": "석재 생산 +18/시간/레벨", "resource": "stone", "yieldPerLevel": 18 },
-      { "id": "ironworks", "name": "제철소", "maxLevel": 20, "cost": { "wood": 80, "stone": 80 }, "effect": "철 생산 +8/시간/레벨", "resource": "iron", "yieldPerLevel": 8 }
-    ]
+    "resourceBuildings": []
   },
   "holding": {
     "cols": 3,
@@ -37,12 +47,85 @@
     "buildMinutesBase": 10,
     "buildMinutesPerLevel": 5,
     "costPerLevelMul": 1.6,
-    "note": "외부 영토 진입 화면: 3×3 배치 칸. 가운데는 영토 표식(수비 부대). 영토마다 한 번에 하나씩 짓는다.",
+    "note": "외부 영토 진입 화면: 3×3 배치 칸. 가운데는 영토 표식(수비 부대). 건물마다 자리가 정해져 있고(layout) 건설 팝업에서 짓는다. 영토마다 한 번에 하나씩 짓는다. 자원 건물은 농장·벌목장·채석장 3종이고, 종류마다 모든 외부 영토를 통틀어 resourceLimitPerType 개까지이며, 생산량은 영토 레벨마다 resourceYieldPerTileLevel 만큼 늘어난다.",
     "buildings": [
       { "id": "outpost", "name": "초소", "maxLevel": 3, "cost": { "wood": 160, "stone": 200 }, "effect": "본성 ↔ 초소 행군 가속(Lv.1 ×4 · Lv.2 ×5 · Lv.3 ×6)", "unique": true },
       { "id": "palisade", "name": "목책", "maxLevel": 5, "cost": { "wood": 120, "stone": 40 }, "effect": "이 영토 수비 피해 감소 +5%/레벨", "defensePerLevel": 0.05 },
-      { "id": "depot", "name": "보급소", "maxLevel": 5, "cost": { "wood": 80, "stone": 80 }, "effect": "주둔 상한 +20/레벨", "garrisonPerLevel": 20 }
-    ]
+      { "id": "depot", "name": "보급소", "maxLevel": 5, "cost": { "wood": 80, "stone": 80 }, "effect": "주둔 상한 +20/레벨", "garrisonPerLevel": 20 },
+      { "id": "farm", "name": "농장", "maxLevel": 10, "cost": { "wood": 60, "stone": 30 }, "costPerLevelMul": 1.35, "effect": "식량 생산 +24/시간/레벨 (영토 레벨당 +10%)", "resource": "food", "yieldPerLevel": 24 },
+      { "id": "lumberMill", "name": "벌목장", "maxLevel": 10, "cost": { "wood": 30, "stone": 60 }, "costPerLevelMul": 1.35, "effect": "목재 생산 +18/시간/레벨 (영토 레벨당 +10%)", "resource": "wood", "yieldPerLevel": 18 },
+      { "id": "quarry", "name": "채석장", "maxLevel": 10, "cost": { "wood": 60, "stone": 30 }, "costPerLevelMul": 1.35, "effect": "석재 생산 +18/시간/레벨 (영토 레벨당 +10%)", "resource": "stone", "yieldPerLevel": 18 }
+    ],
+    "layout": { "outpost": 0, "palisade": 1, "depot": 2, "farm": 6, "lumberMill": 7, "quarry": 8 },
+    "resourceLimitPerType": 5,
+    "resourceYieldPerTileLevel": 0.04
+  },
+  "tileLevel": {
+    "maxLevel": 25,
+    "subLevels": 5,
+    "tiers": [
+      {
+        "id": "easy",
+        "name": "쉬움",
+        "color": "#79c95f"
+      },
+      {
+        "id": "novice",
+        "name": "입문",
+        "color": "#4fb3c8"
+      },
+      {
+        "id": "normal",
+        "name": "일반",
+        "color": "#e6c443"
+      },
+      {
+        "id": "hard",
+        "name": "어려움",
+        "color": "#e5823a"
+      },
+      {
+        "id": "hell",
+        "name": "지옥",
+        "color": "#c9372f"
+      }
+    ],
+    "safeRadius": 4,
+    "safeMaxLevel": 5,
+    "tierWeights": {
+      "near": [56, 30, 10, 3, 1],
+      "far": [10, 28, 26, 21, 15],
+      "farDistance": 50
+    },
+    "plotBonus": 1,
+    "structureBonus": 2,
+    "claimFoodPerLevel": 2,
+    "guards": {
+      "fromLevel": 6,
+      "soldiersPerLevel": 0.4,
+      "maxSoldiers": 16,
+      "levelStep": 4,
+      "soldierByLevel": [
+        {
+          "minLevel": 6,
+          "soldierId": "long_spear"
+        },
+        {
+          "minLevel": 9,
+          "soldierId": "sword_shield"
+        },
+        {
+          "minLevel": 11,
+          "soldierId": "longbow"
+        },
+        {
+          "minLevel": 16,
+          "soldierId": "heavy_cavalry"
+        }
+      ]
+    },
+    "enemyDefenderPerLevel": 0.025,
+    "note": "영토 레벨 1~25 = 5단계(tiers: 쉬움·입문·일반·어려움·지옥) × 세부 subLevels 단계: 쉬움1~5(1~5) · 입문1~5(6~10) · 일반1~5(11~15) · 어려움1~5(16~20) · 지옥1~5(21~25). 칸마다 시드 고정 무작위로 뽑는다. 단계 몫은 tierWeights(쉬움·입문·일반·어려움·지옥 순 비중)를 따르고, 세부 단계 1~5 는 고르게 나온다. 거점에서 safeRadius 칸(체비쇼프) 안은 쉬움만, 그 밖은 near → far 비중으로 farDistance 칸까지 서서히 바뀐다(멀수록 높은 단계가 늘어난다). far 비중이 입문·일반 최다이고 어려움·지옥도 넉넉하며 쉬움이 가장 적어, 지도 대부분이 이 비율을 따른다. 자원지 +plotBonus·구조물 +structureBonus 레벨. 무주지는 fromLevel(입문1) 이상이면 토착 수비군이 지킨다(쉬움 땅은 식량만 내면 얻는다): 병사 수 = round((레벨-1) × soldiersPerLevel)(최대 maxSoldiers), 병사 레벨 = 1 + floor((레벨-1)/levelStep)(최대 6), 병종은 레벨 구간별. 확장 식량 = 기존 + (레벨-1) × claimFoodPerLevel. 적 세력 영지 수비대는 레벨마다 enemyDefenderPerLevel 만큼 늘고 병사 레벨도 같은 식으로 오른다."
   },
   "outpost": {
     "speedMulByLevel": [4, 5, 6],

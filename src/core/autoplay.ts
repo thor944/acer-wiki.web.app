@@ -1,6 +1,10 @@
 import { specs } from '../spec';
 import { advanceTime, canClaim, chooseStart, claimTile, createGame } from './game';
 import { attackTile } from './combat';
+import { tileGuards, tileLevel } from './territory';
+
+/** 봇이 영토 레벨을 얼마나 꺼리는가(점수 = 유적까지 거리×10 + 레벨×이 값). */
+export const LEVEL_WEIGHT = 6;
 import { neighbors } from './mapgen';
 import {
   canBuild,
@@ -24,7 +28,7 @@ import type { GameState, MatchResult } from './types';
 export interface AutoplayOptions {
   difficultyId: string;
   seed: number;
-  /** 게임 시간(시간). 대전 달력상 8시간이면 겨울 결산까지 간다 */
+  /** 게임 시간(시간). 기본은 대전 1년(계절 2일 × 4 = 192시간)으로 겨울 결산까지 간다 */
   hours?: number;
   stepMinutes?: number;
   /** 한 단계의 확장·공격 시도 수 */
@@ -73,6 +77,7 @@ function frontierToward(state: GameState): { index: number; enemy: boolean } | n
   const mine = state.tiles.filter((t) => t.owner === state.playerId);
   const targets = state.victory.ruins.filter((r) => state.tiles[r.index].owner !== state.playerId).map((r) => r.index);
   const seen = new Set<number>();
+  const armySize = state.army.reduce((n, q) => n + q.count, 0);
   let best: { index: number; enemy: boolean; score: number } | null = null;
   for (const t of mine) {
     for (const nb of neighbors(t.index, width, height)) {
@@ -82,9 +87,12 @@ function frontierToward(state: GameState): { index: number; enemy: boolean } | n
       if (tile.owner === state.playerId) continue;
       const enemy = tile.owner !== null;
       if (!enemy && !canClaim(state, nb).ok) continue;
+      // 영토 레벨: 토착 수비군이 부대보다 많으면 건너뛴다(사람처럼 약한 땅부터).
+      const guards = enemy ? null : tileGuards(state, nb);
+      if (guards && guards.count > armySize) continue;
       if (enemy && tile.protectionUntil > state.clockMinutes) continue;
       const toRuin = targets.reduce((m, r) => Math.min(m, dist(state, nb, r)), 999);
-      const score = toRuin * 10 + (enemy ? 25 : 0) - (tile.structure === 'ruin' ? 1000 : 0) - (tile.plot ? tile.plot.level * 3 : 0) + (tile.beast ? 15 : 0);
+      const score = toRuin * 10 + tileLevel(state, nb) * LEVEL_WEIGHT + (enemy ? 25 : 0) - (tile.structure === 'ruin' ? 1000 : 0) - (tile.plot ? tile.plot.level * 3 : 0) + (tile.beast ? 15 : 0);
       if (!best || score < best.score) best = { index: nb, enemy, score };
     }
   }
@@ -132,8 +140,11 @@ export function autoplayStep(state: GameState, skill: number): void {
   }
 }
 
+/** 대전 1년(봄~겨울) 길이(시간). */
+export const SPEC_CALENDAR_HOURS = (specs.victory.calendar.minutesPerSeason * specs.victory.calendar.order.length) / 60;
+
 export function autoplay(opts: AutoplayOptions): { state: GameState; report: AutoplayReport } {
-  const hours = opts.hours ?? 8;
+  const hours = opts.hours ?? SPEC_CALENDAR_HOURS;
   const step = opts.stepMinutes ?? 10;
   const skill = opts.skill ?? 3;
   const state = createGame(opts.difficultyId, opts.seed);
@@ -166,9 +177,10 @@ export function autoplay(opts: AutoplayOptions): { state: GameState; report: Aut
 
 /** 리포트 표 한 줄(마크다운) */
 export function reportRow(r: AutoplayReport): string {
-  const h = Math.floor(r.endedAtMinutes / 60);
+  // 경과 시간: 8일 대전이라 'n일 hh:mm' 로 적는다.
+  const d = Math.floor(r.endedAtMinutes / 1440);
+  const h = Math.floor((r.endedAtMinutes % 1440) / 60);
   const m = r.endedAtMinutes % 60;
-  return `| ${r.difficultyId} | ${r.seed} | ${r.skill} | ${r.outcome === 'victory' ? '승리' : r.outcome === 'defeat' ? '패배' : '진행 중'} | ${r.reason ?? '—'} | ${h}:${String(m).padStart(2, '0')} | ${r.playerRank}/${r.factions} | ${r.territory} | ${r.ruins} | ${r.maxRuinLevel} | ${r.winnerName ?? '—'} |`;
+  return `| ${r.difficultyId} | ${r.seed} | ${r.skill} | ${r.outcome === 'victory' ? '승리' : r.outcome === 'defeat' ? '패배' : '진행 중'} | ${r.reason ?? '—'} | ${d}일 ${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')} | ${r.playerRank}/${r.factions} | ${r.territory} | ${r.ruins} | ${r.maxRuinLevel} | ${r.winnerName ?? '—'} |`;
 }
 
-export const SPEC_CALENDAR_HOURS = (specs.victory.calendar.minutesPerSeason * specs.victory.calendar.order.length) / 60;

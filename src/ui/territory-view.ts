@@ -3,6 +3,7 @@ import type { BuildingDef } from '../spec/types';
 import { activeBuilds, buildingDef, buildingLevel, canBuild, soldierNameOf } from '../core/management';
 import {
   canBuildHolding,
+  yardBuildingIds,
   capitalIndex,
   castleBuildingAt,
   castleCellCount,
@@ -14,10 +15,12 @@ import {
   holdingCellCount,
   incomingTroops,
   isKeepCell,
-  outpostCount,
-  outpostLimit,
+  resourceBuildingCount,
+  resourceBuildingIds,
+  resourceBuildingLimit,
+  tileLevel,
+  tileLevelLabel,
   outpostSpeedMul,
-  placeableBuildings,
 } from '../core/territory';
 import { canRecall, canTransfer, fmtDuration, type RoutePlan } from '../core/march';
 import type { GameState, Tile } from '../core/types';
@@ -68,15 +71,23 @@ export const BUILDING_GLYPHS: Record<string, string> = {
 };
 
 /** 아래 시트에 띄울 대상. */
-export type YardSelection = { kind: 'cell'; cell: number } | { kind: 'building'; id: string } | { kind: 'core' } | null;
+export type BuildTab = 'military' | 'economy' | 'culture';
+export type HoldingTab = 'facility' | 'resource';
+export type YardSelection =
+  | { kind: 'cell'; cell: number }
+  | { kind: 'building'; id: string }
+  | { kind: 'core' }
+  /** 본성 건설 팝업(탭) */
+  | { kind: 'buildMenu'; tab: BuildTab | HoldingTab }
+  | null;
 
 export interface TerritoryHandlers {
   back: () => void;
   select: (sel: YardSelection) => void;
-  /** 본성: 빈 칸에 배치 후 건설, 또는 있는 건물 업그레이드(cell 없음) */
-  build: (id: string, cell?: number) => void;
-  /** 외부 영토 건설·업그레이드 */
-  holdingBuild: (index: number, id: string, cell?: number) => void;
+  /** 본성: 건물 짓기·올리기(자리는 스펙에 정해져 있다) */
+  build: (id: string) => void;
+  /** 외부 영토 건설·업그레이드(자리는 스펙에 정해져 있다) */
+  holdingBuild: (index: number, id: string) => void;
   transfer: (index: number, soldierId: string, count: number) => void;
   recall: (index: number) => void;
   openPanel: (id: 'building' | 'army', tab?: string) => void;
@@ -231,13 +242,10 @@ export function buildCastleView(skin: Skin, state: GameState, sel: YardSelection
     }
     const id = castleBuildingAt(state, cell);
     if (!id) {
-      yard.append(
-        sceneCell('', '', () => handlers.select({ kind: 'cell', cell }), {
-          cls: 'yard-empty',
-          selected: sel?.kind === 'cell' && sel.cell === cell,
-          dataset: { cell: String(cell) },
-        }),
-      );
+      // 빈 터: 누를 수 없다. 건물은 건설 팝업에서 고르면 자기 자리에 선다.
+      const lot = el('div', { className: 'yard-lot' });
+      lot.dataset.cell = String(cell);
+      yard.append(lot);
       continue;
     }
     const b = state.buildings.find((x) => x.id === id);
@@ -261,18 +269,25 @@ export function buildCastleView(skin: Skin, state: GameState, sel: YardSelection
   view.append(scene);
   view.append(castleSheet(skin, state, sel, handlers));
   view.append(actionBar(skin, handlers, true));
+  if (sel?.kind === 'buildMenu') view.append(buildPopup(skin, state, sel.tab as BuildTab, handlers));
   return view;
 }
 
 /** 아래 버튼 줄: 부대 편성(투구) · 건물 관리(망치) */
-function actionBar(skin: Skin, handlers: TerritoryHandlers, manage: boolean): HTMLElement {
+function actionBar(skin: Skin, handlers: TerritoryHandlers, manage: boolean, buildTab?: HoldingTab): HTMLElement {
   const army = button('', () => handlers.openPanel('army'), { class: 'interior-army' });
   army.append(icon('helmet', 'px-icon action-icon'), span(t(skin, 'armyEdit', '부대 편성')));
   const items: HTMLElement[] = [army];
   if (manage) {
     const m = button('', () => handlers.openPanel('building', 'building'), { class: 'interior-manage' });
-    m.append(icon('hammer', 'px-icon action-icon'), span(t(skin, 'buildingManage', '건물 관리')));
-    items.unshift(m);
+    m.append(icon('scroll', 'px-icon action-icon'), span(t(skin, 'buildingManage', '건물 관리')));
+    const b = button('', () => handlers.select({ kind: 'buildMenu', tab: 'military' }), { class: 'interior-build primary', dataset: { action: 'open-build' } });
+    b.append(icon('hammer', 'px-icon action-icon'), span(t(skin, 'construct', '건설')));
+    items.unshift(m, b);
+  } else if (buildTab) {
+    const b = button('', () => handlers.select({ kind: 'buildMenu', tab: buildTab }), { class: 'interior-build primary', dataset: { action: 'open-build' } });
+    b.append(icon('hammer', 'px-icon action-icon'), span(t(skin, 'construct', '건설')));
+    items.unshift(b);
   }
   return el('div', { className: 'territory-actions' }, items);
 }
@@ -302,32 +317,173 @@ function upgradeSheet(skin: Skin, state: GameState, id: string, handlers: Territ
 
 function castleSheet(skin: Skin, state: GameState, sel: YardSelection, handlers: TerritoryHandlers): HTMLElement {
   if (sel?.kind === 'building') return upgradeSheet(skin, state, sel.id, handlers);
-  if (sel?.kind === 'cell') {
-    const sheet = el('div', { className: 'yard-sheet pick' });
-    sheet.dataset.sheet = `cell:${sel.cell}`;
-    sheet.append(el('div', { className: 'sheet-head' }, [span('+', 'sheet-glyph'), span(t(skin, 'emptyLot', '빈 터'), 'sheet-name'), span(t(skin, 'pickBuilding', '세울 건물을 고르세요'), 'sheet-lv')]));
-    const list = el('div', { className: 'sheet-list' });
-    for (const id of placeableBuildings(state)) {
-      const check = canBuild(state, id);
-      const row = button('', () => handlers.build(id, sel.cell), {
-        class: `sheet-pick${check.ok ? '' : ' locked'}`,
-        disabled: !check.ok,
-        dataset: { action: `place:${id}` },
-      });
-      row.append(
-        span(BUILDING_GLYPHS[id] ?? '宅', 'pick-glyph'),
-        span(nameOf(skin, id), 'pick-name'),
-        span(check.ok ? `${costText(skin, check.cost)} · ${check.minutes}${t(skin, 'minutesShort', '분')}` : (check.reason ?? ''), check.ok ? 'pick-cost' : 'pick-reason'),
-      );
-      list.append(row);
-    }
-    if (list.childElementCount === 0) list.append(span(t(skin, 'allPlaced', '모든 건물을 배치했습니다'), 'sheet-note'));
-    sheet.append(list);
-    return sheet;
-  }
   const hint = el('div', { className: 'yard-sheet hint' });
-  hint.append(span(t(skin, 'castleHint', '빈 칸(+)을 누르면 건물을 세우고, 건물·내성·성벽을 누르면 정보와 업그레이드가 뜹니다.'), 'sheet-note'));
+  hint.append(span(t(skin, 'castleHint', '[건설]에서 건물을 고르면 정해진 자리에 세웁니다. 건물·본청·성벽을 누르면 정보와 업그레이드가 뜹니다.'), 'sheet-note'));
   return hint;
+}
+
+// ── 본성 건설 팝업 ─────────────────────────────────────────────────────────
+
+export const BUILD_TABS: Array<{ id: BuildTab; label: string; ids: string[] }> = [
+  { id: 'military', label: '군사', ids: ['barracks', 'stable', 'drill', 'smithy', 'factory', 'watchtower', 'frontier'] },
+  { id: 'economy', label: '경제', ids: ['barn', 'warehouse', 'unionMarket'] },
+  { id: 'culture', label: '문화', ids: ['research', 'heroHall', 'embassy'] },
+];
+
+/** 탭에 든 마당 건물(스펙에 없는 id 는 빼고, 어느 탭에도 없는 마당 건물은 경제 탭 끝에 붙인다). */
+export function buildTabIds(tab: BuildTab): string[] {
+  const yard = yardBuildingIds();
+  const listed = new Set(BUILD_TABS.flatMap((x) => x.ids));
+  const ids = (BUILD_TABS.find((x) => x.id === tab)?.ids ?? []).filter((id) => yard.includes(id));
+  if (tab === 'economy') ids.push(...yard.filter((id) => !listed.has(id)));
+  return ids;
+}
+
+interface BuildRowModel {
+  id: string;
+  name: string;
+  level: number;
+  maxLevel: number;
+  effect: string;
+  /** 건설 중이면 남은 분 */
+  busyMinutes: number | null;
+  ok: boolean;
+  targetLevel: number;
+  note: string;
+  onBuild: () => void;
+  action: string;
+}
+
+/** 건설 팝업 틀(본성·외부 영토 공용): 머리(제목·현황·닫기) + 탭 + 건물 줄. */
+function popupShell(
+  skin: Skin,
+  opts: { status: string; tabs: Array<{ id: string; label: string }>; tab: string; onTab: (id: string) => void; onClose: () => void; rows: BuildRowModel[]; scope: string },
+): HTMLElement {
+  const overlay = el('div', { className: `build-popup ${opts.scope}` });
+  overlay.dataset.tab = opts.tab;
+  overlay.addEventListener('click', (e) => {
+    if (e.target === overlay) opts.onClose();
+  });
+  const panel = el('div', { className: 'build-panel', role: 'dialog' });
+  panel.setAttribute('aria-label', t(skin, 'construct', '건설'));
+  panel.append(
+    el('div', { className: 'build-head' }, [
+      icon('hammer', 'px-icon build-head-icon'),
+      el('h3', { textContent: t(skin, 'construct', '건설') }),
+      span(opts.status, 'build-slots'),
+      button('✕', opts.onClose, { class: 'build-close', aria: { 'aria-label': '닫기' }, dataset: { action: 'close-build' } }),
+    ]),
+  );
+  const tabs = el('div', { className: 'build-tabs', role: 'tablist' });
+  for (const x of opts.tabs) {
+    tabs.append(
+      button(x.label, () => opts.onTab(x.id), {
+        class: `build-tab${x.id === opts.tab ? ' active' : ''}`,
+        dataset: { tab: x.id },
+        aria: { 'aria-selected': String(x.id === opts.tab) },
+      }),
+    );
+  }
+  panel.append(tabs);
+  const list = el('div', { className: 'build-list' });
+  for (const r of opts.rows) {
+    const row = el('div', { className: `build-row${r.level > 0 ? ' built' : ''}` });
+    row.dataset.building = r.id;
+    const info = el('div', { className: 'build-info' }, [
+      el('div', { className: 'build-name' }, [span(r.name), span(r.level > 0 ? `Lv.${r.level}/${r.maxLevel}` : t(skin, 'notBuilt', '미건설'), 'build-lv')]),
+      span(r.effect, 'build-effect'),
+    ]);
+    const action =
+      r.busyMinutes !== null
+        ? el('div', { className: 'build-act' }, [span(`${t(skin, 'buildingNow', '건설 중')} ${r.busyMinutes}${t(skin, 'minutesShort', '분')}`, 'build-busy')])
+        : el('div', { className: 'build-act' }, [
+            button(r.level > 0 ? `Lv.${r.targetLevel}` : t(skin, 'construct', '건설'), r.onBuild, {
+              class: `build-go${r.level > 0 ? ' upgrade' : ''}`,
+              disabled: !r.ok,
+              dataset: { action: r.action },
+            }),
+            span(r.note, r.ok ? 'build-cost' : 'build-reason'),
+          ]);
+    row.append(sprite(buildingArt(r.id), 'build-sprite'), info, action);
+    list.append(row);
+  }
+  if (opts.rows.length === 0) list.append(span(t(skin, 'nothingToBuild', '지을 건물이 없습니다.'), 'sheet-note'));
+  panel.append(list);
+  overlay.append(panel);
+  return overlay;
+}
+
+function buildPopup(skin: Skin, state: GameState, tab: BuildTab, handlers: TerritoryHandlers): HTMLElement {
+  const rows: BuildRowModel[] = buildTabIds(tab).map((id) => {
+    const def = defOf(id);
+    const b = state.buildings.find((x) => x.id === id);
+    const check = canBuild(state, id);
+    return {
+      id,
+      name: nameOf(skin, id),
+      level: b?.level ?? 0,
+      maxLevel: def?.maxLevel ?? 0,
+      effect: def?.effect ?? '',
+      busyMinutes: b?.buildEndsAt ? minutesLeft(state, b.buildEndsAt) : null,
+      ok: check.ok,
+      targetLevel: check.targetLevel,
+      note: check.ok ? `${costText(skin, check.cost)} · ${check.minutes}${t(skin, 'minutesShort', '분')}` : (check.reason ?? ''),
+      onBuild: () => handlers.build(id),
+      action: `build:${id}`,
+    };
+  });
+  return popupShell(skin, {
+    scope: 'castle-build',
+    status: `${t(skin, 'buildSlots', '건설')} ${activeBuilds(state).length}/${specs.management.build.slots}`,
+    tabs: BUILD_TABS.map((x) => ({ id: x.id, label: x.label })),
+    tab,
+    onTab: (id) => handlers.select({ kind: 'buildMenu', tab: id as BuildTab }),
+    onClose: () => handlers.select(null),
+    rows,
+  });
+}
+
+/** 외부 영토 건설 팝업 탭 */
+export const HOLDING_TABS: Array<{ id: HoldingTab; label: string }> = [
+  { id: 'facility', label: '시설' },
+  { id: 'resource', label: '자원' },
+];
+
+export function holdingTabIds(tab: HoldingTab): string[] {
+  return specs.territory.holding.buildings.filter((d) => (tab === 'resource') === !!d.resource).map((d) => d.id);
+}
+
+function holdingBuildPopup(skin: Skin, state: GameState, index: number, tab: HoldingTab, handlers: TerritoryHandlers): HTMLElement {
+  const holding = holdingAt(state, index);
+  const rows: BuildRowModel[] = holdingTabIds(tab).map((id) => {
+    const def = holdingBuildingDef(id);
+    const b = holding?.buildings.find((x) => x.id === id);
+    const check = canBuildHolding(state, index, id);
+    return {
+      id,
+      name: nameOf(skin, id),
+      level: b?.level ?? 0,
+      maxLevel: def?.maxLevel ?? 0,
+      effect: def?.effect ?? '',
+      busyMinutes: b?.buildEndsAt ? minutesLeft(state, b.buildEndsAt) : null,
+      ok: check.ok,
+      targetLevel: check.targetLevel,
+      note: check.ok ? `${costText(skin, check.cost)} · ${check.minutes}${t(skin, 'minutesShort', '분')}` : (check.reason ?? ''),
+      onBuild: () => handlers.holdingBuild(index, id),
+      action: `hbuild:${id}`,
+    };
+  });
+  return popupShell(skin, {
+    scope: 'holding-build',
+    status: `${resourceBuildingIds()
+      .map((id) => `${nameOf(skin, id)} ${resourceBuildingCount(state, id)}/${resourceBuildingLimit()}`)
+      .join(' · ')} · ${tileLevelLabel(tileLevel(state, index))} ${t(skin, 'tileLevelBonus', '생산')} +${Math.round(specs.territory.holding.resourceYieldPerTileLevel * (tileLevel(state, index) - 1) * 100)}%`,
+    tabs: HOLDING_TABS,
+    tab,
+    onTab: (id) => handlers.select({ kind: 'buildMenu', tab: id as HoldingTab }),
+    onClose: () => handlers.select(null),
+    rows,
+  });
 }
 
 // ── 외부 영토 ──────────────────────────────────────────────────────────────
@@ -405,17 +561,10 @@ export function buildHoldingView(
     }
     const b = holdingBuildingAt(holding, cell);
     if (!b) {
-      board.append(
-        placeAt(
-          sceneCell('', '', () => handlers.select({ kind: 'cell', cell }), {
-            cls: 'yard-empty',
-            selected: sel?.kind === 'cell' && sel.cell === cell,
-            dataset: { cell: String(cell) },
-          }),
-          col,
-          row,
-        ),
-      );
+      // 빈 터: 누를 수 없다. 건물은 건설 팝업에서 고르면 자기 자리에 선다.
+      const lot = el('div', { className: 'yard-lot' });
+      lot.dataset.cell = String(cell);
+      board.append(placeAt(lot, col, row));
       continue;
     }
     const left = minutesLeft(state, b.buildEndsAt);
@@ -437,7 +586,8 @@ export function buildHoldingView(
   addFigures(board, holding?.garrison ?? [], 'ally');
   view.append(fieldScene(tile, board));
   view.append(holdingSheet(skin, state, index, sel, handlers, draft));
-  view.append(actionBar(skin, handlers, false));
+  view.append(actionBar(skin, handlers, false, 'facility'));
+  if (sel?.kind === 'buildMenu') view.append(holdingBuildPopup(skin, state, index, sel.tab as HoldingTab, handlers));
   return view;
 }
 
@@ -452,7 +602,7 @@ export function buildScoutView(skin: Skin, state: GameState, index: number, hand
   view.dataset.index = String(index);
   setGround(skin, view, tile);
   const owner = tile.owner ? state.factions.find((f) => f.id === tile.owner) : null;
-  view.append(header(skin, info?.title ?? t(skin, 'unowned', '무주지'), `${info?.coords ?? ''} · ${owner ? owner.name : t(skin, 'unowned', '무주지')}`, handlers));
+  view.append(header(skin, info?.title ?? t(skin, 'unowned', '무주지'), `${info?.coords ?? ''} · ${tileLevelLabel(tileLevel(state, index))} · ${owner ? owner.name : t(skin, 'unowned', '무주지')}`, handlers));
 
   const board = el('div', { className: 'scene-board scout-board' });
   const side = defenderSide(state, tile, soldierNameOf);
@@ -553,37 +703,6 @@ function holdingSheet(
     sheet.append(el('div', { className: 'sheet-row' }, [btn, span(check.ok ? `${costText(skin, check.cost)} · ${check.minutes}${t(skin, 'minutesShort', '분')}` : (check.reason ?? ''), check.ok ? 'sheet-cost' : 'sheet-reason')]));
     return sheet;
   }
-  if (sel?.kind === 'cell') {
-    const sheet = el('div', { className: 'yard-sheet pick' });
-    sheet.dataset.sheet = `cell:${sel.cell}`;
-    sheet.append(
-      el('div', { className: 'sheet-head' }, [
-        span('+', 'sheet-glyph'),
-        span(t(skin, 'emptyLot', '빈 터'), 'sheet-name'),
-        span(`${nameOf(skin, 'outpost')} ${outpostCount(state)}/${outpostLimit(state)}`, 'sheet-lv'),
-      ]),
-    );
-    const list = el('div', { className: 'sheet-list' });
-    for (const def of specs.territory.holding.buildings) {
-      if (holding?.buildings.some((b) => b.id === def.id)) continue;
-      const check = canBuildHolding(state, index, def.id, sel.cell);
-      const row = button('', () => handlers.holdingBuild(index, def.id, sel.cell), {
-        class: `sheet-pick${check.ok ? '' : ' locked'}`,
-        disabled: !check.ok,
-        dataset: { action: `hplace:${def.id}` },
-      });
-      row.append(
-        span(BUILDING_GLYPHS[def.id] ?? '宅', 'pick-glyph'),
-        el('span', { className: 'pick-name' }, [span(nameOf(skin, def.id)), span(def.effect, 'pick-effect')]),
-        span(check.ok ? `${costText(skin, check.cost)} · ${check.minutes}${t(skin, 'minutesShort', '분')}` : (check.reason ?? ''), check.ok ? 'pick-cost' : 'pick-reason'),
-      );
-      list.append(row);
-    }
-    if (list.childElementCount === 0) list.append(span(t(skin, 'allPlaced', '모든 건물을 배치했습니다'), 'sheet-note'));
-    sheet.append(list);
-    return sheet;
-  }
-
   // 가운데(영토 표식): 주둔 부대 배치
   const sheet = el('div', { className: 'yard-sheet garrison' });
   sheet.dataset.sheet = 'garrison';

@@ -1,5 +1,5 @@
 import { specs } from '../spec';
-import type { MapSpec, TerritoryBuildingDef } from '../spec/types';
+import type { MapSpec, TerritoryBuildingDef, TileLevelTier } from '../spec/types';
 import type { CastleState, GameState, HoldingBuilding, HoldingState, Tile, TroopStack } from './types';
 import {
   addReserve,
@@ -17,7 +17,8 @@ import {
  *
  * - 시작 영지: 거점을 모서리로 하는 N×N 정사각형(기본 2×2 = 4칸).
  * - 본성(거점 타일): 사각 성벽 안 격자 마당. 내성(거점 건물)·성벽은 고정이고, 빈 칸에 건물을 세운다.
- * - 외부 영토(거점이 아닌 내 타일): 3×3 배치 칸에 초소·목책·보급소를 짓고 수비 부대를 주둔시킨다.
+ * - 외부 영토(거점이 아닌 내 타일): 3×3 칸의 정해진 자리에 초소·목책·보급소·자원 건물(농장·벌목장·채석장, 전체 한도)을 짓고 수비 부대를 주둔시킨다.
+ * - 영토 레벨: 거점에서의 거리·자원지·구조물로 정해지고, 점령 난이도(수비군 규모·레벨)를 가른다.
  * 수치는 `data/specs/territory.json`.
  */
 
@@ -107,60 +108,146 @@ export function castleBuildingAt(state: GameState, cell: number): string | null 
   return null;
 }
 
-export function freeCastleCells(state: GameState): number[] {
-  const out: number[] = [];
-  for (let cell = 0; cell < castleCellCount(); cell += 1) if (castleBuildingAt(state, cell) === null) out.push(cell);
-  return out;
+/** 건물의 고정 마당 자리(스펙 `castle.layout`). 마당 건물이 아니면 null. */
+export function castleCellOf(id: string): number | null {
+  const cell = T().castle.layout[id];
+  return cell === undefined ? null : cell;
 }
 
-/** 빈 칸에 세울 수 있는 건물(아직 배치되지 않은 것). */
-export function placeableBuildings(state: GameState): string[] {
-  return yardBuildingIds().filter((id) => state.castle.cells[id] === undefined);
+/** 마당에 서 있는 건물인가(지었거나 건설 중). */
+function standsInYard(state: GameState, id: string): boolean {
+  const b = state.buildings.find((x) => x.id === id);
+  return !!b && (b.level > 0 || b.buildEndsAt !== null);
 }
 
 /**
- * 예전 세이브·새 대전: 이미 지은(레벨 > 0 또는 건설 중) 건물이 마당에 없으면 빈 칸에 차례로 놓는다.
+ * 마당 배치 = 고정 자리. 지었거나 짓는 중인 건물만 자기 자리에 놓는다.
+ * 예전 세이브(직접 고른 칸)도 불러올 때 고정 자리로 옮긴다.
  */
 export function syncCastleLayout(state: GameState): void {
   state.castle = state.castle ?? emptyCastle();
-  state.castle.cells = state.castle.cells ?? {};
-  for (const [id, cell] of Object.entries(state.castle.cells)) {
-    if (!yardBuildingIds().includes(id) || isKeepCell(cell) || cell < 0 || cell >= castleCellCount()) delete state.castle.cells[id];
+  const cells: Record<string, number> = {};
+  for (const id of yardBuildingIds()) {
+    const cell = castleCellOf(id);
+    if (cell !== null && standsInYard(state, id)) cells[id] = cell;
   }
-  for (const building of state.buildings) {
-    if (building.id === 'capital' || !yardBuildingIds().includes(building.id)) continue;
-    if (state.castle.cells[building.id] !== undefined) continue;
-    if (building.level <= 0 && building.buildEndsAt === null) continue;
-    const free = freeCastleCells(state)[0];
-    if (free === undefined) break;
-    state.castle.cells[building.id] = free;
-  }
+  state.castle.cells = cells;
 }
 
-/** 빈 마당 칸에 건물을 배치한다(건설 시작은 management.startConstruction). */
-export function placeBuilding(state: GameState, id: string, cell: number): ActionResult {
-  if (!yardBuildingIds().includes(id)) return { ok: false, reason: '마당에 세울 수 없는 건물' };
-  if (cell < 0 || cell >= castleCellCount()) return { ok: false, reason: '없는 칸' };
-  if (castleBuildingAt(state, cell) !== null) return { ok: false, reason: '이미 건물이 있는 칸' };
-  if (state.castle.cells[id] !== undefined) return { ok: false, reason: '이미 마당에 있는 건물' };
-  state.castle.cells[id] = cell;
-  return { ok: true, reason: null };
-}
-
-/** 배치만 하고 아직 짓지 않은(레벨 0·건설 전) 건물을 마당에서 치운다. */
-export function unplaceIfUnbuilt(state: GameState, id: string): void {
-  const building = state.buildings.find((b) => b.id === id);
-  if (!building || (building.level === 0 && building.buildEndsAt === null)) delete state.castle.cells[id];
-}
-
-/** 자원 건물 시간 생산량. */
+/** 자원 건물 시간 생산량: 본성 자원 건물(현재 없음) + 외부 영토 자원 건물(영토 레벨 보너스). */
 export function resourceBuildingProduction(state: GameState): Record<'food' | 'wood' | 'stone' | 'iron', number> {
   const out = { food: 0, wood: 0, stone: 0, iron: 0 };
   for (const def of T().castle.resourceBuildings) {
     if (!def.resource) continue;
     out[def.resource] += (def.yieldPerLevel ?? 0) * buildingLevel(state, def.id);
   }
+  for (const holding of state.holdings ?? []) {
+    if (state.tiles[holding.index]?.owner !== state.playerId) continue;
+    const bonus = 1 + T().holding.resourceYieldPerTileLevel * (tileLevel(state, holding.index) - 1);
+    for (const b of holding.buildings) {
+      const def = holdingBuildingDef(b.id);
+      if (!def?.resource || b.level <= 0) continue;
+      out[def.resource] += Math.round((def.yieldPerLevel ?? 0) * b.level * bonus);
+    }
+  }
   return out;
+}
+
+// ── 영토 레벨 ─────────────────────────────────────────────────────────────
+
+/** (seed, x, y) → [0,1) 결정론적 해시. */
+function hash01(seed: number, x: number, y: number): number {
+  let h = Math.imul(seed ^ 0x9e3779b9, 0x85ebca6b) ^ Math.imul(x + 0x632be5ab, 0xc2b2ae35) ^ Math.imul(y + 0x27d4eb2f, 0x165667b1);
+  h = Math.imul(h ^ (h >>> 15), 0x2c1b3c6d);
+  h = Math.imul(h ^ (h >>> 12), 0x297a2d39);
+  return ((h ^ (h >>> 15)) >>> 0) / 4294967296;
+}
+
+/**
+ * 거점에서 d 칸 떨어진 곳의 단계(쉬움·입문·일반·어려움·지옥) 몫(합 1).
+ * 거점 주변 safeRadius 칸은 쉬움만, 그 밖은 near → far 비중으로 farDistance 칸까지 서서히 바뀐다.
+ */
+export function tileTierShares(d: number): number[] {
+  const L = T().tileLevel;
+  const W = L.tierWeights;
+  if (d <= L.safeRadius) return L.tiers.map((_, i) => (i === 0 ? 1 : 0));
+  const t = Math.min(1, (d - L.safeRadius) / Math.max(1, W.farDistance - L.safeRadius));
+  const w = L.tiers.map((_, i) => (W.near[i] ?? 0) + ((W.far[i] ?? 0) - (W.near[i] ?? 0)) * t);
+  const sum = w.reduce((x, y) => x + y, 0) || 1;
+  return w.map((x) => x / sum);
+}
+
+/** 레벨 1~25 의 몫(합 1): 단계 몫을 세부 단계 1~5 에 고르게 나눈다. */
+export function tileLevelShares(d: number): number[] {
+  const L = T().tileLevel;
+  return tileTierShares(d).flatMap((share) => Array.from({ length: L.subLevels }, () => share / L.subLevels));
+}
+
+/**
+ * 영토 레벨(1~25 = 쉬움1~5 · 입문1~5 · 일반1~5 · 어려움1~5 · 지옥1~5). 칸마다 무작위(시드 고정)로 뽑는다.
+ * - 단계 몫(tierWeights)은 입문·일반이 가장 많고, 쉬움은 그보다 적으며, 어려움·지옥이 가장 적다.
+ * - 거점 주변 safeRadius 칸은 쉬움만, 멀어질수록 near → far 비중으로 높은 단계가 늘어난다.
+ * - 자원지·구조물은 레벨이 조금 더 높다.
+ * 점령 난이도(토착 수비군·적 수비대 규모와 병사 레벨, 확장 식량)가 이 레벨을 따른다.
+ */
+export function tileLevel(state: GameState, index: number): number {
+  const L = T().tileLevel;
+  const tile = state.tiles[index];
+  if (!tile) return 1;
+  const capital = state.tiles[capitalIndex(state)];
+  if (!capital) return 1;
+  const d = Math.max(Math.abs(tile.x - capital.x), Math.abs(tile.y - capital.y));
+  const seed = (state.seed ^ Math.imul(capital.index + 1, 2654435761)) >>> 0;
+  const u = hash01(seed, tile.x, tile.y);
+  const shares = tileLevelShares(d);
+  let level = shares.length;
+  let acc = 0;
+  for (let i = 0; i < shares.length; i += 1) {
+    acc += shares[i];
+    if (u < acc) {
+      level = i + 1;
+      break;
+    }
+  }
+  level += (tile.plot ? L.plotBonus : 0) + (tile.structure ? L.structureBonus : 0);
+  return Math.max(1, Math.min(d <= L.safeRadius ? L.safeMaxLevel : L.maxLevel, level));
+}
+
+/** 레벨이 속한 단계와 세부 단계: 7 → 입문2. */
+export function tileLevelTier(level: number): { tier: TileLevelTier; tierIndex: number; sub: number } {
+  const L = T().tileLevel;
+  const clamped = Math.max(1, Math.min(L.maxLevel, Math.round(level)));
+  const tierIndex = Math.min(L.tiers.length - 1, Math.floor((clamped - 1) / L.subLevels));
+  return { tier: L.tiers[tierIndex], tierIndex, sub: clamped - tierIndex * L.subLevels };
+}
+
+/** 표시 이름: "쉬움3", "지옥5". */
+export function tileLevelLabel(level: number): string {
+  const { tier, sub } = tileLevelTier(level);
+  return `${tier.name}${sub}`;
+}
+
+/** 레벨에 따른 병사 레벨(1~6). */
+export function guardSoldierLevel(level: number): number {
+  return Math.min(6, 1 + Math.floor((level - 1) / T().tileLevel.guards.levelStep));
+}
+
+export interface TileGuards {
+  soldierId: string;
+  level: number;
+  count: number;
+}
+
+/** 무주지 토착 수비군(레벨이 낮으면 없음). 야수 칸·구조물 유적 등과 상관없이 레벨만 따른다. */
+export function tileGuards(state: GameState, index: number): TileGuards | null {
+  const tile = state.tiles[index];
+  if (!tile || tile.owner !== null || tile.beast) return null;
+  const G = T().tileLevel.guards;
+  const level = tileLevel(state, index);
+  if (level < G.fromLevel) return null;
+  const count = Math.min(G.maxSoldiers, Math.max(1, Math.round((level - 1) * G.soldiersPerLevel)));
+  const soldierId = [...G.soldierByLevel].reverse().find((x) => level >= x.minLevel)?.soldierId ?? G.soldierByLevel[0].soldierId;
+  return { soldierId, level: guardSoldierLevel(level), count };
 }
 
 /** 본성 성벽 수비 피해 감소. */
@@ -199,6 +286,44 @@ export function holdingCellCount(): number {
 
 export function holdingBuildingAt(holding: HoldingState | undefined, cell: number): HoldingBuilding | null {
   return holding?.buildings.find((b) => b.cell === cell) ?? null;
+}
+
+/** 외부 영토 건물의 고정 자리(3×3 칸 번호). */
+export function holdingCellOf(id: string): number | null {
+  const cell = T().holding.layout[id];
+  return cell === undefined ? null : cell;
+}
+
+export function isResourceHoldingBuilding(id: string): boolean {
+  return !!holdingBuildingDef(id)?.resource;
+}
+
+/** 내 외부 영토 전체에 있는 그 자원 건물 수(지었거나 짓는 중). */
+export function resourceBuildingCount(state: GameState, id: string): number {
+  let n = 0;
+  for (const h of state.holdings) {
+    if (state.tiles[h.index]?.owner !== state.playerId) continue;
+    n += h.buildings.filter((b) => b.id === id && (b.level > 0 || b.buildEndsAt !== null)).length;
+  }
+  return n;
+}
+
+/** 자원 건물 종류별 한도(농장·벌목장·채석장 각각). */
+export function resourceBuildingLimit(): number {
+  return T().holding.resourceLimitPerType;
+}
+
+/** 자원 건물 3종 id */
+export function resourceBuildingIds(): string[] {
+  return T().holding.buildings.filter((d) => !!d.resource).map((d) => d.id);
+}
+
+/** 예전 세이브: 외부 영토 건물을 고정 자리로 옮기고, 모르는 건물은 뺀다. */
+export function syncHoldingLayout(state: GameState): void {
+  for (const h of state.holdings) {
+    h.buildings = h.buildings.filter((b) => holdingCellOf(b.id) !== null);
+    for (const b of h.buildings) b.cell = holdingCellOf(b.id)!;
+  }
 }
 
 export function holdingLevel(holding: HoldingState | undefined, id: string): number {
@@ -250,7 +375,7 @@ export function palisadeDefense(holding: HoldingState | undefined): number {
 export function holdingBuildCost(id: string, targetLevel: number): Cost {
   const def = holdingBuildingDef(id);
   if (!def) return {};
-  return scaleCost(def.cost as Cost, Math.pow(T().holding.costPerLevelMul, Math.max(0, targetLevel - 1)));
+  return scaleCost(def.cost as Cost, Math.pow(def.costPerLevelMul ?? T().holding.costPerLevelMul, Math.max(0, targetLevel - 1)));
 }
 
 export function holdingBuildMinutes(targetLevel: number): number {
@@ -267,11 +392,8 @@ export interface HoldingBuildCheck {
   minutes: number;
 }
 
-/**
- * 외부 영토 건설·업그레이드 가능 여부.
- * `cell` 은 새로 지을 때만 쓴다(이미 있는 건물은 제자리에서 레벨을 올린다).
- */
-export function canBuildHolding(state: GameState, index: number, id: string, cell?: number): HoldingBuildCheck {
+/** 외부 영토 건설·업그레이드 가능 여부. 건물 자리는 스펙(`holding.layout`)에 정해져 있다. */
+export function canBuildHolding(state: GameState, index: number, id: string): HoldingBuildCheck {
   const def = holdingBuildingDef(id);
   const holding = holdingAt(state, index);
   const existing = holding?.buildings.find((b) => b.id === id);
@@ -285,17 +407,17 @@ export function canBuildHolding(state: GameState, index: number, id: string, cel
     cost: holdingBuildCost(id, targetLevel),
     minutes: holdingBuildMinutes(targetLevel),
   };
-  if (!def) return { ...base, reason: '알 수 없는 건물' };
+  if (!def || holdingCellOf(id) === null) return { ...base, reason: '알 수 없는 건물' };
   if (!isHoldingTile(state, index)) return { ...base, reason: '본성이 아닌 내 영토에만 짓습니다' };
   if (existing && existing.buildEndsAt !== null) return { ...base, reason: '이미 건설 중입니다' };
   if (holding?.buildings.some((b) => b.buildEndsAt !== null)) return { ...base, reason: '이 영토에서 다른 건물을 짓는 중입니다' };
   if (existing && existing.level >= def.maxLevel) return { ...base, reason: '최대 레벨입니다' };
   if (!existing) {
-    if (cell === undefined) return { ...base, reason: '지을 칸을 고르세요' };
-    if (cell < 0 || cell >= holdingCellCount() || cell === T().holding.coreCell) return { ...base, reason: '지을 수 없는 칸' };
-    if (holdingBuildingAt(holding, cell)) return { ...base, reason: '이미 건물이 있는 칸' };
     if (id === 'outpost' && outpostCount(state) >= outpostLimit(state)) {
       return { ...base, reason: `초소는 ${outpostLimit(state)}곳까지(거점 레벨로 늘어남)` };
+    }
+    if (def.resource && resourceBuildingCount(state, id) >= resourceBuildingLimit()) {
+      return { ...base, reason: `${def.name}은(는) ${resourceBuildingLimit()}개까지` };
     }
   }
   const lack = missingCost(state, base.cost);
@@ -303,13 +425,13 @@ export function canBuildHolding(state: GameState, index: number, id: string, cel
   return { ...base, ok: true };
 }
 
-export function startHoldingBuild(state: GameState, index: number, id: string, cell?: number): ActionResult {
-  const check = canBuildHolding(state, index, id, cell);
+export function startHoldingBuild(state: GameState, index: number, id: string): ActionResult {
+  const check = canBuildHolding(state, index, id);
   if (!check.ok) return { ok: false, reason: check.reason };
   const holding = ensureHolding(state, index);
   let building = holding.buildings.find((b) => b.id === id);
   if (!building) {
-    building = { id, cell: cell as number, level: 0, buildEndsAt: null };
+    building = { id, cell: holdingCellOf(id)!, level: 0, buildEndsAt: null };
     holding.buildings.push(building);
   }
   pay(state, check.cost);

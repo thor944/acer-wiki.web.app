@@ -6,14 +6,15 @@
     "note": "원작 규칙 문장은 위키 확인값이고, 레벨 수치(20·12·3개·-3)도 위키 값이다. 대전 달력(계절 길이)·유적 건설 비용·AI 유적 성장 속도·맹주 거점 수비 배율은 싱글모드 설계값이다."
   },
   "calendar": {
-    "minutesPerSeason": 120,
+    "minutesPerSeason": 2880,
+    "paceBaseMinutesPerSeason": 120,
     "order": [
       "spring",
       "summer",
       "autumn",
       "winter"
     ],
-    "note": "한 대전 = 1년(봄·여름·가을·겨울). 계절 하나가 게임 시간 2시간이라 겨울은 6시간째 시작되고 8시간째 끝난다. 겨울이 끝나면 결산으로 대전이 반드시 끝난다(8시간 세션)."
+    "note": "한 대전 = 1년(봄·여름·가을·겨울). 계절 하나가 게임 시간 2일(2880분)이라 겨울은 7일째(6일 경과) 시작되고 9일째 0시(8일 경과)에 끝난다. 겨울이 끝나면 결산으로 대전이 반드시 끝난다. AI 성장·AI 유적 성장·AI 확장·침공 주기 값은 계절 paceBaseMinutesPerSeason(120분) 기준이라, 계절이 길어진 만큼(1/24) 느리게 흐른다(src/core/pace.ts). 플레이어 생산·건설·행군은 실제 게임 시간 그대로다."
   },
   "ruins": {
     "startLevel": 1,
@@ -52,8 +53,8 @@
     "note": "유적은 맵의 '고도 터' 구조물이다. 무주 유적을 차지하면 Lv.startLevel 로 시작하고, 이미 점령된 유적을 빼앗으면 recaptureLevelLoss 만큼 떨어진다(최소 1). AI 는 자기 유적을 aiGrowthPerHour(규모별) × aiGrowthByDifficulty(난이도별) 속도로 키우고, 영지에서 aiClaimRadius 칸 안의 무주 유적을 시간당 aiClaimChancePerHour 확률로 차지한다(가장 가까운 세력).",
     "aiClaimRadius": 6,
     "aiGrowthByDifficulty": {
-      "easy": 0.5,
-      "normal": 0.69,
+      "easy": 0.45,
+      "normal": 0.685,
       "hard": 0.75,
       "brutal": 0.9
     }

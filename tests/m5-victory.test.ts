@@ -1,3 +1,4 @@
+import { aiInterval } from '../src/core/pace';
 import { describe, expect, it } from 'vitest';
 import { specs } from '../src/spec';
 import { advanceTime, chooseStart, createGame, STATE_VERSION } from '../src/core/game';
@@ -41,11 +42,12 @@ function richen(state: GameState): void {
 }
 
 describe('대전 달력', () => {
-  it('계절 120분 × 4 — 겨울은 6시간째 시작, 결산은 8시간째', () => {
+  it('계절 2일(2880분) × 4 — 겨울은 6일 경과 후 시작, 결산은 8일 경과 시', () => {
     expect(matchCalendar(0)).toMatchObject({ season: 'spring', year: 1, winterStartsAt: SEASON * 3, settlementAt: SEASON * 4 });
     expect(matchCalendar(SEASON * 3).season).toBe('winter');
     expect(matchCalendar(SEASON * 4)).toMatchObject({ season: 'spring', year: 2 });
-    expect(SEASON * 4).toBe(480);
+    expect(SEASON).toBe(2 * 1440);
+    expect(SEASON * 4).toBe(8 * 1440);
   });
 
   it('다음 이정표는 겨울 진입 → 겨울 결산 순이다', () => {
@@ -123,7 +125,7 @@ describe('유적 건설 · 재점령', () => {
     const ruin = state.victory.ruins[0];
     state.tiles[ruin.index].owner = ai.id;
     ruin.owner = ai.id;
-    advanceTime(state, 60);
+    advanceTime(state, aiInterval(60)); // AI 쪽 1시간(대전 속도 반영)
     expect(ruin.level).toBeGreaterThan(V.ruins.startLevel);
   });
 });
@@ -266,13 +268,14 @@ describe('세이브 v4 → v5', () => {
   });
 });
 
-describe('8시간 세션 자동 플레이(수용 기준)', () => {
-  const runs = ['easy', 'brutal'].flatMap((d) => [1, 2, 3, 4, 5, 6].map((seed) => autoplay({ difficultyId: d, seed }).report));
+describe('대전 1년(8일) 자동 플레이(수용 기준)', () => {
+  // 8일 대전이라 봇은 1시간마다 판단한다(테스트 시간 절약).
+  const runs = ['easy', 'brutal'].flatMap((d) => [1, 2, 3, 4, 5, 6].map((seed) => autoplay({ difficultyId: d, seed, stepMinutes: 60 }).report));
 
-  it('모든 세션이 8시간 안에 승패가 난다', () => {
+  it('모든 세션이 대전 1년(8일) 안에 승패가 난다', () => {
     for (const r of runs) {
       expect(r.outcome).not.toBe('ongoing');
-      expect(r.endedAtMinutes).toBeLessThanOrEqual(480);
+      expect(r.endedAtMinutes).toBeLessThanOrEqual(SEASON * 4);
     }
   });
 

@@ -29,6 +29,8 @@ export interface RenderOptions {
   marches?: MarchOverlay[];
   /** 초소가 있는 내 영토 타일 */
   outposts?: number[];
+  /** 난이도 보기: 칸마다 단계 색(없으면 칠하지 않음) */
+  tierOverlay?: (index: number) => { color: string } | null;
 }
 
 export interface MarchOverlay {
@@ -278,6 +280,22 @@ export function renderMap(
         }
       }
     }
+  }
+
+  // 난이도 보기: 내 땅이 아닌 칸을 단계 색으로 옅게 칠한다(글자는 적지 않는다).
+  if (opts.tierOverlay) {
+    ctx.save();
+    ctx.globalAlpha = 0.42;
+    for (let y = range.y0; y <= range.y1; y += 1) {
+      for (let x = range.x0; x <= range.x1; x += 1) {
+        const tier = opts.tierOverlay(y * mapW + x);
+        if (!tier) continue;
+        const p = origin(x, y);
+        ctx.fillStyle = tier.color;
+        ctx.fillRect(p.x, p.y, scale, scale);
+      }
+    }
+    ctx.restore();
   }
 
   // 시작 후보

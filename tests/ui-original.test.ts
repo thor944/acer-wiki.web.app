@@ -152,7 +152,7 @@ describe('내성 화면', () => {
     (root.querySelector('[data-action="toggle-view"]') as HTMLButtonElement).click();
     const view = root.querySelector('.castle-view');
     expect(view).toBeTruthy();
-    expect(view?.querySelectorAll('.yard-cell').length).toBeGreaterThan(5);
+    expect(view?.querySelectorAll('.yard-cell, .yard-lot').length).toBeGreaterThan(5);
     (view?.querySelector('.interior-manage') as HTMLButtonElement).click();
     const modal = root.querySelector('[data-panel="building"]');
     expect(modal).toBeTruthy();

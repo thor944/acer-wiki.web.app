@@ -556,7 +556,13 @@ export interface VictorySpec {
   specVersion: string;
   provenance: string;
   source: { rules: string; note?: string };
-  calendar: { minutesPerSeason: number; order: SeasonKey[]; note?: string };
+  calendar: {
+    minutesPerSeason: number;
+    /** AI·유적 성장·침공 주기를 맞춘 기준 계절 길이(분). 계절이 길면 AI 쪽이 그만큼 느리게 흐른다. */
+    paceBaseMinutesPerSeason?: number;
+    order: SeasonKey[];
+    note?: string;
+  };
   ruins: {
     startLevel: number;
     maxLevel: number;
@@ -600,6 +606,41 @@ export interface TerritoryBuildingDef extends BuildingDef {
   unique?: boolean;
   /** 보급소: 레벨당 주둔 상한 */
   garrisonPerLevel?: number;
+  /** 레벨당 비용 배율(없으면 holding.costPerLevelMul) */
+  costPerLevelMul?: number;
+}
+
+export interface TileLevelTier {
+  id: string;
+  name: string;
+  /** 지도 난이도 보기 색 */
+  color: string;
+}
+
+export interface TileLevelSpec {
+  /** tiers.length × subLevels */
+  maxLevel: number;
+  /** 단계마다 세부 단계 수(쉬움1~쉬움5) */
+  subLevels: number;
+  tiers: TileLevelTier[];
+  /** 거점 주변 이 칸(체비쇼프) 안은 safeMaxLevel 이하 */
+  safeRadius: number;
+  safeMaxLevel: number;
+  /** 단계(tiers 순) 비중: 거점 근처 near → farDistance 칸부터 far */
+  tierWeights: { near: number[]; far: number[]; farDistance: number };
+  /** 자원지·구조물 추가 레벨 */
+  plotBonus: number;
+  structureBonus: number;
+  claimFoodPerLevel: number;
+  enemyDefenderPerLevel: number;
+  guards: {
+    fromLevel: number;
+    soldiersPerLevel: number;
+    maxSoldiers: number;
+    levelStep: number;
+    soldierByLevel: Array<{ minLevel: number; soldierId: string }>;
+  };
+  note?: string;
 }
 
 export interface TerritorySpec {
@@ -612,6 +653,8 @@ export interface TerritorySpec {
     rows: number;
     keepCells: number[];
     note?: string;
+    /** 건물별 고정 마당 자리(칸 번호 = 행×cols+열) */
+    layout: Record<string, number>;
     wall: TerritoryBuildingDef;
     resourceBuildings: TerritoryBuildingDef[];
   };
@@ -625,7 +668,13 @@ export interface TerritorySpec {
     costPerLevelMul: number;
     note?: string;
     buildings: TerritoryBuildingDef[];
+    /** 건물별 고정 자리(3×3 칸 번호) */
+    layout: Record<string, number>;
+    /** 자원 건물(농장·벌목장·채석장) 종류별 한도(외부 영토 전체) */
+    resourceLimitPerType: number;
+    resourceYieldPerTileLevel: number;
   };
+  tileLevel: TileLevelSpec;
   outpost: { speedMulByLevel: number[]; limitBase: number; limitPerCapitalLevels: number; limitMax: number; note?: string };
   march: { speedOptions: number[]; note?: string };
 }
