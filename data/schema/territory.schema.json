@@ -47,7 +47,7 @@
         },
         "resourceBuildings": {
           "type": "array",
-          "minItems": 1,
+          "minItems": 0,
           "items": {
             "allOf": [
               { "$ref": "#/definitions/building" },
@@ -66,7 +66,7 @@
     },
     "holding": {
       "type": "object",
-      "required": ["cols", "rows", "coreCell", "baseGarrisonCap", "buildMinutesBase", "buildMinutesPerLevel", "costPerLevelMul", "buildings", "layout", "resourceLimit", "resourceYieldPerTileLevel"],
+      "required": ["cols", "rows", "coreCell", "baseGarrisonCap", "buildMinutesBase", "buildMinutesPerLevel", "costPerLevelMul", "buildings", "layout", "resourceLimitPerType", "resourceYieldPerTileLevel"],
       "properties": {
         "cols": { "type": "integer", "minimum": 2 },
         "rows": { "type": "integer", "minimum": 2 },
@@ -77,7 +77,7 @@
         "costPerLevelMul": { "type": "number", "minimum": 1 },
         "buildings": { "type": "array", "minItems": 1, "items": { "$ref": "#/definitions/building" } },
         "layout": { "type": "object", "minProperties": 1, "additionalProperties": { "type": "integer", "minimum": 0 } },
-        "resourceLimit": { "type": "integer", "minimum": 0 },
+        "resourceLimitPerType": { "type": "integer", "minimum": 0 },
         "resourceYieldPerTileLevel": { "type": "number", "minimum": 0 }
       }
     },

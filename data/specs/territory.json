@@ -13,7 +13,7 @@
     "cols": 6,
     "rows": 5,
     "keepCells": [2, 3],
-    "note": "본성 진입 화면: 사각 성벽 안 6×5 마당. 맨 윗줄 가운데 두 칸은 내성(본청)이 차지한다. 건물마다 마당 자리가 정해져 있고(layout, 칸 번호 = 행×cols+열), 건설 팝업에서 고르면 그 자리에 선다. 농장·벌목장·채석장은 외부 영토(holding)에 짓는다.",
+    "note": "본성 진입 화면: 사각 성벽 안 6×5 마당. 맨 윗줄 가운데 두 칸은 내성(본청)이 차지한다. 건물마다 마당 자리가 정해져 있고(layout, 칸 번호 = 행×cols+열), 건설 팝업에서 고르면 그 자리에 선다. 자원 건물(농장·벌목장·채석장)은 본성이 아니라 외부 영토(holding)에 짓는다.",
     "layout": {
       "heroHall": 0,
       "research": 1,
@@ -27,8 +27,7 @@
       "watchtower": 11,
       "barn": 12,
       "warehouse": 13,
-      "frontier": 17,
-      "ironworks": 29
+      "frontier": 17
     },
     "wall": {
       "id": "castleWall",
@@ -38,9 +37,7 @@
       "effect": "본성 수비 피해 감소 +2%/레벨",
       "defensePerLevel": 0.02
     },
-    "resourceBuildings": [
-      { "id": "ironworks", "name": "제철소", "maxLevel": 20, "cost": { "wood": 80, "stone": 80 }, "effect": "철 생산 +8/시간/레벨", "resource": "iron", "yieldPerLevel": 8 }
-    ]
+    "resourceBuildings": []
   },
   "holding": {
     "cols": 3,
@@ -50,7 +47,7 @@
     "buildMinutesBase": 10,
     "buildMinutesPerLevel": 5,
     "costPerLevelMul": 1.6,
-    "note": "외부 영토 진입 화면: 3×3 배치 칸. 가운데는 영토 표식(수비 부대). 건물마다 자리가 정해져 있고(layout) 건설 팝업에서 짓는다. 영토마다 한 번에 하나씩 짓는다. 자원 건물(농장·벌목장·채석장)은 모든 외부 영토를 통틀어 resourceLimit 개까지이고, 생산량은 영토 레벨마다 resourceYieldPerTileLevel 만큼 늘어난다.",
+    "note": "외부 영토 진입 화면: 3×3 배치 칸. 가운데는 영토 표식(수비 부대). 건물마다 자리가 정해져 있고(layout) 건설 팝업에서 짓는다. 영토마다 한 번에 하나씩 짓는다. 자원 건물은 농장·벌목장·채석장 3종이고, 종류마다 모든 외부 영토를 통틀어 resourceLimitPerType 개까지이며, 생산량은 영토 레벨마다 resourceYieldPerTileLevel 만큼 늘어난다.",
     "buildings": [
       { "id": "outpost", "name": "초소", "maxLevel": 3, "cost": { "wood": 160, "stone": 200 }, "effect": "본성 ↔ 초소 행군 가속(Lv.1 ×4 · Lv.2 ×5 · Lv.3 ×6)", "unique": true },
       { "id": "palisade", "name": "목책", "maxLevel": 5, "cost": { "wood": 120, "stone": 40 }, "effect": "이 영토 수비 피해 감소 +5%/레벨", "defensePerLevel": 0.05 },
@@ -60,7 +57,7 @@
       { "id": "quarry", "name": "채석장", "maxLevel": 10, "cost": { "wood": 60, "stone": 30 }, "costPerLevelMul": 1.35, "effect": "석재 생산 +18/시간/레벨 (영토 레벨당 +10%)", "resource": "stone", "yieldPerLevel": 18 }
     ],
     "layout": { "outpost": 0, "palisade": 1, "depot": 2, "farm": 6, "lumberMill": 7, "quarry": 8 },
-    "resourceLimit": 5,
+    "resourceLimitPerType": 5,
     "resourceYieldPerTileLevel": 0.1
   },
   "tileLevel": {

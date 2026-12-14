@@ -134,7 +134,7 @@ export function syncCastleLayout(state: GameState): void {
   state.castle.cells = cells;
 }
 
-/** 자원 건물 시간 생산량: 본성 자원 건물(제철소) + 외부 영토 자원 건물(영토 레벨 보너스). */
+/** 자원 건물 시간 생산량: 본성 자원 건물(현재 없음) + 외부 영토 자원 건물(영토 레벨 보너스). */
 export function resourceBuildingProduction(state: GameState): Record<'food' | 'wood' | 'stone' | 'iron', number> {
   const out = { food: 0, wood: 0, stone: 0, iron: 0 };
   for (const def of T().castle.resourceBuildings) {
@@ -240,18 +240,24 @@ export function isResourceHoldingBuilding(id: string): boolean {
   return !!holdingBuildingDef(id)?.resource;
 }
 
-/** 내 외부 영토 전체의 자원 건물 수(지었거나 짓는 중). */
-export function resourceBuildingCount(state: GameState): number {
+/** 내 외부 영토 전체에 있는 그 자원 건물 수(지었거나 짓는 중). */
+export function resourceBuildingCount(state: GameState, id: string): number {
   let n = 0;
   for (const h of state.holdings) {
     if (state.tiles[h.index]?.owner !== state.playerId) continue;
-    n += h.buildings.filter((b) => isResourceHoldingBuilding(b.id) && (b.level > 0 || b.buildEndsAt !== null)).length;
+    n += h.buildings.filter((b) => b.id === id && (b.level > 0 || b.buildEndsAt !== null)).length;
   }
   return n;
 }
 
+/** 자원 건물 종류별 한도(농장·벌목장·채석장 각각). */
 export function resourceBuildingLimit(): number {
-  return T().holding.resourceLimit;
+  return T().holding.resourceLimitPerType;
+}
+
+/** 자원 건물 3종 id */
+export function resourceBuildingIds(): string[] {
+  return T().holding.buildings.filter((d) => !!d.resource).map((d) => d.id);
 }
 
 /** 예전 세이브: 외부 영토 건물을 고정 자리로 옮기고, 모르는 건물은 뺀다. */
@@ -352,8 +358,8 @@ export function canBuildHolding(state: GameState, index: number, id: string): Ho
     if (id === 'outpost' && outpostCount(state) >= outpostLimit(state)) {
       return { ...base, reason: `초소는 ${outpostLimit(state)}곳까지(거점 레벨로 늘어남)` };
     }
-    if (def.resource && resourceBuildingCount(state) >= resourceBuildingLimit()) {
-      return { ...base, reason: `자원 건물은 ${resourceBuildingLimit()}개까지` };
+    if (def.resource && resourceBuildingCount(state, id) >= resourceBuildingLimit()) {
+      return { ...base, reason: `${def.name}은(는) ${resourceBuildingLimit()}개까지` };
     }
   }
   const lack = missingCost(state, base.cost);

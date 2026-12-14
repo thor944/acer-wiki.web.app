@@ -16,6 +16,7 @@ import {
   incomingTroops,
   isKeepCell,
   resourceBuildingCount,
+  resourceBuildingIds,
   resourceBuildingLimit,
   tileLevel,
   outpostSpeedMul,
@@ -324,7 +325,7 @@ function castleSheet(skin: Skin, state: GameState, sel: YardSelection, handlers:
 
 export const BUILD_TABS: Array<{ id: BuildTab; label: string; ids: string[] }> = [
   { id: 'military', label: '군사', ids: ['barracks', 'stable', 'drill', 'smithy', 'factory', 'watchtower', 'frontier'] },
-  { id: 'economy', label: '경제', ids: ['farm', 'lumberMill', 'quarry', 'ironworks', 'barn', 'warehouse', 'unionMarket'] },
+  { id: 'economy', label: '경제', ids: ['barn', 'warehouse', 'unionMarket'] },
   { id: 'culture', label: '문화', ids: ['research', 'heroHall', 'embassy'] },
 ];
 
@@ -473,7 +474,9 @@ function holdingBuildPopup(skin: Skin, state: GameState, index: number, tab: Hol
   });
   return popupShell(skin, {
     scope: 'holding-build',
-    status: `${t(skin, 'resourceBuildings', '자원 건물')} ${resourceBuildingCount(state)}/${resourceBuildingLimit()} · Lv.${tileLevel(state, index)} ${t(skin, 'tileLevelBonus', '생산')} +${Math.round(specs.territory.holding.resourceYieldPerTileLevel * (tileLevel(state, index) - 1) * 100)}%`,
+    status: `${resourceBuildingIds()
+      .map((id) => `${nameOf(skin, id)} ${resourceBuildingCount(state, id)}/${resourceBuildingLimit()}`)
+      .join(' · ')} · Lv.${tileLevel(state, index)} ${t(skin, 'tileLevelBonus', '생산')} +${Math.round(specs.territory.holding.resourceYieldPerTileLevel * (tileLevel(state, index) - 1) * 100)}%`,
     tabs: HOLDING_TABS,
     tab,
     onTab: (id) => handlers.select({ kind: 'buildMenu', tab: id as HoldingTab }),

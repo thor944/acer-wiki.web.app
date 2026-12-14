@@ -27,6 +27,7 @@ import {
   outpostSpeedMul,
   castleCellOf,
   resourceBuildingCount,
+  resourceBuildingIds,
   tileGuards,
   tileLevel,
   yardBuildingIds as yardIds,
@@ -277,14 +278,13 @@ describe('본성 마당', () => {
     }
     expect(new Set(cells).size).toBe(cells.length);
     // 짓기 전에는 빈 터, 짓기 시작하면 자기 자리에 선다.
-    const ironCell = castleCellOf('ironworks')!;
-    expect(castleBuildingAt(state, ironCell)).toBeNull();
-    const iron = baseProduction(state).iron;
-    expect(startConstruction(state, 'ironworks')).toEqual({ ok: true, reason: null });
+    const drillCell = castleCellOf('drill')!;
+    expect(castleBuildingAt(state, drillCell)).toBeNull();
+    expect(startConstruction(state, 'drill')).toEqual({ ok: true, reason: null });
     syncCastleLayout(state);
-    expect(castleBuildingAt(state, ironCell)).toBe('ironworks');
-    advanceTime(state, 60);
-    expect(baseProduction(state).iron).toBe(iron + 8);
+    expect(castleBuildingAt(state, drillCell)).toBe('drill');
+    // 자원 건물은 본성 마당에 없다(외부 영토 전용).
+    for (const id of ['farm', 'lumberMill', 'quarry', 'ironworks']) expect(castleCellOf(id)).toBeNull();
   });
 
   it('성벽도 건물이다: 거점 레벨을 넘지 못하고, 올리면 본성 수비가 오른다', () => {
@@ -350,11 +350,12 @@ describe('세이브 v5 → v6 호환', () => {
 });
 
 describe('외부 영토 — 자원 건물(농장·벌목장·채석장) · 한도 · 영토 레벨', () => {
-  it('농장·벌목장·채석장은 본성이 아닌 외부 영토의 정해진 자리에 짓고, 전체 5개까지다', () => {
+  it('자원 건물은 농장·벌목장·채석장 3종이고, 외부 영토의 정해진 자리에 종류마다 5개까지 짓는다', () => {
     const state = started();
+    expect(resourceBuildingIds()).toEqual(['farm', 'lumberMill', 'quarry']);
     expect(yardIds()).not.toContain('farm');
-    expect(yardIds()).toContain('ironworks');
-    const { path, end } = corridor(state, 8);
+    expect(yardIds()).not.toContain('ironworks');
+    const { path, end } = corridor(state, 10);
     expect(canBuildHolding(state, capitalIndex(state), 'farm').reason).toBe('본성이 아닌 내 영토에만 짓습니다');
     const food = baseProduction(state).food;
     expect(startHoldingBuild(state, end, 'farm')).toEqual({ ok: true, reason: null });
@@ -362,11 +363,14 @@ describe('외부 영토 — 자원 건물(농장·벌목장·채석장) · 한�
     advanceTime(state, 60);
     const bonus = 1 + specs.territory.holding.resourceYieldPerTileLevel * (tileLevel(state, end) - 1);
     expect(baseProduction(state).food).toBe(food + Math.round(24 * bonus));
-    // 영토마다 한 번에 하나씩 → 서로 다른 영토에 나눠 지어 한도 5에 닿는다.
-    const others = path.filter((i) => i !== end && i !== capitalIndex(state)).slice(0, 4);
-    for (const idx of others) expect(startHoldingBuild(state, idx, 'quarry').ok).toBe(true);
-    expect(resourceBuildingCount(state)).toBe(5);
-    expect(canBuildHolding(state, end, 'lumberMill').reason).toBe('자원 건물은 5개까지');
+    // 영토마다 한 번에 하나씩 → 서로 다른 영토에 채석장 5개를 지으면 6번째 채석장은 막힌다.
+    const others = path.filter((i) => i !== end && i !== capitalIndex(state)).slice(0, 6);
+    for (const idx of others.slice(0, 5)) expect(startHoldingBuild(state, idx, 'quarry').ok).toBe(true);
+    expect(resourceBuildingCount(state, 'quarry')).toBe(5);
+    expect(canBuildHolding(state, others[5], 'quarry').reason).toBe('채석장은(는) 5개까지');
+    // 다른 종류는 따로 센다: 채석장 5개여도 벌목장·농장은 지을 수 있다.
+    expect(canBuildHolding(state, others[5], 'lumberMill').ok).toBe(true);
+    expect(canBuildHolding(state, others[5], 'farm').ok).toBe(true);
     // 이미 지은 자원 건물은 한도와 상관없이 레벨을 올린다.
     expect(canBuildHolding(state, end, 'farm').ok).toBe(true);
   });
