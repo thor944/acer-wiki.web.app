@@ -9,10 +9,12 @@ import {
   monsterSpriteKey,
   monsterSpriteUrl,
   skins,
+  soldierSpriteKey,
   soldierSpriteUrl,
+  spriteScale,
   type AssetManifest,
 } from '../src/skins';
-import { spriteImage, unitSpriteUrlFor } from '../src/ui/sprites';
+import { spriteImage, unitSpriteScaleFor, unitSpriteUrlFor } from '../src/ui/sprites';
 import { figureNode } from '../src/ui/territory-scene';
 
 /**
@@ -143,5 +145,38 @@ describe('매니페스트 정합성', () => {
       expect(asset.src.startsWith('units/') && asset.src.endsWith('.png'), key).toBe(true);
       expect(srcExists(asset.src), asset.src).toBe(true);
     }
+  });
+});
+
+describe('표시 배율(scale)', () => {
+  const classOf = (id: string) => specs.soldiers.soldiers.find((x) => x.id === id)?.classId ?? '';
+
+  it('기병·공성병기는 한 칸 전부, 보병·궁병은 그보다 작다', () => {
+    for (const s of specs.soldiers.soldiers) {
+      const scale = spriteScale(korea, soldierSpriteKey(s.id));
+      if (s.classId === 'cavalry' || s.classId === 'siege') expect(scale, s.id).toBe(1);
+      else expect(scale, s.id).toBeLessThan(1);
+    }
+    expect(classOf('catapult')).toBe('siege');
+  });
+
+  it('몹은 멧돼지 < 산적 두목 < 곰 순서이고, 산적 두목은 보병보다 크다', () => {
+    const boar = unitSpriteScaleFor(korea, 'beast:멧돼지#d0');
+    const chief = unitSpriteScaleFor(korea, 'beast:도적 두목');
+    const bear = unitSpriteScaleFor(korea, 'beast:곰');
+    expect(boar).toBeLessThan(chief);
+    expect(chief).toBeLessThan(bear);
+    expect(chief).toBeGreaterThan(unitSpriteScaleFor(korea, 'garrison:long_spear#a0'));
+  });
+
+  it('그림이 없거나 배율이 없으면 1', () => {
+    expect(spriteScale(undefined, 'soldier.long_spear')).toBe(1);
+    expect(unitSpriteScaleFor(korea, 'beast:없는몹')).toBe(1);
+    expect(spriteScale(korea, 'hero.general')).toBe(1);
+  });
+
+  it('DOM 그림에 --sprite-scale 로 배율을 넘긴다(1이면 넘기지 않는다)', () => {
+    expect(spriteImage('a.png', 'unit-thumb', undefined, 0.8).style.getPropertyValue('--sprite-scale')).toBe('0.8');
+    expect(spriteImage('a.png', 'unit-thumb').style.getPropertyValue('--sprite-scale')).toBe('');
   });
 });

@@ -2725,6 +2725,22 @@ button:disabled {
   object-position: bottom center;
 }
 
+/* 스킨 매니페스트 scale(한 칸 = 1.0): 상자(레이아웃)는 그대로 두고 그림만 바닥 가운데 기준으로 늘리고 줄인다. */
+.unit-thumb,
+.hero-portrait,
+.battle-unit-sprite,
+.scene-unit .unit-sprite-png,
+.scene-core .cell-sprite-png {
+  transform: scale(var(--sprite-scale, 1));
+  transform-origin: 50% 100%;
+}
+
+/* 정찰 화면의 몹은 칸보다 크게(.scene-core.beast .cell-sprite 의 inset 상자) 그린다. PNG 도 같은 상자를 쓴다. */
+.scene-core.beast .cell-sprite-png {
+  width: 160%;
+  height: 130%;
+}
+
 .scene-count {
   position: absolute;
   z-index: 3;

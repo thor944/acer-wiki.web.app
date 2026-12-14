@@ -33,7 +33,7 @@ import { icon } from './icons';
 import { tileInfo } from './model';
 import { buildingName, monsterSpriteUrl, t, type Skin } from '../skins';
 import { button, el, span } from './dom';
-import { spriteImage, unitSpriteUrlFor } from './sprites';
+import { spriteImage, unitSpriteScaleFor, unitSpriteUrlFor } from './sprites';
 import { costText } from './panels';
 
 /**
@@ -511,7 +511,7 @@ function setGround(skin: Skin, view: HTMLElement, tile: Tile): void {
 function addFigures(board: HTMLElement, groups: TroopGroup[], team: Team, skin: Skin): void {
   toFigures(groups, FIGURE_SLOTS.length).forEach((f, i) => {
     const [col, row] = FIGURE_SLOTS[i];
-    board.append(placeAt(figureNode(f, team, soldierNameOf(f.soldierId), unitSpriteUrlFor(skin, f.soldierId)), col, row));
+    board.append(placeAt(figureNode(f, team, soldierNameOf(f.soldierId), unitSpriteUrlFor(skin, f.soldierId), unitSpriteScaleFor(skin, f.soldierId)), col, row));
   });
 }
 
@@ -625,7 +625,7 @@ export function buildScoutView(skin: Skin, state: GameState, index: number, hand
     const art = sprite(coreArt, 'cell-sprite');
     core.append(hpBar(1), art);
     // 몹 그림이 있으면(멧돼지·곰·산적 두목) 픽셀 그림 위에 덮는다. 실패하면 픽셀 그림이 남는다.
-    if (beastUrl) core.append(spriteImage(beastUrl, 'cell-sprite cell-sprite-png', art));
+    if (beastUrl) core.append(spriteImage(beastUrl, 'cell-sprite cell-sprite-png', art, unitSpriteScaleFor(skin, `beast:${tile.beast?.name ?? ''}`)));
     if (tile.beast) core.append(span(String(tile.beast.level), 'scene-count'));
     board.append(placeAt(core, center, center));
   }

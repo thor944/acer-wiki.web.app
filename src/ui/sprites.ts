@@ -1,5 +1,5 @@
 import { el } from './dom';
-import { monsterSpriteUrl, soldierSpriteUrl, type Skin } from '../skins';
+import { monsterSpriteKey, monsterSpriteUrl, soldierSpriteKey, soldierSpriteUrl, spriteScale, type Skin } from '../skins';
 
 /**
  * DOM 화면(영토 장면·패널·전장)에서 PNG 스프라이트를 쓰는 작은 도우미.
@@ -8,8 +8,10 @@ import { monsterSpriteUrl, soldierSpriteUrl, type Skin } from '../skins';
  * - 등록된 그림이 404·손상으로 실패하면 `<img>` 가 스스로 사라지고, 넘겨받은 폴백(픽셀아트)이
  *   드러난다. 그래서 그림을 넣거나 빼도 화면이 비지 않는다.
  */
-export function spriteImage(url: string, className: string, fallback?: HTMLElement): HTMLImageElement {
+export function spriteImage(url: string, className: string, fallback?: HTMLElement, scale = 1): HTMLImageElement {
   const img = el('img', { className, src: url, alt: '' });
+  // 매니페스트 scale(한 칸 = 1.0). 상자 크기는 그대로 두고 그림만 바닥 기준으로 줄이거나 키운다(style.css).
+  if (scale !== 1) img.style.setProperty('--sprite-scale', String(scale));
   img.decoding = 'async';
   img.loading = 'lazy';
   if (fallback) {
@@ -25,9 +27,9 @@ export function spriteImage(url: string, className: string, fallback?: HTMLEleme
 }
 
 /** 패널 한 줄에 붙는 작은 병종·영웅 그림. 그림이 없으면 null(아무것도 넣지 않는다). */
-export function unitThumb(url: string | null | undefined, className = 'unit-thumb'): HTMLImageElement | null {
+export function unitThumb(url: string | null | undefined, className = 'unit-thumb', scale = 1): HTMLImageElement | null {
   if (!url) return null;
-  return spriteImage(url, className);
+  return spriteImage(url, className, undefined, scale);
 }
 
 /**
@@ -38,4 +40,11 @@ export function unitSpriteUrlFor(skin: Skin | undefined, unitId: string): string
   if (!unitId) return null;
   if (unitId.startsWith('beast:')) return monsterSpriteUrl(skin, unitId.slice(6).split('#')[0]);
   return soldierSpriteUrl(skin, unitId.split('#')[0].replace(/^garrison:/, ''));
+}
+
+/** unitSpriteUrlFor 와 같은 id 규칙으로 매니페스트 배율을 얻는다(그림이 없으면 1). */
+export function unitSpriteScaleFor(skin: Skin | undefined, unitId: string): number {
+  if (!unitId) return 1;
+  if (unitId.startsWith('beast:')) return spriteScale(skin, monsterSpriteKey(unitId.slice(6).split('#')[0]));
+  return spriteScale(skin, soldierSpriteKey(unitId.split('#')[0].replace(/^garrison:/, '')));
 }
