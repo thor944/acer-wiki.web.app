@@ -1,6 +1,7 @@
 import { buildingDef } from './management';
 import type { GameState } from './types';
 import { STATE_VERSION } from './game';
+import { aiInterval } from './pace';
 import { assignAlliances, initVictoryState } from './victory';
 import { isTilePack, packTiles, unpackTiles } from './tile-pack';
 import { emptyCastle, syncCastleLayout, syncHoldingLayout } from './territory';
@@ -128,8 +129,8 @@ function normalize(state: GameState): GameState {
     faction.troops = typeof faction.troops === 'number' ? faction.troops : faction.kind === 'ai' ? Math.round(tiles * capPerTile * 0.4) : 0;
     faction.food = typeof faction.food === 'number' ? faction.food : faction.kind === 'ai' ? specsInvasion.growth.expansionFoodCost * 2 : 0;
     faction.truceUntil = typeof faction.truceUntil === 'number' ? faction.truceUntil : 0;
-    faction.nextInvasionAt = typeof faction.nextInvasionAt === 'number' ? faction.nextInvasionAt : state.clockMinutes + specsInvasion.invasion.firstInvasionMinutes;
-    faction.nextSkirmishAt = typeof faction.nextSkirmishAt === 'number' ? faction.nextSkirmishAt : state.clockMinutes + specsInvasion.invasion.aiVsAiDelayMinutes;
+    faction.nextInvasionAt = typeof faction.nextInvasionAt === 'number' ? faction.nextInvasionAt : state.clockMinutes + aiInterval(specsInvasion.invasion.firstInvasionMinutes);
+    faction.nextSkirmishAt = typeof faction.nextSkirmishAt === 'number' ? faction.nextSkirmishAt : state.clockMinutes + aiInterval(specsInvasion.invasion.aiVsAiDelayMinutes);
   }
   state.invasion = state.invasion ?? { threats: [], records: [], nextId: 1 };
   state.invasion.threats = state.invasion.threats ?? [];

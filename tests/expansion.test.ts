@@ -1,3 +1,4 @@
+import { aiInterval } from '../src/core/pace';
 import { describe, expect, it } from 'vitest';
 import { specs } from '../src/spec';
 import { advanceTime, canClaim, claimTile, chooseStart, createGame, isAdjacentToFaction } from '../src/core/game';
@@ -113,7 +114,7 @@ describe('영토 인접 확장', () => {
   it('시간이 지나면 AI 영지도 늘어난다', () => {
     const state = started('normal');
     const before = state.factions.filter((f) => f.kind === 'ai').map((f) => state.tiles.filter((t) => t.owner === f.id).length);
-    advanceTime(state, 600);
+    advanceTime(state, aiInterval(600)); // AI 쪽 10시간(대전 속도 반영)
     const after = state.factions.filter((f) => f.kind === 'ai').map((f) => state.tiles.filter((t) => t.owner === f.id).length);
     expect(after.reduce((a, b) => a + b, 0)).toBeGreaterThan(before.reduce((a, b) => a + b, 0));
   });

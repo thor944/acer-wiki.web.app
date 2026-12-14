@@ -125,9 +125,10 @@ describe('대전 HUD·유적 팝업', () => {
 });
 
 describe('화면 계절 = 대전 달력', () => {
-  it('스킨 계절 길이가 대전 계절(120분)과 같고, 매 시각 같은 계절을 가리킨다', () => {
+  it('스킨 계절 길이가 대전 계절(2일)과 같고, 매 시각 같은 계절을 가리킨다', () => {
     expect(DEFAULT_SEASON_CLOCK.minutesPerDay * DEFAULT_SEASON_CLOCK.daysPerSeason).toBe(specs.victory.calendar.minutesPerSeason);
-    for (let m = 0; m < 480; m += 10) expect(seasonAt(m).id).toBe(matchCalendar(m).season);
+    const year = specs.victory.calendar.minutesPerSeason * 4;
+    for (let m = 0; m < year; m += 30) expect(seasonAt(m).id).toBe(matchCalendar(m).season);
   });
 
   it('불러온 v4 세이브처럼 시작 시각이 늦어도 화면 계절은 대전 시작부터 센다', () => {
@@ -135,7 +136,7 @@ describe('화면 계절 = 대전 달력', () => {
     state.clockMinutes = 5000;
     state.victory.startedAt = 5000;
     expect(weatherView(skin, state, DEFAULT_UI_SETTINGS).season.id).toBe('spring');
-    state.clockMinutes = 5000 + 365;
+    state.clockMinutes = 5000 + specs.victory.calendar.minutesPerSeason * 3 + 5; // 겨울 진입 직후
     expect(weatherView(skin, state, DEFAULT_UI_SETTINGS).season.id).toBe('winter');
   });
 });

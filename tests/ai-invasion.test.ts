@@ -1,3 +1,4 @@
+import { aiInterval } from '../src/core/pace';
 import { describe, expect, it } from 'vitest';
 import { specs } from '../src/spec';
 import { advanceTime, chooseStart, createGame } from '../src/core/game';
@@ -78,7 +79,7 @@ describe('AI 세력 성장', () => {
     const before = state.factions
       .filter((f) => f.kind === 'ai')
       .reduce((n, f) => n + state.tiles.filter((t) => t.owner === f.id).length, 0);
-    advanceTime(state, 240);
+    advanceTime(state, aiInterval(240)); // AI 쪽 4시간(대전 속도 반영)
     const after = state.factions
       .filter((f) => f.kind === 'ai')
       .reduce((n, f) => n + state.tiles.filter((t) => t.owner === f.id).length, 0);

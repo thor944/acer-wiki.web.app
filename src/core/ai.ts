@@ -5,6 +5,7 @@ import { garrisonSide, playerArmySide, playerDefenseBonus } from './combat';
 import { applyGarrisonLosses, holdingAt } from './territory';
 import { buildingLevel, soldierNameOf, territoryCount } from './management';
 import { neighbors } from './mapgen';
+import { aiElapsed, aiInterval } from './pace';
 import { mulberry32 } from './rng';
 import type { BattleReport, DefenseRecord, Faction, GameState, InvasionState, PendingInvasion, Tile } from './types';
 
@@ -121,7 +122,7 @@ export function aiGrowth(state: GameState, faction: Faction, minutes: number): v
   const g = INV.growth;
   const tiles = territoryCount(state, faction.id);
   if (tiles === 0) return;
-  const hours = minutes / 60;
+  const hours = aiElapsed(minutes) / 60;
   const mul = pf(state.difficultyId).troopsMul;
   faction.food += g.foodPerHourPerTile * tiles * hours;
   faction.troops += g.troopsPerHourPerTile * tiles * hours * (0.5 + faction.aggression) * faction.growthPerHour * mul;
@@ -146,8 +147,10 @@ export function aiExpand(state: GameState, faction: Faction, minutes: number): v
   const g = INV.growth;
   const width = state.mapSpec.grid.mvpWidth;
   const height = state.mapSpec.grid.mvpHeight;
-  const scale = Math.max(0, minutes / 60) * faction.growthPerHour * (0.5 + faction.aggression);
-  const wanted = Math.min(g.maxExpansionsPerTick, Math.floor(scale));
+  // 확장 몫을 모아 1이 넘을 때마다 1칸(짧은 틱·느린 대전 속도에서도 확장이 사라지지 않는다).
+  const carry = (faction.expandCarry ?? 0) + Math.max(0, aiElapsed(minutes) / 60) * faction.growthPerHour * (0.5 + faction.aggression);
+  const wanted = Math.min(g.maxExpansionsPerTick, Math.floor(carry));
+  faction.expandCarry = Math.min(g.maxExpansionsPerTick, carry - wanted);
   if (wanted <= 0) return;
   for (let n = 0; n < wanted; n += 1) {
     if (faction.food < g.expansionFoodCost) return;
@@ -175,7 +178,7 @@ export function planInvasion(state: GameState, faction: Faction): void {
   const inv = INV.invasion;
   const p = pf(state.difficultyId);
   if (state.clockMinutes < faction.nextInvasionAt) return;
-  faction.nextInvasionAt = state.clockMinutes + inv.intervalMinutes * p.intervalMul;
+  faction.nextInvasionAt = state.clockMinutes + aiInterval(inv.intervalMinutes * p.intervalMul);
   if (faction.truceUntil > state.clockMinutes) return;
   // 이미 보낸 침공이 도착 전이면 같은 병력을 또 보내지 않는다.
   if (state.invasion.threats.some((t) => t.factionId === faction.id)) return;
@@ -311,7 +314,7 @@ function resolvePlayerInvasion(state: GameState, threat: PendingInvasion): void 
       state.log.push({ at: state.clockMinutes, text: '거점이 함락되어 패배했습니다.', kind: 'error' });
     }
   } else {
-    faction.truceUntil = state.clockMinutes + inv.defeatTruceMinutes * p.truceMul;
+    faction.truceUntil = state.clockMinutes + aiInterval(inv.defeatTruceMinutes * p.truceMul);
     tile.protectionUntil = state.clockMinutes + inv.captureProtectionMinutes;
     state.log.push({
       at: state.clockMinutes,
@@ -340,7 +343,7 @@ function resolvePlayerInvasion(state: GameState, threat: PendingInvasion): void 
 function aiSkirmish(state: GameState, faction: Faction): void {
   const inv = INV.invasion;
   if (state.clockMinutes < faction.nextSkirmishAt) return;
-  faction.nextSkirmishAt = state.clockMinutes + inv.aiVsAiDelayMinutes;
+  faction.nextSkirmishAt = state.clockMinutes + aiInterval(inv.aiVsAiDelayMinutes);
   const target = rivalTarget(state, faction);
   if (!target) return;
   const rival = state.factions.find((f) => f.id === target.owner);

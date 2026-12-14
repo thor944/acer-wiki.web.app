@@ -17,6 +17,7 @@
       "required": ["minutesPerSeason", "order"],
       "properties": {
         "minutesPerSeason": { "type": "integer", "minimum": 10 },
+        "paceBaseMinutesPerSeason": { "type": "integer", "minimum": 10 },
         "order": {
           "type": "array",
           "items": { "enum": ["spring", "summer", "autumn", "winter"] },

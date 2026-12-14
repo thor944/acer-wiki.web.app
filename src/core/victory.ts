@@ -1,5 +1,6 @@
 import { specs } from '../spec';
 import type { SeasonKey } from '../spec/types';
+import { aiElapsed } from './pace';
 import { hashSeed, mulberry32, shuffle, type Rng } from './rng';
 import type {
   Faction,
@@ -336,7 +337,7 @@ function aiRuins(state: GameState, minutes: number): void {
       }
       if (!claimer) continue;
       const rng = tickRng(state, `claim:${ruin.index}`);
-      if (rng() < Math.min(1, r.aiClaimChancePerHour * hours)) {
+      if (rng() < Math.min(1, r.aiClaimChancePerHour * aiElapsed(hours * 60) / 60)) {
         tile.owner = claimer;
         tile.protectionUntil = 0;
       }
@@ -344,7 +345,7 @@ function aiRuins(state: GameState, minutes: number): void {
     }
     const faction = factionById(state, tile.owner);
     if (!faction || faction.kind !== 'ai' || ruin.level >= r.maxLevel) continue;
-    ruin.progress += hours * (r.aiGrowthPerHour[faction.size] ?? 1) * (r.aiGrowthByDifficulty[state.difficultyId] ?? 1);
+    ruin.progress += (aiElapsed(hours * 60) / 60) * (r.aiGrowthPerHour[faction.size] ?? 1) * (r.aiGrowthByDifficulty[state.difficultyId] ?? 1);
     while (ruin.progress >= 1 && ruin.level < r.maxLevel) {
       ruin.progress -= 1;
       ruin.level += 1;
