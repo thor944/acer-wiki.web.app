@@ -29,6 +29,8 @@ export interface RenderOptions {
   marches?: MarchOverlay[];
   /** 초소가 있는 내 영토 타일 */
   outposts?: number[];
+  /** 난이도 보기: 칸마다 단계 색과 세부 단계(없으면 칠하지 않음) */
+  tierOverlay?: (index: number) => { color: string; sub: number } | null;
 }
 
 export interface MarchOverlay {
@@ -278,6 +280,34 @@ export function renderMap(
         }
       }
     }
+  }
+
+  // 난이도 보기: 무주지·남의 땅을 단계 색으로 옅게 칠하고, 크게 보면 세부 단계 숫자를 적는다.
+  if (opts.tierOverlay) {
+    const showDigits = scale >= 22;
+    ctx.save();
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = `bold ${Math.max(9, Math.round(scale * 0.34))}px sans-serif`;
+    for (let y = range.y0; y <= range.y1; y += 1) {
+      for (let x = range.x0; x <= range.x1; x += 1) {
+        const index = y * mapW + x;
+        const tier = opts.tierOverlay(index);
+        if (!tier) continue;
+        const p = origin(x, y);
+        ctx.globalAlpha = 0.42;
+        ctx.fillStyle = tier.color;
+        ctx.fillRect(p.x, p.y, scale, scale);
+        if (showDigits) {
+          ctx.globalAlpha = 0.9;
+          ctx.fillStyle = 'rgba(40, 28, 20, 0.85)';
+          ctx.fillText(String(tier.sub), p.x + scale / 2 + 1, p.y + scale / 2 + 1);
+          ctx.fillStyle = '#ffffff';
+          ctx.fillText(String(tier.sub), p.x + scale / 2, p.y + scale / 2);
+        }
+      }
+    }
+    ctx.restore();
   }
 
   // 시작 후보
