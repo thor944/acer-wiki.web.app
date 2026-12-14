@@ -163,49 +163,28 @@ function hash01(seed: number, x: number, y: number): number {
   return ((h ^ (h >>> 15)) >>> 0) / 4294967296;
 }
 
-/** cell 칸 격자 값 잡음(이웃 칸끼리 부드럽게 이어짐), [0,1). */
-function smoothNoise(seed: number, x: number, y: number, cell: number): number {
-  const gx = Math.floor(x / cell);
-  const gy = Math.floor(y / cell);
-  const fx = (x - gx * cell) / cell;
-  const fy = (y - gy * cell) / cell;
-  const a = hash01(seed, gx, gy);
-  const b = hash01(seed, gx + 1, gy);
-  const c = hash01(seed, gx, gy + 1);
-  const d = hash01(seed, gx + 1, gy + 1);
-  const top = a + (b - a) * fx;
-  const bottom = c + (d - c) * fx;
-  return top + (bottom - top) * fy;
+/** 거점에서 d 칸 떨어진 곳의 레벨 분포: 나올 수 있는 최고 레벨과 감소 비율. */
+export function tileLevelOdds(d: number): { cap: number; ratio: number } {
+  const L = T().tileLevel;
+  const t = Math.min(1, d / L.ratio.farDistance);
+  const ratio = L.ratio.near + (L.ratio.far - L.ratio.near) * t;
+  const cap = d <= L.safeRadius ? L.safeMaxLevel : Math.min(L.maxLevel, L.safeMaxLevel + Math.ceil((d - L.safeRadius) * L.capPerTile));
+  return { cap, ratio };
+}
+
+/** 레벨 1..cap 의 비율(∝ ratio^(L-1), 합 1): 레벨이 오를수록 적다. */
+export function tileLevelShares(d: number): number[] {
+  const { cap, ratio } = tileLevelOdds(d);
+  const w = Array.from({ length: cap }, (_, i) => ratio ** i);
+  const sum = w.reduce((x, y) => x + y, 0);
+  return w.map((x) => x / sum);
 }
 
 /**
- * 쉬운 길: 거점에서 roads.count 갈래로 뻗는 굽은 띠. 시드마다 방향·굽이가 다르다.
- * (dx, dy) 가 어느 길 위에 있으면 그 길을 따라간 거리(칸)를, 아니면 null 을 준다.
- */
-export function easyRoadAlong(seed: number, dx: number, dy: number): number | null {
-  const R = T().tileLevel.roads;
-  if (R.count <= 0) return null;
-  const base = hash01(seed, 7, 11) * Math.PI * 2;
-  for (let k = 0; k < R.count; k += 1) {
-    // 갈래 사이 간격에 약간의 흔들림
-    const theta = base + (k * Math.PI * 2) / R.count + (hash01(seed, 13, k) - 0.5) * (Math.PI / R.count) * 0.6;
-    const cos = Math.cos(theta);
-    const sin = Math.sin(theta);
-    const along = dx * cos + dy * sin;
-    if (along < 0) continue;
-    const lat = -dx * sin + dy * cos;
-    const phase = hash01(seed, 17, k) * Math.PI * 2;
-    // 거점 근처에서는 곧게 나가다가 멀어지며 굽는다.
-    const ramp = Math.min(1, along / (R.wavelength * 1.5));
-    const center = R.wiggle * ramp * Math.sin(along / R.wavelength + phase);
-    if (Math.abs(lat - center) <= R.halfWidth) return along;
-  }
-  return null;
-}
-
-/**
- * 영토 레벨(1~25 = 쉬움1 … 지옥5). 내 거점 주변 safeRadius 칸 안은 쉬움만 나오고,
- * 바깥은 멀수록(levelsPerTile)·지형 잡음·자원지·구조물만큼 오른다. 쉬운 길 위는 훨씬 천천히 오른다.
+ * 영토 레벨(1~25 = 쉬움1 … 지옥5). 칸마다 무작위(시드 고정)로 뽑는다.
+ * - 레벨 L 이 나올 몫은 ratio^(L-1) 라 어느 거리에서든 레벨이 오를수록 칸 수가 적다(쉬움 최다, 지옥 최소).
+ * - 멀어질수록 나올 수 있는 최고 레벨(cap)이 오르고 감소 비율(ratio)도 완만해져 높은 땅이 늘어난다.
+ * - 거점 주변 safeRadius 칸은 쉬움(safeMaxLevel 이하)만. 자원지·구조물은 레벨이 조금 더 높다.
  * 점령 난이도(토착 수비군·적 수비대 규모와 병사 레벨, 확장 식량)가 이 레벨을 따른다.
  */
 export function tileLevel(state: GameState, index: number): number {
@@ -214,26 +193,21 @@ export function tileLevel(state: GameState, index: number): number {
   if (!tile) return 1;
   const capital = state.tiles[capitalIndex(state)];
   if (!capital) return 1;
-  const dx = tile.x - capital.x;
-  const dy = tile.y - capital.y;
-  const d = Math.max(Math.abs(dx), Math.abs(dy));
-  const bonus = (tile.plot ? L.plotBonus : 0) + (tile.structure ? L.structureBonus : 0);
-  const seed = (state.seed ^ (capital.index * 2654435761)) >>> 0;
-  const noise01 = smoothNoise(seed, tile.x, tile.y, L.noise.cell);
-  let level: number;
-  if (d <= L.safeRadius) {
-    // 거점 주변: 쉬움 위주(잡음은 0~1만)
-    level = 1 + Math.floor(d * L.safeLevelsPerTile) + Math.round(noise01 * 0.8) + Math.min(1, bonus);
-    level = Math.min(L.safeMaxLevel, level);
-  } else {
-    const noise = L.noise.min + Math.round(noise01 * (L.noise.max - L.noise.min));
-    level = Math.round(L.safeMaxLevel + (d - L.safeRadius) * L.levelsPerTile) + noise + bonus;
-    if (easyRoadAlong(seed, dx, dy) !== null) {
-      const road = Math.round(L.roads.startLevel + (d - L.safeRadius) * L.roads.levelsPerTile) + Math.min(1, bonus);
-      level = Math.min(level, road);
+  const d = Math.max(Math.abs(tile.x - capital.x), Math.abs(tile.y - capital.y));
+  const seed = (state.seed ^ Math.imul(capital.index + 1, 2654435761)) >>> 0;
+  const u = hash01(seed, tile.x, tile.y);
+  const shares = tileLevelShares(d);
+  let level = shares.length;
+  let acc = 0;
+  for (let i = 0; i < shares.length; i += 1) {
+    acc += shares[i];
+    if (u < acc) {
+      level = i + 1;
+      break;
     }
   }
-  return Math.max(1, Math.min(L.maxLevel, level));
+  level += (tile.plot ? L.plotBonus : 0) + (tile.structure ? L.structureBonus : 0);
+  return Math.max(1, Math.min(d <= L.safeRadius ? L.safeMaxLevel : L.maxLevel, level));
 }
 
 /** 레벨이 속한 단계와 세부 단계: 7 → 입문2. */

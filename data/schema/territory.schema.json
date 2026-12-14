@@ -83,7 +83,7 @@
     },
     "tileLevel": {
       "type": "object",
-      "required": ["maxLevel", "subLevels", "tiers", "safeRadius", "safeLevelsPerTile", "safeMaxLevel", "levelsPerTile", "noise", "plotBonus", "structureBonus", "roads", "claimFoodPerLevel", "guards", "enemyDefenderPerLevel"],
+      "required": ["maxLevel", "subLevels", "tiers", "safeRadius", "safeMaxLevel", "capPerTile", "ratio", "plotBonus", "structureBonus", "claimFoodPerLevel", "guards", "enemyDefenderPerLevel"],
       "properties": {
         "maxLevel": { "type": "integer", "minimum": 1 },
         "subLevels": { "type": "integer", "minimum": 1 },
@@ -97,24 +97,15 @@
           }
         },
         "safeRadius": { "type": "integer", "minimum": 0 },
-        "safeLevelsPerTile": { "type": "number", "minimum": 0 },
         "safeMaxLevel": { "type": "integer", "minimum": 1 },
-        "levelsPerTile": { "type": "number", "minimum": 0 },
-        "noise": {
+        "capPerTile": { "type": "number", "exclusiveMinimum": 0 },
+        "ratio": {
           "type": "object",
-          "required": ["cell", "min", "max"],
-          "properties": { "cell": { "type": "integer", "minimum": 1 }, "min": { "type": "integer" }, "max": { "type": "integer" } }
-        },
-        "roads": {
-          "type": "object",
-          "required": ["count", "halfWidth", "startLevel", "levelsPerTile", "wiggle", "wavelength"],
+          "required": ["near", "far", "farDistance"],
           "properties": {
-            "count": { "type": "integer", "minimum": 0 },
-            "halfWidth": { "type": "number", "minimum": 0.5 },
-            "startLevel": { "type": "integer", "minimum": 1 },
-            "levelsPerTile": { "type": "number", "minimum": 0 },
-            "wiggle": { "type": "number", "minimum": 0 },
-            "wavelength": { "type": "number", "exclusiveMinimum": 0 }
+            "near": { "type": "number", "exclusiveMinimum": 0, "exclusiveMaximum": 1 },
+            "far": { "type": "number", "exclusiveMinimum": 0, "exclusiveMaximum": 1 },
+            "farDistance": { "type": "number", "exclusiveMinimum": 0 }
           }
         },
         "plotBonus": { "type": "integer", "minimum": 0 },

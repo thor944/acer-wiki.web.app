@@ -32,6 +32,7 @@ import {
   tileGuards,
   tileLevel,
   tileLevelLabel,
+  tileLevelShares,
   tileLevelTier,
   yardBuildingIds as yardIds,
   startHoldingBuild,
@@ -401,43 +402,46 @@ describe('외부 영토 — 자원 건물(농장·벌목장·채석장) · 한�
     expect(prev.count).toBeGreaterThan(5);
   });
 
-  it('거점 주변 4칸은 쉬움만, 멀어질수록 어려워지고, 거점에서 뻗는 쉬운 길이 있다', () => {
+  it('거점 주변 4칸은 쉬움만, 멀어질수록 어려운 땅이 늘고, 레벨이 오를수록 칸 수가 적다(무작위)', () => {
+    const L = specs.territory.tileLevel;
     for (const seed of [77, 5, 123]) {
       const state = started(seed);
       const cap = state.tiles[capitalIndex(state)];
-      const L = specs.territory.tileLevel;
-      const W = state.mapSpec.grid.mvpWidth;
-      const H = state.mapSpec.grid.mvpHeight;
-      const ring = (d: number) =>
-        state.tiles.filter((t) => Math.max(Math.abs(t.x - cap.x), Math.abs(t.y - cap.y)) === d).map((t) => tileLevel(state, t.index));
-      for (let d = 1; d <= L.safeRadius; d += 1) expect(Math.max(...ring(d))).toBeLessThanOrEqual(L.subLevels);
-      const median = (a: number[]) => [...a].sort((x, y) => x - y)[a.length >> 1];
-      const m10 = median(ring(10));
-      const m25 = median(ring(25));
-      expect(m25).toBeGreaterThan(m10);
-      expect(m25).toBeGreaterThanOrEqual(11); // 멀리는 일반 이상이 보통
-      // 쉬운 길: 거점에서 25칸 밖까지 지나갈 수 있는 입문 이하(≤10) 땅으로만 이어지는 길이 있다(4방향 BFS).
-      const reach = new Set<number>([cap.index]);
-      const queue = [cap.index];
-      while (queue.length > 0) {
-        const i = queue.pop()!;
-        const t = state.tiles[i];
-        for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-          const x = t.x + dx;
-          const y = t.y + dy;
-          if (x < 0 || y < 0 || x >= W || y >= H) continue;
-          const j = y * W + x;
-          if (reach.has(j) || !passable(specs.map, state.tiles[j]) || tileLevel(state, j) > 2 * L.subLevels) continue;
-          if (Math.max(Math.abs(x - cap.x), Math.abs(y - cap.y)) > 30) continue;
-          reach.add(j);
-          queue.push(j);
-        }
+      const counts = new Array<number>(L.maxLevel + 1).fill(0);
+      const tierCounts = new Array<number>(L.tiers.length).fill(0);
+      const hardShare = (lo: number, hi: number) => {
+        const band = state.tiles.filter((t) => {
+          const d = Math.max(Math.abs(t.x - cap.x), Math.abs(t.y - cap.y));
+          return d >= lo && d < hi && !t.plot && !t.structure;
+        });
+        return band.filter((t) => tileLevel(state, t.index) > L.subLevels).length / band.length;
+      };
+      for (const t of state.tiles) {
+        if (!passable(specs.map, t) || t.plot || t.structure) continue;
+        const lv = tileLevel(state, t.index);
+        const d = Math.max(Math.abs(t.x - cap.x), Math.abs(t.y - cap.y));
+        if (d <= L.safeRadius) expect(lv).toBeLessThanOrEqual(L.safeMaxLevel);
+        counts[lv] += 1;
+        tierCounts[tileLevelTier(lv).tierIndex] += 1;
       }
-      const exits = [...reach].filter((i) => Math.max(Math.abs(state.tiles[i].x - cap.x), Math.abs(state.tiles[i].y - cap.y)) === 25);
-      expect(exits.length).toBeGreaterThan(0);
-      // 길 밖 같은 거리 칸은 대부분 더 어렵다
-      expect(m25).toBeGreaterThan(2 * L.subLevels);
+      // 쉬움 > 입문 > 일반 > 어려움 > 지옥, 그리고 레벨마다도 줄어든다(쉬움1 최다 … 지옥5 최소)
+      for (let i = 1; i < tierCounts.length; i += 1) expect(tierCounts[i]).toBeLessThan(tierCounts[i - 1]);
+      for (let lv = 2; lv <= L.maxLevel; lv += 1) expect(counts[lv]).toBeLessThanOrEqual(counts[lv - 1]);
+      expect(counts[L.maxLevel]).toBeGreaterThan(0); // 지옥5도 어딘가엔 있다
+      // 멀수록 쉬움이 아닌 땅의 비율이 늘어난다
+      expect(hardShare(5, 15)).toBeLessThan(hardShare(25, 35));
+      expect(hardShare(25, 35)).toBeLessThan(hardShare(60, 80));
+      // 같은 거리라도 무작위로 섞인다(가까운 곳에도 입문, 먼 곳에도 쉬움)
+      expect(hardShare(60, 80)).toBeLessThan(0.8);
+      expect(hardShare(5, 15)).toBeGreaterThan(0);
     }
+    // 분포 정의: 어느 거리에서든 레벨이 오를수록 몫이 줄고, 멀수록 높은 레벨이 열린다
+    for (const d of [0, 5, 10, 30, 80]) {
+      const shares = tileLevelShares(d);
+      for (let i = 1; i < shares.length; i += 1) expect(shares[i]).toBeLessThan(shares[i - 1]);
+    }
+    expect(tileLevelShares(4)).toHaveLength(L.safeMaxLevel);
+    expect(tileLevelShares(80)).toHaveLength(L.maxLevel);
   });
 
   it('쉬움 땅은 수비군이 없고, 입문 이상 무주지는 토착 수비군을 이겨야 얻으며 지면 부대만 잃는다', () => {
@@ -448,8 +452,10 @@ describe('외부 영토 — 자원 건물(농장·벌목장·채석장) · 한�
     const target = state.tiles.find((t) => t.owner === null && !t.beast && Math.max(Math.abs(t.x - cap.x), Math.abs(t.y - cap.y)) === 2 && isAdjacentToMe(state, t.index))!;
     const near = tileLevel(state, target.index);
     expect(near).toBeLessThanOrEqual(L.subLevels);
-    // 레벨이 높으면(같은 칸을 멀리 있는 칸처럼) 수비군이 많다
-    const far = state.tiles.find((t) => t.owner === null && !t.beast && Math.max(Math.abs(t.x - cap.x), Math.abs(t.y - cap.y)) === 40)!;
+    // 멀리 있는 입문 이상 땅은 수비군이 지킨다
+    const far = state.tiles.find(
+      (t) => t.owner === null && !t.beast && Math.max(Math.abs(t.x - cap.x), Math.abs(t.y - cap.y)) >= 40 && tileLevel(state, t.index) >= 2 * L.subLevels,
+    )!;
     const farLv = tileLevel(state, far.index);
     expect(farLv).toBeGreaterThan(near);
     const g = tileGuards(state, far.index)!;
