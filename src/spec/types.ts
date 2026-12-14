@@ -617,16 +617,14 @@ export interface TileLevelSpec {
   /** 단계마다 세부 단계 수(쉬움1~쉬움5) */
   subLevels: number;
   tiers: TileLevelTier[];
-  /** 거점 주변 이 칸(체비쇼프) 안은 쉬움만 */
+  /** 거점 주변 이 칸(체비쇼프) 안은 safeMaxLevel 이하 */
   safeRadius: number;
-  safeLevelsPerTile: number;
   safeMaxLevel: number;
-  /** 바깥에서 1칸 멀어질 때 오르는 레벨 */
-  levelsPerTile: number;
-  /** 지형 잡음: cell 칸 격자 값 잡음(min~max 레벨) */
-  noise: { cell: number; min: number; max: number };
-  /** 쉬운 길: 거점에서 뻗는 갈래 */
-  roads: { count: number; halfWidth: number; startLevel: number; levelsPerTile: number; wiggle: number; wavelength: number };
+  /** 바깥에서 1칸 멀어질 때 열리는 최고 레벨 */
+  capPerTile: number;
+  /** 레벨 L 몫 ∝ ratio^(L-1): near(거점) → far(farDistance 칸) */
+  ratio: { near: number; far: number; farDistance: number };
+  /** 자원지·구조물 추가 레벨 */
   plotBonus: number;
   structureBonus: number;
   claimFoodPerLevel: number;

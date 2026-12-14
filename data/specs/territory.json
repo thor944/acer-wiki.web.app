@@ -91,24 +91,15 @@
       }
     ],
     "safeRadius": 4,
-    "safeLevelsPerTile": 0.75,
     "safeMaxLevel": 5,
-    "levelsPerTile": 0.35,
-    "noise": {
-      "cell": 5,
-      "min": -1,
-      "max": 2
+    "capPerTile": 0.6,
+    "ratio": {
+      "near": 0.55,
+      "far": 0.88,
+      "farDistance": 60
     },
     "plotBonus": 1,
     "structureBonus": 2,
-    "roads": {
-      "count": 4,
-      "halfWidth": 0.9,
-      "startLevel": 3,
-      "levelsPerTile": 0.2,
-      "wiggle": 3,
-      "wavelength": 7
-    },
     "claimFoodPerLevel": 2,
     "guards": {
       "fromLevel": 6,
@@ -135,7 +126,7 @@
       ]
     },
     "enemyDefenderPerLevel": 0.025,
-    "note": "영토 레벨 1~25 = 5단계(tiers: 쉬움·입문·일반·어려움·지옥) × 세부 subLevels 단계(예: 쉬움1~쉬움5, 지옥5 = 25). 내 거점에서 safeRadius 칸(체비쇼프) 안은 쉬움(safeMaxLevel 이하)만 나온다. 그 밖은 safeMaxLevel + (거리-safeRadius)×levelsPerTile + 지형 잡음(noise.cell 칸 단위로 부드럽게 min~max) + 자원지 plotBonus + 구조물 structureBonus. 거점에서 바깥으로 roads.count 갈래의 '쉬운 길'(시드마다 방향·굽이가 다름, 반폭 halfWidth)이 뻗고, 길 위는 roads.startLevel + (거리-safeRadius)×roads.levelsPerTile 로 훨씬 천천히 어려워진다. 무주지는 fromLevel(입문1) 이상이면 토착 수비군이 지킨다(쉬움 땅은 식량만 내면 얻는다): 병사 수 = round((레벨-1) × soldiersPerLevel)(최대 maxSoldiers), 병사 레벨 = 1 + floor((레벨-1)/levelStep)(최대 6), 병종은 레벨 구간별. 확장 식량 = 기존 + (레벨-1) × claimFoodPerLevel. 적 세력 영지 수비대는 레벨마다 enemyDefenderPerLevel 만큼 늘고 병사 레벨도 같은 식으로 오른다."
+    "note": "영토 레벨 1~25 = 5단계(tiers: 쉬움·입문·일반·어려움·지옥) × 세부 subLevels 단계(쉬움1 … 지옥5). 칸마다 시드 고정 무작위로 뽑는다. 거점에서 d 칸(체비쇼프) 떨어진 칸은 레벨 1..cap 중 하나이고, 레벨 L 이 나올 몫은 ratio^(L-1) 에 비례한다(ratio < 1 → 어느 거리에서든 레벨이 오를수록 칸 수가 적다: 쉬움 최다, 지옥 최소). 멀어질수록 cap = safeMaxLevel + ceil((d - safeRadius) × capPerTile)(최대 maxLevel)로 높은 레벨이 열리고, ratio 가 near → far 로(farDistance 칸에서 최대) 완만해져 높은 땅이 늘어난다. 거점 주변 safeRadius 칸 안은 쉬움(safeMaxLevel 이하)만 나온다. 자원지 +plotBonus·구조물 +structureBonus 레벨. 무주지는 fromLevel(입문1) 이상이면 토착 수비군이 지킨다(쉬움 땅은 식량만 내면 얻는다): 병사 수 = round((레벨-1) × soldiersPerLevel)(최대 maxSoldiers), 병사 레벨 = 1 + floor((레벨-1)/levelStep)(최대 6), 병종은 레벨 구간별. 확장 식량 = 기존 + (레벨-1) × claimFoodPerLevel. 적 세력 영지 수비대는 레벨마다 enemyDefenderPerLevel 만큼 늘고 병사 레벨도 같은 식으로 오른다."
   },
   "outpost": {
     "speedMulByLevel": [4, 5, 6],
