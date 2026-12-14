@@ -15,6 +15,7 @@ import {
 } from './management';
 import { completeHoldingBuilds, emptyCastle, startSquare, syncCastleLayout, tileGuards, tileLevel, tileLevelLabel } from './territory';
 import { armyAway, resolveMarches } from './march';
+import { aiInterval } from './pace';
 import type {
   BattleReport,
   Faction,
@@ -193,8 +194,8 @@ export function createGame(
       troops: Math.round(territory.length * specs.invasion.growth.troopCapPerTile * 0.4),
       food: specs.invasion.growth.expansionFoodCost * 2,
       truceUntil: 0,
-      nextInvasionAt: specs.invasion.invasion.firstInvasionMinutes + lordNo * 10,
-      nextSkirmishAt: specs.invasion.invasion.aiVsAiDelayMinutes + lordNo * 15,
+      nextInvasionAt: aiInterval(specs.invasion.invasion.firstInvasionMinutes) + lordNo * 10,
+      nextSkirmishAt: aiInterval(specs.invasion.invasion.aiVsAiDelayMinutes) + lordNo * 15,
     });
     lordNo += 1;
   }

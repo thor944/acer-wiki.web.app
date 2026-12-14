@@ -53,6 +53,8 @@ export interface Faction {
   nextInvasionAt: number;
   /** 다음 AI 간 교전 시각 */
   nextSkirmishAt: number;
+  /** 확장 몫 누적(틱이 짧아도 확장이 사라지지 않게 소수점을 모은다) */
+  expandCarry?: number;
   /** M5: 소속 연맹의 맹주 세력 id(맹주는 자기 id, 플레이어는 없음) */
   leaderId?: string | null;
   /** M5: 맹주 거점 함락 등으로 대전에서 이탈한 시각 */

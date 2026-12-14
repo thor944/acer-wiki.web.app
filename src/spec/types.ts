@@ -556,7 +556,13 @@ export interface VictorySpec {
   specVersion: string;
   provenance: string;
   source: { rules: string; note?: string };
-  calendar: { minutesPerSeason: number; order: SeasonKey[]; note?: string };
+  calendar: {
+    minutesPerSeason: number;
+    /** AI·유적 성장·침공 주기를 맞춘 기준 계절 길이(분). 계절이 길면 AI 쪽이 그만큼 느리게 흐른다. */
+    paceBaseMinutesPerSeason?: number;
+    order: SeasonKey[];
+    note?: string;
+  };
   ruins: {
     startLevel: number;
     maxLevel: number;

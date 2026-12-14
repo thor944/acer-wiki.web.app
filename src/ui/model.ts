@@ -203,9 +203,13 @@ export interface MatchStatusModel {
   ended: boolean;
 }
 
+/** 남은 게임 시간(분): 하루가 넘으면 `4일 6:30`, 아니면 `6:30`. */
 export function fmtDuration(minutes: number): string {
   const m = Math.max(0, Math.round(minutes));
-  return `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`;
+  const days = Math.floor(m / 1440);
+  const rest = m % 1440;
+  const hm = `${Math.floor(rest / 60)}:${String(rest % 60).padStart(2, '0')}`;
+  return days > 0 ? `${days}일 ${hm}` : hm;
 }
 
 export function matchStatus(state: GameState): MatchStatusModel {
