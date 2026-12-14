@@ -650,6 +650,15 @@ button:disabled {
   background: #ffe08a;
 }
 
+/* 난이도 보기: 켜지면 쉬움→지옥 색 띠 */
+.controls button.level-overlay-toggle.on {
+  border-color: #3b2a1e;
+  background: linear-gradient(90deg, #79c95f, #4fb3c8, #e6c443, #e5823a, #c9372f);
+  color: #fff;
+  font-weight: 700;
+  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.5);
+}
+
 .controls .hint {
   font-size: 9px;
   align-self: center;
@@ -847,8 +856,13 @@ button:disabled {
 
 .popup-level {
   margin-left: auto;
-  color: #a09080;
-  font-size: 12px;
+  padding: 0 5px;
+  border-radius: 4px;
+  background: var(--tier, #a09080);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.35);
 }
 
 .popup-row[data-row-id='truce'] .popup-value {

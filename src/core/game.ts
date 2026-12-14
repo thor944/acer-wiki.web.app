@@ -13,7 +13,7 @@ import {
   hourlyProduction,
   storageCapFor,
 } from './management';
-import { completeHoldingBuilds, emptyCastle, startSquare, syncCastleLayout, tileGuards, tileLevel } from './territory';
+import { completeHoldingBuilds, emptyCastle, startSquare, syncCastleLayout, tileGuards, tileLevel, tileLevelLabel } from './territory';
 import { armyAway, resolveMarches } from './march';
 import type {
   BattleReport,
@@ -331,12 +331,12 @@ export function claimTile(state: GameState, index: number, seed = state.seed): {
       return { state, report: null, claimed: false };
     }
     if (state.army.length === 0) {
-      state.log.push({ at: state.clockMinutes, text: `Lv.${tileLevel(state, index)} 땅은 수비군 ${guards.count}기가 지킵니다. 출전 부대가 필요합니다.`, kind: 'error' });
+      state.log.push({ at: state.clockMinutes, text: `${tileLevelLabel(tileLevel(state, index))} 땅은 수비군 ${guards.count}기가 지킵니다. 출전 부대가 필요합니다.`, kind: 'error' });
       return { state, report: null, claimed: false };
     }
     report = resolveBattle(state, tile, seed);
     if (!report.won) {
-      state.log.push({ at: state.clockMinutes, text: `Lv.${tileLevel(state, index)} 땅의 수비군에게 패배했습니다.`, kind: 'battle' });
+      state.log.push({ at: state.clockMinutes, text: `${tileLevelLabel(tileLevel(state, index))} 땅의 수비군에게 패배했습니다.`, kind: 'battle' });
       return { state, report, claimed: false };
     }
     if (state.victory) state.victory.battlesWon += 1;

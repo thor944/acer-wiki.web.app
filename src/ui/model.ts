@@ -6,7 +6,7 @@ import { threatViews } from '../core/ai';
 import { canBuildRuin, isLeader, nextMilestone, ruinAt, ruinsOf } from '../core/victory';
 import { canMarchAttack, fmtDuration as fmtDurationSec, marchSpeedOptions } from '../core/march';
 import type { GameState, Tile } from '../core/types';
-import { tileGuards, tileLevel } from '../core/territory';
+import { tileGuards, tileLevel, tileLevelLabel, tileLevelTier } from '../core/territory';
 import {
   SEASON_ORDER,
   buildingName,
@@ -46,9 +46,11 @@ export interface UiSettings {
   weatherPreview: WeatherId | 'auto';
   /** 행군 실시간 배속(1초에 흐르는 게임 초) */
   marchSpeed: number;
+  /** 지도 난이도 보기(영토 레벨 단계 색) */
+  levelOverlay: boolean;
 }
 
-export const DEFAULT_UI_SETTINGS: UiSettings = { weather: true, seasonPreview: 'auto', weatherPreview: 'auto', marchSpeed: 1 };
+export const DEFAULT_UI_SETTINGS: UiSettings = { weather: true, seasonPreview: 'auto', weatherPreview: 'auto', marchSpeed: 1, levelOverlay: false };
 
 export function normalizeSettings(raw: unknown): UiSettings {
   const src = (raw ?? {}) as Partial<UiSettings>;
@@ -61,6 +63,7 @@ export function normalizeSettings(raw: unknown): UiSettings {
       ? (src.weatherPreview as WeatherId | 'auto')
       : 'auto',
     marchSpeed: marchSpeedOptions().includes(Number(src.marchSpeed)) ? Number(src.marchSpeed) : 1,
+    levelOverlay: src.levelOverlay === true,
   };
 }
 
@@ -374,7 +377,7 @@ export interface TileInfoModel {
   coords: string;
   bubble: string;
   /** id: hp·level·owner·truce·garrison·defense·troops (아이콘 선택용) */
-  rows: { id?: string; label: string; value: string }[];
+  rows: { id?: string; label: string; value: string; accent?: string }[];
   actions: TileActionModel[];
   accent: string | null;
 }
@@ -420,7 +423,9 @@ export function tileInfo(skin: Skin, state: GameState, index: number | null): Ti
 
   const hp = tile.beast ? String(tile.beast.hp) : plot ? String(plot.defenseBase) : '—';
   // 영토 레벨(점령 난이도). 자원지 레벨은 제목에 붙는다.
-  const level = state.phase === 'playing' ? String(tileLevel(state, tile.index)) : '—';
+  const levelNum = state.phase === 'playing' ? tileLevel(state, tile.index) : 0;
+  const level = levelNum > 0 ? tileLevelLabel(levelNum) : '—';
+  const levelAccent = levelNum > 0 ? tileLevelTier(levelNum).tier.color : undefined;
   const truceMinutes = Math.max(0, tile.protectionUntil - state.clockMinutes);
   const ownerFaction = tile.owner ? state.factions.find((f) => f.id === tile.owner) : null;
   const garrison = isCapital
@@ -478,7 +483,7 @@ export function tileInfo(skin: Skin, state: GameState, index: number | null): Ti
       ...(claim.ok
         ? (() => {
             const guards = tileGuards(state, tile.index);
-            return { detail: guards ? `Lv.${tileLevel(state, tile.index)} · ${t(skin, 'guardsShort', '수비군')} ${guards.count}기` : `${t(skin, 'food', '식량')} ${claim.foodCost}` };
+            return { detail: guards ? `${tileLevelLabel(tileLevel(state, tile.index))} · ${t(skin, 'guardsShort', '수비군')} ${guards.count}기` : `${t(skin, 'food', '식량')} ${claim.foodCost}` };
           })()
         : { reason: claim.reason ?? '' }),
     });
@@ -511,7 +516,7 @@ export function tileInfo(skin: Skin, state: GameState, index: number | null): Ti
     bubble: `${title} · (${tile.x},${tile.y})`,
     rows: [
       { id: 'hp', label: t(skin, 'hp', '체력'), value: hp },
-      { id: 'level', label: t(skin, 'level', '레벨'), value: level },
+      { id: 'level', label: t(skin, 'level', '레벨'), value: level, accent: levelAccent },
       { id: 'owner', label: t(skin, 'owner', '소속'), value: tile.owner ? factionName(state, tile) : t(skin, 'unowned', '무주지') },
       { id: 'truce', label: t(skin, 'truce', '휴전'), value: truceMinutes > 0 ? `${truceMinutes}분 남음` : t(skin, 'noTruce', '없음') },
       { id: 'garrison', label: t(skin, 'garrison', '주둔'), value: garrison },

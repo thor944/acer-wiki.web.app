@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { specs } from '../src/spec';
 import { corridor } from './support-territory';
-import { advanceSeconds, advanceTime, chooseStart, claimTile, createGame, STATE_VERSION } from '../src/core/game';
+import { advanceSeconds, advanceTime, chooseStart, claimTile, createGame, passable, STATE_VERSION } from '../src/core/game';
 import {
   armyAway,
   canMarchAttack,
@@ -28,8 +28,11 @@ import {
   castleCellOf,
   resourceBuildingCount,
   resourceBuildingIds,
+  guardSoldierLevel,
   tileGuards,
   tileLevel,
+  tileLevelLabel,
+  tileLevelTier,
   yardBuildingIds as yardIds,
   startHoldingBuild,
   syncCastleLayout,
@@ -375,38 +378,93 @@ describe('외부 영토 — 자원 건물(농장·벌목장·채석장) · 한�
     expect(canBuildHolding(state, end, 'farm').ok).toBe(true);
   });
 
-  it('영토 레벨은 거점에서 멀수록·자원지일수록 높고, 높은 무주지는 토착 수비군을 이겨야 얻는다', () => {
+  it('영토 레벨은 쉬움·입문·일반·어려움·지옥 5단계 × 세부 5단계(1~25)다', () => {
+    const L = specs.territory.tileLevel;
+    expect(L.maxLevel).toBe(L.tiers.length * L.subLevels);
+    expect(L.tiers.map((x) => x.name)).toEqual(['쉬움', '입문', '일반', '어려움', '지옥']);
+    expect(tileLevelLabel(1)).toBe('쉬움1');
+    expect(tileLevelLabel(3)).toBe('쉬움3');
+    expect(tileLevelLabel(5)).toBe('쉬움5');
+    expect(tileLevelLabel(6)).toBe('입문1');
+    expect(tileLevelLabel(13)).toBe('일반3');
+    expect(tileLevelLabel(20)).toBe('어려움5');
+    expect(tileLevelLabel(25)).toBe('지옥5');
+    expect(tileLevelTier(21).tier.id).toBe('hell');
+    // 레벨이 오를수록 토착 수비군이 늘고 병사 레벨·병종이 강해진다
+    let prev = { count: 0, level: 0 };
+    for (let lv = 2; lv <= L.maxLevel; lv += 1) {
+      const count = Math.min(L.guards.maxSoldiers, Math.max(1, Math.round((lv - 1) * L.guards.soldiersPerLevel)));
+      expect(count).toBeGreaterThanOrEqual(prev.count);
+      expect(guardSoldierLevel(lv)).toBeGreaterThanOrEqual(prev.level);
+      prev = { count, level: guardSoldierLevel(lv) };
+    }
+    expect(prev.count).toBeGreaterThan(5);
+  });
+
+  it('거점 주변 4칸은 쉬움만, 멀어질수록 어려워지고, 거점에서 뻗는 쉬운 길이 있다', () => {
+    for (const seed of [77, 5, 123]) {
+      const state = started(seed);
+      const cap = state.tiles[capitalIndex(state)];
+      const L = specs.territory.tileLevel;
+      const W = state.mapSpec.grid.mvpWidth;
+      const H = state.mapSpec.grid.mvpHeight;
+      const ring = (d: number) =>
+        state.tiles.filter((t) => Math.max(Math.abs(t.x - cap.x), Math.abs(t.y - cap.y)) === d).map((t) => tileLevel(state, t.index));
+      for (let d = 1; d <= L.safeRadius; d += 1) expect(Math.max(...ring(d))).toBeLessThanOrEqual(L.subLevels);
+      const median = (a: number[]) => [...a].sort((x, y) => x - y)[a.length >> 1];
+      const m10 = median(ring(10));
+      const m25 = median(ring(25));
+      expect(m25).toBeGreaterThan(m10);
+      expect(m25).toBeGreaterThanOrEqual(11); // 멀리는 일반 이상이 보통
+      // 쉬운 길: 거점에서 25칸 밖까지 지나갈 수 있는 입문 이하(≤10) 땅으로만 이어지는 길이 있다(4방향 BFS).
+      const reach = new Set<number>([cap.index]);
+      const queue = [cap.index];
+      while (queue.length > 0) {
+        const i = queue.pop()!;
+        const t = state.tiles[i];
+        for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+          const x = t.x + dx;
+          const y = t.y + dy;
+          if (x < 0 || y < 0 || x >= W || y >= H) continue;
+          const j = y * W + x;
+          if (reach.has(j) || !passable(specs.map, state.tiles[j]) || tileLevel(state, j) > 2 * L.subLevels) continue;
+          if (Math.max(Math.abs(x - cap.x), Math.abs(y - cap.y)) > 30) continue;
+          reach.add(j);
+          queue.push(j);
+        }
+      }
+      const exits = [...reach].filter((i) => Math.max(Math.abs(state.tiles[i].x - cap.x), Math.abs(state.tiles[i].y - cap.y)) === 25);
+      expect(exits.length).toBeGreaterThan(0);
+      // 길 밖 같은 거리 칸은 대부분 더 어렵다
+      expect(m25).toBeGreaterThan(2 * L.subLevels);
+    }
+  });
+
+  it('쉬움 땅은 수비군이 없고, 입문 이상 무주지는 토착 수비군을 이겨야 얻으며 지면 부대만 잃는다', () => {
     const state = started();
     const cap = state.tiles[capitalIndex(state)];
     const L = specs.territory.tileLevel;
-    const at = (dx: number) => state.tiles.find((t) => t.y === cap.y && t.x === cap.x + dx && !t.plot && !t.structure && !t.beast);
-    const near = at(1);
-    const far = at(L.ringSize * 3) ?? at(L.ringSize * 3 + 1);
-    if (near) expect(tileLevel(state, near.index)).toBe(1);
-    if (far) {
-      expect(tileLevel(state, far.index)).toBeGreaterThanOrEqual(4);
-      far.owner = null;
-      const guards = tileGuards(state, far.index)!;
-      expect(guards.count).toBe(Math.round((tileLevel(state, far.index) - 1) * L.guards.soldiersPerLevel));
-      expect(guards.level).toBeGreaterThanOrEqual(2);
-    }
-    // 레벨 1 무주지는 수비군이 없다(예전처럼 바로 확장)
-    if (near && near.owner === null) expect(tileGuards(state, near.index)).toBeNull();
-  });
-
-  it('토착 수비군이 지키는 땅에서 지면 얻지 못하고 부대만 잃는다', () => {
-    const state = started();
-    const cap = state.tiles[capitalIndex(state)];
-    const target = state.tiles.find((t) => t.owner === null && !t.beast && Math.abs(t.x - cap.x) + Math.abs(t.y - cap.y) === 2 && isAdjacentToMe(state, t.index))!;
-    target.plot = { kind: 'crop', level: 3 };
-    target.structure = 'watchtower';
-    const lv = tileLevel(state, target.index);
-    expect(lv).toBeGreaterThanOrEqual(4);
-    state.army = [{ ...state.army[0], count: 1 }];
-    const res = claimTile(state, target.index);
+    // 내 땅에 붙은 무주지를 어려운 땅으로 만든다(자원지 + 구조물, 거점에서 먼 것처럼 레벨을 본다)
+    const target = state.tiles.find((t) => t.owner === null && !t.beast && Math.max(Math.abs(t.x - cap.x), Math.abs(t.y - cap.y)) === 2 && isAdjacentToMe(state, t.index))!;
+    const near = tileLevel(state, target.index);
+    expect(near).toBeLessThanOrEqual(L.subLevels);
+    // 레벨이 높으면(같은 칸을 멀리 있는 칸처럼) 수비군이 많다
+    const far = state.tiles.find((t) => t.owner === null && !t.beast && Math.max(Math.abs(t.x - cap.x), Math.abs(t.y - cap.y)) === 40)!;
+    const farLv = tileLevel(state, far.index);
+    expect(farLv).toBeGreaterThan(near);
+    const g = tileGuards(state, far.index)!;
+    expect(g.count).toBe(Math.min(L.guards.maxSoldiers, Math.round((farLv - 1) * L.guards.soldiersPerLevel)));
+    expect(g.level).toBe(guardSoldierLevel(farLv));
+    // 쉬움 땅(거점 주변)은 수비군 없이 식량만 내면 얻는다
+    expect(tileGuards(state, target.index)).toBeNull();
+    // 수비군이 있는 먼 땅을 1기로 치면 진다(옆 칸을 내 땅으로 만들어 닿게 한다)
+    const side = state.tiles.find((t) => t.y === far.y && Math.abs(t.x - far.x) === 1)!;
+    side.owner = state.playerId;
+    state.army = [{ ...state.army[0], count: 1, level: 1 }];
+    const res = claimTile(state, far.index);
     expect(res.report).not.toBeNull();
     expect(res.claimed).toBe(false);
-    expect(target.owner).toBeNull();
+    expect(far.owner).toBeNull();
   });
 });
 

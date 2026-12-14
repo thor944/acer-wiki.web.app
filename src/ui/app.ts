@@ -2,10 +2,10 @@ import { specs } from '../spec';
 import { buildRuin } from '../core/victory';
 import { buildResultOverlay } from './result-view';
 import { skinDom, skinText } from './naming';
-import { advanceSeconds, advanceTime, canClaim, chooseStart, claimTile, createGame, factionTerritoryCount } from '../core/game';
+import { advanceSeconds, advanceTime, canClaim, chooseStart, claimTile, createGame, factionTerritoryCount, passable } from '../core/game';
 import { acquireHero, embodyHero, enactPolicy, craftEquipment, deploySquad, equipItem, recallSquad, recraftEquipment, recruitSoldiers, redrawHero, refineEquipment, startConstruction, trainSquad } from '../core/management';
 import { MARCH_KIND_LABEL, fmtDuration, marchPosition, marchSpeedOptions, nowSec, startAttackMarch, startRecall, startTransfer } from '../core/march';
-import { capitalIndex, outposts, startHoldingBuild, syncCastleLayout } from '../core/territory';
+import { capitalIndex, outposts, startHoldingBuild, syncCastleLayout, tileLevel, tileLevelTier } from '../core/territory';
 import { buildCastleView, buildScoutView, buildHoldingView, type YardSelection } from './territory-view';
 import {
   clampCamera,
@@ -321,6 +321,18 @@ export class App {
     });
     const newBtn = button(t(this.skin, 'newGame', '새 게임'), () => this.backToTitle());
     controls.append(timeBtn, saveBtn, newBtn);
+    if (state.phase === 'playing') {
+      const on = this.settings.levelOverlay;
+      const levelBtn = button(t(this.skin, 'levelOverlay', '난이도'), () => {
+        this.updateSettings({ levelOverlay: !this.settings.levelOverlay });
+        this.showToast(this.settings.levelOverlay ? '난이도 보기: 쉬움(초록)→입문→일반→어려움→지옥(빨강)' : '난이도 보기 끔');
+      }, {
+        class: `level-overlay-toggle${on ? ' on' : ''}`,
+        dataset: { action: 'level-overlay' },
+        aria: { 'aria-pressed': on ? 'true' : 'false' },
+      });
+      controls.prepend(levelBtn);
+    }
     if (state.phase === 'choose-start') {
       controls.prepend(span(t(this.skin, 'chooseStartHint', '후보를 눌러 거점을 세우세요.'), 'hint'));
     }
@@ -1087,6 +1099,16 @@ export class App {
         };
       }),
       outposts: outposts(state).map((h) => h.index),
+      tierOverlay:
+        this.settings.levelOverlay && state.phase === 'playing'
+          ? (index) => {
+              const tile = state.tiles[index];
+              // 내 땅·지나갈 수 없는 칸(물·산)은 칠하지 않는다.
+              if (!tile || tile.owner === state.playerId || !passable(specs.map, tile)) return null;
+              const { tier, sub } = tileLevelTier(tileLevel(state, index));
+              return { color: tier.color, sub };
+            }
+          : undefined,
     });
     this.positionHighlight();
   }

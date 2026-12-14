@@ -19,6 +19,7 @@ import {
   resourceBuildingIds,
   resourceBuildingLimit,
   tileLevel,
+  tileLevelLabel,
   outpostSpeedMul,
 } from '../core/territory';
 import { canRecall, canTransfer, fmtDuration, type RoutePlan } from '../core/march';
@@ -476,7 +477,7 @@ function holdingBuildPopup(skin: Skin, state: GameState, index: number, tab: Hol
     scope: 'holding-build',
     status: `${resourceBuildingIds()
       .map((id) => `${nameOf(skin, id)} ${resourceBuildingCount(state, id)}/${resourceBuildingLimit()}`)
-      .join(' · ')} · Lv.${tileLevel(state, index)} ${t(skin, 'tileLevelBonus', '생산')} +${Math.round(specs.territory.holding.resourceYieldPerTileLevel * (tileLevel(state, index) - 1) * 100)}%`,
+      .join(' · ')} · ${tileLevelLabel(tileLevel(state, index))} ${t(skin, 'tileLevelBonus', '생산')} +${Math.round(specs.territory.holding.resourceYieldPerTileLevel * (tileLevel(state, index) - 1) * 100)}%`,
     tabs: HOLDING_TABS,
     tab,
     onTab: (id) => handlers.select({ kind: 'buildMenu', tab: id as HoldingTab }),
@@ -601,7 +602,7 @@ export function buildScoutView(skin: Skin, state: GameState, index: number, hand
   view.dataset.index = String(index);
   setGround(skin, view, tile);
   const owner = tile.owner ? state.factions.find((f) => f.id === tile.owner) : null;
-  view.append(header(skin, info?.title ?? t(skin, 'unowned', '무주지'), `${info?.coords ?? ''} · Lv.${tileLevel(state, index)} · ${owner ? owner.name : t(skin, 'unowned', '무주지')}`, handlers));
+  view.append(header(skin, info?.title ?? t(skin, 'unowned', '무주지'), `${info?.coords ?? ''} · ${tileLevelLabel(tileLevel(state, index))} · ${owner ? owner.name : t(skin, 'unowned', '무주지')}`, handlers));
 
   const board = el('div', { className: 'scene-board scout-board' });
   const side = defenderSide(state, tile, soldierNameOf);

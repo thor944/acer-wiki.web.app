@@ -58,28 +58,84 @@
     ],
     "layout": { "outpost": 0, "palisade": 1, "depot": 2, "farm": 6, "lumberMill": 7, "quarry": 8 },
     "resourceLimitPerType": 5,
-    "resourceYieldPerTileLevel": 0.1
+    "resourceYieldPerTileLevel": 0.04
   },
   "tileLevel": {
-    "maxLevel": 10,
-    "ringSize": 6,
+    "maxLevel": 25,
+    "subLevels": 5,
+    "tiers": [
+      {
+        "id": "easy",
+        "name": "쉬움",
+        "color": "#79c95f"
+      },
+      {
+        "id": "novice",
+        "name": "입문",
+        "color": "#4fb3c8"
+      },
+      {
+        "id": "normal",
+        "name": "일반",
+        "color": "#e6c443"
+      },
+      {
+        "id": "hard",
+        "name": "어려움",
+        "color": "#e5823a"
+      },
+      {
+        "id": "hell",
+        "name": "지옥",
+        "color": "#c9372f"
+      }
+    ],
+    "safeRadius": 4,
+    "safeLevelsPerTile": 0.75,
+    "safeMaxLevel": 5,
+    "levelsPerTile": 0.35,
+    "noise": {
+      "cell": 5,
+      "min": -1,
+      "max": 2
+    },
     "plotBonus": 1,
     "structureBonus": 2,
-    "claimFoodPerLevel": 10,
+    "roads": {
+      "count": 4,
+      "halfWidth": 0.9,
+      "startLevel": 3,
+      "levelsPerTile": 0.2,
+      "wiggle": 3,
+      "wavelength": 7
+    },
+    "claimFoodPerLevel": 2,
     "guards": {
-      "fromLevel": 2,
-      "soldiersPerLevel": 0.8,
+      "fromLevel": 6,
+      "soldiersPerLevel": 0.4,
       "maxSoldiers": 16,
-      "levelStep": 2,
+      "levelStep": 4,
       "soldierByLevel": [
-        { "minLevel": 2, "soldierId": "long_spear" },
-        { "minLevel": 4, "soldierId": "sword_shield" },
-        { "minLevel": 6, "soldierId": "longbow" },
-        { "minLevel": 8, "soldierId": "heavy_cavalry" }
+        {
+          "minLevel": 6,
+          "soldierId": "long_spear"
+        },
+        {
+          "minLevel": 9,
+          "soldierId": "sword_shield"
+        },
+        {
+          "minLevel": 11,
+          "soldierId": "longbow"
+        },
+        {
+          "minLevel": 16,
+          "soldierId": "heavy_cavalry"
+        }
       ]
     },
-    "enemyDefenderPerLevel": 0.05,
-    "note": "영토 레벨 = 1 + floor(내 거점에서의 거리(체비쇼프) / ringSize) + 자원지 plotBonus + 구조물 structureBonus, 최대 maxLevel. 무주지는 fromLevel 이상이면 토착 수비군이 지킨다: 병사 수 = round((레벨-1) × soldiersPerLevel)(최대 maxSoldiers), 병사 레벨 = 1 + floor((레벨-1)/levelStep), 병종은 레벨 구간별. 확장 식량 = 기존 + 레벨 × claimFoodPerLevel. 적 세력 영지 수비대는 레벨마다 enemyDefenderPerLevel 만큼 늘고 병사 레벨도 같은 식으로 오른다."
+    "enemyDefenderPerLevel": 0.025,
+    "note": "영토 레벨 1~25 = 5단계(tiers: 쉬움·입문·일반·어려움·지옥) × 세부 subLevels 단계(예: 쉬움1~쉬움5, 지옥5 = 25). 내 거점에서 safeRadius 칸(체비쇼프) 안은 쉬움(safeMaxLevel 이하)만 나온다. 그 밖은 safeMaxLevel + (거리-safeRadius)×levelsPerTile + 지형 잡음(noise.cell 칸 단위로 부드럽게 min~max) + 자원지 plotBonus + 구조물 structureBonus. 거점에서 바깥으로 roads.count 갈래의 '쉬운 길'(시드마다 방향·굽이가 다름, 반폭 halfWidth)이 뻗고, 길 위는 roads.startLevel + (거리-safeRadius)×roads.levelsPerTile 로 훨씬 천천히 어려워진다. 무주지는 fromLevel(입문1) 이상이면 토착 수비군이 지킨다(쉬움 땅은 식량만 내면 얻는다): 병사 수 = round((레벨-1) × soldiersPerLevel)(최대 maxSoldiers), 병사 레벨 = 1 + floor((레벨-1)/levelStep)(최대 6), 병종은 레벨 구간별. 확장 식량 = 기존 + (레벨-1) × claimFoodPerLevel. 적 세력 영지 수비대는 레벨마다 enemyDefenderPerLevel 만큼 늘고 병사 레벨도 같은 식으로 오른다."
   },
   "outpost": {
     "speedMulByLevel": [4, 5, 6],
