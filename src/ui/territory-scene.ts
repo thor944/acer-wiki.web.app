@@ -131,14 +131,14 @@ export const FIGURE_SLOTS: ReadonlyArray<readonly [number, number]> = [
   [5, 4],
 ];
 
-export function figureNode(f: Figure, team: Team, name: string, pngUrl: string | null = null): HTMLElement {
+export function figureNode(f: Figure, team: Team, name: string, pngUrl: string | null = null, pngScale = 1): HTMLElement {
   const node = el('div', { className: `scene-unit ${team}` });
   node.dataset.soldier = f.soldierId;
   node.title = `${name} Lv.${f.level} × ${f.count}`;
   const pixelArt = sprite(soldierArt(f.classId, team), 'unit-sprite');
   node.append(hpBar(1), span(String(f.count), 'scene-count'), pixelArt);
   // 병종 PNG 가 있으면 그 위에 덮고, 로드에 실패하면 픽셀아트가 다시 드러난다.
-  if (pngUrl) node.append(spriteImage(pngUrl, 'unit-sprite unit-sprite-png', pixelArt));
+  if (pngUrl) node.append(spriteImage(pngUrl, 'unit-sprite unit-sprite-png', pixelArt, pngScale));
   return node;
 }
 

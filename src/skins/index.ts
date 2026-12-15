@@ -179,6 +179,7 @@ export {
   heroSpriteKey,
   heroSpriteUrl,
   spriteUrl,
+  spriteScale,
 } from './assets/units';
 export type { HeroSpriteStyle } from './assets/units';
 export { SpriteLoader, ManifestSprites } from './assets/loader';

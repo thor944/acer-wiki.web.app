@@ -51,12 +51,15 @@ import {
   classLabel,
   equipmentName,
   heroName,
+  heroSpriteKey,
   heroSpriteUrl,
   policyName,
   resourceName,
   skins,
   soldierName,
+  soldierSpriteKey,
   soldierSpriteUrl,
+  spriteScale,
   t,
   type SeasonId,
   type Skin,
@@ -696,7 +699,7 @@ function soldierLabel(ctx: PanelContext, soldierId: string): string {
 
 /** 병종 이름 앞에 2등신 도트 그림을 붙인다. 그림이 없으면 이름만 남는다. */
 function unitHead(ctx: PanelContext, soldierId: string, nameNode: HTMLElement, className = 'unit-thumb'): HTMLElement {
-  const thumb = unitThumb(soldierSpriteUrl(ctx.skin, soldierId), className);
+  const thumb = unitThumb(soldierSpriteUrl(ctx.skin, soldierId), className, spriteScale(ctx.skin, soldierSpriteKey(soldierId)));
   return el('div', { className: 'unit-head' }, thumb ? [thumb, nameNode] : [nameNode]);
 }
 
@@ -707,8 +710,9 @@ function heroHead(
   nameNode: HTMLElement,
 ): HTMLElement {
   const classId = specs.soldiers.soldiers.find((s) => s.id === hero.boundSoldierId)?.classId ?? '';
-  const url = heroSpriteUrl(ctx.skin, classId, hero.skill?.description ?? '');
-  const portrait = unitThumb(url, 'hero-portrait');
+  const skillText = hero.skill?.description ?? '';
+  const url = heroSpriteUrl(ctx.skin, classId, skillText);
+  const portrait = unitThumb(url, 'hero-portrait', spriteScale(ctx.skin, heroSpriteKey(classId, skillText)));
   return el('div', { className: 'unit-head' }, portrait ? [portrait, nameNode] : [nameNode]);
 }
 

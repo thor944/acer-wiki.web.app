@@ -1,4 +1,4 @@
-import { heroKey, resolveAssetUrl, soldierKey } from './registry';
+import { heroKey, resolveAssetUrl, resolveAssetWithFallback, soldierKey } from './registry';
 import type { Skin } from '../types';
 
 /**
@@ -26,6 +26,15 @@ export type HeroSpriteStyle = 'general' | 'strategist' | 'archer';
 export function spriteUrl(skin: Skin | undefined, key: string | null): string | null {
   if (!key) return null;
   return resolveAssetUrl(skin?.assets, key);
+}
+
+/**
+ * 키 하나의 표시 배율(한 칸 = 1.0). 매니페스트의 `scale` 을 그대로 주고, 없으면 1.
+ * 캔버스 렌더러와 DOM 화면(전장·부대·영웅·영토 장면)이 같은 값을 써서 병종 사이 비율이 맞는다.
+ */
+export function spriteScale(skin: Skin | undefined, key: string | null): number {
+  if (!key || !skin?.assets) return 1;
+  return resolveAssetWithFallback(skin.assets, key)?.scale ?? 1;
 }
 
 export function soldierSpriteKey(soldierId: string): string {
