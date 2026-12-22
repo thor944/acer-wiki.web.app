@@ -95,6 +95,13 @@ function dockButton(model: HudModel, action: DockAction, handlers: HudHandlers):
     if (!text) badge.hidden = true;
     btn.append(badge);
   }
+  if (isMarch) {
+    // 가장 빨리 끝나는 행군의 남은 시간(1초마다 앱이 갱신)
+    const eta = span(model.marchNext, 'dock-eta');
+    eta.setAttribute('aria-hidden', 'true');
+    if (!model.marchNext) eta.hidden = true;
+    btn.append(eta);
+  }
   return btn;
 }
 
@@ -275,7 +282,7 @@ export function buildHud(model: HudModel, palette: SkinUiTheme, handlers: HudHan
   //    월드맵 = 행군(드로어 토글)·건설중인 내역 / 영지 안 = 영웅·상점·부대 편성
   const right = buildDock(model, handlers);
 
-  hud.append(resPanel, topRight);  hud.append(resPanel, topRight);
+  hud.append(resPanel, topRight);
 
   // ── 상단 침공 경보(봉수대가 포착한 침공) — 누르면 세력·전황 패널
   if (model.invasion) {

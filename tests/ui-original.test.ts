@@ -66,7 +66,7 @@ describe('게임 화면 구성', () => {
       expect(root.querySelector('.popup')).toBeTruthy();
     });
     expect(root.querySelector('.popup .bubble')?.textContent).toContain(' · (');
-    expect(root.querySelectorAll('.popup .popup-row')).toHaveLength(6);
+    expect(root.querySelectorAll('.popup .popup-row')).toHaveLength(8);
     (root.querySelector('.popup-close') as HTMLButtonElement).click();
     expect(root.querySelector('.popup')).toBeNull();
   });

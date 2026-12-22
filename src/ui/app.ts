@@ -78,6 +78,7 @@ import { button, el, span } from './dom';
 import {
   DEFAULT_UI_SETTINGS,
   buildHudModel,
+  marchSummary,
   fmtClock,
   normalizeSettings,
   tileInfo,
@@ -625,6 +626,13 @@ export class App {
       if (eta) eta.textContent = fmtDuration(left);
       const fill = item.querySelector<HTMLElement>('.march-bar i');
       if (fill) fill.style.width = `${Math.round(marchPosition(state, march).progress * 100)}%`;
+    }
+    // 월드맵 `행군` 버튼 아래 최단 남은 시간
+    const eta = root.querySelector<HTMLElement>('[data-action="toggle-march"] .dock-eta');
+    if (eta) {
+      const next = marchSummary(state).nextLabel;
+      eta.textContent = next;
+      eta.hidden = !next;
     }
   }
 
@@ -1564,6 +1572,7 @@ export class App {
         arriveAt: m.arriveAt,
         soldierId: representativeSoldier(troops),
         troops: troops.reduce((n, t) => n + t.count, 0),
+        label: MARCH_KIND_LABEL[m.kind],
       };
     });
   }

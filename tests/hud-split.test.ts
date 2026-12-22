@@ -229,7 +229,7 @@ describe('App: 행군 드로어 토글과 영지 진입', () => {
     const { end } = corridor(state, 4);
     const root = await loadApp(state);
     lastApp!.selectTile(end);
-    [...root.querySelectorAll<HTMLButtonElement>('.popup .toggle-btn')].find((b) => b.textContent?.includes('진입'))!.click();
+    [...root.querySelectorAll<HTMLButtonElement>('.popup .toggle-btn')].find((b) => b.textContent?.includes('참가'))!.click();
     expect((root.querySelector('.stage') as HTMLElement).dataset.view).toBe('interior');
     expect(root.querySelector('.holding-view')).toBeTruthy();
     expect(dockOf(root)).toEqual([]);

@@ -22,7 +22,7 @@ import {
   tileLevelLabel,
   outpostSpeedMul,
 } from '../core/territory';
-import { canRecall, canTransfer, fmtDuration, type RoutePlan } from '../core/march';
+import { armyAway, armyGarrisoned, canRecall, canTransfer, fmtDuration, type RoutePlan } from '../core/march';
 import type { GameState, Tile } from '../core/types';
 import { defenderSide } from '../core/combat';
 import type { PixelArt } from '../skins/assets/pixel';
@@ -271,7 +271,7 @@ export function buildCastleView(skin: Skin, state: GameState, sel: YardSelection
       }),
     );
   }
-  castle.append(yard);
+  castle.append(yard, ...castleCamp(skin, state));
   const scene = el('div', { className: 'territory-scene castle-scene' }, [castle]);
   view.append(scene);
   view.append(castleSheet(skin, state, sel, handlers));
@@ -280,11 +280,39 @@ export function buildCastleView(skin: Skin, state: GameState, sel: YardSelection
   return view;
 }
 
-/** 아래 버튼 줄: 부대 편성(투구) · 건물 관리(망치) */
+/** 성벽 주변 대기 병력: 본성에 있는 출전 부대 + 대기 병력을 성벽 좌우 바깥에 세운다(한쪽 최대 CAMP_PER_SIDE 그림). */
+export const CAMP_PER_SIDE = 4;
+export function castleCamp(skin: Skin, state: GameState): HTMLElement[] {
+  // 출전 부대가 행군 중이거나 다른 칸에 주둔 중이면 본성 대기 병력만 센다.
+  const armyHome = !armyAway(state) && !armyGarrisoned(state);
+  const merged = new Map<string, TroopGroup>();
+  for (const squad of [...(armyHome ? state.army : []), ...state.reserve]) {
+    const key = `${squad.soldierId}:${squad.level}`;
+    const prev = merged.get(key);
+    if (prev) prev.count += squad.count;
+    else merged.set(key, { soldierId: squad.soldierId, level: squad.level, count: squad.count });
+  }
+  const figures = toFigures([...merged.values()], CAMP_PER_SIDE * 2);
+  const sides: HTMLElement[] = [];
+  (['left', 'right'] as const).forEach((side, s) => {
+    const camp = el('div', { className: `castle-camp ${side}` });
+    camp.dataset.camp = side;
+    figures
+      .filter((_, i) => i % 2 === s)
+      .forEach((f) => {
+        camp.append(figureNode(f, 'ally', soldierNameOf(f.soldierId), unitSpriteUrlFor(skin, f.soldierId), unitSpriteScaleFor(skin, f.soldierId)));
+      });
+    if (camp.childElementCount > 0) sides.push(camp);
+  });
+  return sides;
+}
+
+/** 아래 버튼 줄: 건물 관리(두루마리) · 건설(망치) · [외부 영토·정찰] 부대 편성(투구) */
 function actionBar(skin: Skin, handlers: TerritoryHandlers, manage: boolean, buildTab?: HoldingTab): HTMLElement {
   const army = button('', () => handlers.openPanel('army'), { class: 'interior-army' });
   army.append(icon('helmet', 'px-icon action-icon'), span(t(skin, 'armyEdit', '부대 편성')));
-  const items: HTMLElement[] = [army];
+  // 본성에서는 부대 편성이 우하단 독(영웅·상점·부대 편성)에 있으므로 여기서는 뺀다.
+  const items: HTMLElement[] = manage ? [] : [army];
   if (manage) {
     const m = button('', () => handlers.openPanel('building', 'building'), { class: 'interior-manage' });
     m.append(icon('scroll', 'px-icon action-icon'), span(t(skin, 'buildingManage', '건물 관리')));

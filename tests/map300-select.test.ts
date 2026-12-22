@@ -69,8 +69,8 @@ describe('영토 선택: 진입/점령 토글', () => {
     const info = tileInfo(skin, state, neighbor.index)!;
     const toggle = info.actions.filter((a) => a.toggle);
     expect(toggle.map((a) => [a.id, a.label])).toEqual([
-      ['enter', '진입'],
-      ['expand', '점령'],
+      ['enter', '참가'],
+      ['expand', '정복'],
     ]);
     expect(toggle[0].disabled).toBe(false);
     expect(toggle[0].primary).toBe(false);
@@ -84,8 +84,8 @@ describe('영토 선택: 진입/점령 토글', () => {
     const info = tileInfo(skin, state, capital)!;
     const toggle = info.actions.filter((a) => a.toggle);
     expect(toggle.map((a) => [a.id, a.label])).toEqual([
-      ['enter', '진입'],
-      ['expand', '점령'],
+      ['enter', '참가'],
+      ['expand', '정복'],
       ['build-ruin', '건설'],
     ]);
     const [enter, occupy, build] = toggle;
@@ -111,7 +111,7 @@ describe('영토 선택: 진입/점령 토글', () => {
     const info = tileInfo(skin, state, ruin.index)!;
     const popup = buildTilePopup(info, { x: 100, y: 200, tile: 40, flip: false }, { action: () => {}, close: () => {} });
     const btns = [...popup.querySelectorAll('.popup-toggle .toggle-btn')];
-    expect(btns.map((b) => b.querySelector('.action-label')?.textContent)).toEqual(['진입', '점령', '건설']);
+    expect(btns.map((b) => b.querySelector('.action-label')?.textContent)).toEqual(['참가', '정복', '건설']);
     expect(btns[2].querySelector('.action-detail')?.textContent).toBe(`유적 건설 Lv.${ruin.level + 1}`);
   });
 
@@ -120,6 +120,6 @@ describe('영토 선택: 진입/점령 토글', () => {
     const enemy = state.tiles.find((t) => t.owner && t.owner !== state.playerId)!;
     const [, occupy] = tileInfo(skin, state, enemy.index)!.actions.filter((a) => a.toggle);
     expect(occupy.id).toBe('attack');
-    expect(occupy.label).toBe('점령');
+    expect(occupy.label).toBe('정복');
   });
 });

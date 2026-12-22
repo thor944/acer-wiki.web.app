@@ -15,6 +15,7 @@ import {
   fmtDuration as fmtDurationSec,
   isArmyStationedAt,
   marchSpeedOptions,
+  nowSec,
 } from '../core/march';
 import type { GameState, Tile } from '../core/types';
 import { tileGuards, tileLevel, tileLevelLabel, tileLevelTier } from '../core/territory';
@@ -223,6 +224,27 @@ export interface HudModel {
   marchOpen: boolean;
   /** 영지 화면이 본성인지(앱이 채운다). 영지 독(영웅·상점·부대 편성)은 본성에서만 보인다. */
   inCastle: boolean;
+  /** 가장 빨리 끝나는 행군의 남은 시간(`행군` 버튼 아래 배지, 없으면 빈 문자열) */
+  marchNext: string;
+}
+
+export interface MarchSummaryModel {
+  count: number;
+  /** 가장 빨리 도착하는 행군의 남은 초(없으면 null) */
+  nextSeconds: number | null;
+  /** `m:ss`/`h:mm:ss` 표기(없으면 빈 문자열) */
+  nextLabel: string;
+}
+
+/** 진행 중인 행군 개수와 가장 짧은 남은 시간. */
+export function marchSummary(state: GameState): MarchSummaryModel {
+  const now = nowSec(state);
+  let next: number | null = null;
+  for (const march of state.marches) {
+    const left = Math.max(0, march.arriveAt - now);
+    if (next === null || left < next) next = left;
+  }
+  return { count: state.marches.length, nextSeconds: next, nextLabel: next === null ? '' : fmtDurationSec(next) };
 }
 
 export interface MatchStatusModel {
@@ -402,6 +424,7 @@ export function buildHudModel(
     buildCount: constructingCount(state),
     marchOpen: false,
     inCastle: viewMode === 'interior',
+    marchNext: marchSummary(state).nextLabel,
   };
 }
 
@@ -443,6 +466,15 @@ function guardText(skin: Skin, state: GameState, tile: Tile): string {
   if (!guards) return tile.owner === null && !tile.beast ? t(skin, 'noGuards', '수비군 없음') : '—';
   const soldier = specs.soldiers.soldiers.find((s) => s.id === guards.soldierId);
   return `${t(skin, 'tileGuards', '토착 수비군')} ${soldier ? soldierName(skin, soldier) : guards.soldierId} Lv.${guards.level} ×${guards.count}`;
+}
+
+/** 타일 하나의 시간당 기본 생산량(자원지 산출 × 레벨 배율). 자원지가 아니면 0. 수치는 스펙에서만 온다. */
+export function tilePerHour(tile: Tile): number {
+  if (!tile.plot) return 0;
+  const def = specs.map.plots.find((p) => p.id === tile.plot?.kind);
+  if (!def) return 0;
+  const scale = specs.map.plotLevelScale[String(tile.plot.level)] ?? 1;
+  return Math.round(def.yieldPerHour * scale);
 }
 
 export function tileInfo(skin: Skin, state: GameState, index: number | null): TileInfoModel | null {
@@ -500,6 +532,16 @@ export function tileInfo(skin: Skin, state: GameState, index: number | null): Ti
         : t(skin, 'noGarrison', '주둔 부대 없음')
       : guardText(skin, state, tile);
 
+  // 정보 카드: 종류 · 시간당 생산량(자원지 산출 × 레벨 배율, 정책 보정 전 기본값)
+  let kind = terrain ? terrainName(skin, terrain) : tile.terrain;
+  if (plot) kind = `${t(skin, 'plotKind', '자원지')} · ${resourceName(skin, plot.resource, t(skin, plot.resource, plot.resource))}`;
+  if (structure) kind = t(skin, 'structureKind', '구조물');
+  if (ruin) kind = t(skin, 'ruin', '유적');
+  if (tile.beast) kind = t(skin, 'beastKind', '야수');
+  if (isCapital) kind = t(skin, 'capitalKind', '거점');
+  const perHour = tilePerHour(tile);
+  const yieldText = perHour > 0 && plot ? `+${perHour} ${resourceName(skin, plot.resource, t(skin, plot.resource, plot.resource))}/${t(skin, 'hourShort', '시간')}` : '—';
+
   const actions: TileActionModel[] = [];
   const claim = canClaim(state, tile.index);
   const enemy = tile.owner !== null && tile.owner !== state.playerId;
@@ -509,7 +551,7 @@ export function tileInfo(skin: Skin, state: GameState, index: number | null): Ti
   const mine = tile.owner === state.playerId;
   actions.push({
     id: 'enter',
-    label: t(skin, 'enter', '진입'),
+    label: t(skin, 'join', '참가'),
     primary: mine,
     disabled: false,
     toggle: true,
@@ -522,7 +564,7 @@ export function tileInfo(skin: Skin, state: GameState, index: number | null): Ti
     const plan = check.plan;
     actions.push({
       id: 'attack',
-      label: t(skin, 'occupy', '점령'),
+      label: t(skin, 'conquer', '정복'),
       primary: check.ok,
       disabled: !check.ok,
       toggle: true,
@@ -531,11 +573,11 @@ export function tileInfo(skin: Skin, state: GameState, index: number | null): Ti
         : { reason: check.reason === '출전 부대 없음' ? t(skin, 'noArmy', '출전 부대 없음') : check.reason === '휴전 중' ? t(skin, 'truce', '휴전 중') : (check.reason ?? '') }),
     });
   } else if (mine) {
-    actions.push({ id: 'expand', label: t(skin, 'occupy', '점령'), disabled: true, toggle: true, reason: t(skin, 'alreadyMine', '이미 내 영토') });
+    actions.push({ id: 'expand', label: t(skin, 'conquer', '정복'), disabled: true, toggle: true, reason: t(skin, 'alreadyMine', '이미 내 영토') });
   } else {
     actions.push({
       id: 'expand',
-      label: t(skin, 'occupy', '점령'),
+      label: t(skin, 'conquer', '정복'),
       primary: claim.ok,
       disabled: !claim.ok,
       toggle: true,
@@ -601,8 +643,10 @@ export function tileInfo(skin: Skin, state: GameState, index: number | null): Ti
     coords: `(${tile.x},${tile.y})`,
     bubble: `${title} · (${tile.x},${tile.y})`,
     rows: [
+      { id: 'kind', label: t(skin, 'kind', '종류'), value: kind },
       { id: 'hp', label: t(skin, 'hp', '체력'), value: hp },
       { id: 'level', label: t(skin, 'level', '레벨'), value: level, accent: levelAccent },
+      { id: 'yield', label: t(skin, 'yieldPerHour', '시간당 생산'), value: yieldText },
       { id: 'owner', label: t(skin, 'owner', '소속'), value: tile.owner ? factionName(state, tile) : t(skin, 'unowned', '무주지') },
       { id: 'truce', label: t(skin, 'truce', '휴전'), value: truceMinutes > 0 ? `${truceMinutes}분 남음` : t(skin, 'noTruce', '없음') },
       { id: 'garrison', label: t(skin, 'garrison', '주둔'), value: garrison },

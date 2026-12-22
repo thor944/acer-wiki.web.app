@@ -57,7 +57,7 @@ describe('진입: 팝업 목록 대신 전용 화면으로 전환', () => {
     const { root, internals } = await loadApp(state);
     internals.selectTile(capitalIndex(state));
     const popup = root.querySelector('.popup') as HTMLElement;
-    const enter = [...popup.querySelectorAll<HTMLButtonElement>('.toggle-btn')].find((b) => b.textContent?.includes('진입'))!;
+    const enter = [...popup.querySelectorAll<HTMLButtonElement>('.toggle-btn')].find((b) => b.textContent?.includes('참가'))!;
     enter.click();
     expect(root.querySelector('[data-panel]')).toBeNull();
     const view = root.querySelector('.castle-view') as HTMLElement;
@@ -74,7 +74,7 @@ describe('진입: 팝업 목록 대신 전용 화면으로 전환', () => {
     const { state, end } = base();
     const { root, internals } = await loadApp(state);
     internals.selectTile(end);
-    [...root.querySelectorAll<HTMLButtonElement>('.popup .toggle-btn')].find((b) => b.textContent?.includes('진입'))!.click();
+    [...root.querySelectorAll<HTMLButtonElement>('.popup .toggle-btn')].find((b) => b.textContent?.includes('참가'))!.click();
     const view = root.querySelector('.holding-view') as HTMLElement;
     expect(view).toBeTruthy();
     expect(view.dataset.index).toBe(String(end));
@@ -106,7 +106,7 @@ describe('행군 UI: 1칸 시간·카운트다운·배속', () => {
     expect(attack.detail).toBe('도착 6:46 · 7칸');
     const { root, internals } = await loadApp(state);
     internals.selectTile(enemy);
-    [...root.querySelectorAll<HTMLButtonElement>('.popup .toggle-btn')].find((b) => b.textContent?.includes('점령'))!.click();
+    [...root.querySelectorAll<HTMLButtonElement>('.popup .toggle-btn')].find((b) => b.textContent?.includes('정복'))!.click();
     const item = root.querySelector('.march-list .march-item.attack') as HTMLElement;
     expect(item).toBeTruthy();
     expect(item.querySelector('.march-meta')?.textContent).toContain('7칸 · 58초/칸');
@@ -132,7 +132,7 @@ describe('행군 UI: 1칸 시간·카운트다운·배속', () => {
     holding.buildings.push({ id: 'outpost', cell: 0, level: 1, buildEndsAt: null });
     const { root, internals } = await loadApp(state);
     internals.selectTile(end);
-    [...root.querySelectorAll<HTMLButtonElement>('.popup .toggle-btn')].find((b) => b.textContent?.includes('진입'))!.click();
+    [...root.querySelectorAll<HTMLButtonElement>('.popup .toggle-btn')].find((b) => b.textContent?.includes('참가'))!.click();
     const eta = root.querySelector('.transfer-eta') as HTMLElement;
     // 본성 → 초소: 6칸 × 58초 = 5:48 → ×4 가속 1:27
     expect(eta.textContent).toBe('6칸 · 58초/칸 · 도착 1:27 (초소 ×4 · 기본 5:48)');
@@ -154,7 +154,7 @@ describe('v6.1 영토 장면: 본성 성벽 · 외부 영토 판 · 미점령 �
     const { state } = base();
     const { root, internals } = await loadApp(state);
     internals.selectTile(capitalIndex(state));
-    [...root.querySelectorAll<HTMLButtonElement>('.popup .toggle-btn')].find((b) => b.textContent?.includes('진입'))!.click();
+    [...root.querySelectorAll<HTMLButtonElement>('.popup .toggle-btn')].find((b) => b.textContent?.includes('참가'))!.click();
     const castle = root.querySelector('.castle-scene .castle') as HTMLElement;
     const C = specs.territory.castle;
     // 모서리 4 + 좌우 가운데 2 = 탑 6개, 성문 1개(성벽 버튼)
@@ -173,7 +173,7 @@ describe('v6.1 영토 장면: 본성 성벽 · 외부 영토 판 · 미점령 �
     holding.garrison.push({ soldierId: 'long_spear', level: 1, count: 6 });
     const { root, internals } = await loadApp(state);
     internals.selectTile(end);
-    [...root.querySelectorAll<HTMLButtonElement>('.popup .toggle-btn')].find((b) => b.textContent?.includes('진입'))!.click();
+    [...root.querySelectorAll<HTMLButtonElement>('.popup .toggle-btn')].find((b) => b.textContent?.includes('참가'))!.click();
     const units = root.querySelectorAll<HTMLElement>('.holding-yard .scene-unit.ally');
     expect(units.length).toBe(6);
     expect([...units].reduce((s, u) => s + Number(u.querySelector('.scene-count')?.textContent), 0)).toBe(6);
@@ -183,7 +183,7 @@ describe('v6.1 영토 장면: 본성 성벽 · 외부 영토 판 · 미점령 �
     const { state, enemy } = base();
     const { root, internals } = await loadApp(state);
     internals.selectTile(enemy);
-    const enter = [...root.querySelectorAll<HTMLButtonElement>('.popup .toggle-btn')].find((b) => b.textContent?.includes('진입'))!;
+    const enter = [...root.querySelectorAll<HTMLButtonElement>('.popup .toggle-btn')].find((b) => b.textContent?.includes('참가'))!;
     expect(enter.disabled).toBe(false);
     enter.click();
     const view = root.querySelector('.scout-view') as HTMLElement;

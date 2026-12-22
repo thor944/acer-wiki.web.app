@@ -52,9 +52,9 @@ describe('타일/거점 선택 팝업', () => {
 
     expect(popup.dataset.tile).toBe(String(capital));
     expect(popup.querySelector('.bubble')?.textContent).toContain(' · (');
-    expect(popup.querySelectorAll('.popup-row')).toHaveLength(6);
+    expect(popup.querySelectorAll('.popup-row')).toHaveLength(8);
     const rows = [...popup.querySelectorAll('.popup-row')].map((r) => r.firstElementChild?.textContent);
-    expect(rows).toEqual(['체력', '레벨', '소속', '휴전', '주둔', '수비']);
+    expect(rows).toEqual(['종류', '체력', '레벨', '시간당 생산', '소속', '휴전', '주둔', '수비']);
 
     const enter = popup.querySelector('[data-action="enter"]') as HTMLButtonElement;
     expect(enter?.classList.contains('primary')).toBe(true);

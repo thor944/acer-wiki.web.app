@@ -87,7 +87,7 @@ describe('HUD 모델', () => {
     expect(info).not.toBeNull();
     if (!info) return;
     expect(info.bubble).toBe(`${info.title} · (${state.tiles[capital].x},${state.tiles[capital].y})`);
-    expect(info.rows.map((r) => r.label)).toEqual(['체력', '레벨', '소속', '휴전', '주둔', '수비']);
+    expect(info.rows.map((r) => r.label)).toEqual(['종류', '체력', '레벨', '시간당 생산', '소속', '휴전', '주둔', '수비']);
     expect(info.actions.some((a) => a.id === 'enter')).toBe(true);
     expect(tileInfo(skin, state, null)).toBeNull();
   });

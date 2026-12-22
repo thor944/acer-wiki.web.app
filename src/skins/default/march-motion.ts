@@ -247,8 +247,9 @@ export function formatTroops(count: number): string {
 }
 
 /** 스프라이트 옆 배지 글자: 남은 시간 · 병력(병력이 없으면 시간만). */
-export function marchBadgeText(remainSec: number | undefined, troops: number | undefined): string {
+export function marchBadgeText(remainSec: number | undefined, troops: number | undefined, label?: string): string {
   const parts: string[] = [];
+  if (label) parts.push(label);
   if (remainSec !== undefined) parts.push(formatRemain(remainSec));
   if (troops !== undefined && troops > 0) parts.push(formatTroops(troops));
   return parts.join(' · ');
@@ -261,4 +262,28 @@ export function marchBadgeText(remainSec: number | undefined, troops: number | u
 export function interpolatedNow(gameNow: number, sinceTickMs: number, speed: number, tickMs = 1000): number {
   if (!Number.isFinite(sinceTickMs) || sinceTickMs <= 0 || speed <= 0 || tickMs <= 0) return gameNow;
   return gameNow + Math.min(1, sinceTickMs / tickMs) * speed;
+}
+
+/**
+ * 경로 끝 화살촉(목적지 쪽). `from` → `to` 방향으로 `to` 에 끝이 닿는 삼각형 세 점(화면 좌표).
+ * 두 점이 겹치면 null.
+ */
+export function marchArrowHead(
+  from: { x: number; y: number },
+  to: { x: number; y: number },
+  size: number,
+): { tip: { x: number; y: number }; left: { x: number; y: number }; right: { x: number; y: number } } | null {
+  const dx = to.x - from.x;
+  const dy = to.y - from.y;
+  const len = Math.hypot(dx, dy);
+  if (len < 1e-6 || size <= 0) return null;
+  const ux = dx / len;
+  const uy = dy / len;
+  const back = { x: to.x - ux * size, y: to.y - uy * size };
+  const half = size * 0.6;
+  return {
+    tip: { x: to.x, y: to.y },
+    left: { x: back.x - uy * half, y: back.y + ux * half },
+    right: { x: back.x + uy * half, y: back.y - ux * half },
+  };
 }
