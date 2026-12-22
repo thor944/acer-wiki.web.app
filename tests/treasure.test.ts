@@ -14,9 +14,19 @@ import {
   trainMinutes,
   trainSquadWithScroll,
 } from '../src/core/management';
-import { chestGradeChances, harvestChestTiles, harvestChests, rollChest, specialDropChance, specialDropsFor } from '../src/core/treasure';
+import {
+  chestGradeChances,
+  claimOpenedChests,
+  harvestChestTiles,
+  harvestChests,
+  openPendingChests,
+  pendingChests,
+  rollChest,
+  specialDropChance,
+  specialDropsFor,
+} from '../src/core/treasure';
 import { mulberry32 } from '../src/core/rng';
-import { migrate } from '../src/core/save';
+import { deserializeState, migrate, serializeState } from '../src/core/save';
 import type { GameState } from '../src/core/types';
 
 function started(seed = 2468): GameState {
@@ -116,6 +126,39 @@ describe('보물상자 굴리기', () => {
       expect(state.resources[key]).toBe((before[key] ?? 0) + (r[key] ?? 0));
     }
     expect(state.log.some((l) => l.text.includes('보물상자'))).toBe(true);
+  });
+
+  it('상자 알림은 [열기] → [수령] 2단계 연출이고, 수령해도 자원이 다시 더해지지 않는다', () => {
+    const state = started();
+    const target = openNeighbor(state);
+    const result = claimTile(state, target);
+    const pending = pendingChests(state);
+    expect(pending).toHaveLength(1);
+    expect(pending[0]).toMatchObject({ index: target, opened: false });
+    expect(pending[0].chest).toEqual(result.chest);
+    // 열기 전에는 수령할 것이 없다
+    expect(claimOpenedChests(state).claimed).toBe(0);
+    const r = result.chest!.rewards as Record<string, number>;
+    const opened = openPendingChests(state);
+    expect(opened.opened).toBe(1);
+    expect(opened.rewards).toEqual(Object.fromEntries(Object.entries(r).filter(([, v]) => v !== 0)));
+    const after = { ...state.resources };
+    const claimed = claimOpenedChests(state);
+    expect(claimed.claimed).toBe(1);
+    expect(state.resources).toEqual(after);
+    expect(pendingChests(state)).toHaveLength(0);
+  });
+
+  it('상자 알림은 세이브에 넣지 않고(저장 구조 유지), 불러오면 빈 목록이다', () => {
+    const state = started();
+    claimTile(state, openNeighbor(state));
+    expect(pendingChests(state)).toHaveLength(1);
+    const raw = JSON.parse(serializeState(state)) as Record<string, unknown>;
+    for (const key of ['chests', 'chestSeq', 'battleLog', 'battleSeq']) expect(key in raw).toBe(false);
+    const loaded = migrate(deserializeState(serializeState(state))!)!;
+    expect(loaded.chests).toEqual([]);
+    expect(loaded.chestSeq).toBe(1);
+    expect(openPendingChests(loaded)).toEqual({ opened: 0, rewards: {} });
   });
 });
 

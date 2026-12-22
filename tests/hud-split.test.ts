@@ -78,8 +78,8 @@ beforeEach(() => {
 });
 
 describe('hud-layout: 화면 모드별 독 버튼', () => {
-  it('월드맵은 행군·건설중인 내역만, 영지 안은 영웅·상점·부대 편성만', () => {
-    expect(dockActions('field')).toEqual(['toggle-march', 'open:interior']);
+  it('월드맵은 행군·군대·건설중인 내역만, 영지 안은 영웅·상점·부대 편성만', () => {
+    expect(dockActions('field')).toEqual(['toggle-march', 'open:troops', 'open:interior']);
     expect(dockActions('interior')).toEqual(['open:heroes', 'open:shop', 'open:army']);
     for (const action of ['open:heroes', 'open:shop', 'open:army'] as const) {
       expect(isDockVisible(action, 'field')).toBe(false);
@@ -117,14 +117,14 @@ describe('hud-layout: 화면 모드별 독 버튼', () => {
 
 describe('buildHud: 스킨 3종에서 모드별 버튼', () => {
   for (const skinId of SKINS) {
-    it(`${skinId}: 월드맵 독은 행군·건설 2개(배지), 영지 독은 영웅·상점·부대 편성`, () => {
+    it(`${skinId}: 월드맵 독은 행군·군대·건설 3개(배지), 영지 독은 영웅·상점·부대 편성`, () => {
       const skin = getSkin(skinId);
       const state = withMarch();
       state.buildings[0].buildEndsAt = state.clockMinutes + 30;
       const view = weatherView(skin, state, DEFAULT_UI_SETTINGS);
 
       const fieldHud = buildHud(buildHudModel(skin, state, view, 'field'), uiTheme(skin), { action: () => {} });
-      expect(dockOf(fieldHud)).toEqual(['toggle-march', 'open:interior']);
+      expect(dockOf(fieldHud)).toEqual(['toggle-march', 'open:troops', 'open:interior']);
       expect(fieldHud.querySelector('.hud-right')?.classList.contains('world-dock')).toBe(true);
       for (const hidden of ['open:heroes', 'open:army']) expect(fieldHud.querySelector(`[data-action="${hidden}"]`)).toBeNull();
       // 상점은 엽전 `+` 로만 남고 독에는 없다
@@ -159,7 +159,7 @@ describe('App: 행군 드로어 토글과 영지 진입', () => {
     it(`screenFit=${fit}: 행군 목록은 접혀 있다가 버튼으로 펼치고, 바깥 클릭·닫기로 접힌다`, async () => {
       const root = await loadApp(withMarch(), fit);
       expect((root.querySelector('.game') as HTMLElement).dataset.fit).toBe(fit);
-      expect(dockOf(root)).toEqual(['toggle-march', 'open:interior']);
+      expect(dockOf(root)).toEqual(['toggle-march', 'open:troops', 'open:interior']);
 
       // 기본: 접힘(목록 DOM 은 있지만 숨김)
       expect(drawer(root).hidden).toBe(true);
@@ -220,7 +220,7 @@ describe('App: 행군 드로어 토글과 영지 진입', () => {
     // 월드맵 복귀 → 드로어는 접힌 채, 월드맵 독으로 돌아온다
     click(root, '.territory-back');
     expect((root.querySelector('.stage') as HTMLElement).dataset.view).toBe('field');
-    expect(dockOf(root)).toEqual(['toggle-march', 'open:interior']);
+    expect(dockOf(root)).toEqual(['toggle-march', 'open:troops', 'open:interior']);
     expect(drawer(root).hidden).toBe(true);
   });
 

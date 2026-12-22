@@ -1,0 +1,500 @@
+/* 9만 에이커식 출정 모달 · 군대 창(모든 군대·전투 보고) · 보물상자 팝업 · 생산량 정보.
+   색은 스킨 팔레트 변수(--ui-*)만 쓴다 → default·korea·steppe 스킨 모두 같은 구조로 보인다. */
+
+/* ── 공통 팝업 틀 ── */
+.dispatch-backdrop,
+.production-backdrop,
+.chest-popup-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 45;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 14px;
+  background: rgba(28, 20, 13, 0.5);
+}
+.chest-popup-backdrop {
+  z-index: 60;
+}
+.dispatch-modal,
+.production-popup,
+.chest-popup {
+  position: relative;
+  width: min(420px, 100%);
+  max-height: calc(100% - 20px);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border: 3px solid var(--ui-wood-dark, #5a3d26);
+  border-radius: 10px;
+  background: var(--ui-paper, #fbf5e6);
+  color: var(--ui-ink, #4a3728);
+  box-shadow: 0 6px 18px var(--ui-shadow, rgba(0, 0, 0, 0.35));
+  overflow: hidden;
+}
+.dispatch-close,
+.production-close,
+.chest-close {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 28px;
+  height: 28px;
+  border: 2px solid var(--ui-wood-dark, #5a3d26);
+  border-radius: 50%;
+  background: var(--ui-flag, #b2402c);
+  color: #fff;
+  font-weight: 700;
+  cursor: pointer;
+}
+.dispatch-modal h3,
+.production-popup h3,
+.chest-popup h3 {
+  margin: 0;
+  font-size: 17px;
+  text-align: center;
+}
+.primary.dispatch-confirm,
+.chest-btn.primary,
+.report-btn.primary {
+  border: 2px solid var(--ui-wood-dark, #5a3d26);
+  background: var(--ui-cta, #f2c14e);
+  color: var(--ui-cta-text, #3b2a14);
+  font-weight: 700;
+}
+
+/* ── 출정 모달(군대 선택) ── */
+.dispatch-head {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-right: 30px;
+}
+.dispatch-target {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-weight: 700;
+}
+.dispatch-level {
+  padding: 1px 8px;
+  border-radius: 10px;
+  background: var(--tier-color, #79c95f);
+  color: #fff;
+  font-size: 12px;
+  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.35);
+}
+.dispatch-list,
+.troop-list,
+.report-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  overflow-y: auto;
+  min-height: 0;
+}
+.dispatch-card {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 8px;
+  padding: 8px;
+  border: 2px solid var(--ui-line, #dccda6);
+  border-radius: 8px;
+  background: var(--ui-paper-deep, #f1e6c8);
+  cursor: pointer;
+}
+.dispatch-card.checked {
+  border-color: var(--ui-olive, #6c8a3a);
+  box-shadow: inset 0 0 0 1px var(--ui-olive, #6c8a3a);
+}
+.dispatch-card.disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+.dispatch-check {
+  width: 20px;
+  height: 20px;
+  accent-color: var(--ui-olive, #6c8a3a);
+}
+.dispatch-card-head {
+  display: flex;
+  gap: 6px;
+  align-items: baseline;
+}
+.dispatch-loc,
+.troop-loc,
+.report-where,
+.dispatch-reason {
+  color: var(--ui-ink-soft, #8a7458);
+  font-size: 12px;
+}
+.dispatch-time {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  font-size: 11px;
+  color: var(--ui-ink-soft, #8a7458);
+}
+.dispatch-time b {
+  font-size: 15px;
+  color: var(--ui-ink, #4a3728);
+  font-variant-numeric: tabular-nums;
+}
+.dispatch-foot {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  align-items: center;
+  gap: 8px;
+}
+.dispatch-foot button {
+  min-width: 72px;
+  padding: 6px 12px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.dispatch-predict-btn {
+  border: 2px solid var(--ui-wood-dark, #5a3d26);
+  background: var(--ui-wood-light, #d7b98e);
+  color: var(--ui-ink, #4a3728);
+}
+.dispatch-predict {
+  align-self: flex-end;
+  width: min(220px, 100%);
+  padding: 10px;
+  border: 2px solid var(--ui-wood-dark, #5a3d26);
+  border-radius: 8px;
+  background: var(--ui-paper, #fbf5e6);
+  box-shadow: 0 4px 12px var(--ui-shadow, rgba(0, 0, 0, 0.35));
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 13px;
+}
+.dispatch-predict h4 {
+  margin: 0 0 2px;
+}
+.predict-rate,
+.predict-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+}
+.predict-rate b {
+  font-size: 18px;
+}
+.verdict-good .predict-rate b {
+  color: var(--ui-olive, #4d8a2a);
+}
+.verdict-bad .predict-rate b {
+  color: var(--ui-alert, #c0392b);
+}
+.predict-note {
+  margin: 0;
+  color: var(--ui-ink-soft, #8a7458);
+  font-size: 11px;
+}
+
+/* ── 유닛 아이콘 ── */
+.troop-units {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.troop-unit {
+  position: relative;
+  width: 34px;
+  height: 34px;
+  border: 1px solid var(--ui-line, #dccda6);
+  border-radius: 6px;
+  background: var(--ui-paper, #fbf5e6);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+.troop-unit-art {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  object-position: center bottom;
+}
+.troop-unit-glyph {
+  font-weight: 700;
+}
+.troop-unit-count {
+  position: absolute;
+  right: 1px;
+  bottom: 0;
+  padding: 0 2px;
+  border-radius: 3px;
+  background: rgba(0, 0, 0, 0.55);
+  color: #fff;
+  font-size: 10px;
+  line-height: 12px;
+}
+.troop-units-empty {
+  color: var(--ui-ink-soft, #8a7458);
+  font-size: 12px;
+}
+
+/* ── 군대 창: 모든 군대 ── */
+.troops-filter {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+.troops-chip {
+  flex: 1;
+  padding: 5px 8px;
+  border: 2px solid var(--ui-line, #dccda6);
+  border-radius: 14px;
+  background: var(--ui-paper-deep, #f1e6c8);
+  color: var(--ui-ink-soft, #8a7458);
+  cursor: pointer;
+}
+.troops-chip.active {
+  border-color: var(--ui-wood-dark, #5a3d26);
+  background: var(--ui-wood, #a98262);
+  color: #fff;
+}
+.troop-card,
+.report-card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px;
+  border: 2px solid var(--ui-line, #dccda6);
+  border-radius: 8px;
+  background: var(--ui-paper-deep, #f1e6c8);
+}
+.troop-head,
+.report-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.troop-status {
+  padding: 0 6px;
+  border-radius: 8px;
+  background: var(--ui-wood-light, #d7b98e);
+  font-size: 11px;
+}
+.troop-card.status-marching .troop-status {
+  background: var(--ui-cta, #f2c14e);
+}
+.troop-total,
+.report-time {
+  margin-left: auto;
+  color: var(--ui-ink-soft, #8a7458);
+  font-size: 12px;
+}
+.chest-link {
+  align-self: flex-start;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #3f9b2f;
+  font-weight: 700;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+/* ── 군대 창: 전투 보고 ── */
+.report-badge {
+  padding: 1px 8px;
+  border-radius: 4px;
+  color: #fff;
+  font-weight: 700;
+  font-size: 12px;
+}
+.report-badge.won {
+  background: #3f9b2f;
+}
+.report-badge.lost {
+  background: var(--ui-alert, #c0392b);
+}
+.report-kind {
+  font-size: 12px;
+  color: var(--ui-ink-soft, #8a7458);
+}
+.report-stats {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
+}
+.report-stat {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 3px 2px;
+  border-radius: 6px;
+  background: var(--ui-paper, #fbf5e6);
+}
+.report-stat-label {
+  font-size: 10px;
+  color: var(--ui-ink-soft, #8a7458);
+  white-space: nowrap;
+}
+.report-stat b {
+  font-variant-numeric: tabular-nums;
+}
+.report-stat.kills b {
+  color: #3f9b2f;
+}
+.report-stat.deaths b {
+  color: var(--ui-alert, #c0392b);
+}
+.report-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+}
+.report-btn {
+  padding: 4px 12px;
+  border: 2px solid var(--ui-wood-dark, #5a3d26);
+  border-radius: 6px;
+  background: var(--ui-wood-light, #d7b98e);
+  color: var(--ui-ink, #4a3728);
+  cursor: pointer;
+}
+.report-btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+/* ── 보물상자 2단계 ── */
+.chest-count {
+  margin: 0;
+  text-align: center;
+  font-weight: 700;
+}
+.chest-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(76px, 1fr));
+  gap: 6px;
+  max-height: 220px;
+  overflow-y: auto;
+}
+.chest-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 6px 4px;
+  border: 2px solid var(--ui-line, #dccda6);
+  border-radius: 8px;
+  background: var(--ui-paper-deep, #f1e6c8);
+  font-size: 11px;
+}
+.chest-glyph {
+  width: 30px;
+  height: 22px;
+  border: 2px solid #5a3d26;
+  border-radius: 4px 4px 2px 2px;
+  background: linear-gradient(#b07a3e 0 45%, #5a3d26 45% 55%, #8c5a2b 55%);
+}
+.chest-mid .chest-glyph {
+  background: linear-gradient(#9aa7b4 0 45%, #4f5963 45% 55%, #6f7b86 55%);
+}
+.chest-high .chest-glyph {
+  background: linear-gradient(#f2c14e 0 45%, #8a5a12 45% 55%, #d39a2a 55%);
+}
+.chest-from {
+  color: var(--ui-ink-soft, #8a7458);
+}
+.chest-rewards {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+}
+.chest-reward {
+  display: flex;
+  justify-content: space-between;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: var(--ui-paper-deep, #f1e6c8);
+}
+.chest-reward b {
+  color: #3f9b2f;
+}
+.chest-btn {
+  align-self: center;
+  min-width: 110px;
+  padding: 7px 14px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+/* ── 생산량 정보 ── */
+.res-row[data-action] {
+  cursor: pointer;
+}
+.production-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+.production-table th,
+.production-table td {
+  padding: 4px 6px;
+  border-bottom: 1px solid var(--ui-line, #dccda6);
+  text-align: right;
+}
+.production-table th:first-child,
+.production-table td:first-child {
+  text-align: left;
+}
+.production-table th {
+  background: var(--ui-wood, #a98262);
+  color: #fff;
+}
+.production-row.empty td {
+  text-align: center;
+  color: var(--ui-ink-soft, #8a7458);
+}
+.production-sums {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: var(--ui-paper-deep, #f1e6c8);
+  font-size: 13px;
+}
+.production-sum {
+  display: flex;
+  justify-content: space-between;
+}
+.production-sum.minus b {
+  color: var(--ui-alert, #c0392b);
+}
+.production-sum.total {
+  border-top: 1px solid var(--ui-line, #dccda6);
+  padding-top: 2px;
+  font-weight: 700;
+}
+.production-tabs {
+  display: flex;
+  gap: 4px;
+}
+.production-tab {
+  flex: 1;
+  padding: 6px 0;
+  border: 2px solid var(--ui-wood-dark, #5a3d26);
+  border-radius: 6px 6px 0 0;
+  background: var(--ui-wood-light, #d7b98e);
+  color: var(--ui-ink, #4a3728);
+  cursor: pointer;
+}
+.production-tab.active {
+  background: var(--ui-wood, #a98262);
+  color: #fff;
+  font-weight: 700;
+}

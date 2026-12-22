@@ -70,6 +70,7 @@ function dockButton(model: HudModel, action: DockAction, handlers: HudHandlers):
   const strings = model.skin.strings;
   const spec: Record<DockAction, [string, IconId, number | null]> = {
     'toggle-march': [strings.marching ?? '행군', 'flag', model.marchCount],
+    'open:troops': [strings.troops ?? '군대', 'army', model.chestCount ?? null],
     'open:interior': [strings.buildQueue ?? '건설중인 내역', 'hammer', model.buildCount],
     'open:heroes': [strings.heroes ?? '영웅', 'heroes', null],
     'open:shop': [strings.shop ?? '상점', 'shop', null],
@@ -126,7 +127,15 @@ export function buildHud(model: HudModel, palette: SkinUiTheme, handlers: HudHan
   for (const res of model.resources) {
     const bar = el('div', { className: 'res-row' });
     bar.dataset.res = res.id;
-    bar.title = `${res.label} ${res.amount} / ${res.cap}`;
+    bar.title = `${res.label} ${res.amount} / ${res.cap} · 생산량 정보`;
+    // 자원바를 누르면 `생산량 정보` 팝업(그 자원 탭)
+    bar.dataset.action = `production:${res.id}`;
+    bar.setAttribute('role', 'button');
+    bar.tabIndex = 0;
+    bar.addEventListener('click', () => handlers.action(`production:${res.id}`));
+    bar.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter' || event.key === ' ') handlers.action(`production:${res.id}`);
+    });
     const fill = el('i');
     fill.style.width = `${Math.round(res.fraction * 100)}%`;
     bar.append(

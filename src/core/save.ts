@@ -51,7 +51,9 @@ export const SAVE_KEY = 'save:current';
 
 /** 세이브 직렬화: 타일은 `tilePack` 으로 압축한다(300×300 = 9만 칸, §tile-pack). */
 export function serializeState(state: GameState): string {
-  const { tiles, ...rest } = state;
+  // 미수령 보물상자 알림·전투 보고 기록은 세션 메모리 전용이라 세이브에 넣지 않는다(저장 구조 유지).
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  const { tiles, chests, chestSeq, battleLog, battleSeq, ...rest } = state;
   const grid = state.mapSpec?.grid;
   const width = grid?.mvpWidth ?? Math.round(Math.sqrt(tiles.length));
   const height = grid?.mvpHeight ?? Math.ceil(tiles.length / Math.max(1, width));
@@ -199,6 +201,11 @@ function normalize(state: GameState): GameState {
   state.marches = Array.isArray(state.marches) ? state.marches : [];
   state.marchLog = Array.isArray(state.marchLog) ? state.marchLog : [];
   state.marchSeq = typeof state.marchSeq === 'number' ? state.marchSeq : 1;
+  // 세션 메모리 전용 목록(세이브에는 없다): 미수령 보물상자 알림·전투 보고 기록
+  state.chests = Array.isArray(state.chests) ? state.chests : [];
+  state.chestSeq = typeof state.chestSeq === 'number' ? state.chestSeq : state.chests.reduce((m, c) => Math.max(m, c.id + 1), 1);
+  state.battleLog = Array.isArray(state.battleLog) ? state.battleLog : [];
+  state.battleSeq = typeof state.battleSeq === 'number' ? state.battleSeq : state.battleLog.reduce((m, e) => Math.max(m, e.id + 1), 1);
   state.castle = state.castle ?? emptyCastle();
   syncCastleLayout(state);
   syncHoldingLayout(state);

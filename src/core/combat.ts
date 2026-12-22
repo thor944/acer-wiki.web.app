@@ -4,6 +4,7 @@ import { makeBeastUnit, makeUnit, simulateBattle, type Unit } from './battle';
 import { attachRoster } from './battle-replay';
 import { mulberry32 } from './rng';
 import { grantCaptureChest } from './treasure';
+import { recordBattle } from './battle-log';
 import { neighbors } from './mapgen';
 import { isLeader, victoryTick } from './victory';
 import { guardSoldierLevel, holdingAt, palisadeDefense, tileGuards, tileLevel, wallDefense } from './territory';
@@ -232,6 +233,7 @@ export function resolveBattle(
   attachRoster(report, attacker.units, defender.units);
   applyAttackerLosses(state, report.attackerLosses);
   state.lastReport = report;
+  recordBattle(state, report, tile.index);
   return report;
 }
 

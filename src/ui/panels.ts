@@ -1,4 +1,5 @@
 import { specs } from '../spec';
+import { troopsPanel } from './troops-panel';
 import { factionTerritoryCount, ownedTiles } from '../core/game';
 import { beaconWarnMinutes, threatViews } from '../core/ai';
 import { heroSkillSummary } from '../core/hero-skills';
@@ -97,7 +98,8 @@ export type PanelId =
   | 'quest'
   | 'interior'
   | 'building'
-  | 'battle';
+  | 'battle'
+  | 'troops';
 
 export interface PanelContext {
   skin: Skin;
@@ -1208,6 +1210,8 @@ function buildPanel(id: PanelId, ctx: PanelContext, tab?: string): PanelResult {
         note: `${t(skin, 'buildSlots', '건설')} ${activeBuilds(ctx.state).length}/${specs.management.build.slots}`,
       };
     }
+    case 'troops':
+      return troopsPanel(ctx, tab);
     default:
       return { title: '정보', tabs: [{ id: 'info', label: '정보' }], activeTab: 'info', body: emptyBody(ctx, '표시할 내용이 없습니다.') };
   }

@@ -118,9 +118,10 @@ describe('HUD DOM', () => {
 
     expect(hud.querySelectorAll('.hud-left .square-btn')).toHaveLength(4);
     expect(hud.querySelector('.hud-left [data-action="open:minimap"]')).toBeTruthy();
-    // 월드맵 독: 행군·건설중인 내역만
+    // 월드맵 독: 행군·군대·건설중인 내역
     expect([...hud.querySelectorAll('.hud-right .square-btn')].map((b) => b.querySelector('.sr')?.textContent)).toEqual([
       '행군',
+      '군대',
       '건설중인 내역',
     ]);
   });
