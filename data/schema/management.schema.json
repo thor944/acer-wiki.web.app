@@ -811,7 +811,9 @@
             "hero",
             "defense",
             "multiplayer",
-            "hospital"
+            "hospital",
+            "diplomacy",
+            "market"
           ]
         },
         "levelGate": {

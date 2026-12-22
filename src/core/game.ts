@@ -19,6 +19,8 @@ import { grantCaptureChest, harvestChests } from './treasure';
 import { aiInterval } from './pace';
 import { completeHeals, emptyHospital } from './hospital';
 import { emptyGovernance } from './governance';
+import { diplomacyTick, ensureDiplomacy } from './embassy';
+import { emptyMarket } from './market';
 import type {
   BattleReport,
   ChestResult,
@@ -332,7 +334,7 @@ export function createGame(
   // M5: 대형 세력 = 맹주, 나머지는 가장 가까운 맹주의 연맹원
   assignAlliances(factions, tilesCopy);
 
-  return {
+  const state: GameState = {
     version: STATE_VERSION,
     seed,
     difficultyId,
@@ -373,7 +375,11 @@ export function createGame(
     chestSeq: 1,
     battleLog: [],
     battleSeq: 1,
+    market: emptyMarket(),
   };
+  // 외교: 모든 AI 세력과 우호도 0·신뢰 70 으로 시작(성격은 대전 시드로 결정)
+  ensureDiplomacy(state);
+  return state;
 }
 
 export function playerFaction(state: GameState): Faction {
@@ -567,6 +573,8 @@ export function advanceTime(state: GameState, minutes: number, _mapSpec: MapSpec
   resolveMarches(state);
 
   aiTick(state, minutes);
+  // 외교 턴(소문·오명·신뢰 회복·견제 연합·최후 경쟁)
+  diplomacyTick(state);
   victoryTick(state, minutes);
   return state;
 }

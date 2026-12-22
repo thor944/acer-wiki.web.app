@@ -7,6 +7,7 @@ import { mulberry32 } from './rng';
 import { grantCaptureChest } from './treasure';
 import { recordBattle } from './battle-log';
 import { neighbors } from './mapgen';
+import { onPlayerAttackFaction } from './embassy';
 import { isLeader, victoryTick } from './victory';
 import { guardSoldierLevel, holdingAt, palisadeDefense, tileGuards, tileLevel, wallDefense } from './territory';
 import {
@@ -288,6 +289,9 @@ export function attackTile(state: GameState, index: number, seed = state.seed): 
   const height = state.mapSpec.grid.mvpHeight;
   const adjacent = neighbors(index, width, height).some((nb) => state.tiles[nb].owner === state.playerId);
   if (!adjacent) return { ok: false, reason: '내 영지와 맞닿아 있지 않음', report: null, captured: false, rewards: null };
+
+  // 외교: 공격 자체가 우호도·배신(동맹·불가침 위반)·소문에 반영된다(승패와 무관).
+  onPlayerAttackFaction(state, tile.owner);
 
   const wasCapital = state.factions.some((f) => f.capital === tile.index);
   const report = resolveBattle(state, tile, seed);

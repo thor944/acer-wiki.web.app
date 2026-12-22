@@ -3,6 +3,7 @@ import { attackTile } from './combat';
 import { canClaim, claimTile } from './game';
 import { rewardText } from './treasure';
 import { neighbors } from './mapgen';
+import { allyStepSpeedMul } from './embassy';
 import {
   addStack,
   capitalIndex,
@@ -191,7 +192,8 @@ export function planRoute(state: GameState, from: number, to: number, spt: numbe
       const fast = outpostMul > 1 && (leavingCapital ? step < fastTiles : step >= tiles - fastTiles);
       const nearMul = nearCapitalMul(state, path[i]);
       if (nearMul > 1) near += 1;
-      steps.push(spt / Math.max(fast ? outpostMul : 1, nearMul));
+      // 원교근공: 동맹 영지를 지나는 칸은 더 빠르다(정책 없거나 동맹 영지가 아니면 1)
+      steps.push(spt / (Math.max(fast ? outpostMul : 1, nearMul) * allyStepSpeedMul(state, path[i])));
     }
     return { steps, near, seconds: steps.reduce((a, b) => a + b, 0) };
   };

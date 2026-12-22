@@ -1,4 +1,5 @@
-import { policyEffect } from '../spec';
+import { policyEffect, specs } from '../spec';
+import type { DiplomacyRulesSpec } from '../spec/types';
 import { hashSeed } from './rng';
 
 /**
@@ -11,90 +12,13 @@ import { hashSeed } from './rng';
  *   (확률은 값만 돌려주고 굴림은 호출 측 RNG 가 한다).
  * - 시간 단위: `now` 는 게임 분(min), `turn` 은 외교 턴(호출 측이 정함), `dayKey` 는 하루를 가리키는 문자열.
  *
- * 수치는 모두 `DIPLOMACY_RULES` / `PERSONALITY_MODS` 한곳에 모았다. 이후 `data/specs/diplomacy.json` 로 옮길 대상.
+ * 수치는 `data/specs/diplomacy.json` 이 단일 원천이다(`DIPLOMACY_RULES` / `PERSONALITY_MODS` 로 읽는다).
  */
 
-/* ── 수치 (나중에 data/specs 로 이전) ── */
+/* ── 수치: data/specs/diplomacy.json (rules·personalities) ── */
 
-export const DIPLOMACY_RULES = {
-  relationMin: -100,
-  relationMax: 100,
-  relationInitial: 0,
-  trustMin: 0,
-  trustMax: 100,
-  trustInitial: 70,
-
-  /** 관계 단계 임계값 */
-  hostileAtOrBelow: -30,
-  nonAggressionAtOrAbove: 30,
-  allianceAtOrAbove: 60,
-
-  /** 신뢰 임계값: 미만이면 해당 제안 거절 */
-  trustForTreaty: 60,
-  trustForAlliance: 40,
-  trustForNonAggression: 20,
-
-  /** 플레이어 동맹 상한 / AI 세력 하나당 동맹 상한 */
-  maxAlliances: 3,
-  /** 불가침 조약 지속(게임 분) = 24시간 */
-  nonAggressionMinutes: 24 * 60,
-
-  /** 선물: 하루 1회, 세력당 우호도 상승량 */
-  giftRelationGain: 8,
-  /** 선물 1회에 드는 자원량(차감은 호출 측) */
-  giftCost: 500,
-
-  /** 공동 적(그 세력이 적대하는 세력) 공격 시 우호도 상승 */
-  jointEnemyGain: 6,
-  /** 해당 세력 영토 공격 시 우호도 하락 */
-  attackTargetDrop: 40,
-  /** 해당 세력의 동맹 영토 공격 시 우호도 하락 */
-  attackAllyDrop: 25,
-
-  /** 조약(동맹·불가침) 위반 기본 패널티 — 배율(배신 누적 × 명분)을 곱한다 */
-  betrayalTrustLoss: 40,
-  betrayalRelationDrop: 30,
-  betrayalDisgraceTurns: 6,
-  /** 소문으로 다른 세력이 잃는 신뢰/우호도(배율 곱함) */
-  rumorTrustLoss: 15,
-  rumorRelationDrop: 5,
-  /** 명분 배율: 무명분 1.0, 정당 명분 0.3 */
-  casusBelliNone: 1.0,
-  casusBelliJust: 0.3,
-  /** 배신 누적 배율 min(cap, 1 + step*(count-1)) */
-  betrayalStep: 0.5,
-  betrayalCap: 2.5,
-
-  /** 소문 지연(턴): 인접 → 동맹국 → 먼 세력 */
-  rumorDelayNeighbor: 1,
-  rumorDelayAlly: 2,
-  rumorDelayFar: 3,
-
-  /** 오명 없는 턴마다 신뢰 회복량(초기값까지만) */
-  trustRecoverPerTurn: 1,
-
-  /** 지원군 확률: 동맹 기본 + 우호도 초과분 비례 + 조약 보너스, 상한 */
-  reinforceBase: 0.3,
-  reinforcePerRelationOver60: 0.3 / 40,
-  reinforceMarriageBonus: 0.1,
-  reinforceHeirBonus: 0.15,
-  reinforceBranchBonus: 0.05,
-  reinforceCap: 0.9,
-  /** 최후 경쟁(동맹만 남음) 상태의 지원 확률 배율 */
-  reinforceFinalRivalryMul: 0.5,
-  /** 최후 경쟁 진입 시 동맹 신뢰 하락 */
-  finalRivalryTrustLoss: 20,
-
-  /** 동맹이 공동 공격 요청을 받아들일 기본 확률(× 신뢰/100) */
-  jointAttackAcceptBase: 0.5,
-  jointAttackAcceptCap: 0.95,
-
-  /** 대세력 견제: 전체 세력의 share 이상 + 2위의 ratio 배 이상이면 연합 */
-  coalitionShare: 0.3,
-  coalitionRatio: 1.5,
-  /** 연합 결성 시 연합원 → 대세력 우호도 하락 */
-  coalitionHostility: 20,
-} as const;
+/** 외교 규칙 수치(단일 원천은 diplomacy.json rules). */
+export const DIPLOMACY_RULES: Readonly<DiplomacyRulesSpec> = specs.diplomacy.rules;
 
 export type Personality = 'aggressive' | 'moderate' | 'merchant' | 'treacherous';
 
@@ -111,12 +35,8 @@ export interface PersonalityMods {
   reinforce: number;
 }
 
-export const PERSONALITY_MODS: Record<Personality, PersonalityMods> = {
-  aggressive: { gift: 0.75, jointEnemy: 1.5, attacked: 1.25, reinforce: 1.1 },
-  moderate: { gift: 1, jointEnemy: 1, attacked: 1, reinforce: 1 },
-  merchant: { gift: 1.5, jointEnemy: 0.75, attacked: 1, reinforce: 0.9 },
-  treacherous: { gift: 1, jointEnemy: 1, attacked: 1, reinforce: 0.5 },
-};
+/** 성격별 배율(단일 원천은 diplomacy.json personalities). */
+export const PERSONALITY_MODS: Readonly<Record<Personality, PersonalityMods>> = specs.diplomacy.personalities;
 
 /* ── 정책 보정 (policy_052~054) ── */
 
@@ -259,6 +179,8 @@ export interface DiplomacyState {
   coalition: Coalition | null;
   /** 동맹국만 남은 "천하의 주인은 하나" 상태 */
   finalRivalry: boolean;
+  /** 게임이 마지막으로 처리한 외교 턴(게임 연결용, 순수 함수는 쓰지 않는다) */
+  lastTurn?: number;
   /** 반포한 외교 정책 보정(없으면 보정 없음) */
   modifiers?: DiplomacyModifiers;
 }

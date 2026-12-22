@@ -1,0 +1,197 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://github.com/thor944/acer-wiki.web.app/data/schema/diplomacy.schema.json",
+  "title": "diplomacy.json — 외교·동맹 규칙, 예조 레벨표, 저잣거리 거래 (설계값)",
+  "type": "object",
+  "required": [
+    "specVersion",
+    "provenance",
+    "rules",
+    "personalities",
+    "game",
+    "embassy",
+    "market"
+  ],
+  "properties": {
+    "specVersion": {
+      "type": "string"
+    },
+    "provenance": {
+      "enum": [
+        "wiki",
+        "secondary",
+        "design"
+      ]
+    },
+    "source": {
+      "type": "object"
+    },
+    "rules": {
+      "type": "object",
+      "required": [
+        "relationMin",
+        "relationMax",
+        "relationInitial",
+        "trustMin",
+        "trustMax",
+        "trustInitial",
+        "hostileAtOrBelow",
+        "nonAggressionAtOrAbove",
+        "allianceAtOrAbove",
+        "trustForTreaty",
+        "trustForAlliance",
+        "trustForNonAggression",
+        "maxAlliances",
+        "nonAggressionMinutes",
+        "giftRelationGain",
+        "giftCost",
+        "jointEnemyGain",
+        "attackTargetDrop",
+        "attackAllyDrop",
+        "betrayalTrustLoss",
+        "betrayalRelationDrop",
+        "betrayalDisgraceTurns",
+        "rumorTrustLoss",
+        "rumorRelationDrop",
+        "casusBelliNone",
+        "casusBelliJust",
+        "betrayalStep",
+        "betrayalCap",
+        "rumorDelayNeighbor",
+        "rumorDelayAlly",
+        "rumorDelayFar",
+        "trustRecoverPerTurn",
+        "reinforceBase",
+        "reinforcePerRelationOver60",
+        "reinforceMarriageBonus",
+        "reinforceHeirBonus",
+        "reinforceBranchBonus",
+        "reinforceCap",
+        "reinforceFinalRivalryMul",
+        "finalRivalryTrustLoss",
+        "jointAttackAcceptBase",
+        "jointAttackAcceptCap",
+        "coalitionShare",
+        "coalitionRatio",
+        "coalitionHostility"
+      ],
+      "additionalProperties": {
+        "type": "number"
+      }
+    },
+    "personalities": {
+      "type": "object",
+      "required": [
+        "aggressive",
+        "moderate",
+        "merchant",
+        "treacherous"
+      ],
+      "additionalProperties": {
+        "type": "object",
+        "required": [
+          "name",
+          "gift",
+          "jointEnemy",
+          "attacked",
+          "reinforce"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "gift": {
+            "type": "number"
+          },
+          "jointEnemy": {
+            "type": "number"
+          },
+          "attacked": {
+            "type": "number"
+          },
+          "reinforce": {
+            "type": "number"
+          }
+        }
+      }
+    },
+    "game": {
+      "type": "object",
+      "required": [
+        "turnMinutes",
+        "dayMinutes",
+        "coalitionCheckTurns",
+        "casusBelliMinutes",
+        "reinforceTroopShare",
+        "reinforceMaxCutPct",
+        "maxTurnsPerTick"
+      ]
+    },
+    "embassy": {
+      "type": "object",
+      "required": [
+        "allianceSlotsByLevel",
+        "treatyLevel"
+      ],
+      "properties": {
+        "allianceSlotsByLevel": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "treatyLevel": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "market": {
+      "type": "object",
+      "required": [
+        "feeBasePct",
+        "feeStepPct",
+        "merchantDiscountPct",
+        "dailyValuePerLevel",
+        "relationPerTrade",
+        "relationPerDayMax",
+        "minTradeValueForRelation",
+        "values",
+        "stockPerTile",
+        "tilesPerItem",
+        "stockMinTiles",
+        "excluded"
+      ],
+      "properties": {
+        "values": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "number",
+            "minimum": 0.01
+          }
+        },
+        "stockPerTile": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "number",
+            "minimum": 0
+          }
+        },
+        "tilesPerItem": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "number",
+            "minimum": 1
+          }
+        },
+        "excluded": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}
