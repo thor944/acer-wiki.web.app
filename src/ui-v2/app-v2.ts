@@ -8,7 +8,10 @@
  */
 import { advanceTime } from '../core/game';
 import { proclaimPolicy, resetGovernanceOffer } from '../core/governance';
+import { dissolveAllianceWith, giftToFaction, proposeAllianceTo, proposePactTo, proposeTreatyTo } from '../core/embassy';
+import type { GiftResource, HostageRank } from '../core/diplomacy';
 import { startHeal } from '../core/hospital';
+import { tradeWithAlly } from '../core/market';
 import { fmtDuration, marchPosition, nowSec, sortieTargets } from '../core/march';
 import { BrowserStorage, saveGame } from '../core/save';
 import type { GameState } from '../core/types';
@@ -28,6 +31,8 @@ import { buildResultOverlay } from '../ui/result-view';
 import { buildBottomHud, buildQueueRail, buildTopHud, patchHud } from './hud';
 import { buildBuildListWindow, buildBuildingInfoWindow } from './building-window';
 import { buildGovernanceWindow, governanceUi, governanceWindowModel, resetGovernanceUi } from './governance-window';
+import { buildDiplomacyWindow, DIP_FILTERS, diplomacyUi, diplomacyWindowModel, resetDiplomacyUi, type DipFilter } from './diplomacy-window';
+import { buildMarketWindow, marketUi, marketWindowModel, resetMarketUi } from './market-window';
 import { buildHospitalWindow, hospitalUi, hospitalWindowModel, resetHospitalUi } from './hospital-window';
 import { buildingInfoModel, buildingTabs, buildListModel, buildQueueModel, castleSceneModel, interiorHudModel, marchListModel } from './interior-model';
 import { buildCastleScene, buildInteriorBottom, patchInteriorBottom } from './interior-view';
@@ -41,7 +46,7 @@ const storage = new BrowserStorage();
 
 /** v2 창·팝업(한 번에 하나). */
 export type V2Sheet =
-  | { kind: 'info'; id: string; /** 두 번째 탭(거점 `policy` · 병원 `heal`), 없으면 건물 정보 */ tab?: 'policy' | 'heal' }
+  | { kind: 'info'; id: string; /** 두 번째 탭(거점 `policy` · 병원 `heal` · 예조 `diplo` · 저잣거리 `trade`), 없으면 건물 정보 */ tab?: 'policy' | 'heal' | 'diplo' | 'trade' }
   | { kind: 'list'; cell: number | null }
   | { kind: 'marches' }
   | { kind: 'builds' }
@@ -256,6 +261,8 @@ export class AppV2 extends App {
     if (!keep) {
       resetGovernanceUi();
       resetHospitalUi();
+      resetDiplomacyUi();
+      resetMarketUi();
     }
     this.sheet = sheet;
     this.renderGame();
@@ -281,7 +288,7 @@ export class AppV2 extends App {
         const sheet = this.sheet;
         if (sheet?.kind !== 'info') return;
         if (id === 'info') this.openSheet({ kind: 'info', id: sheet.id });
-        else if (id === 'policy' || id === 'heal') this.openSheet({ kind: 'info', id: sheet.id, tab: id });
+        else if (id === 'policy' || id === 'heal' || id === 'diplo' || id === 'trade') this.openSheet({ kind: 'info', id: sheet.id, tab: id });
       },
       close: () => this.openSheet(null),
       soon: (label: string) => this.showToast(label),
@@ -302,6 +309,8 @@ export class AppV2 extends App {
     if (!state) return false;
     const parts = action.split(':');
     const [verb, op] = parts;
+    if (verb === 'dip') return this.onDiplomacyAction(state, parts);
+    if (verb === 'mkt') return this.onMarketAction(state, parts);
     if (verb !== 'gov' && verb !== 'heal') return false;
     const commit = (result: { ok: boolean; reason: string | null }, done: string): void => {
       if (!result.ok) {
@@ -352,6 +361,125 @@ export class AppV2 extends App {
     return true;
   }
 
+  /** 예조 `외교` 탭 동작(`dip:*`). 고르기·필터·확인 팝업은 화면 상태만, 선물·제안·파기는 규칙(core)을 부른 뒤 저장한다. */
+  private onDiplomacyAction(state: GameState, parts: string[]): boolean {
+    // 세력 id 에 `:` 가 있어(`ai:3`) 세력 id 는 늘 맨 뒤: `dip:<op>:<id>` · `dip:gift:<자원>:<id>` · `dip:hostage:<등급>:<id>`
+    const op = parts[1];
+    const twoArgs = op === 'gift' || op === 'hostage';
+    const extra = twoArgs ? parts[2] : undefined;
+    const id = parts.slice(twoArgs ? 3 : 2).join(':');
+    const commit = (result: { ok: boolean; reason: string | null }, done: string): boolean => {
+      this.showToast(result.ok ? done : (result.reason ?? '실행할 수 없습니다.'));
+      if (result.ok) void saveGame(state, storage);
+      this.renderGame();
+      return true;
+    };
+    const name = state.factions.find((f) => f.id === id)?.name ?? id ?? '';
+    switch (op) {
+      case 'filter':
+        if (DIP_FILTERS.includes(id as DipFilter)) diplomacyUi.filter = id as DipFilter;
+        diplomacyUi.selected = null;
+        break;
+      case 'select':
+        diplomacyUi.selected = id || null;
+        break;
+      case 'goto': {
+        const index = Number(id);
+        if (Number.isInteger(index) && state.tiles[index]) {
+          this.sheet = null;
+          this.viewMode = 'field';
+          this.focusTile(index);
+        }
+        return true;
+      }
+      case 'gift':
+        return commit(giftToFaction(state, id, extra as GiftResource), `${name}에 선물을 보냈습니다.`);
+      case 'pact':
+        return commit(proposePactTo(state, id), `${name}과(와) 불가침 조약을 맺었습니다.`);
+      case 'ally':
+        return commit(proposeAllianceTo(state, id), `${name}과(와) 동맹을 맺었습니다.`);
+      case 'marriage':
+        return commit(proposeTreatyTo(state, id, 'marriage'), `${name}과(와) 혼인 동맹을 맺었습니다.`);
+      case 'hostage':
+        return commit(proposeTreatyTo(state, id, 'hostage', (extra === 'heir' ? 'heir' : 'branch') as HostageRank), `${name}과(와) 인질 동맹을 맺었습니다.`);
+      case 'dissolve':
+        diplomacyUi.confirm = id || null;
+        break;
+      case 'dissolve-yes':
+        diplomacyUi.confirm = null;
+        return commit(dissolveAllianceWith(state, id), `${name}과(와) 동맹을 파기했습니다.`);
+      case 'cancel':
+        diplomacyUi.confirm = null;
+        break;
+      case 'joint':
+        this.showToast('공동 공격은 아직 준비 중입니다.');
+        return true;
+      default:
+        return false;
+    }
+    this.renderGame();
+    return true;
+  }
+
+  /** 저잣거리 `거래` 탭 동작(`mkt:*`). */
+  private onMarketAction(state: GameState, parts: string[]): boolean {
+    // `mkt:<op>:<값>` · `mkt:go:<내는 품목>:<수량>:<받는 품목>:<세력 id>`(세력 id 에 `:` 가 있어 맨 뒤)
+    const op = parts[1];
+    const a = op === 'go' ? parts[2] : parts.slice(2).join(':');
+    const [b, c] = [parts[3], parts[4]];
+    const d = parts.slice(5).join(':');
+    const model = () => marketWindowModel(this.skin, state);
+    switch (op) {
+      case 'ally':
+        marketUi.ally = a ?? null;
+        marketUi.amount = null;
+        break;
+      case 'give':
+        if (a) {
+          if (a === marketUi.want) marketUi.want = marketUi.give;
+          marketUi.give = a;
+          marketUi.amount = null;
+        }
+        break;
+      case 'want':
+        if (a && a !== marketUi.give) {
+          marketUi.want = a;
+          marketUi.amount = null;
+        }
+        break;
+      case 'amt':
+        marketUi.amount = Math.max(1, Math.floor(Number(a) || 1));
+        break;
+      case 'less':
+      case 'more': {
+        const m = model();
+        marketUi.amount = Math.max(1, m.amount + (op === 'more' ? m.step : -m.step));
+        break;
+      }
+      case 'max': {
+        const m = model();
+        if (m.max > 0) marketUi.amount = m.max;
+        break;
+      }
+      case 'embassy':
+        this.openSheet({ kind: 'info', id: 'embassy', tab: 'diplo' });
+        return true;
+      case 'go': {
+        const result = tradeWithAlly(state, d, a, Number(b), c);
+        this.showToast(result.ok ? '거래했습니다.' : (result.reason ?? '거래할 수 없습니다.'));
+        if (result.ok) {
+          marketUi.amount = null;
+          void saveGame(state, storage);
+        }
+        break;
+      }
+      default:
+        return false;
+    }
+    this.renderGame();
+    return true;
+  }
+
   /** 열려 있는 v2 창·팝업 DOM(없으면 null). */
   private buildSheet(state: GameState): HTMLElement | null {
     const sheet = this.sheet;
@@ -360,6 +488,8 @@ export class AppV2 extends App {
     switch (sheet.kind) {
       case 'info':
         if (sheet.tab === 'policy') return skinDom(this.skin, buildGovernanceWindow(this.skin, governanceWindowModel(this.skin, state), buildingTabs(sheet.id, state), h));
+        if (sheet.tab === 'diplo') return skinDom(this.skin, buildDiplomacyWindow(this.skin, diplomacyWindowModel(this.skin, state), buildingTabs(sheet.id, state), h));
+        if (sheet.tab === 'trade') return skinDom(this.skin, buildMarketWindow(this.skin, marketWindowModel(this.skin, state), buildingTabs(sheet.id, state), h));
         if (sheet.tab === 'heal') return skinDom(this.skin, buildHospitalWindow(this.skin, hospitalWindowModel(state), buildingTabs(sheet.id, state), h));
         return skinDom(this.skin, buildBuildingInfoWindow(this.skin, buildingInfoModel(this.skin, state, sheet.id), h));
       case 'list':
@@ -484,6 +614,13 @@ export class AppV2 extends App {
   }
 
   private onCardAction(button: TileCardButton, index: number): void {
+    if (button.action.startsWith('diplo:')) {
+      const factionId = button.action.slice('diplo:'.length);
+      this.openSheet({ kind: 'info', id: 'embassy', tab: 'diplo' });
+      diplomacyUi.selected = factionId;
+      this.renderGame();
+      return;
+    }
     if (button.action.startsWith('open:')) {
       this.onHudAction(button.action);
       return;

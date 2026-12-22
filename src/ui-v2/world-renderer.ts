@@ -697,7 +697,8 @@ export function renderWorld(ctx: CanvasRenderingContext2D, state: GameState, opt
       }
   }
 
-  // 2) 영토: 안쪽은 밝은 노랑으로 칠하고, 바깥 경계에만 한 줄(내 땅 초록, 남의 땅 빨강)
+  // 2) 영토: 안쪽은 밝은 노랑으로 칠하고, 바깥 경계에만 한 줄(내 땅 초록, 동맹 파랑, 남의 땅 빨강)
+  const allied = new Set(Object.values(state.diplomacy?.relations ?? {}).filter((r) => r.allied).map((r) => r.factionId));
   const claimed = (x: number, y: number): string | null => {
     const t = at(x, y);
     if (!t) return null;
@@ -726,7 +727,7 @@ export function renderWorld(ctx: CanvasRenderingContext2D, state: GameState, opt
       const key = claimed(x, y);
       if (!key) continue;
       const { left, top } = corner(x, y);
-      const color = key === state.playerId ? V2_MAP.mineLine : V2_MAP.enemyLine;
+      const color = key === state.playerId ? V2_MAP.mineLine : allied.has(key) ? V2_MAP.allyLine : V2_MAP.enemyLine;
       const bw = Math.max(1.5, s * 0.055);
       ctx.fillStyle = color;
       if (claimed(x, y - 1) !== key) ctx.fillRect(left - bw / 2, top - bw / 2, s + bw, bw);

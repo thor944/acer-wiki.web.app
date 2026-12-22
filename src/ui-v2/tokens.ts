@@ -52,6 +52,8 @@ export const V2_MAP = {
   landFill: '#EFC773',
   mineLine: '#31824A',
   enemyLine: '#B53842',
+  /** 동맹 세력 영토 경계 */
+  allyLine: '#2F6FD0',
   select: '#EFC35A',
   /** 팝업·말풍선 바탕/테두리 */
   popFill: '#FFFFF7',

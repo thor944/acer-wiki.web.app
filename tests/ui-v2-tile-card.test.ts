@@ -50,14 +50,16 @@ describe('v2 타일 정보 카드 버튼 분기', () => {
     expect(labels(state, den)).toEqual(['점령']);
   });
 
-  it('무주지·적 영토: [진입] + [점령]', () => {
+  it('무주지: [진입] + [점령] · 다른 세력 영토: [진입] + [점령] + [외교]', () => {
     const state = playing();
     const empty = near(state, (i) => state.tiles[i].owner === null && !state.tiles[i].beast && state.tiles[i].terrain === 'plain');
     expect(tileCardKind(state, empty)).toBe('neutral');
     expect(labels(state, empty)).toEqual(['진입', '점령']);
     const enemy = near(state, (i) => !!state.tiles[i].owner && state.tiles[i].owner !== state.playerId);
     expect(tileCardKind(state, enemy)).toBe('enemy');
-    expect(labels(state, enemy)).toEqual(['진입', '점령']);
+    expect(labels(state, enemy)).toEqual(['진입', '점령', '외교']);
+    const diplo = tileCardModel(getSkin('default'), state, enemy)!.buttons[2];
+    expect(diplo).toMatchObject({ id: 'diplo', action: `diplo:${state.tiles[enemy].owner}`, disabled: false });
   });
 
   it('내 일반 영토: [진입] + [행군](부대 이동)', () => {
