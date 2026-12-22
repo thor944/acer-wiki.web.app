@@ -1,0 +1,711 @@
+/*
+ * 《9만 에이커》식 병사 모집 탭 · 해제할 병사 선택 · 건물 목록 팝업 · 영지 탭.
+ * 색은 스킨 팔레트 변수(--ui-*)만 써서 default/korea/steppe 스킨을 함께 따른다.
+ * 강조색 두 가지만 고정: 선택 = 초록 테두리, 무료 초기화 = 주황, 부족 자원 = 붉은 숫자.
+ */
+
+.recruit-tab {
+  --rc-select: #3fa34d;
+  --rc-orange: #e8892c;
+  --rc-short: #d23b2f;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.rc-section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 7px 8px;
+  border: 1.5px solid var(--ui-line, #dccda6);
+  border-radius: 9px;
+  background: var(--ui-paper, #fbf5e6);
+}
+
+.rc-title {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+  font-weight: 700;
+  color: var(--ui-ink, #3e3226);
+}
+
+.rc-title-sub {
+  font-size: 0.78em;
+  font-weight: 400;
+  color: var(--ui-ink-soft, #7c6a55);
+}
+
+/* 군대 선택 탭 */
+.rc-army-tabs {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  padding-bottom: 2px;
+}
+
+.rc-army-tab {
+  position: relative;
+  flex: 0 0 auto;
+  display: grid;
+  grid-template-rows: 1fr auto;
+  justify-items: center;
+  width: 58px;
+  height: 66px;
+  padding: 3px;
+  border: 2px solid var(--ui-line, #dccda6);
+  border-radius: 8px;
+  background: var(--ui-paper-deep, #f2e7cb);
+  color: var(--ui-ink, #3e3226);
+  cursor: pointer;
+}
+
+.rc-army-tab.add {
+  font-size: 1.6em;
+  font-weight: 700;
+  place-items: center;
+  grid-template-rows: 1fr;
+  border-style: dashed;
+}
+
+.rc-army-tab.active {
+  border-color: var(--rc-select);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--rc-select) 35%, transparent);
+}
+
+.rc-army-icon,
+.rc-slot-art,
+.rc-queue-art,
+.rc-release-art {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  object-fit: contain;
+  object-position: center bottom;
+}
+
+.rc-army-icon.glyph,
+.rc-slot-art.glyph,
+.rc-queue-art.glyph,
+.rc-release-art.glyph {
+  display: grid;
+  place-items: center;
+  font-weight: 700;
+}
+
+.rc-army-no {
+  position: absolute;
+  top: 2px;
+  left: 4px;
+  font-size: 0.7em;
+  font-weight: 700;
+}
+
+.rc-army-count {
+  font-size: 0.72em;
+  font-variant-numeric: tabular-nums;
+}
+
+.rc-army-badge {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  padding: 0 3px;
+  border-radius: 4px;
+  font-size: 0.62em;
+  color: #fff;
+  background: var(--ui-ink-soft, #7c6a55);
+}
+
+.rc-army-badge.out {
+  background: #4a7fbf;
+}
+
+.rc-army-badge.full {
+  background: var(--rc-select);
+}
+
+/* 병사 선택 슬롯 */
+.rc-soldier-slots {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(54px, 1fr));
+  gap: 4px;
+}
+
+.rc-slot {
+  display: grid;
+  grid-template-rows: 38px auto;
+  justify-items: center;
+  gap: 1px;
+  padding: 3px 2px;
+  border: 2px solid var(--ui-line, #dccda6);
+  border-radius: 7px;
+  background: var(--ui-paper-deep, #f2e7cb);
+  color: var(--ui-ink, #3e3226);
+  font-size: 0.7em;
+  cursor: pointer;
+  min-width: 0;
+}
+
+.rc-slot.active {
+  border-color: var(--rc-select);
+}
+
+.rc-slot.locked {
+  grid-template-rows: 38px auto;
+  place-items: center;
+  opacity: 0.6;
+  border-style: dashed;
+  background: transparent;
+  cursor: default;
+}
+
+.rc-lock {
+  font-size: 1.4em;
+}
+
+.rc-slot-name {
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* 모집 비용 */
+.rc-cost-row,
+.bl-costs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+
+.rc-cost {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-variant-numeric: tabular-nums;
+  color: var(--ui-ink, #3e3226);
+}
+
+.rc-cost .px-icon,
+.rc-cost-icon {
+  width: 16px;
+  height: 16px;
+}
+
+.rc-cost.short .rc-cost-num {
+  color: var(--rc-short, #d23b2f);
+  font-weight: 700;
+}
+
+.rc-cost-name {
+  font-size: 0.8em;
+  color: var(--ui-ink-soft, #7c6a55);
+}
+
+.rc-buff {
+  padding: 0 5px;
+  border-radius: 5px;
+  background: var(--rc-select);
+  color: #fff;
+  font-weight: 700;
+  font-size: 0.8em;
+}
+
+.rc-cost-box.free .rc-cost:not(.time):not(.pop) .rc-cost-num {
+  text-decoration: line-through;
+  opacity: 0.6;
+}
+
+.rc-cost-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.rc-stepper {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.rc-step {
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  border: 1.5px solid var(--ui-line, #dccda6);
+  background: var(--ui-paper-deep, #f2e7cb);
+  font-weight: 700;
+}
+
+.rc-step-count {
+  min-width: 34px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.rc-go {
+  min-width: 96px;
+  padding: 7px 14px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--ui-cta, #5f9b3c);
+  color: var(--ui-cta-text, #fff);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.rc-go.free {
+  background: var(--rc-select);
+}
+
+.rc-go:disabled,
+.rc-reset:disabled,
+.bl-go:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.rc-reason,
+.bl-reason {
+  font-size: 0.75em;
+  color: var(--ui-alert, #b5452f);
+}
+
+/* 모집 대기열 */
+.rc-queue {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
+  gap: 5px;
+}
+
+.rc-queue-card {
+  display: grid;
+  grid-template-rows: 40px auto auto;
+  justify-items: center;
+  padding: 3px;
+  border: 1.5px solid var(--ui-line, #dccda6);
+  border-radius: 7px;
+  background: var(--ui-paper-deep, #f2e7cb);
+  font-size: 0.72em;
+  min-height: 72px;
+}
+
+.rc-queue-card.empty {
+  border-style: dashed;
+  background: transparent;
+}
+
+.rc-queue-left {
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  color: var(--ui-wood-dark, #6b5a4a);
+}
+
+/* 해제할 병사 선택 */
+.rc-release-head {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+}
+
+.rc-release-cards {
+  flex: 1 1 auto;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.rc-release-card {
+  position: relative;
+  display: grid;
+  grid-template-rows: 64px auto;
+  justify-items: center;
+  padding: 4px;
+  border: 2.5px solid var(--ui-line, #dccda6);
+  border-radius: 9px;
+  background: var(--ui-paper-deep, #f2e7cb);
+  color: var(--ui-ink, #3e3226);
+  font-size: 0.75em;
+  cursor: pointer;
+  min-width: 0;
+}
+
+.rc-release-card.selected {
+  border-color: var(--rc-select);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--rc-select) 30%, transparent);
+}
+
+.rc-check {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--rc-select);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.rc-reset-wrap {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 4px;
+}
+
+.rc-reset {
+  min-width: 76px;
+  min-height: 56px;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 9px;
+  background: var(--rc-orange);
+  color: #fff;
+  font-weight: 700;
+  line-height: 1.2;
+  white-space: normal;
+  cursor: pointer;
+  box-shadow: 0 3px 0 color-mix(in srgb, var(--rc-orange) 70%, #000);
+}
+
+.rc-detail {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 6px;
+  border-top: 1px dashed var(--ui-line, #dccda6);
+}
+
+.rc-detail-head {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.rc-detail-name {
+  font-weight: 700;
+  font-size: 1.05em;
+}
+
+.rc-detail-class {
+  font-size: 0.8em;
+  color: var(--ui-ink-soft, #7c6a55);
+}
+
+.rc-score {
+  margin-left: auto;
+  padding: 0 6px;
+  border-radius: 5px;
+  background: var(--ui-wood, #9b7a54);
+  color: #fff;
+  font-weight: 700;
+}
+
+.rc-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 3px 8px;
+}
+
+.rc-stat {
+  display: flex;
+  justify-content: space-between;
+  gap: 4px;
+  font-size: 0.82em;
+}
+
+.rc-stat-label {
+  color: var(--ui-ink-soft, #7c6a55);
+}
+
+.rc-stat-value {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.rc-skills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.rc-skill {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 6px 1px 1px;
+  border-radius: 12px;
+  background: var(--ui-paper-deep, #f2e7cb);
+  font-size: 0.75em;
+}
+
+.rc-skill-glyph {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #8a4fbf;
+  color: #fff;
+  font-weight: 700;
+}
+
+.rc-skill.passive .rc-skill-glyph {
+  background: #4a7fbf;
+}
+
+.rc-detail-foot {
+  display: flex;
+  gap: 12px;
+  font-size: 0.8em;
+  color: var(--ui-ink-soft, #7c6a55);
+}
+
+.rc-release-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+/* 건물 목록 팝업 */
+.bl-panel .build-close {
+  margin-left: auto;
+}
+
+.yard-lot {
+  appearance: none;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.yard-lot:hover,
+.yard-lot.selected {
+  outline: 2px dashed rgba(255, 255, 255, 0.85);
+  outline-offset: -3px;
+}
+
+.bl-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  overflow-y: auto;
+  min-height: 0;
+}
+
+.bl-card {
+  --rc-short: #d23b2f;
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border: 1.5px solid var(--ui-line, #dccda6);
+  border-radius: 9px;
+  background: var(--ui-paper-deep, #f2e7cb);
+}
+
+.bl-card.here {
+  border-color: #3fa34d;
+}
+
+.bl-icon {
+  width: 48px;
+  height: 48px;
+}
+
+.bl-icon svg {
+  width: 100%;
+  height: 100%;
+}
+
+.bl-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.bl-name {
+  font-weight: 700;
+}
+
+.bl-desc {
+  font-size: 0.75em;
+  color: var(--ui-ink-soft, #7c6a55);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.bl-act {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+  max-width: 110px;
+}
+
+.bl-go {
+  padding: 6px 14px;
+  border: 0;
+  border-radius: 7px;
+  background: var(--ui-cta, #5f9b3c);
+  color: var(--ui-cta-text, #fff);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+/* 영지 탭 */
+.territory-tab {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.tt-head {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.tt-count {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  font-weight: 700;
+}
+
+.tt-value {
+  font-size: 1.3em;
+  font-variant-numeric: tabular-nums;
+}
+
+.tt-truce {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 5px 8px;
+  border-radius: 7px;
+  background: var(--ui-paper-deep, #f2e7cb);
+  font-size: 0.8em;
+  color: var(--ui-ink-soft, #7c6a55);
+}
+
+.tt-truce.active {
+  color: var(--ui-ink, #3e3226);
+  border-left: 4px solid #4a7fbf;
+}
+
+.tt-bonus {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 5px 8px;
+  border-radius: 7px;
+  background: var(--ui-paper-deep, #f2e7cb);
+  font-size: 0.8em;
+  color: var(--ui-ink-soft, #7c6a55);
+}
+
+.tt-bonus.active {
+  color: var(--ui-ink, #3e3226);
+  border-left: 4px solid #e8892c;
+  font-weight: 700;
+}
+
+.tt-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.85em;
+}
+
+.tt-table th,
+.tt-table td {
+  padding: 5px 6px;
+  border-bottom: 1px solid var(--ui-line, #dccda6);
+  text-align: left;
+}
+
+.tt-table th {
+  color: var(--ui-ink-soft, #7c6a55);
+  font-weight: 400;
+}
+
+.tt-num {
+  text-align: right;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.tt-table th:last-child {
+  text-align: right;
+}
+
+.tt-tier {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.tt-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  display: inline-block;
+}
+
+.tt-shortcuts {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 5px;
+}
+
+.tt-shortcut {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 6px 2px;
+  border: 1.5px solid var(--ui-line, #dccda6);
+  border-radius: 8px;
+  background: var(--ui-paper-deep, #f2e7cb);
+  color: var(--ui-ink, #3e3226);
+  font-size: 0.78em;
+  cursor: pointer;
+}
+
+.tt-shortcut-icon {
+  width: 20px;
+  height: 20px;
+}
+
+@media (min-width: 900px) {
+  .rc-army-tab {
+    width: 68px;
+    height: 76px;
+  }
+
+  .rc-release-card {
+    grid-template-rows: 88px auto;
+  }
+
+  .rc-reset {
+    min-width: 96px;
+    min-height: 72px;
+  }
+}

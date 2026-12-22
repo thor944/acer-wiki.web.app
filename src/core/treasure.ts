@@ -4,6 +4,7 @@ import type { BattleRewards, ChestResult, GameState, PendingChest, Tile } from '
 import { hashSeed, mulberry32, rint, type Rng } from './rng';
 import { tileLevel, tileLevelTier } from './territory';
 import { policyValueByKind } from './management';
+import { territoryScore, territoryScoreBonus } from './territory-score';
 
 /**
  * 영토 점령 보물상자(treasure.json, 설계값).
@@ -12,16 +13,18 @@ import { policyValueByKind } from './management';
  * - 기본 자원은 등급 범위 × (1 + 영토 레벨 보정)이고, 점령한 자원지의 자원은 더 준다. 정책 '특급 보상'이 곱해진다.
  * - 특수 보상은 자원지 종류에 묶인다: 석재 자원지 → 철·고정기(중급부터), 목재 자원지 → 경험치 두루마리·승급패(상급만).
  *   확률은 영토 레벨이 높을수록 오른다.
+ * - 영지 점수(territory-score.ts)가 높을수록 기본 자원 +% 와 상급 가중치 +가 붙는다.
  * - 정기 수확: harvestIntervalMinutes 마다 내 자원지 하나하나가 harvestChestChance 확률로 그 칸의 보물상자를 하나 더 준다.
  */
 const TR = () => specs.treasure;
 
 const GRADE_ORDER: ChestGradeId[] = ['low', 'mid', 'high'];
 
-/** 이 칸 레벨에서 [하급, 중급, 상급] 확률(합 1). */
-export function chestGradeChances(level: number): [number, number, number] {
+/** 이 칸 레벨에서 [하급, 중급, 상급] 확률(합 1). extraHigh = 영지 점수 보너스로 더하는 상급 가중치. */
+export function chestGradeChances(level: number, extraHigh = 0): [number, number, number] {
   const { tier } = tileLevelTier(level);
-  const weights = TR().gradeWeightsByTier[tier.id] ?? [1, 0, 0];
+  const base = TR().gradeWeightsByTier[tier.id] ?? [1, 0, 0];
+  const weights: [number, number, number] = [base[0], base[1], base[2] + Math.max(0, extraHigh)];
   const total = weights.reduce((a, b) => a + b, 0) || 1;
   return [weights[0] / total, weights[1] / total, weights[2] / total];
 }
@@ -42,8 +45,8 @@ export function chestGradeName(grade: ChestGradeId): string {
   return TR().grades.find((g) => g.id === grade)?.name ?? grade;
 }
 
-function rollGrade(rng: Rng, level: number): ChestGradeId {
-  const chances = chestGradeChances(level);
+function rollGrade(rng: Rng, level: number, extraHigh = 0): ChestGradeId {
+  const chances = chestGradeChances(level, extraHigh);
   const u = rng();
   let acc = 0;
   for (let i = 0; i < GRADE_ORDER.length; i += 1) {
@@ -62,7 +65,8 @@ function plotResource(tile: Tile): string | null {
 export function rollChest(state: GameState, index: number, rng: Rng): ChestResult {
   const tile = state.tiles[index];
   const level = tileLevel(state, index);
-  const grade = rollGrade(rng, level);
+  const scoreBonus = territoryScoreBonus(territoryScore(state));
+  const grade = rollGrade(rng, level, scoreBonus.highWeight);
   const rewards: BattleRewards = {};
   const add = (key: string, value: number) => {
     if (value <= 0) return;
@@ -72,10 +76,11 @@ export function rollChest(state: GameState, index: number, rng: Rng): ChestResul
 
   const levelMul = 1 + (TR().resourcePerLevelPct / 100) * (level - 1);
   const policyMul = 1 + policyValueByKind(state, 'captureRewardPct') / 100;
+  const scoreMul = 1 + scoreBonus.resourcePct / 100;
   const bias = tile ? plotResource(tile) : null;
   for (const [key, [min, max]] of Object.entries(TR().resources[grade] ?? {})) {
     const plotMul = bias === key ? TR().plotResourceMul : 1;
-    add(key, Math.round(rint(rng, min, max) * levelMul * plotMul * policyMul));
+    add(key, Math.round(rint(rng, min, max) * levelMul * plotMul * policyMul * scoreMul));
   }
 
   for (const drop of specialDropsFor(tile?.plot?.kind, grade)) {

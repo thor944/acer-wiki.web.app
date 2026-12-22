@@ -87,6 +87,8 @@ import {
   type UiSettings,
 } from './model';
 import { panelFor, type PanelContext, type PanelId } from './panels';
+import { applyRecruitUi, resetRecruitUi } from './recruit-panel';
+import { resourceShortcutTile } from '../core/recruit-view';
 import { buildTilePopup } from './popup';
 import { buildBattleOverlay, type BattleViewOptions } from './battle-view';
 import type { BattleReport } from '../core/types';
@@ -1330,8 +1332,30 @@ export class App {
 
   private closePanel(): void {
     this.panel = null;
+    resetRecruitUi();
     this.renderGame();
   }
+
+  /** 영지 탭 바로가기: 메인 화면 = 본성 화면, 식량·목재·석재 = 월드맵에서 그 자원지로 카메라 이동. */
+  private onTerritoryShortcut(target: string): void {
+    const state = this.state;
+    if (!state) return;
+    this.panelHistory = [];
+    resetRecruitUi();
+    if (target === 'main') {
+      this.panel = null;
+      this.enterTerritory(capitalIndex(state));
+      return;
+    }
+    const index = resourceShortcutTile(state, target);
+    if (index === null) {
+      this.showToast('찾을 수 있는 자원지가 없습니다.');
+      return;
+    }
+    this.viewMode = 'field';
+    this.focusTile(index);
+  }
+
 
   private buildModalNode(): HTMLElement {
     const panel = this.panel;
@@ -1376,6 +1400,17 @@ export class App {
     if (actionId === 'noop' || actionId === 'cta') return;
     if (actionId === 'open-army') {
       this.openPanel('army');
+      return;
+    }
+    // 병사 모집 탭 화면 안 선택(부대·병종·후보·수량): 저장하지 않고 다시 그리기만 한다.
+    if (actionId.startsWith('rui:')) {
+      const [, key, value] = parseAction(actionId);
+      if (applyRecruitUi(key, value)) this.renderGame();
+      return;
+    }
+    // 영지 탭 하단 바로가기: 메인 화면(본성) · 식량/목재/석재(월드맵 자원지)
+    if (actionId.startsWith('territory:')) {
+      this.onTerritoryShortcut(actionId.slice('territory:'.length));
       return;
     }
     // 군대 창: 필터 칩 · 보물상자 · 전투 보고(통계/다시보기)

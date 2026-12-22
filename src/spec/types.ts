@@ -780,4 +780,12 @@ export interface TreasureSpec {
   /** 정기 수확: 이 주기(분)마다 내 자원지마다 harvestChestChance 확률로 보물상자 1개 */
   harvestIntervalMinutes: number;
   harvestChestChance: number;
+  /** 영지 점수(보유 토지 단계별 점수 합)에 따른 보물상자 보너스 */
+  territoryScore: {
+    /** 단계(쉬움~지옥)별 토지 1곳 점수 */
+    pointsPerTier: number[];
+    /** minScore 오름차순. 점수가 넘은 가장 높은 단계가 적용된다 */
+    bonusSteps: { minScore: number; resourcePct: number; highWeight: number }[];
+    note?: string;
+  };
 }

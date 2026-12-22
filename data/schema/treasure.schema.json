@@ -3,7 +3,7 @@
   "$id": "https://github.com/thor944/acer-wiki.web.app/data/schema/treasure.schema.json",
   "title": "treasure.json — 영토 점령 보물상자 (설계값)",
   "type": "object",
-  "required": ["specVersion", "provenance", "source", "chestsPerCapture", "grades", "gradeWeightsByTier", "resources", "resourcePerLevelPct", "plotResourceMul", "specialDrops", "specialChancePerLevelPct", "specialChanceMax", "items", "harvestIntervalMinutes", "harvestChestChance"],
+  "required": ["specVersion", "provenance", "source", "chestsPerCapture", "grades", "gradeWeightsByTier", "resources", "resourcePerLevelPct", "plotResourceMul", "specialDrops", "specialChancePerLevelPct", "specialChanceMax", "items", "harvestIntervalMinutes", "harvestChestChance", "territoryScore"],
   "definitions": {
     "range": { "type": "array", "items": { "type": "number", "minimum": 0 }, "minItems": 2, "maxItems": 2 },
     "drop": {
@@ -50,6 +50,26 @@
     "specialChanceMax": { "type": "number", "minimum": 0, "maximum": 1 },
     "items": { "type": "object", "required": ["scroll", "levelUp", "fixer"] },
     "harvestIntervalMinutes": { "type": "integer", "minimum": 1 },
-    "harvestChestChance": { "type": "number", "minimum": 0, "maximum": 1 }
+    "harvestChestChance": { "type": "number", "minimum": 0, "maximum": 1 },
+    "territoryScore": {
+      "type": "object",
+      "required": ["pointsPerTier", "bonusSteps"],
+      "properties": {
+        "pointsPerTier": { "type": "array", "minItems": 1, "items": { "type": "number", "minimum": 0 } },
+        "bonusSteps": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["minScore", "resourcePct", "highWeight"],
+            "properties": {
+              "minScore": { "type": "number", "minimum": 0 },
+              "resourcePct": { "type": "number", "minimum": 0 },
+              "highWeight": { "type": "number", "minimum": 0 }
+            }
+          }
+        },
+        "note": { "type": "string" }
+      }
+    }
   }
 }

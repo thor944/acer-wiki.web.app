@@ -51,5 +51,15 @@
     "scroll": { "name": "경험치 두루마리", "use": "병종 훈련 비용을 자원 대신 두루마리로 낸다. 목표 레벨 L 에 management.json scrollTraining.scrollsPerLevel × (L-1) 개." },
     "levelUp": { "name": "승급패", "use": "훈련 없이 병종 레벨을 1 올린다(군영·마구간 상한까지). 1개 소모." },
     "fixer": { "name": "고정기", "use": "장비 제련 때 철 대신 고정기 1개를 쓴다(동전 비용은 그대로)." }
+  },
+  "territoryScore": {
+    "pointsPerTier": [2, 4, 6, 8, 10],
+    "bonusSteps": [
+      { "minScore": 20, "resourcePct": 10, "highWeight": 2 },
+      { "minScore": 50, "resourcePct": 20, "highWeight": 4 },
+      { "minScore": 100, "resourcePct": 35, "highWeight": 7 },
+      { "minScore": 200, "resourcePct": 50, "highWeight": 10 }
+    ],
+    "note": "영지 점수 = 보유 토지(본성 제외) 단계별 pointsPerTier 합(쉬움 +2 … 지옥 +10). 쓰는 자원(공훈)이 아니다. 점수가 bonusSteps.minScore 이상이면 그 단계 보너스: 보물상자 기본 자원 +resourcePct%, 상급 상자 가중치 +highWeight(단계 가중치 합 100 기준). 사용자 요청(2026-12-22): 영지 점수가 높을수록 더 높은 보상."
   }
 }

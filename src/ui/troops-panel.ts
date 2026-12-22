@@ -10,6 +10,7 @@ import { unitSpriteScaleFor, unitSpriteUrlFor, unitThumb } from './sprites';
 import { fmtClock, tileInfo } from './model';
 import type { ModalTabModel } from './modal';
 import type { PanelContext, PanelResult } from './panels';
+import { territoryTabBody } from './territory-tab';
 
 /**
  * `[모든 군대] | [영지] | [전투 보고]` 군대 창.
@@ -114,11 +115,6 @@ function armiesBody(ctx: PanelContext, filter: ArmyFilter): HTMLElement {
   return body;
 }
 
-/** 영지 탭 자리(영지 수량·토지 레벨표는 별도 작업에서 채운다). */
-export function territoryTabPlaceholder(_ctx: PanelContext): HTMLElement {
-  return el('div', { className: 'panel-body troops-territory empty', textContent: '영지 정보를 준비 중입니다.' });
-}
-
 export function reportCardNode(ctx: PanelContext, card: BattleCardModel): HTMLElement {
   const info = tileInfo(ctx.skin, ctx.state, card.index);
   const node = el('article', { className: `report-card ${card.won ? 'won' : 'lost'}` });
@@ -168,7 +164,7 @@ function reportsBody(ctx: PanelContext): HTMLElement {
 
 export function troopsPanel(ctx: PanelContext, rawTab?: string): PanelResult {
   const { tab, filter } = parseTroopsTab(rawTab);
-  const body = tab === 'reports' ? reportsBody(ctx) : tab === 'territory' ? territoryTabPlaceholder(ctx) : armiesBody(ctx, filter);
+  const body = tab === 'reports' ? reportsBody(ctx) : tab === 'territory' ? territoryTabBody(ctx) : armiesBody(ctx, filter);
   return {
     title: t(ctx.skin, 'troops', '군대'),
     tabs: TROOPS_TABS,

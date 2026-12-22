@@ -78,6 +78,7 @@ import { skinDom } from './naming';
 import { buildQuests, exclusiveOptionsModel, fmtClock, fmtDuration, SCREEN_FIT_OPTIONS, tileInfo, type ScreenFit, type UiSettings } from './model';
 import { nextMilestone, rankings, ruinsOf, stateCalendar, VICTORY_REASON_TEXT } from '../core/victory';
 import type { ModalCtaModel, ModalTabModel } from './modal';
+import { recruitTabBody } from './recruit-panel';
 
 /**
  * 모달 패널들. 각 패널은 지금 상태에서 실제로 읽을 수 있는 값만 보여주고,
@@ -117,6 +118,7 @@ export interface PanelContext {
 
 const BUILDING_TABS: ModalTabModel[] = [
   { id: 'building', label: '건물 정보' },
+  { id: 'recruit', label: '병사 모집' },
   { id: 'interior', label: '내정' },
   { id: 'equipment', label: '장비' },
   { id: 'exclusive', label: '전용' },
@@ -1200,6 +1202,15 @@ function buildPanel(id: PanelId, ctx: PanelContext, tab?: string): PanelResult {
             : activeTab === 'interior'
               ? { label: t(skin, 'recruit', '모집'), action: 'open-army' }
               : { label: t(skin, 'craft', '제작'), disabled: true, reason: t(skin, 'pickItem', '목록에서 장비를 고르세요'), action: 'noop' };
+      if (activeTab === 'recruit') {
+        return {
+          title: t(skin, 'recruitTab', '병사 모집'),
+          subtitle: t(skin, 'tabBuilding', '건물 정보'),
+          tabs: BUILDING_TABS,
+          activeTab,
+          body: recruitTabBody(ctx),
+        };
+      }
       return {
         title: activeTab === 'building' ? t(skin, 'tabBuilding', '건물 정보') : t(skin, 'interiorMode', '내성'),
         subtitle: t(skin, 'tabBuilding', '건물 정보'),
