@@ -3,6 +3,8 @@
  */
 import { specs } from '../spec';
 import { playerDefenseBonus } from '../core/combat';
+import { soldierNameOf } from '../core/management';
+import { canRecall, canTransfer, fmtDuration } from '../core/march';
 import { costLines } from '../core/recruit-view';
 import {
   canBuildHolding,
@@ -12,6 +14,7 @@ import {
   holdingBuildingDef,
   holdingCellOf,
   holdingLevel,
+  incomingTroops,
   isLordCastle,
   outpostCount,
   outpostLimit,
@@ -138,4 +141,59 @@ export function holdingBuildListModel(skin: Skin, state: GameState, index: numbe
       here: false,
     };
   });
+}
+
+export interface GarrisonSendRow {
+  soldierId: string;
+  name: string;
+  level: number;
+  /** 대기 병력 수 */
+  have: number;
+  /** 한 번에 보낼 수(대기 병력과 남은 주둔 자리 중 작은 쪽) */
+  send: number;
+  ok: boolean;
+  /** 보낼 수 있으면 도착 시간, 아니면 막힌 이유 */
+  note: string;
+}
+
+export interface GarrisonModel {
+  index: number;
+  title: string;
+  count: number;
+  cap: number;
+  incoming: number;
+  stacks: { soldierId: string; name: string; level: number; count: number }[];
+  reserve: GarrisonSendRow[];
+  recall: { ok: boolean; note: string } | null;
+}
+
+/** 주둔 창: 지금 주둔군, 군영 대기 병력 보내기, 본성으로 소환. 규칙은 `core/march.ts`(canTransfer·canRecall). */
+export function holdingGarrisonModel(skin: Skin, state: GameState, index: number): GarrisonModel {
+  const holding = holdingAt(state, index);
+  const count = garrisonCount(holding);
+  const cap = garrisonCap(holding);
+  const incoming = incomingTroops(state, index);
+  const room = Math.max(0, cap - count - incoming);
+  const reserve = state.reserve
+    .filter((s) => s.count > 0)
+    .map((s) => {
+      const send = Math.max(1, Math.min(s.count, room));
+      const check = canTransfer(state, index, s.soldierId, send);
+      return {
+        soldierId: s.soldierId,
+        name: soldierNameOf(s.soldierId),
+        level: s.level,
+        have: s.count,
+        send,
+        ok: check.ok,
+        note: check.ok && check.plan ? `${t(skin, 'arrive', '도착')} ${fmtDuration(check.plan.seconds)}` : (check.reason ?? ''),
+      };
+    });
+  const stacks = (holding?.garrison ?? []).filter((s) => s.count > 0).map((s) => ({ soldierId: s.soldierId, name: soldierNameOf(s.soldierId), level: s.level, count: s.count }));
+  let recall: GarrisonModel['recall'] = null;
+  if (stacks.length > 0) {
+    const check = canRecall(state, index);
+    recall = { ok: check.ok, note: check.ok && check.plan ? `${t(skin, 'arrive', '도착')} ${fmtDuration(check.plan.seconds)}` : (check.reason ?? '') };
+  }
+  return { index, title: t(skin, 'garrisonTroops', '주둔 부대'), count, cap, incoming, stacks, reserve, recall };
 }

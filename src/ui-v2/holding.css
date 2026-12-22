@@ -73,3 +73,84 @@
 .v2-holding-v {
   font-weight: 900;
 }
+
+.v2-holding-plate .v2-holding-troops {
+  display: block;
+  margin: calc(var(--u) * 7) auto 0;
+  padding: calc(var(--u) * 4) calc(var(--u) * 14);
+  border: calc(var(--u) * 2) solid #523c39;
+  border-radius: calc(var(--u) * 6);
+  background: #e9c86a;
+  box-shadow: inset 0 calc(var(--u) * -3) 0 #c99f3d;
+  color: #3d3a36;
+  font: inherit;
+  font-size: calc(var(--u) * 13);
+  font-weight: 900;
+  cursor: pointer;
+}
+
+.v2-holding-scene .v2-camp {
+  cursor: pointer;
+}
+
+/* 주둔 부대 창 */
+.v2-qp-garrison {
+  left: calc(var(--u) * 27);
+  width: calc(var(--u) * 390);
+}
+
+.v2-gr-total {
+  font-size: calc(var(--u) * 15);
+  font-weight: 900;
+}
+
+.v2-gr-stacks {
+  margin: calc(var(--u) * 4) 0 0;
+  font-size: calc(var(--u) * 13.5);
+  font-weight: 700;
+}
+
+.v2-gr-sub {
+  margin: calc(var(--u) * 10) 0 0;
+  color: #8c7b6b;
+  font-size: calc(var(--u) * 13);
+}
+
+.v2-gr-row {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  align-items: center;
+  gap: calc(var(--u) * 6);
+  min-height: calc(var(--u) * 32);
+  font-size: calc(var(--u) * 13.5);
+}
+
+.v2-gr-row.is-recall {
+  grid-template-columns: auto 1fr;
+  margin-top: calc(var(--u) * 8);
+}
+
+.v2-qp-time.is-bad {
+  color: #b34036;
+}
+
+.v2-qp .v2-gr-send,
+.v2-qp .v2-gr-recall {
+  padding: calc(var(--u) * 4) calc(var(--u) * 10);
+  border: calc(var(--u) * 2) solid #523c39;
+  border-radius: calc(var(--u) * 6);
+  background: #8fc25d;
+  box-shadow: inset 0 calc(var(--u) * -3) 0 #5f9a3b;
+  font-weight: 900;
+}
+
+.v2-qp .v2-gr-recall {
+  background: #9cc2e6;
+  box-shadow: inset 0 calc(var(--u) * -3) 0 #6593c0;
+}
+
+.v2-qp .v2-gr-send:disabled,
+.v2-qp .v2-gr-recall:disabled {
+  opacity: 0.45;
+  cursor: default;
+}

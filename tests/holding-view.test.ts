@@ -6,6 +6,9 @@ import { getSkin } from '../src/skins';
 import { holdingBuildListModel, holdingSceneModel } from '../src/ui-v2/holding-model';
 import { buildHoldingScene } from '../src/ui-v2/holding-view';
 import { buildBuildListWindow } from '../src/ui-v2/building-window';
+import { buildGarrisonWindow } from '../src/ui-v2/garrison-window';
+import { holdingGarrisonModel } from '../src/ui-v2/holding-model';
+import { startTransfer } from '../src/core/march';
 import { outpostLevels } from '../src/ui-v2/world-renderer';
 
 function withHolding(level: number): { state: GameState; index: number } {
@@ -37,10 +40,12 @@ describe('v2 외부 영토(초소·성주성) 화면', () => {
   it('장면을 누르면 영토 건물 창을 연다', () => {
     const { state, index } = withHolding(1);
     const opened: number[] = [];
-    const scene = buildHoldingScene(skin, holdingSceneModel(skin, state, index), { open: (i) => opened.push(i) });
+    const scene = buildHoldingScene(skin, holdingSceneModel(skin, state, index), { open: (i) => opened.push(i), garrison: (i) => opened.push(-i) });
     expect(scene.dataset.core).toBe('outpost');
     scene.querySelector<HTMLElement>('.v2-holding-core')!.click();
     expect(opened).toEqual([index]);
+    scene.querySelector<HTMLElement>('.v2-holding-troops')!.click();
+    expect(opened).toEqual([index, -index]);
   });
 
   it('건물 창은 hbuild 행동과 업그레이드 문구를 쓴다', () => {
@@ -62,5 +67,24 @@ describe('v2 외부 영토(초소·성주성) 화면', () => {
     expect(outpostLevels(state).get(index)).toBe(5);
     state.tiles[index].owner = null;
     expect(outpostLevels(state).size).toBe(0);
+  });
+
+  it('주둔 창: 군영 대기 병력을 남은 자리만큼 보내고, 주둔군은 소환할 수 있다', () => {
+    const { state, index } = withHolding(5);
+    state.reserve = [{ soldierId: state.reserve[0]?.soldierId ?? 'long_spear', level: 1, count: 100 } as never];
+    const soldierId = state.reserve[0].soldierId;
+    const m = holdingGarrisonModel(skin, state, index);
+    expect(m.cap).toBe(80);
+    expect(m.reserve[0].send).toBe(80);
+    expect(m.reserve[0].ok).toBe(true);
+    expect(m.recall).toBeNull();
+    const sent: [string, number][] = [];
+    const win = buildGarrisonWindow(skin, m, { send: (_i, id, n) => sent.push([id, n]), recall: () => {}, close: () => {} });
+    win.querySelector<HTMLButtonElement>('.v2-gr-send')!.click();
+    expect(sent).toEqual([[soldierId, 80]]);
+    expect(startTransfer(state, index, soldierId, 80).ok).toBe(true);
+    const after = holdingGarrisonModel(skin, state, index);
+    expect(after.incoming).toBe(80);
+    expect(after.reserve[0].ok).toBe(false);
   });
 });

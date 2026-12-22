@@ -27,6 +27,8 @@ import { lordCastlePixelArt, outpostPixelArt } from './outpost-art';
 export interface HoldingHandlers {
   /** 건물·빈 자리 → 이 영토 건물 목록 */
   open(index: number): void;
+  /** 주둔 부대 창(보내기·소환) */
+  garrison(index: number): void;
 }
 
 function pixel(art: PixelArt, className: string): HTMLElement {
@@ -73,6 +75,9 @@ export function buildHoldingScene(skin: Skin, m: HoldingSceneModel, handlers: Ho
       m.info.map((i) => el('li', {}, [span(i.label, 'v2-holding-k'), span(i.value, 'v2-holding-v')])),
     ),
   ]);
+  const troops = el('button', { className: 'v2-holding-troops', type: 'button', textContent: t(skin, 'garrisonManage', '주둔 부대 · 보내기 / 소환') });
+  troops.addEventListener('click', () => handlers.garrison(m.index));
+  plate.append(troops);
   scene.append(plate);
 
   const castle = el('div', { className: 'v2-castle is-holding' });
@@ -129,6 +134,7 @@ export function buildHoldingScene(skin: Skin, m: HoldingSceneModel, handlers: Ho
     const camp = el('div', { className: 'v2-camp' });
     camp.dataset.count = String(m.camp.length);
     for (const s of m.camp) camp.append(soldierFigure(skin, s.soldierId));
+    camp.addEventListener('click', () => handlers.garrison(m.index));
     castle.append(camp);
   }
   scene.append(castle);

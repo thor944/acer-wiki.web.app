@@ -14,7 +14,7 @@ import { startHeal } from '../core/hospital';
 import { jointMarchPosition, marchingJoints, requestJointAttack } from '../core/joint-attack';
 import { tradeWithAlly } from '../core/market';
 import { startPolicyResearch } from '../core/policy-research';
-import { fmtDuration, marchPosition, nowSec, sortieTargets } from '../core/march';
+import { fmtDuration, marchPosition, nowSec, sortieTargets, startRecall, startTransfer } from '../core/march';
 import { BrowserStorage, saveGame } from '../core/save';
 import type { GameState } from '../core/types';
 import { capitalIndex, isHoldingTile, startHoldingBuild } from '../core/territory';
@@ -38,7 +38,8 @@ import { buildMarketWindow, marketUi, marketWindowModel, resetMarketUi } from '.
 import { buildHospitalWindow, hospitalUi, hospitalWindowModel, resetHospitalUi } from './hospital-window';
 import { buildResearchWindow, researchUi, researchWindowModel, resetResearchUi } from './research-window';
 import { buildHoldingScene } from './holding-view';
-import { holdingBuildListModel, holdingSceneModel } from './holding-model';
+import { holdingBuildListModel, holdingGarrisonModel, holdingSceneModel } from './holding-model';
+import { buildGarrisonWindow } from './garrison-window';
 import { buildingInfoModel, buildingTabs, buildListModel, buildQueueModel, castleSceneModel, interiorHudModel, marchListModel } from './interior-model';
 import { buildCastleScene, buildInteriorBottom, patchInteriorBottom } from './interior-view';
 import { buildBuildQueuePopup, buildMarchListPopup } from './queue-popups';
@@ -55,6 +56,8 @@ export type V2Sheet =
   | { kind: 'list'; cell: number | null }
   /** 외부 영토(초소·성주성) 건물 목록 */
   | { kind: 'holding'; index: number }
+  /** 외부 영토 주둔 부대(보내기·소환) */
+  | { kind: 'garrison'; index: number }
   | { kind: 'marches' }
   | { kind: 'builds' }
   | null;
@@ -290,7 +293,7 @@ export class AppV2 extends App {
     this.weatherCtx = null;
     const model = this.v2HudModel(state);
     stage.append(
-      buildHoldingScene(this.skin, holdingSceneModel(this.skin, state, index), { open: (i: number) => this.openSheet({ kind: 'holding', index: i }) }),
+      buildHoldingScene(this.skin, holdingSceneModel(this.skin, state, index), { open: (i: number) => this.openSheet({ kind: 'holding', index: i }), garrison: (i: number) => this.openSheet({ kind: 'garrison', index: i }) }),
       buildTopHud(model, this.hudHandlers(), this.menuOpen),
       buildInteriorBottom(interiorHudModel(this.skin, state, model.quest), this.interiorHandlers()),
     );
@@ -300,6 +303,20 @@ export class AppV2 extends App {
     this.root.append(wrap);
     if (this.toastText) this.showToast(this.toastText, true);
     this.syncTicker();
+  }
+
+  /** 주둔 병력 보내기·소환 결과(행군은 core/march.ts). */
+  private onGarrisonMove(result: { ok: boolean; reason: string | null; march: { arriveAt: number; departAt: number } | null }, done: string): void {
+    const state = this.state;
+    if (!state) return;
+    if (!result.ok || !result.march) {
+      this.showToast(result.reason ?? '보낼 수 없습니다.');
+      return;
+    }
+    this.sheet = null;
+    this.showToast(`${done} · 도착 ${fmtDuration(result.march.arriveAt - result.march.departAt)}`);
+    void saveGame(state, storage);
+    this.renderGame();
   }
 
   /** 외부 영토 건물 건설·업그레이드(`hbuild:<칸>:<건물>`). */
@@ -585,6 +602,15 @@ export class AppV2 extends App {
         return skinDom(this.skin, buildBuildingInfoWindow(this.skin, buildingInfoModel(this.skin, state, sheet.id), h));
       case 'list':
         return skinDom(this.skin, buildBuildListWindow(this.skin, buildListModel(this.skin, state, sheet.cell), h));
+      case 'garrison':
+        return skinDom(
+          this.skin,
+          buildGarrisonWindow(this.skin, holdingGarrisonModel(this.skin, state, sheet.index), {
+            send: (index, soldierId, count) => this.onGarrisonMove(startTransfer(state, index, soldierId, count), `${count}기를 보냈습니다`),
+            recall: (index) => this.onGarrisonMove(startRecall(state, index), '본성으로 소환합니다'),
+            close: () => this.openSheet(null),
+          }),
+        );
       case 'holding':
         return skinDom(
           this.skin,
