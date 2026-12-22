@@ -3,5 +3,6 @@ import './tokens.css';
 import './layout.css';
 import './recruit.css';
 import './interior.css';
+import './governance.css';
 
 export { AppV2 } from './app-v2';

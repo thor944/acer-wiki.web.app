@@ -20,6 +20,7 @@ import { el, span } from '../ui/dom';
 import { hasIcon, icon, type IconId } from '../ui/icons';
 import { buildingArt } from '../ui/territory-scene';
 import { v2BuildingArt } from './building-art';
+import { buildingImageUrl } from './building-images';
 import type { BuildListCard, BuildingInfoModel } from './interior-model';
 
 const UNLOCK_ICON: Record<string, IconId> = { soldier: 'helmet', policy: 'scroll', hero: 'heroes', gear: 'ingot' };
@@ -54,7 +55,20 @@ export function buildingIcon(id: string, className: string): HTMLElement {
     box.append(img, fallback);
     return box;
   }
-  return pixel(v2BuildingArt(id) ?? buildingArt(id), className);
+  return buildingPicture(id, className);
+}
+
+/** 건물 그림: 사용자 제공 이미지가 있으면 그것을, 없거나 못 불러오면 도트를 쓴다. */
+export function buildingPicture(id: string, className: string): HTMLElement {
+  const url = buildingImageUrl(id);
+  const fallback = pixel(v2BuildingArt(id) ?? buildingArt(id), className);
+  if (!url) return fallback;
+  const box = el('span', { className: `${className} is-image` });
+  box.setAttribute('aria-hidden', 'true');
+  const img = el('img', { className: 'v2-bld-img', src: url, alt: '', draggable: false });
+  img.addEventListener('error', () => box.replaceWith(fallback));
+  box.append(img);
+  return box;
 }
 
 function costItem(skin: Skin, line: CostLine): HTMLElement {
@@ -71,8 +85,14 @@ function clockItem(text: string, className = 'bw-time'): HTMLElement {
   return el('span', { className }, [el('i', { className: 'bw-clock' }), span(text, 'bw-time-num')]);
 }
 
-/** 창 틀: 오버레이 · 탭 바(또는 제목 바) · 본문 · 뒤로. */
-function shell(skin: Skin, label: string, tabs: { id: string; label: string }[], active: string, handlers: BuildingWindowHandlers): { overlay: HTMLElement; body: HTMLElement } {
+/** 창 틀: 오버레이 · 탭 바(또는 제목 바) · 본문 · 뒤로. 탭의 `badge`(예: NEW)는 탭 오른쪽 위에 붙는다. */
+export function shell(
+  skin: Skin,
+  label: string,
+  tabs: { id: string; label: string; badge?: string | null }[],
+  active: string,
+  handlers: BuildingWindowHandlers,
+): { overlay: HTMLElement; body: HTMLElement } {
   const overlay = el('div', { className: 'v2-recruit-overlay v2-bw-overlay' });
   overlay.addEventListener('click', (e) => {
     if (e.target === overlay) handlers.close();
@@ -87,6 +107,7 @@ function shell(skin: Skin, label: string, tabs: { id: string; label: string }[],
       btn.setAttribute('role', 'tab');
       btn.setAttribute('aria-selected', String(tab.id === active));
       btn.dataset.tab = tab.id;
+      if (tab.badge) btn.append(span(tab.badge, 'rw-tab-new'));
       btn.addEventListener('click', () => handlers.tab(tab.id));
       bar.append(btn);
     }
@@ -131,6 +152,18 @@ export function buildBuildingInfoWindow(skin: Skin, m: BuildingInfoModel, handle
   }
   if (m.rows.length === 0) table.hidden = true;
   body.append(table);
+  if (m.pill) {
+    // 알약 버튼: 눌러서 설명을 펼치고 접는다(화면 상태 없음).
+    const tip = el('p', { className: 'bw-pill-tip', textContent: m.pill.text });
+    tip.hidden = true;
+    const pill = el('button', { className: 'bw-pill', type: 'button', textContent: m.pill.label });
+    pill.setAttribute('aria-expanded', 'false');
+    pill.addEventListener('click', () => {
+      tip.hidden = !tip.hidden;
+      pill.setAttribute('aria-expanded', String(!tip.hidden));
+    });
+    body.append(el('div', { className: 'bw-pill-row' }, [pill, tip]));
+  }
 
   const foot = el('div', { className: 'bw-foot' });
   if (m.unlock) {

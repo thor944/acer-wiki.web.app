@@ -9,6 +9,9 @@ import { specs } from '../src/spec';
 import { AppV2 } from '../src/ui-v2/app-v2';
 import { buildBuildingInfoWindow, buildBuildListWindow } from '../src/ui-v2/building-window';
 import { BUILDING_ART_IDS, BUILDING_ART_SIZE, buildingArtRows } from '../src/ui-v2/building-art';
+import { BUILDING_IMAGE_IDS, BUILDING_IMAGE_SIZE, buildingImageUrl } from '../src/ui-v2/building-images';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { yardBuildingIds } from '../src/core/territory';
 import { CASTLE, LOT_ROWS, SCAFFOLD_ROWS, TAG_ROWS, castleRows } from '../src/ui-v2/castle-art';
 import {
@@ -82,6 +85,28 @@ describe('건물 도트', () => {
   });
 });
 
+describe('건물 이미지', () => {
+  it('마당 건물·성벽·병원 모두 192×192 PNG가 있고, 거점·없는 id 는 null', () => {
+    for (const id of [...yardBuildingIds(), specs.territory.castle.wall.id, 'hospital']) {
+      const url = buildingImageUrl(id);
+      expect(url).toBe(`sprites/v2/buildings/${id}.png`);
+      const png = readFileSync(resolve(__dirname, '../public', url!));
+      expect(png.readUInt32BE(16)).toBe(BUILDING_IMAGE_SIZE);
+      expect(png.readUInt32BE(20)).toBe(BUILDING_IMAGE_SIZE);
+      expect(png[25]).toBe(6); // RGBA
+    }
+    expect(buildingImageUrl('capital')).toBeNull();
+    expect(buildingImageUrl('farm')).toBeNull();
+    expect(new Set(BUILDING_IMAGE_IDS).size).toBe(BUILDING_IMAGE_IDS.length);
+  });
+
+  it('건물 정보 창은 이미지를, 이미지 없는 건물은 도트를 쓴다', () => {
+    const h = { act: () => undefined, tab: () => undefined, close: () => undefined };
+    const win = buildBuildingInfoWindow(skin, buildingInfoModel(skin, playing(), 'barracks'), h);
+    expect(win.querySelector('.bw-icon.is-image img')?.getAttribute('src')).toBe('sprites/v2/buildings/barracks.png');
+  });
+});
+
 describe('영지 안 모델', () => {
   it('시간 표기: 대기열은 늘 h:mm:ss, 건물 위는 m:ss', () => {
     expect(clock3(2)).toBe('0:00:02');
@@ -120,12 +145,13 @@ describe('영지 안 모델', () => {
 });
 
 describe('건물 정보 창', () => {
-  it('두 번째 탭: 군영은 [병사 모집], 거점 내정·병원 치료는 규칙(PR 34) 전까지 자리만', () => {
+  it('두 번째 탭: 군영은 [병사 모집], 거점은 [내정], 병원은 [부상병 치료]', () => {
     const state = playing();
     expect(buildingInfoModel(skin, state, 'barracks').tabs.map((t) => t.id)).toEqual(['info', 'recruit']);
-    expect(buildingInfoModel(skin, state, 'capital').tabs).toEqual([]);
-    expect(BUILDING_SECOND_TAB.capital).toMatchObject({ label: '내정', ready: false });
-    expect(BUILDING_SECOND_TAB.hospital).toMatchObject({ label: '부상병 치료', ready: false });
+    expect(buildingInfoModel(skin, state, 'capital').tabs.map((t) => t.id)).toEqual(['info', 'policy']);
+    expect(buildingInfoModel(skin, state, 'hospital').tabs.map((t) => t.id)).toEqual(['info', 'heal']);
+    expect(BUILDING_SECOND_TAB.capital).toMatchObject({ label: '내정', ready: true });
+    expect(BUILDING_SECOND_TAB.hospital).toMatchObject({ label: '부상병 치료', ready: true });
   });
 
   it('거점 레벨이 모자라면 `업그레이드 조건`, 되면 비용·시간과 [업그레이드]', () => {
@@ -159,7 +185,7 @@ describe('건물 정보 창', () => {
     expect(go.classList.contains('is-ready')).toBe(true);
     go.click();
     expect(acts).toEqual(['build:capital']);
-    expect(win.querySelector('.bw-title')?.textContent).toBe('건물 정보');
+    expect([...win.querySelectorAll('.rw-tab')].map((t) => t.firstChild?.textContent)).toEqual(['건물 정보', '내정']);
     buildingOf(state, 'barracks').level = 1;
     const gated = buildBuildingInfoWindow(skin, buildingInfoModel(skin, state, 'barracks'), h);
     expect(gated.querySelector<HTMLButtonElement>('.bw-go')!.disabled).toBe(true);
