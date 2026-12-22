@@ -14,10 +14,10 @@ import { startHeal } from '../core/hospital';
 import { jointMarchPosition, marchingJoints, requestJointAttack } from '../core/joint-attack';
 import { tradeWithAlly } from '../core/market';
 import { startPolicyResearch } from '../core/policy-research';
-import { fmtDuration, marchPosition, nowSec, sortieTargets } from '../core/march';
+import { fmtDuration, marchPosition, nowSec, sortieTargets, startRecall, startTransfer } from '../core/march';
 import { BrowserStorage, saveGame } from '../core/save';
 import type { GameState } from '../core/types';
-import { capitalIndex } from '../core/territory';
+import { capitalIndex, isHoldingTile, startHoldingBuild } from '../core/territory';
 import { clampCamera, tileToScreen } from '../core/view';
 import { specs } from '../spec';
 import { t, uiTheme } from '../skins';
@@ -37,6 +37,9 @@ import { buildDiplomacyWindow, DIP_FILTERS, diplomacyUi, diplomacyWindowModel, r
 import { buildMarketWindow, marketUi, marketWindowModel, resetMarketUi } from './market-window';
 import { buildHospitalWindow, hospitalUi, hospitalWindowModel, resetHospitalUi } from './hospital-window';
 import { buildResearchWindow, researchUi, researchWindowModel, resetResearchUi } from './research-window';
+import { buildHoldingScene } from './holding-view';
+import { holdingBuildListModel, holdingGarrisonModel, holdingSceneModel } from './holding-model';
+import { buildGarrisonWindow } from './garrison-window';
 import { buildingInfoModel, buildingTabs, buildListModel, buildQueueModel, castleSceneModel, interiorHudModel, marchListModel } from './interior-model';
 import { buildCastleScene, buildInteriorBottom, patchInteriorBottom } from './interior-view';
 import { buildBuildQueuePopup, buildMarchListPopup } from './queue-popups';
@@ -51,6 +54,10 @@ const storage = new BrowserStorage();
 export type V2Sheet =
   | { kind: 'info'; id: string; /** 두 번째 탭(거점 `policy` · 병원 `heal` · 예조 `diplo` · 저잣거리 `trade` · 관청 `research`), 없으면 건물 정보 */ tab?: 'policy' | 'heal' | 'diplo' | 'trade' | 'research' }
   | { kind: 'list'; cell: number | null }
+  /** 외부 영토(초소·성주성) 건물 목록 */
+  | { kind: 'holding'; index: number }
+  /** 외부 영토 주둔 부대(보내기·소환) */
+  | { kind: 'garrison'; index: number }
   | { kind: 'marches' }
   | { kind: 'builds' }
   | null;
@@ -67,6 +74,13 @@ export class AppV2 extends App {
     if (this.viewMode !== 'interior' || !state) return false;
     const index = this.territoryIndex ?? capitalIndex(state);
     return index === capitalIndex(state) || index < 0 || !state.tiles[index];
+  }
+
+  /** 내 외부 영토(초소·성주성) 안 화면인가. 남의 땅 정찰 화면은 기존 UI 를 쓴다. */
+  private isHolding(): boolean {
+    const state = this.state;
+    if (this.viewMode !== 'interior' || !state || this.territoryIndex === null) return false;
+    return isHoldingTile(state, this.territoryIndex);
   }
 
   private isField(): boolean {
@@ -90,6 +104,10 @@ export class AppV2 extends App {
     if (!state) return;
     if (this.isCastle()) {
       this.renderCastle(state);
+      return;
+    }
+    if (this.isHolding()) {
+      this.renderHolding(state, this.territoryIndex as number);
       return;
     }
     if (!this.isField()) {
@@ -249,6 +267,72 @@ export class AppV2 extends App {
     this.syncTicker();
   }
 
+  /** 외부 영토(초소·성주성) 안: 본성 화면을 작게 줄인 모양. 하단 HUD 는 본성과 같다. */
+  private renderHolding(state: GameState, index: number): void {
+    this.stopWeather();
+    this.stopMarchAnim();
+    this.root.replaceChildren();
+    const view = weatherView(this.skin, state, this.settings);
+    const wrap = el('div', { className: 'v2-root' });
+    wrap.setAttribute('style', paletteVars(uiTheme(this.skin)));
+    wrap.dataset.skin = this.skinId;
+    const stage = el('div', { className: 'stage v2-stage v2-interior v2-holding' });
+    stage.dataset.view = 'interior';
+    stage.dataset.season = view.season.id;
+    stage.dataset.phase = state.phase;
+    this.stage = stage;
+    stage.addEventListener('pointerdown', (event) => {
+      const target = event.target as Element | null;
+      if (this.menuOpen && !target?.closest?.('.v2-top-right')) this.setMenu(false);
+    });
+    this.canvas = null;
+    this.ctx = null;
+    this.marchCanvas = null;
+    this.marchCtx = null;
+    this.weatherCanvas = null;
+    this.weatherCtx = null;
+    const model = this.v2HudModel(state);
+    stage.append(
+      buildHoldingScene(this.skin, holdingSceneModel(this.skin, state, index), { open: (i: number) => this.openSheet({ kind: 'holding', index: i }), garrison: (i: number) => this.openSheet({ kind: 'garrison', index: i }) }),
+      buildTopHud(model, this.hudHandlers(), this.menuOpen),
+      buildInteriorBottom(interiorHudModel(this.skin, state, model.quest), this.interiorHandlers()),
+    );
+    this.appendOverlays(stage, state);
+    wrap.append(stage);
+    skinDom(this.skin, wrap);
+    this.root.append(wrap);
+    if (this.toastText) this.showToast(this.toastText, true);
+    this.syncTicker();
+  }
+
+  /** 주둔 병력 보내기·소환 결과(행군은 core/march.ts). */
+  private onGarrisonMove(result: { ok: boolean; reason: string | null; march: { arriveAt: number; departAt: number } | null }, done: string): void {
+    const state = this.state;
+    if (!state) return;
+    if (!result.ok || !result.march) {
+      this.showToast(result.reason ?? '보낼 수 없습니다.');
+      return;
+    }
+    this.sheet = null;
+    this.showToast(`${done} · 도착 ${fmtDuration(result.march.arriveAt - result.march.departAt)}`);
+    void saveGame(state, storage);
+    this.renderGame();
+  }
+
+  /** 외부 영토 건물 건설·업그레이드(`hbuild:<칸>:<건물>`). */
+  private onHoldingBuild(index: number, id: string): void {
+    const state = this.state;
+    if (!state) return;
+    const result = startHoldingBuild(state, index, id);
+    if (!result.ok) {
+      this.showToast(result.reason ?? '지을 수 없습니다.');
+      return;
+    }
+    this.showToast(t(this.skin, 'holdingBuildStarted', '건설을 시작했습니다.'));
+    void saveGame(state, storage);
+    this.renderGame();
+  }
+
   private interiorHandlers() {
     return {
       building: (id: string) => this.openSheet({ kind: 'info', id }),
@@ -278,6 +362,12 @@ export class AppV2 extends App {
         if (action.startsWith('build:')) {
           this.sheet = null;
           this.onYardBuild(action.slice('build:'.length));
+          return;
+        }
+        if (action.startsWith('hbuild:')) {
+          const [, index, id] = action.split(':');
+          this.sheet = null;
+          this.onHoldingBuild(Number(index), id);
           return;
         }
         if (this.onSheetAction(action)) return;
@@ -512,6 +602,24 @@ export class AppV2 extends App {
         return skinDom(this.skin, buildBuildingInfoWindow(this.skin, buildingInfoModel(this.skin, state, sheet.id), h));
       case 'list':
         return skinDom(this.skin, buildBuildListWindow(this.skin, buildListModel(this.skin, state, sheet.cell), h));
+      case 'garrison':
+        return skinDom(
+          this.skin,
+          buildGarrisonWindow(this.skin, holdingGarrisonModel(this.skin, state, sheet.index), {
+            send: (index, soldierId, count) => this.onGarrisonMove(startTransfer(state, index, soldierId, count), `${count}기를 보냈습니다`),
+            recall: (index) => this.onGarrisonMove(startRecall(state, index), '본성으로 소환합니다'),
+            close: () => this.openSheet(null),
+          }),
+        );
+      case 'holding':
+        return skinDom(
+          this.skin,
+          buildBuildListWindow(this.skin, holdingBuildListModel(this.skin, state, sheet.index), h, {
+            title: holdingSceneModel(this.skin, state, sheet.index).title,
+            action: (id) => `hbuild:${sheet.index}:${id}`,
+            goLabel: (c) => (/ Lv\.\d+$/.test(c.name) ? t(this.skin, 'upgrade', '업그레이드') : t(this.skin, 'construct', '건설')),
+          }),
+        );
       case 'marches':
         if (state.marches.length === 0) return null;
         return skinDom(
@@ -816,6 +924,12 @@ export class AppV2 extends App {
       if (this.sheet?.kind === 'marches') this.refreshSheet(state);
       return;
     }
+    if (this.isHolding()) {
+      // 초소 안: 짓는 중이면 남은 시간을 위해 다시 그린다(창이 열려 있으면 그대로 둔다).
+      patchHud(stage, this.v2HudModel(state));
+      if (!this.sheet && stage.querySelector('.v2-holding-scene .v2-build-timer')) this.renderGame();
+      return;
+    }
     if (!this.isCastle()) return;
     const model = this.v2HudModel(state);
     patchHud(stage, model);
@@ -832,7 +946,7 @@ export class AppV2 extends App {
   }
 
   protected override showToast(text: string, keep = false): void {
-    const slot = this.isField() || this.isCastle() ? this.stage?.querySelector<HTMLElement>('.v2-toast-slot') : null;
+    const slot = this.isField() || this.isCastle() || this.isHolding() ? this.stage?.querySelector<HTMLElement>('.v2-toast-slot') : null;
     if (!slot) {
       super.showToast(text, keep);
       return;

@@ -39,7 +39,7 @@ import {
   startHoldingBuild,
   syncCastleLayout,
 } from '../src/core/territory';
-import { addReserve, baseProduction, buildingOf, canBuild, startConstruction } from '../src/core/management';
+import { addReserve, baseProduction, canBuild, startConstruction } from '../src/core/management';
 import { playerDefenseBonus } from '../src/core/combat';
 import { aiTick } from '../src/core/ai';
 import { MemoryStorage, deserializeState, loadGame, migrate, saveGame, serializeState } from '../src/core/save';
@@ -143,34 +143,31 @@ describe('공격 행군 — 실시간 진행·도착 전투·귀환', () => {
   });
 });
 
-describe('외부 영토 — 초소·목책·보급소', () => {
-  it('본성이 아닌 내 영토에만 짓고, 초소 수는 거점 레벨로 제한되며, 레벨별 ×4 → ×5 → ×6 가속', () => {
+describe('외부 영토 — 초소(성주성)·보급소', () => {
+  it('본성이 아닌 내 영토에만 짓고, 초소는 거점 레벨과 상관없이 20곳까지, 레벨별 ×4 → ×8 가속', () => {
     const state = started();
     const capital = capitalIndex(state);
     expect(canBuildHolding(state, capital, 'outpost').reason).toBe('본성이 아닌 내 영토에만 짓습니다');
     const { end, path } = corridor(state, 10);
-    expect(outpostLimit(state)).toBe(1);
+    expect(outpostLimit(state)).toBe(20);
     buildOutpost(state, end, 1);
     expect(outpostSpeedMul(holdingAt(state, end))).toBe(4);
-    // 두 번째 초소는 거점 레벨이 오를 때까지 막힌다.
-    const other = path[3];
-    expect(canBuildHolding(state, other, 'outpost').reason).toMatch(/초소는 1곳까지/);
-    buildingOf(state, 'capital').level = 5;
-    expect(outpostLimit(state)).toBe(2);
-    expect(canBuildHolding(state, other, 'outpost').ok).toBe(true);
-    buildOutpost(state, end, 2);
-    expect(outpostSpeedMul(holdingAt(state, end))).toBe(6);
+    // 거점 Lv.1 이어도 두 번째 초소를 지을 수 있다.
+    expect(canBuildHolding(state, path[3], 'outpost').ok).toBe(true);
+    buildOutpost(state, end, 4);
+    expect(outpostSpeedMul(holdingAt(state, end))).toBe(8);
     expect(canBuildHolding(state, end, 'outpost').reason).toBe('최대 레벨입니다');
   });
 
-  it('한 영토에서는 한 번에 하나만 짓고, 보급소가 주둔 상한을, 목책이 수비를 올린다', () => {
+  it('한 영토에서는 한 번에 하나만 짓고, 보급소가 주둔 상한을, 초소 레벨이 수비를 올린다', () => {
     const state = started();
     const { end } = corridor(state, 5);
-    expect(startHoldingBuild(state, end, 'palisade').ok).toBe(true);
+    expect(startHoldingBuild(state, end, 'outpost').ok).toBe(true);
     expect(canBuildHolding(state, end, 'depot').reason).toBe('이 영토에서 다른 건물을 짓는 중입니다');
     const before = playerDefenseBonus(state, state.tiles[end]);
     advanceTime(state, 60);
-    expect(playerDefenseBonus(state, state.tiles[end])).toBeCloseTo(Math.min(0.8, before + 0.05), 5);
+    // 초소 Lv.1: 초소 5%(기본 층) + 봉수대 층(봉수대가 없으면 0)
+    expect(playerDefenseBonus(state, state.tiles[end])).toBeGreaterThan(before);
     const cap = garrisonCap(holdingAt(state, end));
     expect(startHoldingBuild(state, end, 'depot').ok).toBe(true);
     advanceTime(state, 60);

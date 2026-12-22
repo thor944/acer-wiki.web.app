@@ -196,8 +196,17 @@ export function buildBuildingInfoWindow(skin: Skin, m: BuildingInfoModel, handle
   return overlay;
 }
 
-export function buildBuildListWindow(skin: Skin, cards: BuildListCard[], handlers: BuildingWindowHandlers): HTMLElement {
-  const { overlay, body } = shell(skin, t(skin, 'buildingList', '건물 목록'), [], '', handlers);
+/** 건물 목록 창 바꿀 점(외부 영토 건물 목록: 제목·동작·버튼 문구). */
+export interface BuildListOptions {
+  title?: string;
+  /** 카드 → 동작 id(기본 `build:<id>`) */
+  action?: (id: string) => string;
+  /** 카드 → 버튼 문구(기본 `건설`) */
+  goLabel?: (card: BuildListCard) => string;
+}
+
+export function buildBuildListWindow(skin: Skin, cards: BuildListCard[], handlers: BuildingWindowHandlers, opts: BuildListOptions = {}): HTMLElement {
+  const { overlay, body } = shell(skin, opts.title ?? t(skin, 'buildingList', '건물 목록'), [], '', handlers);
   body.classList.add('is-list');
   const list = el('div', { className: 'bl2-list' });
   for (const c of cards) {
@@ -205,8 +214,8 @@ export function buildBuildListWindow(skin: Skin, cards: BuildListCard[], handler
     card.dataset.building = c.id;
     const costs = el('div', { className: 'bl2-costs' });
     for (const line of c.costs) costs.append(costItem(skin, line));
-    const go = el('button', { className: 'bl2-go', type: 'button', textContent: t(skin, 'construct', '건설') });
-    const action = `build:${c.id}`;
+    const go = el('button', { className: 'bl2-go', type: 'button', textContent: opts.goLabel?.(c) ?? t(skin, 'construct', '건설') });
+    const action = opts.action ? opts.action(c.id) : `build:${c.id}`;
     go.dataset.action = action;
     if (c.ok) go.addEventListener('click', () => handlers.act(action));
     else {

@@ -86,7 +86,7 @@ describe('진입: 팝업 목록 대신 전용 화면으로 전환', () => {
     expect(root.querySelector('.yard-sheet[data-sheet="garrison"]')).toBeTruthy();
     (view.querySelector('[data-action="open-build"]') as HTMLButtonElement).click();
     const popup = root.querySelector('.build-popup.holding-build') as HTMLElement;
-    expect([...popup.querySelectorAll<HTMLElement>('.build-row')].map((r) => r.dataset.building)).toEqual(['outpost', 'palisade', 'depot']);
+    expect([...popup.querySelectorAll<HTMLElement>('.build-row')].map((r) => r.dataset.building)).toEqual(['outpost', 'depot']);
     (root.querySelector('.build-tab[data-tab="resource"]') as HTMLButtonElement).click();
     expect([...root.querySelectorAll<HTMLElement>('.build-popup .build-row')].map((r) => r.dataset.building)).toEqual(['farm', 'lumberMill', 'quarry']);
     expect(root.querySelector('.build-popup .build-slots')?.textContent).toContain('농장 0/5 · 벌목장 0/5 · 채석장 0/5');

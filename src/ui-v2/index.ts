@@ -6,5 +6,6 @@ import './interior.css';
 import './governance.css';
 import './diplomacy.css';
 import './research.css';
+import './holding.css';
 
 export { AppV2 } from './app-v2';

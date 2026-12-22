@@ -155,7 +155,8 @@ describe('수비 층 분리(성벽 · 진관 = 내성, 봉수대 = 초소)', () 
     const tile = plainOwnedTile(state);
     expect(playerDefenseBonus(state, tile)).toBe(0);
     ensureHolding(state, tile.index).buildings.push({ id: 'outpost', cell: 0, level: 1, buildEndsAt: null });
-    expect(playerDefenseBonus(state, tile)).toBeCloseTo(0.3);
+    // 초소 Lv.1 5%(기본 층) × 봉수대 Lv.10 30%
+    expect(playerDefenseBonus(state, tile)).toBeCloseTo(1 - 0.95 * 0.7);
   });
 
   it('최종 수비는 totalCap(90%)을 넘지 않는다', () => {
