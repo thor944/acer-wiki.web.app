@@ -11,7 +11,7 @@ import { proclaimPolicy, resetGovernanceOffer } from '../core/governance';
 import { dissolveAllianceWith, giftToFaction, proposeAllianceTo, proposePactTo, proposeTreatyTo } from '../core/embassy';
 import type { GiftResource, HostageRank } from '../core/diplomacy';
 import { startHeal } from '../core/hospital';
-import { requestJointAttack } from '../core/joint-attack';
+import { jointMarchPosition, marchingJoints, requestJointAttack } from '../core/joint-attack';
 import { tradeWithAlly } from '../core/market';
 import { startPolicyResearch } from '../core/policy-research';
 import { fmtDuration, marchPosition, nowSec, sortieTargets } from '../core/march';
@@ -581,13 +581,13 @@ export class AppV2 extends App {
     if (!canvas || !ctx) return;
     const view = this.viewport(canvas);
     if (typeof ctx.clearRect === 'function') ctx.clearRect(0, 0, view.width, view.height);
-    if (!state || state.marches.length === 0) return;
+    if (!state || (state.marches.length === 0 && marchingJoints(state).length === 0)) return;
     renderMarches(ctx, this.marchLines(state), { camera: this.camera, viewport: view, tilePx: specs.map.grid.tilePx, timeMs });
   }
 
   private marchLines(state: GameState): MarchLine[] {
     const now = nowSec(state);
-    return state.marches.map((m) => {
+    const own: MarchLine[] = state.marches.map((m) => {
       const pos = marchPosition(state, m);
       return {
         id: m.id,
@@ -596,6 +596,16 @@ export class AppV2 extends App {
         timer: fmtDuration(Math.max(0, m.arriveAt - now)),
       };
     });
+    // 공동 공격으로 가는 동맹 군대: 같은 행군 모션, 파란색.
+    const allies: MarchLine[] = [];
+    for (const j of marchingJoints(state)) {
+      const pos = jointMarchPosition(state, j);
+      const goal = state.tiles[j.targetIndex];
+      if (!pos) continue;
+      const ally = state.factions.find((f) => f.id === j.allyId)?.name ?? j.allyId;
+      allies.push({ id: -j.id, pos: { x: pos.x, y: pos.y }, ahead: [{ x: goal.x, y: goal.y }], timer: `${ally} ${fmtDuration(Math.max(0, j.arriveAt - now))}`, tone: 'ally' });
+    }
+    return [...own, ...allies];
   }
 
   /** 선택 하이라이트는 캔버스(코너 브래킷)가 그린다. */

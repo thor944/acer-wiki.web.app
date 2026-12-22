@@ -100,6 +100,7 @@ import { defaultSelection, dispatchArmies, dispatchKind, predictBattle, toggleSe
 import { battleEntry } from '../core/battle-log';
 import { claimOpenedChests, openPendingChests, rewardText } from '../core/treasure';
 import type { ProductionResource } from '../core/production';
+import { marchingJoints } from '../core/joint-attack';
 
 const storage = new BrowserStorage();
 const SETTINGS_KEY = 'acres-game.ui';
@@ -1809,7 +1810,7 @@ export class App {
     const state = this.state;
     const want =
       !!state &&
-      state.marches.length > 0 &&
+      (state.marches.length > 0 || marchingJoints(state).length > 0) &&
       this.viewMode === 'field' &&
       !!this.marchCanvas?.isConnected &&
       typeof window !== 'undefined' &&

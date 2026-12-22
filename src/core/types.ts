@@ -76,6 +76,8 @@ export interface JointAttack {
   requestedAt: number;
   /** 동맹 군대 도착 시각 */
   arriveAt: number;
+  /** 동맹 군대가 떠난 칸(요청할 때 목표에 가장 가까운 동맹 땅, 지도 표시용) */
+  fromIndex?: number;
   /** 동맹 군대가 아직 가는 중인가 */
   marching: boolean;
   /** 앞 전투들에서 살아남은 수비군 수(아직 싸우지 않았으면 null) */

@@ -932,7 +932,7 @@ export function renderWorld(ctx: CanvasRenderingContext2D, state: GameState, opt
   }
 }
 
-// ── 행군: 초록 점선 + 이동 타이머 ──
+// ── 행군: 초록 점선 + 이동 타이머 (공동 공격 동맹 군대는 파란색) ──
 
 export interface MarchLine {
   id: number;
@@ -941,6 +941,13 @@ export interface MarchLine {
   /** 아직 지나지 않은 경유 칸(마지막 = 도착 칸) */
   ahead: { x: number; y: number }[];
   timer: string;
+  /** 'ally' = 공동 공격으로 가는 동맹 군대(파란색). 없으면 내 군대(초록). */
+  tone?: 'own' | 'ally';
+}
+
+/** 행군 선·표식 색: 내 군대 초록, 동맹 군대 파랑(동맹 땅 테두리와 같은 색). */
+export function marchColor(tone: MarchLine['tone']): string {
+  return tone === 'ally' ? V2_MAP.allyLine : V2_TOKENS.green;
 }
 
 export function renderMarches(
@@ -954,6 +961,7 @@ export function renderMarches(
     const end = m.ahead[m.ahead.length - 1];
     if (!end) continue;
     const here = scr(m.pos.x, m.pos.y);
+    const color = marchColor(m.tone);
     const rest = [here, ...m.ahead.map((p) => scr(p.x, p.y))];
     ctx.save();
     ctx.lineCap = 'round';
@@ -965,19 +973,19 @@ export function renderMarches(
     ctx.setLineDash?.([7, 6]);
     if ('lineDashOffset' in ctx) ctx.lineDashOffset = -(opts.timeMs / 45) % 13;
     ctx.stroke();
-    ctx.strokeStyle = V2_TOKENS.green;
+    ctx.strokeStyle = color;
     ctx.lineWidth = 3.5;
     ctx.stroke();
     ctx.restore();
     // 도착 칸 표시
     const goal = scr(end.x, end.y);
-    ctx.strokeStyle = V2_TOKENS.green;
+    ctx.strokeStyle = color;
     ctx.lineWidth = 2;
     ctx.beginPath();
     ctx.arc(goal.x, goal.y, 6, 0, Math.PI * 2);
     ctx.stroke();
     // 행군 부대 표식
-    ctx.fillStyle = V2_TOKENS.green;
+    ctx.fillStyle = color;
     ctx.strokeStyle = V2_TOKENS.ink;
     ctx.lineWidth = 2;
     ctx.beginPath();
@@ -988,18 +996,18 @@ export function renderMarches(
     ctx.fillRect(here.x - 1, here.y - 4, 2, 8);
     ctx.fillRect(here.x + 1, here.y - 4, 4, 3);
     // 이동 타이머 알약
-    drawTimer(ctx, m.timer, here.x, here.y + 11);
+    drawTimer(ctx, m.timer, here.x, here.y + 11, color);
   }
 }
 
-function drawTimer(ctx: CanvasRenderingContext2D, text: string, cx: number, top: number): void {
+function drawTimer(ctx: CanvasRenderingContext2D, text: string, cx: number, top: number, color: string = V2_TOKENS.green): void {
   ctx.font = "700 11px 'Noto Sans KR', system-ui, sans-serif";
   const label = `⏱ ${text}`;
   const w = Math.ceil((ctx.measureText?.(label).width ?? label.length * 7) + 12);
   const h = 18;
   const x = Math.round(cx - w / 2);
   ctx.fillStyle = V2_TOKENS.paper;
-  ctx.strokeStyle = V2_TOKENS.green;
+  ctx.strokeStyle = color;
   ctx.lineWidth = 2;
   roundRect(ctx, x, top, w, h, 8);
   ctx.fill();

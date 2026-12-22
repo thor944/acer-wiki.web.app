@@ -105,6 +105,7 @@ export function requestJointAttack(state: GameState, allyId: string, targetIndex
     troops: check.troops,
     requestedAt: now,
     arriveAt,
+    fromIndex: jointOriginIndex(state, allyId, targetIndex),
     marching: true,
     defendersLeft: prev?.capturedBy ? null : (prev?.defendersLeft ?? null),
     capturedBy: null,
@@ -116,6 +117,38 @@ export function requestJointAttack(state: GameState, allyId: string, targetIndex
     kind: 'info',
   });
   return { ok: true, reason: null, accepted: true };
+}
+
+/** 동맹 군대가 떠나는 칸: 목표에 가장 가까운 그 동맹의 땅(같으면 번호가 작은 칸). 땅이 없으면 목표 칸. */
+export function jointOriginIndex(state: GameState, allyId: string, targetIndex: number): number {
+  const goal = state.tiles[targetIndex];
+  let best = targetIndex;
+  let bestD = Infinity;
+  state.tiles.forEach((t, i) => {
+    if (t.owner !== allyId) return;
+    const d = (t.x - goal.x) ** 2 + (t.y - goal.y) ** 2;
+    if (d < bestD) {
+      bestD = d;
+      best = i;
+    }
+  });
+  return best;
+}
+
+/** 가는 중인 동맹 군대의 지금 위치(떠난 칸 → 목표 칸 직선, 지도 표시용). 가는 중이 아니면 null. */
+export function jointMarchPosition(state: GameState, j: JointAttack): { x: number; y: number; progress: number } | null {
+  if (!j.marching) return null;
+  const to = state.tiles[j.targetIndex];
+  const from = state.tiles[j.fromIndex ?? j.targetIndex] ?? to;
+  if (!to) return null;
+  const total = Math.max(1, j.arriveAt - j.requestedAt);
+  const progress = Math.min(1, Math.max(0, (nowSec(state) - j.requestedAt) / total));
+  return { x: from.x + (to.x - from.x) * progress, y: from.y + (to.y - from.y) * progress, progress };
+}
+
+/** 지도에 그릴 동맹 행군(가는 중인 것만). */
+export function marchingJoints(state: GameState): JointAttack[] {
+  return (state.jointAttacks ?? []).filter((j) => j.marching && !!state.tiles[j.targetIndex]);
 }
 
 /** 수비 측을 앞줄부터 n기만 남긴다(앞 전투에서 쓰러진 만큼 뺀다). */

@@ -6,7 +6,10 @@ import {
   activeJointOn,
   canRequestJoint,
   jointAttacksOf,
+  jointMarchPosition,
+  jointOriginIndex,
   jointTroopsFor,
+  marchingJoints,
   requestJointAttack,
 } from '../src/core/joint-attack';
 import { buildingOf } from '../src/core/management';
@@ -14,6 +17,8 @@ import { neighbors } from '../src/core/mapgen';
 import { loadGame, MemoryStorage, saveGame } from '../src/core/save';
 import type { GameState } from '../src/core/types';
 import { specs } from '../src/spec';
+import { marchColor } from '../src/ui-v2/world-renderer';
+import { V2_MAP, V2_TOKENS } from '../src/ui-v2/tokens';
 
 /** 공동 공격: 동맹 군대와 내 군대가 도착 순서대로 따로 싸우고, 마지막 수비군을 쓰러뜨린 쪽이 땅을 가진다. */
 
@@ -196,5 +201,48 @@ describe('세이브', () => {
     expect(loaded.jointAttacks).toEqual(s.state.jointAttacks);
     advanceTime(loaded, J.travelMinutes);
     expect(loaded.jointAttacks![0].marching).toBe(false);
+  });
+});
+
+describe('지도 표시: 동맹 군대 행군', () => {
+  it('목표에 가장 가까운 동맹 땅에서 떠나, 도착 시각까지 목표 칸으로 곧게 움직인다', () => {
+    const s = setup();
+    const goal = s.state.tiles[s.target];
+    const allyTiles = s.state.tiles.filter((t) => t.owner === s.ally);
+    const dist = (i: number) => (s.state.tiles[i].x - goal.x) ** 2 + (s.state.tiles[i].y - goal.y) ** 2;
+    const origin = jointOriginIndex(s.state, s.ally, s.target);
+    expect(s.state.tiles[origin].owner).toBe(s.ally);
+    expect(Math.min(...allyTiles.map((t) => dist(t.index)))).toBe(dist(origin));
+
+    acceptJoint(s);
+    const j = jointAttacksOf(s.state).find((x) => x.marching)!;
+    expect(j.fromIndex).toBe(jointOriginIndex(s.state, s.ally, s.target));
+    expect(marchingJoints(s.state)).toEqual([j]);
+    const from = s.state.tiles[j.fromIndex!];
+    const start = jointMarchPosition(s.state, j)!;
+    expect(start).toMatchObject({ x: from.x, y: from.y, progress: 0 });
+    s.state.subSeconds = (s.state.subSeconds ?? 0) + (j.arriveAt - j.requestedAt) / 2;
+    const mid = jointMarchPosition(s.state, j)!;
+    expect(mid.progress).toBeCloseTo(0.5);
+    expect(mid.x).toBeCloseTo((from.x + goal.x) / 2);
+    expect(mid.y).toBeCloseTo((from.y + goal.y) / 2);
+  });
+
+  it('떠난 칸이 없는 예전 기록은 목표 칸에 그리고, 도착하면 지도에서 사라진다', () => {
+    const s = setup();
+    acceptJoint(s);
+    const j = jointAttacksOf(s.state).find((x) => x.marching)!;
+    delete j.fromIndex;
+    const goal = s.state.tiles[s.target];
+    expect(jointMarchPosition(s.state, j)).toMatchObject({ x: goal.x, y: goal.y });
+    advanceTime(s.state, J.travelMinutes + 1);
+    expect(marchingJoints(s.state)).toEqual([]);
+    expect(jointMarchPosition(s.state, j)).toBeNull();
+  });
+
+  it('동맹 행군은 파란색(동맹 땅 테두리 색), 내 행군은 초록', () => {
+    expect(marchColor('ally')).toBe(V2_MAP.allyLine);
+    expect(marchColor('own')).toBe(V2_TOKENS.green);
+    expect(marchColor(undefined)).toBe(V2_TOKENS.green);
   });
 });
