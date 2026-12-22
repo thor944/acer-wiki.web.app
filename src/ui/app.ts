@@ -10,8 +10,13 @@ import { buildCastleView, buildScoutView, buildHoldingView, type YardSelection }
 import {
   clampCamera,
   distance,
+  easeOutCubic,
+  lerpCamera,
   midpoint,
   pinchCamera,
+  revealTileCamera,
+  sameCameraSpot,
+  type Reach,
   screenToTile,
   tileToScreen,
   zoomAt,
@@ -21,6 +26,11 @@ import {
   type Viewport,
 } from '../core/view';
 import { BrowserStorage, hasSave, loadGame, saveGame } from '../core/save';
+
+/** 칸이 화면 왼쪽 이 x(px)보다 왼쪽이면 팝업을 좌우로 뒤집는다(정보 카드를 칸 오른쪽에). */
+const POPUP_FLIP_X = 170;
+/** 칸이 화면 위 이 y(px)보다 위면 말풍선을 칸 아래에 띄운다. */
+const POPUP_BELOW_Y = 120;
 import {
   DEFAULT_SKIN_ID,
   ManifestSprites,
@@ -74,6 +84,8 @@ export class App {
   private skinId = DEFAULT_SKIN_ID;
   private state: GameState | null = null;
   private camera: Camera = { x: 24, y: 24, zoom: 1 };
+  /** 선택한 칸을 안전 영역으로 데려오는 카메라 패닝(requestAnimationFrame id). 드래그·핀치·휠이 시작되면 취소한다. */
+  private panFrame: number | null = null;
   /** 마지막 전투 결과(전장 오버레이). 닫으면 null. */
   private report: BattleReport | null = null;
   private canvas: HTMLCanvasElement | null = null;
@@ -605,6 +617,7 @@ export class App {
   private zoomBy(factor: number, anchor?: ScreenPoint): void {
     const canvas = this.canvas;
     if (!canvas || !this.state) return;
+    this.cancelPan();
     const view = this.viewport(canvas);
     const point = anchor ?? { x: view.width / 2, y: view.height / 2 };
     this.setCamera(zoomAt(this.camera, view, this.grid().tilePx, factor, point), canvas);
@@ -641,6 +654,8 @@ export class App {
         }
         return;
       }
+      // 손가락이 닿는 순간 진행 중인 패닝을 멈춘다(끌기·핀치가 카메라를 바로 넘겨받는다).
+      this.cancelPan();
       try {
         // 손가락이 캔버스 밖으로 나가도 끌기/핀치가 이어지게 한다.
         canvas.setPointerCapture?.(e.pointerId);
@@ -705,6 +720,7 @@ export class App {
       'wheel',
       (e) => {
         e.preventDefault();
+        this.cancelPan();
         // 트랙패드 핀치(ctrlKey)는 deltaY 가 작으므로 연속 배율로, 마우스 휠은 한 칸에 1.15배.
         const factor = e.ctrlKey ? Math.exp(-e.deltaY / 100) : e.deltaY < 0 ? 1.15 : 1 / 1.15;
         this.zoomBy(factor, this.eventPoint(canvas, e));
@@ -722,6 +738,102 @@ export class App {
     this.state.selectedTile = index;
     this.draw();
     this.drawPopup();
+    this.revealTile(index);
+  }
+
+  /**
+   * 고른 칸이 화면 가장자리(HUD·하단 바·우측 아이콘 바 근처)에 걸리면
+   * 안전 영역 안쪽으로 들어올 만큼만 카메라를 ease-out 으로 옮긴다. 팝업은 매 프레임 칸에 붙어 따라온다.
+   */
+  private revealTile(index: number): void {
+    const canvas = this.canvas;
+    const state = this.state;
+    const tile = state?.tiles[index];
+    if (!canvas || !state || !tile) return;
+    this.cancelPan();
+    const g = this.grid();
+    const view = this.viewport(canvas);
+    const from = clampCamera(this.camera, view, g.w, g.h, g.tilePx);
+    // 팝업(말풍선·정보 카드·진입/점령 토글)이 칸에서 뻗는 거리. 옮긴 뒤 팝업이 좌우로 뒤집히면 거울로 바꿔 다시 잰다.
+    const reach = this.popupReach();
+    const bounds = this.hudBounds(canvas);
+    let to = revealTileCamera(from, view, g.tilePx, tile.x, tile.y, g.w, g.h, undefined, reach, bounds);
+    const flipNow = tileToScreen(tile.x, tile.y, from, view, g.tilePx).x < POPUP_FLIP_X;
+    const flipAfter = tileToScreen(tile.x, tile.y, to, view, g.tilePx).x < POPUP_FLIP_X;
+    if (flipNow !== flipAfter) {
+      to = revealTileCamera(from, view, g.tilePx, tile.x, tile.y, g.w, g.h, undefined, { ...reach, left: reach.right, right: reach.left }, bounds);
+    }
+    if (sameCameraSpot(from, to, g.tilePx)) return;
+    const reduce =
+      typeof window === 'undefined' ||
+      typeof window.requestAnimationFrame !== 'function' ||
+      (typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    const apply = (cam: Camera): void => {
+      this.camera = clampCamera(cam, view, g.w, g.h, g.tilePx);
+      this.draw();
+      if (this.state?.selectedTile === index) this.drawPopup();
+    };
+    if (reduce) {
+      apply(to);
+      return;
+    }
+    // 이동 거리에 따라 200~260ms
+    const px = Math.hypot(to.x - from.x, to.y - from.y) * g.tilePx * from.zoom;
+    const duration = 200 + Math.min(60, px * 0.25);
+    let start: number | null = null;
+    const frame = (now: number): void => {
+      if (this.state !== state || state.selectedTile !== index) {
+        this.panFrame = null;
+        return;
+      }
+      if (start === null) start = now;
+      const t = Math.min(1, (now - start) / duration);
+      apply(lerpCamera(from, to, easeOutCubic(t)));
+      this.panFrame = t < 1 ? window.requestAnimationFrame(frame) : null;
+    };
+    this.panFrame = window.requestAnimationFrame(frame);
+  }
+
+  /**
+   * 팝업이 피해야 할 지도 위 HUD 띠(캔버스 기준 px): 위쪽 자원·시계 줄의 아래끝, 아래쪽 퀘스트·로그·버튼 줄의 위끝.
+   * 좌우는 화면 끝에서 8px. HUD 를 못 찾으면 사방 8px.
+   */
+  private hudBounds(canvas: HTMLElement): { left: number; right: number; top: number; bottom: number } {
+    const box = canvas.getBoundingClientRect();
+    const bounds = { left: 8, right: 8, top: 8, bottom: 8 };
+    const stage = this.stage;
+    if (!stage || box.height <= 0) return bounds;
+    for (const el of Array.from(stage.querySelectorAll<HTMLElement>('.res-bars, .res-side, .gold-row, .clock-row, .weather-bar, .match-status'))) {
+      const r = el.getBoundingClientRect();
+      if (r.height > 0 && r.bottom < box.top + box.height / 2) bounds.top = Math.max(bounds.top, r.bottom - box.top + 6);
+    }
+    for (const el of Array.from(stage.querySelectorAll<HTMLElement>('.quest-bar, .log, .controls, .hud-left'))) {
+      const r = el.getBoundingClientRect();
+      if (r.height > 0 && r.top > box.top + box.height / 2) bounds.bottom = Math.max(bounds.bottom, box.bottom - r.top + 6);
+    }
+    return bounds;
+  }
+
+  /** 지금 떠 있는 팝업이 칸 가운데(팝업 기준점)에서 상하좌우로 뻗은 거리(px). 팝업이 없으면 0. */
+  private popupReach(): Reach {
+    const popup = this.stage?.querySelector<HTMLElement>('.popup');
+    if (!popup) return { left: 0, right: 0, top: 0, bottom: 0 };
+    const anchor = popup.getBoundingClientRect();
+    const reach = { left: 0, right: 0, top: 0, bottom: 0 };
+    for (const child of Array.from(popup.children)) {
+      const r = child.getBoundingClientRect();
+      if (r.width === 0 && r.height === 0) continue;
+      reach.left = Math.max(reach.left, anchor.left - r.left);
+      reach.right = Math.max(reach.right, r.right - anchor.left);
+      reach.top = Math.max(reach.top, anchor.top - r.top);
+      reach.bottom = Math.max(reach.bottom, r.bottom - anchor.top);
+    }
+    return reach;
+  }
+
+  private cancelPan(): void {
+    if (this.panFrame !== null && typeof window !== 'undefined') window.cancelAnimationFrame?.(this.panFrame);
+    this.panFrame = null;
   }
 
   private closePopup(): void {
@@ -745,9 +857,9 @@ export class App {
       {
         x: screen.x,
         y: screen.y,
-        below: screen.y < 120,
+        below: screen.y < POPUP_BELOW_Y,
         tile: specs.map.grid.tilePx * this.camera.zoom,
-        flip: screen.x < 170,
+        flip: screen.x < POPUP_FLIP_X,
       },
       {
         action: (id, index) => this.onTileAction(id, index),
@@ -1140,10 +1252,12 @@ export class App {
     const p = tileToScreen(tile.x, tile.y, this.camera, this.viewport(canvas), this.grid().tilePx);
     mark.dataset.tile = String(index);
     // tileToScreen 은 칸의 가운데(렌더러와 같은 기준)
-    mark.style.left = `${p.x - cell / 2}px`;
-    mark.style.top = `${p.y - cell / 2}px`;
-    mark.style.width = `${cell}px`;
-    mark.style.height = `${cell}px`;
+    // 칸 밖으로 6% 내어 영토 경계선과 겹치지 않는 테를 두른다(캔버스 브래킷과 같은 기준).
+    const out = Math.max(1, cell * 0.06);
+    mark.style.left = `${p.x - cell / 2 - out}px`;
+    mark.style.top = `${p.y - cell / 2 - out}px`;
+    mark.style.width = `${cell + out * 2}px`;
+    mark.style.height = `${cell + out * 2}px`;
     mark.style.setProperty('--cell', `${cell}px`);
   }
 

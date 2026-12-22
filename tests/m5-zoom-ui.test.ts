@@ -243,14 +243,16 @@ describe('앱 통합: 핀치·휠 줌, 영토 선택 강조, 결과 화면', () 
     const mark = root.querySelector('.tile-highlight') as HTMLElement;
     const index = expected.y * 300 + expected.x;
     expect(mark.dataset.tile).toBe(String(index));
-    // 칸 크기·자리가 현재 배율의 타일과 같다
+    // 칸 크기·자리가 현재 배율의 타일과 같다(브래킷은 칸 밖으로 6%씩 내어 테를 두른다)
     const cell = tilePx * camera(app).zoom;
-    expect(parseFloat(mark.style.width)).toBeCloseTo(cell, 3);
+    const out = Math.max(1, cell * 0.06);
+    expect(parseFloat(mark.style.width)).toBeCloseTo(cell + out * 2, 3);
     const left = parseFloat(mark.style.left);
-    expect(screenToTile(left + cell / 2, parseFloat(mark.style.top) + cell / 2, camera(app), view, tilePx)).toEqual(expected);
-    // 렌더러가 그 칸을 그리는 자리(가운데 기준)와 강조 상자가 일치한다
+    const box = parseFloat(mark.style.width);
+    expect(screenToTile(left + box / 2, parseFloat(mark.style.top) + box / 2, camera(app), view, tilePx)).toEqual(expected);
+    // 렌더러가 그 칸을 그리는 자리(가운데 기준)와 강조 상자의 가운데가 일치한다
     const center = tileToScreen(expected.x, expected.y, camera(app), view, tilePx);
-    expect(left).toBeCloseTo(center.x - cell / 2, 3);
+    expect(left + box / 2).toBeCloseTo(center.x, 3);
     // 토글: 진입·점령 두 버튼
     const toggle = root.querySelector('.popup .popup-toggle') as HTMLElement;
     const labels = [...toggle.querySelectorAll('.toggle-btn .action-label')].map((n) => n.textContent);
