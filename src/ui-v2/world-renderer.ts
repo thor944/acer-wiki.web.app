@@ -1043,3 +1043,29 @@ function drawTimer(ctx: CanvasRenderingContext2D, text: string, cx: number, top:
   ctx.textBaseline = 'middle';
   ctx.fillText(label, cx, top + h / 2 + 0.5);
 }
+
+/**
+ * 자원지 작은 그림(생산량 정보 표 등): 월드맵과 같은 배치(plotLayout)·도트로 size×size 칸 하나를 그린다.
+ * 칸 바닥은 영토 모래색 네모.
+ */
+export function drawPlotIcon(ctx: CanvasRenderingContext2D, kind: string, level: number, size: number): void {
+  const s = size;
+  ctx.clearRect(0, 0, s, s);
+  ctx.imageSmoothingEnabled = false;
+  const inset = Math.round(s * 0.06);
+  ctx.fillStyle = '#B58A3E';
+  ctx.fillRect(inset, inset + Math.round(s * 0.12), s - inset * 2, s - inset * 2 - Math.round(s * 0.12));
+  ctx.fillStyle = '#EBD08A';
+  ctx.fillRect(inset + 1, inset + Math.round(s * 0.12) + 1, s - inset * 2 - 2, s - inset * 2 - Math.round(s * 0.12) - 2);
+  const cx = s / 2;
+  for (const piece of plotLayout(kind, level)) {
+    const bottom = s * piece.dy;
+    const px = cx + s * piece.dx;
+    if (piece.art === 'paddy') {
+      drawPaddy(ctx, px, bottom, s * piece.scale);
+      continue;
+    }
+    const art = PLOT_ART[piece.art];
+    drawPattern(ctx, art, px, bottom, (s * piece.scale) / art.rows[0].length, piece.art === 'rice' && piece.dx < 0);
+  }
+}

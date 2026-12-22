@@ -29,12 +29,14 @@ import type {
   DispatchWindowModel,
   LocalArmyModel,
   LocalSide,
+  ProductionRowModel,
   ProductionWindowModel,
   ReportCardModel,
   TeamCardModel,
   TerritoryTabModel,
 } from './army-model';
 import { productionTabLabel } from './army-model';
+import { drawPlotIcon } from './world-renderer';
 
 // ── 자체 도트 ──
 
@@ -51,6 +53,11 @@ const ART: Record<string, PixelArt> = {
   shield: parsePixelArt(['kkkkkkk', 'kwwwwwk', 'kwwkwwk', 'kwkwkwk', '.kwwwk.', '..kwk..', '...k...'], PAL),
   chest: parsePixelArt(['.kkkkkkkkk.', 'knnnnnnnnnk', 'knYYYYYYYnk', 'kkkkkyykkkk', 'knnnnyynnnk', 'knnnnnnnnnk', 'knYYYYYYYnk', 'kkkkkkkkkkk'], PAL),
   chestOpen: parsePixelArt(['kkkkkkkkkkk', 'knnnnnnnnnk', 'kkkkkkkkkkk', '.kyyyyyyyk.', 'kkkkkyykkkk', 'knnnnnnnnnk', 'knYYYYYYYnk', 'kkkkkkkkkkk'], PAL),
+  // 창 위 붉은 깃발(창대 + 제비꼬리 깃폭)
+  banner: parsePixelArt(
+    ['..................................sk', '.................................ssk', '.kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkssk.', 'knnnnnnnnnnnnnnnnnnnnnnnnnnnnnnssk..', '.kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk...', '...krwwrRRrrrrrrrrrrRRrrrrrk........', '...krwwrRRrrrrrrrrrrRRrrrrrk........', '...krwwrRRrrrrrrrrrrRRrrrrrk........', '...krwwrRRrrrrrrrrrrRRrrrrk.........', '...krwwrRRrrrrrrrrrrRRrrrrrk........', '...krwwrRRrrrrrrrrrrRRrrrrrk........', '...krwwrRRrrrrrrrrrrRRrrrrrk........', '...krwwrRRrrrrkkkrrrRRrrrrk.........', '...krwwrRRrrkk...kkrRRrrrrrk........', '...krwwrRRrk.......kRRrrrrrk........', '...krwwrRkk.........kkrrrrrk........', '...krwwrk.............krrrk.........', '...krwkk...............kkrrk........', '...kkk...................kkk........'],
+    { ...PAL, r: '#D9473B', R: '#A8322A', w: '#EF7A62', s: '#DCD6C8' },
+  ),
   silhouette: parsePixelArt(['....ssss....', '...ssssss...', '...s.ss.s...', '...ssssss...', '....ssss....', '..ssssssss..', '.ssssssssss.', '.ss.ssss.ss.', '.ss.ssss.ss.', '....s..s....', '....s..s....', 'ssssssssssss'], PAL),
 };
 
@@ -90,11 +97,12 @@ function ribbon(text: string, count: string | null, tools: HTMLElement[]): HTMLE
   return r;
 }
 
-function overlay(kind: string, label: string, close: () => void): { root: HTMLElement; frame: HTMLElement } {
+function overlay(kind: string, label: string, close: () => void, banner = false): { root: HTMLElement; frame: HTMLElement } {
   const root = el('div', { className: `v2-army-overlay is-${kind}` });
   root.setAttribute('role', 'dialog');
   root.setAttribute('aria-label', label);
   const frame = el('div', { className: 'aw-frame' });
+  if (banner) frame.append(art('banner', 'aw-banner'));
   root.append(frame);
   root.addEventListener('click', (e) => {
     if (e.target === root || e.target === frame) close();
@@ -117,7 +125,7 @@ export function unitRow(skin: Skin, units: readonly TroopStack[]): HTMLElement {
 }
 
 function cornerLink(text: string, index: number | null, focus: (i: number) => void): HTMLElement {
-  if (index === null) return span(text, 'aw-corner');
+  if (index === null) return span(text, 'aw-corner is-plain');
   const b = btn('aw-corner is-link', text, () => focus(index), [text]);
   b.dataset.index = String(index);
   return b;
@@ -256,7 +264,7 @@ export interface LocalArmyHandlers extends TeamHandlers {
 
 export function buildLocalArmyWindow(skin: Skin, m: LocalArmyModel, h: LocalArmyHandlers): HTMLElement {
   const title = t(skin, 'localArmy', '현재 지역의 군대');
-  const { root, frame } = overlay('local', title, h.close);
+  const { root, frame } = overlay('local', title, h.close, true);
   root.dataset.side = m.side;
   const win = el('section', { className: 'aw-window aw-local' });
   const body = el('div', { className: 'aw-body' });
@@ -385,7 +393,7 @@ function reportsBody(skin: Skin, cards: ReportCardModel[], h: TroopsWindowHandle
 }
 
 export function buildTroopsWindow(skin: Skin, c: TroopsWindowContent, h: TroopsWindowHandlers): HTMLElement {
-  const { root, frame } = overlay('troops', t(skin, 'troops', '군대'), h.close);
+  const { root, frame } = overlay('troops', t(skin, 'troops', '군대'), h.close, true);
   root.dataset.tab = c.tab;
   const win = el('section', { className: `aw-window aw-troops is-${c.tab}` });
   const tabs = el('nav', { className: 'aw-band aw-tabs', role: 'tablist' });
@@ -465,6 +473,28 @@ export interface ProductionWindowHandlers {
   close(): void;
 }
 
+/** 생산량 표 그림: 영지 건물은 건물 이미지, 자원지는 월드맵과 같은 자원지 도트(레벨별). */
+function rowPicture(r: ProductionRowModel, resource: ProductionResource): HTMLElement {
+  const fallback = () => ico(resource, 'aw-picon');
+  if (r.art && 'building' in r.art) {
+    const box = el('span', { className: 'aw-picon is-image' });
+    const img = el('img', { className: 'aw-picon-img', src: `sprites/v2/holding/${r.art.building}.png`, alt: '' });
+    img.addEventListener('error', () => box.replaceWith(fallback()));
+    box.append(img);
+    return box;
+  }
+  if (r.art && 'plot' in r.art) {
+    const size = 48;
+    const canvas = el('canvas', { className: 'aw-picon is-plot', width: size, height: size });
+    const ctx = typeof canvas.getContext === 'function' ? (() => { try { return canvas.getContext('2d'); } catch { return null; } })() : null;
+    if (!ctx) return fallback();
+    drawPlotIcon(ctx, r.art.plot, r.art.level, size);
+    canvas.dataset.plot = `${r.art.plot}:${r.art.level}`;
+    return canvas;
+  }
+  return fallback();
+}
+
 export function buildProductionWindow(skin: Skin, m: ProductionWindowModel, h: ProductionWindowHandlers): HTMLElement {
   const title = t(skin, 'productionInfo', '생산량 정보');
   const { root, frame } = overlay('production', title, h.close);
@@ -478,7 +508,7 @@ export function buildProductionWindow(skin: Skin, m: ProductionWindowModel, h: P
   const scroll = el('div', { className: 'aw-pscroll' });
   for (const r of m.rows) {
     const row = el('div', { className: `aw-prow is-${r.kind}` }, [
-      el('span', { className: 'aw-pc-name' }, [ico(m.resource, 'aw-picon'), span(r.name)]),
+      el('span', { className: 'aw-pc-name' }, [rowPicture(r, m.resource), span(r.name)]),
       span(r.amount, 'aw-pc-num'),
       span(r.count, 'aw-pc-num'),
     ]);

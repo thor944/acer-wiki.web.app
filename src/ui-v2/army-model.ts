@@ -344,6 +344,8 @@ export interface ProductionRowModel {
   amount: string;
   /** `2` 또는 `-` */
   count: string;
+  /** 그림: 영지 건물 id(`farm`) 또는 자원지 종류·레벨 */
+  art: { building: string } | { plot: string; level: number } | null;
 }
 
 export interface ProductionWindowModel {
@@ -364,11 +366,11 @@ export function productionWindowModel(skin: Skin, state: GameState, resource: Pr
     const hits = info.rows.filter((r) => r.kind === 'building' && r.id.startsWith(`holding:${def.id}:`));
     const total = hits.reduce((n, r) => n + r.total, 0);
     const count = hits.reduce((n, r) => n + r.count, 0);
-    rows.push({ id: `holding:${def.id}`, kind: 'building', name: holdingBuildingDef(def.id)?.name ?? def.name, amount: count > 0 ? `+${fmt1(total)}` : '-', count: count > 0 ? String(count) : '-' });
+    rows.push({ id: `holding:${def.id}`, kind: 'building', name: holdingBuildingDef(def.id)?.name ?? def.name, amount: count > 0 ? `+${fmt1(total)}` : '-', count: count > 0 ? String(count) : '-', art: { building: def.id } });
   }
   // 거점 자원 건물(지금 스펙엔 없음)도 같은 방식으로 붙인다.
   for (const r of info.rows.filter((x) => x.kind === 'building' && !x.id.startsWith('holding:'))) {
-    rows.push({ id: r.id, kind: 'building', name: `${r.name} Lv.${r.level}`, amount: `+${fmt1(r.total)}`, count: String(r.count) });
+    rows.push({ id: r.id, kind: 'building', name: `${r.name} Lv.${r.level}`, amount: `+${fmt1(r.total)}`, count: String(r.count), art: null });
   }
   const levels = Object.keys(specs.map.plotLevelScale)
     .map(Number)
@@ -376,7 +378,7 @@ export function productionWindowModel(skin: Skin, state: GameState, resource: Pr
   for (const plot of specs.map.plots.filter((p) => p.resource === resource)) {
     for (const level of levels) {
       const hit = info.rows.find((r) => r.id === `plot:${plot.id}:${level}`);
-      rows.push({ id: `plot:${plot.id}:${level}`, kind: 'plot', name: `Lv.${level} ${plot.name}`, amount: hit ? `+${fmt1(hit.total)}` : '-', count: hit ? String(hit.count) : '-' });
+      rows.push({ id: `plot:${plot.id}:${level}`, kind: 'plot', name: `Lv.${level} ${plot.name}`, amount: hit ? `+${fmt1(hit.total)}` : '-', count: hit ? String(hit.count) : '-', art: { plot: plot.id, level } });
     }
   }
   const sums: ProductionWindowModel['sums'] = [
