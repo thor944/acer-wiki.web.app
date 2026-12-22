@@ -2,6 +2,20 @@ import { button, el, span } from './dom';
 import { t, type Skin } from '../skins';
 import { unitSpriteScaleFor, unitSpriteUrlFor } from './sprites';
 import { icon, type IconId } from './icons';
+import { heroSpriteUrl } from '../skins/assets/units';
+import {
+  advanceTarget,
+  advancedCell,
+  battleStats,
+  cellPercent,
+  fieldModeOf,
+  formatBattleClock,
+  layoutField,
+  sideTarget,
+  soldiersPerIcon,
+  type FieldCell,
+  type FieldLayout,
+} from '../core/battle-field';
 import {
   buildReplayTimeline,
   groupStatusAt,
@@ -17,16 +31,16 @@ import {
 import type { BattleReport } from '../core/types';
 
 /**
- * 전장 리플레이 아레나(오버레이 상단).
- * 왼쪽 = 플레이어 편, 오른쪽 = 적·괴수 편. 리포트 로그를 타임라인으로 바꿔 시각 재생만 한다.
+ * 전장 리플레이(오버레이 상단) — 9×9 칸 격자 전장. 기준 문서: docs/battle-layout.md
+ * 아래쪽 = 플레이어 편(초록 HP), 위·가운데 = 적·괴수 편(빨강 HP). 리포트 로그를 타임라인으로 바꿔 시각 재생만 한다.
  * 전투 결과·수치는 바꾸지 않는다(마지막 생존 수는 리포트와 같다).
  */
 
 export const REPLAY_SPEEDS = [1, 2, 4] as const;
 export type ReplaySpeed = (typeof REPLAY_SPEEDS)[number];
 
-/** 화면 이동 비율(%): 걸음 1번당 앞으로 나아가는 거리 */
-const ADVANCE_STEP = 3.2;
+/** 걸음 1번당 다가가는 칸 수 */
+const ADVANCE_CELLS = 0.6;
 /** 이 시간(1× ms)보다 오래 밀린 행동은 연출 없이 상태만 반영한다(탭 전환·스킵 등). */
 const STALE_MS = 900;
 
@@ -104,14 +118,24 @@ interface GroupNode {
   body: HTMLElement;
   fill: HTMLElement;
   count: HTMLElement;
+  /** 영웅 기력(파란 바), 영웅이 없으면 null */
+  heroFill: HTMLElement | null;
+  cell: FieldCell;
 }
 
-function groupNode(skin: Skin, group: ReplayGroup, nameOf: (id: string, fallback: string) => string): GroupNode {
-  const root = el('div', { className: `replay-unit ${group.left ? 'left' : 'right'} lane-${group.lane}` });
+function groupNode(
+  skin: Skin,
+  group: ReplayGroup,
+  cell: FieldCell,
+  faceRight: boolean,
+  hero: { name: string; classId: string } | null,
+  level: number | undefined,
+  nameOf: (id: string, fallback: string) => string,
+): GroupNode {
+  const root = el('div', { className: `replay-unit ${group.left ? 'left' : 'right'} lane-${group.lane}${group.beast ? ' beast' : ''}` });
   root.dataset.group = group.key;
-  root.style.setProperty('--unit-scale', String(group.scale));
-  // 병사 그림은 오른쪽을, 괴수 그림은 왼쪽을 본다 — 각 편이 서로 마주 보도록 뒤집는다.
-  const faceRight = group.left;
+  root.style.setProperty('--unit-scale', String(cell.scale));
+  // 병사 그림은 오른쪽을, 괴수 그림은 왼쪽을 본다 — 맞은편을 보도록 뒤집는다.
   const flip = group.beast ? faceRight : !faceRight;
   const body = el('div', { className: 'replay-body' });
   const url = unitSpriteUrlFor(skin, group.unitId);
@@ -131,11 +155,43 @@ function groupNode(skin: Skin, group: ReplayGroup, nameOf: (id: string, fallback
   } else {
     body.append(token);
   }
+  // 머리 위: [레벨 배지][HP 바] (+ 영웅 초상 배지·파란 기력 바)
   const fill = el('div', { className: 'replay-hp-fill' });
+  const tags = el('div', { className: 'unit-tags' });
+  if (level !== undefined) tags.append(span(String(level), 'unit-level'));
+  const bars = el('div', { className: 'unit-bars' }, [el('div', { className: 'replay-hp' }, [fill])]);
+  let heroFill: HTMLElement | null = null;
+  if (hero) {
+    heroFill = el('div', { className: 'unit-hero-fill' });
+    bars.append(el('div', { className: 'unit-hero-bar' }, [heroFill]));
+    const badge = el('span', { className: 'unit-hero', title: hero.name });
+    const url = heroSpriteUrl(skin, hero.classId);
+    if (url) {
+      const img = el('img', { className: 'unit-hero-img', src: url, alt: '' });
+      img.addEventListener('error', () => img.replaceWith(document.createTextNode(hero.name.slice(0, 1))));
+      badge.append(img);
+    } else badge.textContent = hero.name.slice(0, 1);
+    tags.prepend(badge);
+  }
+  tags.append(bars);
   const count = span('', 'replay-count');
   const name = span(nameOf(group.unitId, group.soldierId), 'replay-name');
-  root.append(body, el('div', { className: 'replay-hp' }, [fill]), el('div', { className: 'replay-meta' }, [name, count]));
-  return { group, root, body, fill, count };
+  root.append(tags, body, el('div', { className: 'replay-meta' }, [name, count]));
+  return { group, root, body, fill, count, heroFill, cell };
+}
+
+/** 전장 바닥: 바깥 풀밭 + 황토길 둘레 + 사방 입구 길 + 9×9 체커 격자(+ 공방전 성벽 펜스, 가운데 깃발). */
+function buildGround(layout: FieldLayout): HTMLElement {
+  const ground = el('div', { className: 'arena-ground' });
+  for (const side of ['n', 's', 'e', 'w']) ground.append(el('div', { className: `arena-gate gate-${side}` }));
+  ground.append(el('div', { className: 'arena-road' }), el('div', { className: 'arena-grid' }));
+  if (layout.fence) {
+    // 변마다 입구를 비워 두고 양쪽에 펜스 두 토막
+    for (const side of ['n', 's', 'e', 'w']) {
+      for (const half of ['a', 'b']) ground.append(el('div', { className: `arena-fence fence-${side} ${half}` }));
+    }
+  }
+  return ground;
 }
 
 /** 애니메이션 클래스를 처음부터 다시 건다. */
@@ -186,7 +242,7 @@ export function buildReplayArena(
   skin: Skin,
   report: BattleReport,
   nameOf: (id: string, fallback: string) => string,
-  options: { autoplay?: boolean } = {},
+  options: { autoplay?: boolean; onBack?: () => void } = {},
 ): HTMLElement | null {
   if (!report.roster || report.roster.length === 0) return null;
   const timeline = buildReplayTimeline(report);
@@ -200,16 +256,34 @@ export function buildReplayArena(
   let cursor = 0;
   let current: ReplayState = {};
 
+  const mode = fieldModeOf(report, timeline.groups);
+  const layout = layoutField(timeline, mode);
+  const targets = {
+    attacker: sideTarget(layout, timeline.groups, 'attacker'),
+    defender: sideTarget(layout, timeline.groups, 'defender'),
+  };
+
   const wrap = el('section', { className: 'battle-replay' });
-  const arena = el('div', { className: 'battle-arena' });
+  wrap.dataset.mode = mode;
+  const arena = el('div', { className: `battle-arena mode-${mode}` });
   arena.style.setProperty('--replay-speed', String(speed));
   const field = el('div', { className: 'arena-field' });
   const fx = el('div', { className: 'arena-fx' });
-  const leftTotal = span('', 'arena-total left');
-  const rightTotal = span('', 'arena-total right');
+  if (layout.flag) {
+    const flag = el('div', { className: 'arena-flag' }, [el('i', { className: 'flag-pole' }), el('i', { className: 'flag-cloth' })]);
+    const p = cellPercent(layout.flag);
+    flag.style.left = `${p.x}%`;
+    flag.style.top = `${p.y}%`;
+    field.append(flag);
+  }
   const roundBadge = span('', 'arena-round');
-  const banner = el('div', { className: 'arena-banner' }, [leftTotal, roundBadge, rightTotal]);
-  arena.append(field, fx, banner);
+  const back = button('◀', () => options.onBack?.(), {
+    class: 'battle-back',
+    aria: { 'aria-label': t(skin, 'back', '뒤로') },
+    dataset: { action: 'replay-back' },
+  });
+  if (!options.onBack) back.hidden = true;
+  arena.append(buildGround(layout), field, fx, roundBadge, back);
 
   const nodes = new Map<string, GroupNode>();
   let currentRound = 1;
@@ -217,7 +291,12 @@ export function buildReplayArena(
   const statusPanel = el('div', { className: 'replay-status' });
   statusPanel.hidden = true;
   for (const group of timeline.groups) {
-    const node = groupNode(skin, group, nameOf);
+    const cell = layout.cells[group.key] ?? { col: 4, row: 4, scale: 1 };
+    const info = timeline.roster[group.unitId];
+    const hero = info?.heroName ? { name: info.heroName, classId: info.classId } : null;
+    // 아래쪽 편은 오른쪽을, 위쪽 편은 왼쪽을 본다(가운데 보스는 아래를 향한 쪽 = 왼쪽).
+    const faceRight = cell.col < 4 || (cell.col === 4 && group.left);
+    const node = groupNode(skin, group, cell, faceRight, hero, info?.level, nameOf);
     nodes.set(group.key, node);
     node.root.setAttribute('role', 'button');
     node.root.tabIndex = 0;
@@ -231,17 +310,20 @@ export function buildReplayArena(
     });
     field.append(node.root);
   }
+  // 영웅 기력: 행동마다 차오르고 스킬을 쓰면 비운다.
+  const heroCharge = new Map<string, number>();
 
   const leftSide = timeline.leftSide;
   const rightSide = leftSide === 'attacker' ? 'defender' : 'attacker';
-  const leftCount = timeline.groups.filter((g) => g.left).reduce((s, g) => s + g.count, 0);
-  const rightCount = timeline.groups.filter((g) => !g.left).reduce((s, g) => s + g.count, 0);
   const allyLabel = t(skin, 'replayAlly', '아군');
   const foeLabel = t(skin, 'replayFoe', '적군');
 
   const posOf = (group: ReplayGroup, s: ReplayGroupState | undefined) => {
-    const dir = group.left ? 1 : -1;
-    return { x: group.x + dir * (s?.advance ?? 0) * ADVANCE_STEP, y: group.y };
+    const node = nodes.get(group.key);
+    const base = node?.cell ?? layout.cells[group.key] ?? { col: 4, row: 4, scale: 1 };
+    // 가운데 보스는 제자리에 있고, 나머지는 맞은편 쪽으로 걸음만큼 다가간다.
+    if (base.scale > 1) return cellPercent(base);
+    return cellPercent(advancedCell(base, advanceTarget(layout, base, targets[group.side]), s?.advance ?? 0, ADVANCE_CELLS, layout.mode === 'boss' ? 2 : 1));
   };
 
   const renderGroup = (key: string, s: ReplayGroupState) => {
@@ -260,9 +342,18 @@ export function buildReplayArena(
     if (key === selected) renderStatus();
   };
 
+  // 하단 컨트롤 바 가운데: `왼쪽 생존 | 남은 시간 (배속) | 오른쪽 생존`
+  const leftTotal = span('', 'score-left');
+  const rightTotal = span('', 'score-right');
+  const clock = span('', 'score-clock');
+  const scoreline = el('div', { className: 'replay-scoreline' }, [leftTotal, span(' | ', 'score-sep'), clock, span(' | ', 'score-sep'), rightTotal]);
+  scoreline.setAttribute('aria-label', `${allyLabel} · ${t(skin, 'replayTimeLeft', '남은 시간')} · ${foeLabel}`);
   const renderTotals = () => {
-    leftTotal.textContent = `${allyLabel} ${sideAlive(timeline, current, leftSide)}/${leftCount}`;
-    rightTotal.textContent = `${foeLabel} ${sideAlive(timeline, current, rightSide)}/${rightCount}`;
+    leftTotal.textContent = String(sideAlive(timeline, current, leftSide));
+    rightTotal.textContent = String(sideAlive(timeline, current, rightSide));
+  };
+  const renderClock = () => {
+    clock.textContent = `${formatBattleClock(Math.max(0, timeline.duration - progress.time))} (${speed}x)`;
   };
 
   const renderAll = (state: ReplayState) => {
@@ -379,9 +470,9 @@ export function buildReplayArena(
     const b = posOf(to.group, current[to.group.key]);
     const shot = el('div', { className: `replay-shot ${event.projectile}${b.x < a.x ? ' leftward' : ''}` });
     shot.style.setProperty('--fx', `${a.x}%`);
-    shot.style.setProperty('--fy', `${a.y - 12}%`);
+    shot.style.setProperty('--fy', `${a.y - 3}%`);
     shot.style.setProperty('--tx', `${b.x}%`);
-    shot.style.setProperty('--ty', `${b.y - 12}%`);
+    shot.style.setProperty('--ty', `${b.y - 3}%`);
     shot.style.setProperty('--fly-ms', `${Math.round(impactDelay(event))}ms`);
     shot.append(el('i', { className: 'shot-core' }));
     fx.append(shot);
@@ -395,15 +486,45 @@ export function buildReplayArena(
     const a = posOf(from.group, current[from.group.key]);
     const b = posOf(to.group, current[to.group.key]);
     // 상자 크기 기준 이동(아레나 16:9, 유닛 폭 12% → 높이 약 21.3%)
-    const dx = ((b.x - a.x) * 0.45) / (12 * from.group.scale);
-    const dy = ((b.y - a.y) * 0.45) / (21.3 * from.group.scale);
+    // 상자 크기 = 칸 크기(전장의 1/9) × 배율. 거리의 45% 만큼 돌진한다.
+    const box = (100 / 9) * from.cell.scale;
+    const dx = ((b.x - a.x) * 0.45) / box;
+    const dy = ((b.y - a.y) * 0.45) / box;
     from.body.style.setProperty('--lunge-x', `${Math.round(dx * 1000) / 10}%`);
     from.body.style.setProperty('--lunge-y', `${Math.round(dy * 1000) / 10}%`);
     restartClass(from.body, 'lunge');
   };
 
+  const chargeHero = (key: string | null, reset: boolean) => {
+    const node = key ? nodes.get(key) : undefined;
+    if (!node?.heroFill || !key) return;
+    const next = reset ? 0 : Math.min(1, (heroCharge.get(key) ?? 0) + 0.25);
+    heroCharge.set(key, next);
+    node.heroFill.style.width = `${Math.round(next * 100)}%`;
+  };
+
+  /** 근접 참격: 대상 위에 초승달 궤적 */
+  const slash = (event: ReplayEvent) => {
+    const to = event.target ? nodes.get(event.target) : undefined;
+    if (!to) return;
+    const p = posOf(to.group, current[to.group.key]);
+    const arc = el('div', { className: `replay-slash${event.kind === 'skill' ? ' big' : ''}` });
+    arc.style.left = `${p.x}%`;
+    arc.style.top = `${p.y}%`;
+    arc.style.setProperty('--unit-scale', String(to.cell.scale));
+    // 오는 방향에 맞춰 기울인다.
+    const from = event.actor ? nodes.get(event.actor) : undefined;
+    if (from) {
+      const a = posOf(from.group, current[from.group.key]);
+      arc.style.setProperty('--slash-rot', `${Math.round((Math.atan2(p.y - a.y, p.x - a.x) * 180) / Math.PI)}deg`);
+    }
+    fx.append(arc);
+    removeLater(arc, 900);
+  };
+
   const onStart = (event: ReplayEvent, visual: boolean) => {
     setRound(event.round);
+    if (event.kind !== 'move') chargeHero(event.actor, event.kind === 'skill');
     if (event.kind === 'move') {
       for (const [key, s] of Object.entries(event.after)) renderGroup(key, s);
       return;
@@ -438,6 +559,7 @@ export function buildReplayArena(
       case 'ranged':
       case 'skill':
         if (target) restartClass(target.body, 'hit');
+        if (event.kind === 'melee' || (event.kind === 'skill' && !event.projectile)) slash(event);
         if (event.projectile === 'fire' || event.projectile === 'stone') ring(event.target, event.projectile);
         break;
       case 'heal':
@@ -463,15 +585,90 @@ export function buildReplayArena(
   const speedBtns = REPLAY_SPEEDS.map((s) =>
     button(`${s}×`, () => controller.setSpeed(s), { class: 'replay-btn replay-speed', dataset: { action: 'replay-speed', speed: String(s) } }),
   );
-  const skipBtn = button(t(skin, 'replaySkip', '결과 바로보기'), () => controller.skip(), { class: 'replay-btn replay-skip', dataset: { action: 'replay-skip' } });
+  const skipBtn = button(t(skin, 'replaySkip', '결과 바로보기'), () => {
+    controller.skip();
+    showTab('stats');
+  }, { class: 'replay-btn replay-skip', dataset: { action: 'replay-skip' } });
   const progressBar = el('div', { className: 'replay-progress-fill' });
   const controls = el('div', { className: 'replay-controls' }, [
-    playBtn,
-    el('div', { className: 'replay-speeds' }, speedBtns),
+    scoreline,
+    el('div', { className: 'replay-buttons' }, [playBtn, el('div', { className: 'replay-speeds' }, speedBtns), skipBtn]),
     el('div', { className: 'replay-progress' }, [progressBar]),
-    skipBtn,
   ]);
-  wrap.append(arena, statusPanel, controls);
+
+  // 전장 / 통계 탭
+  const statsPane = el('div', { className: 'replay-stats' });
+  statsPane.hidden = true;
+  const fieldTab = button(t(skin, 'replayField', '전장'), () => showTab('field'), { class: 'replay-tab', dataset: { action: 'replay-tab', tab: 'field' } });
+  const statsTab = button(t(skin, 'replayStats', '전투 통계'), () => showTab('stats'), { class: 'replay-tab', dataset: { action: 'replay-tab', tab: 'stats' } });
+  const tabs = el('div', { className: 'replay-tabs' }, [fieldTab, statsTab]);
+  function showTab(tab: 'field' | 'stats'): void {
+    const stats = tab === 'stats';
+    if (stats) renderStats();
+    statsPane.hidden = !stats;
+    arena.hidden = stats;
+    controls.hidden = stats;
+    if (stats) select(null);
+    fieldTab.classList.toggle('active', !stats);
+    statsTab.classList.toggle('active', stats);
+    fieldTab.setAttribute('aria-pressed', stats ? 'false' : 'true');
+    statsTab.setAttribute('aria-pressed', stats ? 'true' : 'false');
+    wrap.dataset.tab = tab;
+  }
+
+  /** 통계: 양편 총합 + 부대별 9칸 병사 아이콘(전사 = 회색) + 소요 시간 */
+  function renderStats(): void {
+    const stats = battleStats(timeline);
+    const total = (label: string, cls: string, v: { units: number; alive: number; losses: number; dealt: number; healed: number; kills: number }) =>
+      el('div', { className: `stats-total ${cls}` }, [
+        el('strong', { textContent: label }),
+        span(`${t(skin, 'survivors', '생존')} ${v.alive}/${v.units}`, 'stats-num'),
+        span(`${t(skin, 'losses', '전사')} ${v.losses}`, 'stats-num'),
+        span(`${t(skin, 'replayDealt', '피해')} ${v.dealt}`, 'stats-num'),
+        ...(v.healed > 0 ? [span(`${t(skin, 'replayHealed', '회복')} ${v.healed}`, 'stats-num')] : []),
+      ]);
+    const head = el('div', { className: 'stats-head' }, [
+      total(allyLabel, 'left', stats.left),
+      el('div', { className: 'stats-time' }, [
+        span(t(skin, 'replayDuration', '전투 시간'), 'stats-label'),
+        el('b', { textContent: formatBattleClock(stats.durationMs) }),
+        span(`${stats.rounds}${t(skin, 'rounds', '합')}`, 'stats-label'),
+      ]),
+      total(foeLabel, 'right', stats.right),
+    ]);
+    const list = (left: boolean) => {
+      const col = el('div', { className: `stats-col ${left ? 'left' : 'right'}` });
+      for (const g of stats.groups.filter((x) => x.left === left)) {
+        const name = nameOf(g.unitId, timeline.roster[g.unitId]?.name ?? g.soldierId);
+        const row = el('div', { className: 'stats-row' });
+        row.dataset.group = g.key;
+        const per = soldiersPerIcon(g.count);
+        const icons = el('div', { className: 'stats-icons', title: per > 1 ? `1칸 = ${per}명` : '' });
+        const url = unitSpriteUrlFor(skin, g.unitId);
+        for (const state of g.icons) {
+          const cell = el('span', { className: `soldier-icon ${state}` });
+          cell.dataset.state = state;
+          if (url) {
+            const img = el('img', { src: url, alt: '' });
+            img.addEventListener('error', () => img.remove());
+            cell.append(img);
+          }
+          icons.append(cell);
+        }
+        row.append(
+          el('div', { className: 'stats-name' }, [el('strong', { textContent: name }), span(`${g.alive}/${g.count}`, 'stats-count')]),
+          icons,
+          span(`${t(skin, 'replayDealt', '피해')} ${g.dealt}${g.kills > 0 ? ` · ${t(skin, 'replayKills', '처치')} ${g.kills}` : ''}`, 'stats-dealt'),
+        );
+        col.append(row);
+      }
+      return col;
+    };
+    statsPane.replaceChildren(head, el('div', { className: 'stats-cols' }, [list(true), list(false)]));
+  }
+
+  wrap.append(tabs, arena, statsPane, statusPanel, controls);
+  showTab('field');
 
   const finished = () => progress.time >= timeline.duration;
 
@@ -489,6 +686,7 @@ export function buildReplayArena(
       b.setAttribute('aria-pressed', on ? 'true' : 'false');
     }
     skipBtn.disabled = done;
+    renderClock();
     const ratio = timeline.duration > 0 ? Math.min(1, progress.time / timeline.duration) : 1;
     progressBar.style.width = `${Math.round(ratio * 1000) / 10}%`;
     arena.classList.toggle('paused', !progress.playing);
@@ -510,6 +708,8 @@ export function buildReplayArena(
     cursor = 0;
     progress.time = 0;
     fx.replaceChildren();
+    heroCharge.clear();
+    for (const n of nodes.values()) if (n.heroFill) n.heroFill.style.width = '0%';
     roundBadge.textContent = '';
     currentRound = 1;
     renderAll(timeline.initial);
