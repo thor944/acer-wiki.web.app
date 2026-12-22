@@ -10,6 +10,7 @@ import {
   completeBuilds,
   completePolicies,
   completeRecruits,
+  completeTrainings,
   hourlyProduction,
   storageCapFor,
 } from './management';
@@ -235,6 +236,7 @@ export function createGame(
     // 거점은 시작과 함께 Lv.1 로 서 있고, 나머지 건물은 미건설(0)이다.
     buildings: specs.map.buildings.map((b) => ({ id: b.id, level: b.id === 'capital' ? 1 : 0, buildEndsAt: null })),
     recruits: [],
+    trainings: [],
     heroes: [],
     equipment: [],
     policies: [],
@@ -418,6 +420,7 @@ export { hourlyProduction, armyUpkeepPerHour };
 export function advanceTime(state: GameState, minutes: number, _mapSpec: MapSpec = specs.map): GameState {
   completeBuilds(state);
   completeRecruits(state);
+  completeTrainings(state);
   completePolicies(state);
 
   const rates = hourlyProduction(state);
@@ -434,6 +437,7 @@ export function advanceTime(state: GameState, minutes: number, _mapSpec: MapSpec
   // 시간이 흐르는 동안 끝난 건설·모집·정책도 반영한다(긴 턴에서도 완공이 밀리지 않게).
   completeBuilds(state);
   completeRecruits(state);
+  completeTrainings(state);
   completePolicies(state);
   completeHoldingBuilds(state);
   syncCastleLayout(state);

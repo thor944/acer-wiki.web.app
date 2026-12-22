@@ -2,9 +2,9 @@ import { specs } from '../spec';
 import { buildRuin } from '../core/victory';
 import { buildResultOverlay } from './result-view';
 import { skinDom, skinText } from './naming';
-import { advanceSeconds, advanceTime, canClaim, chooseStart, claimTile, createGame, factionTerritoryCount, passable } from '../core/game';
+import { advanceSeconds, advanceTime, canClaim, chooseStart, createGame, factionTerritoryCount, passable } from '../core/game';
 import { acquireHero, embodyHero, enactPolicy, craftEquipment, deploySquad, equipItem, promoteSquad, recallSquad, recraftEquipment, recruitSoldiers, redrawHero, refineEquipment, refineEquipmentWithFixer, startConstruction, trainSquad, trainSquadWithScroll } from '../core/management';
-import { MARCH_KIND_LABEL, fmtDuration, marchPosition, marchSpeedOptions, nowSec, startAttackMarch, startRecall, startTransfer } from '../core/march';
+import { MARCH_KIND_LABEL, fmtDuration, marchPosition, marchSpeedOptions, nowSec, startAttackMarch, startClaimMarch, startRecall, startTransfer } from '../core/march';
 import { capitalIndex, outposts, startHoldingBuild, syncCastleLayout, tileLevel, tileLevelTier } from '../core/territory';
 import { buildCastleView, buildScoutView, buildHoldingView, type YardSelection } from './territory-view';
 import {
@@ -30,7 +30,6 @@ import {
   displayName,
   getSkin,
   seasonTheme,
-  rewardLabels,
   skins,
   stepParticles,
   t,
@@ -43,7 +42,6 @@ import {
 } from '../skins';
 import { renderMap } from '../skins/default/renderer';
 import type { GameState } from '../core/types';
-import { rewardText } from '../core/treasure';
 import { buildHud, paletteVars } from './hud';
 import { buildModal, type ModalHandlers, type ModalModel } from './modal';
 import { button, el, span } from './dom';
@@ -549,7 +547,7 @@ export class App {
     const state = this.state;
     if (!state || this.marchMark() === before) return false;
     const record = state.marchLog[0];
-    if (record && record.kind === 'attack' && state.lastReport && !state.lastReport.defense && record.won !== undefined) {
+    if (record && (record.kind === 'attack' || record.kind === 'claim') && state.lastReport && !state.lastReport.defense && record.won !== undefined) {
       this.report = state.lastReport;
     }
     if (record) this.toastText = `${MARCH_KIND_LABEL[record.kind]} 도착 · ${record.text}`;
@@ -818,18 +816,15 @@ export class App {
       this.renderGame();
       return;
     }
-    const result = claimTile(state, idx);
-    if (result.report) {
-      this.report = result.report;
-      this.showToast(
-        result.claimed
-          ? `${t(this.skin, 'battleWon', '승전')}! ${result.report.rounds}${t(this.skin, 'rounds', '합')} · ${t(this.skin, 'losses', '손실')} ${result.report.attackerLosses}`
-          : `${t(this.skin, 'battleLost', '패전')}… ${t(this.skin, 'losses', '손실')} ${result.report.attackerLosses}`,
-      );
-    } else if (result.claimed) {
-      const chest = result.chest ? ` · ${result.chest.name}: ${rewardText(result.chest.rewards, rewardLabels(this.skin))}` : '';
-      this.showToast(`${t(this.skin, 'capturedTile', '점령 완료')} · ${t(this.skin, 'food', '식량')} -${check.foodCost}${chest}`);
+    // 빈 땅 점령도 출전 부대가 행군해 도착해야 이뤄진다(거점 4칸 이내는 빠르다).
+    const result = startClaimMarch(state, idx);
+    if (!result.ok || !result.march) {
+      this.showToast(`점령할 수 없습니다: ${result.reason ?? ''}`);
+      this.renderGame();
+      return;
     }
+    const march = result.march;
+    this.showToast(`${t(this.skin, 'claimMarch', '점령 출정')} · ${march.tiles}칸 · 도착 ${fmtDuration(march.arriveAt - march.departAt)}`);
     state.selectedTile = null;
     void saveGame(state, storage);
     this.renderGame();
@@ -1107,7 +1102,8 @@ export class App {
         const fast = m.speedMul > 1 && (fromCapital ? step < m.fastTiles : step >= m.tiles - m.fastTiles);
         return {
           id: m.id,
-          kind: m.kind,
+          // 지도 렌더러는 점령 출정을 출정과 같은 모양으로 그린다.
+          kind: m.kind === 'claim' ? ('attack' as const) : m.kind,
           points: m.path.map((wp) => ({ x: state.tiles[wp.index].x, y: state.tiles[wp.index].y })),
           pos: { x: pos.x, y: pos.y },
           fast,

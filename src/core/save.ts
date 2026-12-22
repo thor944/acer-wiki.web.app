@@ -116,6 +116,7 @@ function normalize(state: GameState): GameState {
   // 없어진 건물(예: v6 초기 본성 마당의 농장·벌목장·채석장·제철소)은 버린다.
   state.buildings = (state.buildings ?? []).filter((b) => buildingDef(b.id) !== null);
   state.recruits = state.recruits ?? [];
+  state.trainings = Array.isArray(state.trainings) ? state.trainings : [];
   state.heroes = state.heroes ?? [];
   state.equipment = state.equipment ?? [];
   state.policies = state.policies ?? [];

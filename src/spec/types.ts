@@ -676,7 +676,14 @@ export interface TerritorySpec {
   };
   tileLevel: TileLevelSpec;
   outpost: { speedMulByLevel: number[]; limitBase: number; limitPerCapitalLevels: number; limitMax: number; note?: string };
-  march: { speedOptions: number[]; note?: string };
+  march: {
+    speedOptions: number[];
+    /** 병과별 행군 속도(칸/시간, 설계값). 없으면 soldiers.json marchSpeed */
+    tilesPerHourByClass?: Record<string, number>;
+    /** 거점 주변 가속 구역: 체비쇼프 radius 칸 이내는 speedMul 배 빠르다 */
+    nearCapital?: { radius: number; speedMul: number };
+    note?: string;
+  };
 }
 
 export interface SpecSet {

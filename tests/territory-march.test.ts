@@ -44,6 +44,9 @@ import { playerDefenseBonus } from '../src/core/combat';
 import { aiTick } from '../src/core/ai';
 import { MemoryStorage, deserializeState, loadGame, migrate, saveGame, serializeState } from '../src/core/save';
 import type { GameState } from '../src/core/types';
+import { useLegacyMarchSpeeds } from './support-legacy-march';
+
+useLegacyMarchSpeeds();
 
 function started(seed = 77, difficultyId = 'easy'): GameState {
   const state = createGame(difficultyId, seed);

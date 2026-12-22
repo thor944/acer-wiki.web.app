@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { specs } from '../src/spec';
-import { chooseStart, claimTile, createGame, isAdjacentToFaction } from '../src/core/game';
+import { advanceTime, chooseStart, claimTile, createGame, isAdjacentToFaction } from '../src/core/game';
 import { tileGuards, tileLevel } from '../src/core/territory';
 import {
   canEnact,
@@ -11,6 +11,7 @@ import {
   promoteSquad,
   refineEquipmentWithFixer,
   scrollTrainCost,
+  trainMinutes,
   trainSquadWithScroll,
 } from '../src/core/management';
 import { chestGradeChances, rollChest, specialDropChance, specialDropsFor } from '../src/core/treasure';
@@ -129,9 +130,12 @@ describe('보물상자 아이템 사용', () => {
     state.resources.scroll = need;
     const food = state.resources.food;
     expect(trainSquadWithScroll(state, soldierId).ok).toBe(true);
+    // 두루마리 훈련도 훈련 시간이 걸린다.
+    expect(state.army[0].level).toBe(level);
+    expect(state.resources.food).toBe(food);
+    advanceTime(state, trainMinutes(state, level + 1));
     expect(state.army[0].level).toBe(level + 1);
     expect(state.resources.scroll).toBe(0);
-    expect(state.resources.food).toBe(food);
   });
 
   it('승급패는 1개로 레벨을 올리고, 군영 상한은 넘지 못한다', () => {

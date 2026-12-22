@@ -136,6 +136,8 @@
   },
   "march": {
     "speedOptions": [1, 2, 4, 8],
-    "note": "1칸 이동시간(초) = round(3600 / 병종 marchSpeed). 부대는 가장 느린 병종 속도로 움직인다. 행군 중에는 게임 시계가 실시간(배속 적용)으로 흐르고, '시간 보내기'로 건너뛸 수도 있다."
+    "tilesPerHourByClass": { "siege": 3, "spear": 4, "shield": 4, "bow": 4, "cavalry": 6 },
+    "nearCapital": { "radius": 4, "speedMul": 6 },
+    "note": "1칸 이동시간(초) = round(3600 / 병과 tilesPerHourByClass). 병기 < 보병(창·방패·궁) < 기병 순으로 빠르다. 부대는 가장 느린 병종 속도로 움직인다. 거점에서 체비쇼프 nearCapital.radius 칸 안의 칸은 speedMul 배 빠르다(초소 가속과 겹치면 큰 쪽). 빈 땅 점령도 출전 부대가 행군해 도착해야 이뤄지므로 시간당 점령 수가 이동시간으로 제한된다. 행군 중에는 게임 시계가 실시간(배속 적용)으로 흐르고, '시간 보내기'로 건너뛸 수도 있다."
   }
 }

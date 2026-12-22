@@ -96,6 +96,13 @@ export interface BuildingState {
 }
 
 /** 징집 대기열. 끝나면 reserve 로 들어간다. */
+/** 진행 중인 훈련: 끝나면 해당 병종(부대·예비 모두)의 레벨이 toLevel 이 된다. */
+export interface TrainingOrder {
+  soldierId: string;
+  toLevel: number;
+  endsAt: number;
+}
+
 export interface RecruitOrder {
   id: string;
   soldierId: string;
@@ -367,7 +374,7 @@ export interface HoldingState {
   garrison: TroopStack[];
 }
 
-export type MarchKind = 'attack' | 'return' | 'transfer' | 'recall';
+export type MarchKind = 'attack' | 'claim' | 'return' | 'transfer' | 'recall';
 
 /** 경로 위 한 칸과 그 칸에 닿는 시각(게임 초). */
 export interface MarchWaypoint {
@@ -431,6 +438,8 @@ export interface GameState {
   reserve: SquadUnit[];
   buildings: BuildingState[];
   recruits: RecruitOrder[];
+  /** 진행 중인 훈련(병종당 1개) */
+  trainings: TrainingOrder[];
   heroes: HeroState[];
   equipment: EquipmentInst[];
   policies: PolicyState[];
