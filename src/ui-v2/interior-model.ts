@@ -12,6 +12,8 @@ import { specs } from '../spec';
 import { activeBuilds, armyCap, buildTimeReductionPct, buildingDef, buildingLevel, canBuild, recruitQueueLimit, storageCapFor, territoryCount } from '../core/management';
 import { armyAway, armyGarrisoned, nowSec } from '../core/march';
 import { buildListEntries, costLines, type CostLine } from '../core/recruit-view';
+import { openSlotIndex } from '../core/governance';
+import { HOSPITAL_ID, hospitalTimeReductionPct, woundChanceFor } from '../core/hospital';
 import { castleBuildingAt, castleCellCount, isKeepCell, syncCastleLayout } from '../core/territory';
 import type { GameState } from '../core/types';
 import { buildingName, t, type Skin } from '../skins';
@@ -162,18 +164,24 @@ export function interiorHudModel(skin: Skin, state: GameState, quest: HudItem | 
 
 // ── 건물 정보 창 ──
 
-/** 건물 창 두 번째 탭. `ready: false` 는 규칙이 아직 없어(PR 34) 탭 자리만 잡아 둔다. */
+/** 건물 창 두 번째 탭. `ready: false` 면 탭을 숨긴다(규칙·화면이 아직 없는 건물). */
 export const BUILDING_SECOND_TAB: Record<string, { id: string; label: string; ready: boolean }> = {
   barracks: { id: 'recruit', label: '병사 모집', ready: true },
   stable: { id: 'recruit', label: '병사 모집', ready: true },
   factory: { id: 'recruit', label: '병사 모집', ready: true },
-  capital: { id: 'policy', label: '내정', ready: false },
-  hospital: { id: 'heal', label: '부상병 치료', ready: false },
+  capital: { id: 'policy', label: '내정', ready: true },
+  hospital: { id: 'heal', label: '부상병 치료', ready: true },
 };
 
-export function buildingTabs(id: string): { id: string; label: string }[] {
+/** 건물 창 탭. 상태를 주면 거점 `내정` 탭에 반포할 빈 칸이 있을 때 NEW 배지를 단다. */
+export function buildingTabs(id: string, state?: GameState): { id: string; label: string; badge?: string | null }[] {
   const second = BUILDING_SECOND_TAB[id];
-  return second?.ready ? [{ id: 'info', label: '건물 정보' }, { id: second.id, label: second.label }] : [];
+  if (!second?.ready) return [];
+  const badge = id === 'capital' && state && openSlotIndex(state) !== null ? 'NEW' : null;
+  return [
+    { id: 'info', label: '건물 정보' },
+    { id: second.id, label: second.label, badge },
+  ];
 }
 
 /** 건물 설명(캡처처럼 두세 줄). 스킨이 `bdesc_<id>` 로 바꿀 수 있고, 없으면 스펙 effect. */
@@ -297,6 +305,8 @@ export function buildingStats(state: GameState, id: string, level: number): { la
       ];
     case 'multiplayer':
       return [{ label: '싱글모드', value: '사용 안 함' }];
+    case 'hospital':
+      return [{ label: '치료 시간 감소', value: pct(hospitalTimeReductionPct(level)) }];
     default:
       return [];
   }
@@ -368,7 +378,9 @@ export interface BuildingInfoModel {
   description: string;
   /** 거점: `영지 수량: N` 초록 칩 */
   chip: string | null;
-  tabs: { id: string; label: string }[];
+  tabs: { id: string; label: string; badge?: string | null }[];
+  /** 비교표 아래 알약 버튼(눌러 펼치는 설명) — 병원: `전패 후 병원 진입 확률` */
+  pill: { label: string; text: string } | null;
   /** 비교표 머리(`Lv.1` | `Lv.2`), 최대 레벨이면 next = null */
   head: { now: string; next: string | null };
   rows: CompareRow[];
@@ -419,12 +431,21 @@ export function buildingInfoModel(skin: Skin, state: GameState, id: string): Bui
     maxLevel,
     description: buildingDescription(skin, id),
     chip: id === 'capital' ? `${t(skin, 'territoryCount', '영지 수량')}: ${territoryCount(state)}` : null,
-    tabs: buildingTabs(id),
+    tabs: buildingTabs(id, state),
+    pill: id === HOSPITAL_ID ? hospitalPill(level, atMax) : null,
     head: { now: `Lv.${level}`, next: atMax ? null : `Lv.${level + 1}` },
     rows,
     unlock: atMax ? null : unlockNote(id, level),
     upgrade: upgradeSection(state, id),
   };
+}
+
+/** 병원 알약: `전패 후 병원 진입 확률` → `Lv.1: 30% → Lv.2: 50%` (병원이 없으면 Lv.1 값). */
+export function hospitalPill(level: number, atMax: boolean): { label: string; text: string } {
+  const shown = Math.max(1, level);
+  const now = `Lv.${shown}: ${Math.round(woundChanceFor(shown) * 100)}%`;
+  const next = atMax || level < 1 ? '' : ` → Lv.${shown + 1}: ${Math.round(woundChanceFor(shown + 1) * 100)}%`;
+  return { label: '전패 후 병원 진입 확률', text: `잃은 병사 1기마다 ${now}${next}` };
 }
 
 // ── 건물 목록 ──

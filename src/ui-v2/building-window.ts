@@ -71,8 +71,14 @@ function clockItem(text: string, className = 'bw-time'): HTMLElement {
   return el('span', { className }, [el('i', { className: 'bw-clock' }), span(text, 'bw-time-num')]);
 }
 
-/** 창 틀: 오버레이 · 탭 바(또는 제목 바) · 본문 · 뒤로. */
-function shell(skin: Skin, label: string, tabs: { id: string; label: string }[], active: string, handlers: BuildingWindowHandlers): { overlay: HTMLElement; body: HTMLElement } {
+/** 창 틀: 오버레이 · 탭 바(또는 제목 바) · 본문 · 뒤로. 탭의 `badge`(예: NEW)는 탭 오른쪽 위에 붙는다. */
+export function shell(
+  skin: Skin,
+  label: string,
+  tabs: { id: string; label: string; badge?: string | null }[],
+  active: string,
+  handlers: BuildingWindowHandlers,
+): { overlay: HTMLElement; body: HTMLElement } {
   const overlay = el('div', { className: 'v2-recruit-overlay v2-bw-overlay' });
   overlay.addEventListener('click', (e) => {
     if (e.target === overlay) handlers.close();
@@ -87,6 +93,7 @@ function shell(skin: Skin, label: string, tabs: { id: string; label: string }[],
       btn.setAttribute('role', 'tab');
       btn.setAttribute('aria-selected', String(tab.id === active));
       btn.dataset.tab = tab.id;
+      if (tab.badge) btn.append(span(tab.badge, 'rw-tab-new'));
       btn.addEventListener('click', () => handlers.tab(tab.id));
       bar.append(btn);
     }
@@ -131,6 +138,18 @@ export function buildBuildingInfoWindow(skin: Skin, m: BuildingInfoModel, handle
   }
   if (m.rows.length === 0) table.hidden = true;
   body.append(table);
+  if (m.pill) {
+    // 알약 버튼: 눌러서 설명을 펼치고 접는다(화면 상태 없음).
+    const tip = el('p', { className: 'bw-pill-tip', textContent: m.pill.text });
+    tip.hidden = true;
+    const pill = el('button', { className: 'bw-pill', type: 'button', textContent: m.pill.label });
+    pill.setAttribute('aria-expanded', 'false');
+    pill.addEventListener('click', () => {
+      tip.hidden = !tip.hidden;
+      pill.setAttribute('aria-expanded', String(!tip.hidden));
+    });
+    body.append(el('div', { className: 'bw-pill-row' }, [pill, tip]));
+  }
 
   const foot = el('div', { className: 'bw-foot' });
   if (m.unlock) {
