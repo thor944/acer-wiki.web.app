@@ -68,7 +68,7 @@ import {
 import { button, el, span } from './dom';
 import { unitThumb } from './sprites';
 import { skinDom } from './naming';
-import { buildQuests, fmtClock, fmtDuration, tileInfo, type UiSettings } from './model';
+import { buildQuests, fmtClock, fmtDuration, SCREEN_FIT_OPTIONS, tileInfo, type ScreenFit, type UiSettings } from './model';
 import { nextMilestone, rankings, ruinsOf, stateCalendar, VICTORY_REASON_TEXT } from '../core/victory';
 import type { ModalCtaModel, ModalTabModel } from './modal';
 
@@ -203,6 +203,27 @@ function settingsBody(ctx: PanelContext): HTMLElement {
   }
   weatherRow2.append(weatherChips);
   body.append(weatherRow2);
+
+  // 화면 맞춤: 꽉 채움(PC 는 창 전체, 모바일은 기기 화면) / 세로 9:16 고정
+  const fitLabels: Record<ScreenFit, string> = {
+    fill: t(skin, 'screenFitFill', '꽉 채움'),
+    portrait: t(skin, 'screenFitPortrait', '세로 9:16'),
+  };
+  const fitRow = el('div', { className: 'setting-row' });
+  fitRow.dataset.setting = 'screenFit';
+  fitRow.append(span(t(skin, 'screenFit', '화면 맞춤'), 'setting-label'));
+  const fitChips = el('div', { className: 'chip-row' });
+  for (const fit of SCREEN_FIT_OPTIONS) {
+    fitChips.append(
+      button(fitLabels[fit], () => ctx.updateSettings({ screenFit: fit }), {
+        class: `chip${ctx.settings.screenFit === fit ? ' active' : ''}`,
+        dataset: { fit },
+        aria: { 'aria-pressed': ctx.settings.screenFit === fit ? 'true' : 'false' },
+      }),
+    );
+  }
+  fitRow.append(fitChips);
+  body.append(fitRow);
 
   body.append(
     el('p', { className: 'panel-note', textContent: `${t(skin, 'soloMode', '싱글모드 · 오프라인')} · ${fmtClock(ctx.state.clockMinutes)}` }),
