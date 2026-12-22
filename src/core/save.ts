@@ -6,6 +6,7 @@ import { assignAlliances, initVictoryState } from './victory';
 import { isTilePack, packTiles, unpackTiles } from './tile-pack';
 import { emptyCastle, syncCastleLayout, syncHoldingLayout } from './territory';
 import { equipmentEffectEntry, specs } from '../spec';
+import { initialOptions } from './exclusive-options';
 
 const specsInvasion = specs.invasion;
 
@@ -156,6 +157,15 @@ function normalize(state: GameState): GameState {
     recrafts: typeof inst.recrafts === 'number' ? inst.recrafts : 0,
     growth: Array.isArray(inst.growth) ? inst.growth : (specs.management.craft.growthStats[inst.itemId] ?? []).map(() => 0),
   }));
+  // 전용 무기 랜덤 옵션: 옵션이 없는 예전 전용 무기는 시드로 옵션을 붙인다(잠금 없음).
+  state.equipment = state.equipment.map((inst) => {
+    const exclusive = specs.equipment.equipment.find((e) => e.id === inst.itemId)?.kind === 'exclusive';
+    if (!exclusive) return inst;
+    const options = Array.isArray(inst.options)
+      ? inst.options.map((o) => ({ id: String(o.id), value: Number(o.value) || 0, locked: o.locked === true }))
+      : initialOptions(state.seed, inst.id);
+    return { ...inst, options, optionRerolls: typeof inst.optionRerolls === 'number' ? inst.optionRerolls : 0 };
+  });
   // M5: 유적·연맹·결과. 예전 세이브는 지금 시각을 대전 시작으로 삼는다.
   if (!state.victory) {
     state.victory = initVictoryState(state.tiles, state.phase === 'choose-start' ? 0 : state.clockMinutes);

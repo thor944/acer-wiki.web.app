@@ -1,6 +1,8 @@
 import { specs } from '../spec';
 import { canClaim, ownedTiles, plotCounts } from '../core/game';
-import { activeBuilds, buildingDef, buildingLevel, hourlyProduction, storageCapFor } from '../core/management';
+import { activeBuilds, buildingDef, buildingLevel, equipmentDef, equipmentOf, hourlyProduction, storageCapFor } from '../core/management';
+import { canLockOption, canRerollOptions, exclusiveOptionsOf, lockCost, lockedCount, optionDef, optionLabel } from '../core/exclusive';
+import { optionRules } from '../core/exclusive-options';
 import { playerDefenseBonus } from '../core/combat';
 import { threatViews } from '../core/ai';
 import { canBuildRuin, isLeader, nextMilestone, ruinAt, ruinsOf } from '../core/victory';
@@ -558,5 +560,67 @@ export function tileInfo(skin: Skin, state: GameState, index: number | null): Ti
     ],
     actions,
     accent: capitalFaction?.color ?? null,
+  };
+}
+
+// ── 전용 무기 랜덤 옵션(대장간 장비 상세) ──
+
+export interface ExclusiveOptionRowModel {
+  slot: number;
+  label: string;
+  locked: boolean;
+  /** 🔒 토글 동작 id(`optLock:인스턴스:칸`) */
+  action: string;
+  /** 토글을 누를 수 없는 이유(잠그기만 막힘, 풀기는 언제나 가능) */
+  disabledReason: string | null;
+}
+
+export interface ExclusiveOptionsModel {
+  instId: string;
+  rows: ExclusiveOptionRowModel[];
+  lockedCount: number;
+  maxLocked: number;
+  /** 보유 고정기 */
+  fixer: number;
+  lockCostText: string;
+  rerollAction: string;
+  rerollCostText: string;
+  rerollDisabledReason: string | null;
+}
+
+function costLine(skin: Skin, cost: Record<string, number>): string {
+  return Object.entries(cost)
+    .filter(([, v]) => v > 0)
+    .map(([k, v]) => `${resourceName(skin, k, k)} ${v}`)
+    .join(' · ');
+}
+
+/** 전용 무기 하나의 옵션 목록·🔒 토글·리롤 버튼 모델. 전용 무기가 아니면 null. */
+export function exclusiveOptionsModel(skin: Skin, state: GameState, instId: string): ExclusiveOptionsModel | null {
+  const inst = equipmentOf(state, instId);
+  if (!inst || equipmentDef(inst.itemId)?.kind !== 'exclusive') return null;
+  const options = exclusiveOptionsOf(inst);
+  const rows = options.map((opt, slot) => {
+    const name = t(skin, `option.${opt.id}`, optionDef(opt.id)?.name ?? opt.id);
+    const check = opt.locked ? null : canLockOption(state, instId, slot);
+    return {
+      slot,
+      label: optionLabel(opt, name),
+      locked: opt.locked,
+      action: `optLock:${instId}:${slot}`,
+      disabledReason: check && !check.ok ? check.reason : null,
+    };
+  });
+  const reroll = canRerollOptions(state, instId);
+  return {
+    instId,
+    rows,
+    lockedCount: lockedCount(inst),
+    maxLocked: optionRules().maxLocked,
+    fixer: state.resources.fixer ?? 0,
+    lockCostText: costLine(skin, lockCost()),
+    rerollAction: `optReroll:${instId}`,
+    rerollCostText: costLine(skin, reroll.cost),
+    rerollDisabledReason: reroll.ok ? null : reroll.reason,
   };
 }

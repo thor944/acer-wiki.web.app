@@ -1,4 +1,4 @@
-import type { CombatEffect } from './combat-effects';
+import type { CombatEffect, CombatEffectKind } from './combat-effects';
 
 /**
  * data/specs/*.json 의 타입. 스펙 JSON 이 유일한 수치 원천이며 코드에는 수치를 하드코딩하지 않는다.
@@ -249,6 +249,27 @@ export interface BuildingRule {
   defensePerLevel?: number;
 }
 
+/** 전용 무기 랜덤 옵션 1종(management.json exclusiveOptions.pool). */
+export interface ExclusiveOptionDef {
+  id: string;
+  name: string;
+  /** 전투 효과 kind(effects 어휘) */
+  kind: CombatEffectKind;
+  /** 수치 범위 [최소, 최대] */
+  range: [number, number];
+  /** 추첨 가중치(기본 1) */
+  weight?: number;
+}
+
+export interface ExclusiveOptionRules {
+  slots: number;
+  maxLocked: number;
+  rerollCost: Record<string, number>;
+  lockFixerCost: number;
+  pool: ExclusiveOptionDef[];
+  rules?: string[];
+}
+
 export interface ManagementSpec {
   specVersion: string;
   provenance: string;
@@ -272,6 +293,8 @@ export interface ManagementSpec {
   talent: TalentRules;
   refine: { maxLevel: number; ironPerLevel: number; coinPerLevel: number; fixerPerRefine: number; atkMulPerLevel: number; hpMulPerLevel: number };
   hero: { cost: Record<string, number>; maxStacks: number; note?: string };
+  /** 전용 무기 랜덤 옵션(리롤·고정기 잠금) */
+  exclusiveOptions: ExclusiveOptionRules;
   policy: { maxActive: number; costPerLevel: Record<string, number>; minutesPerLevel: number };
   party: { maxSquads: number; soldiersPerSquad: number; reserveMax: number };
   battle: {

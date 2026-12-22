@@ -101,6 +101,12 @@
     "scroll": "경험치 두루마리",
     "levelUp": "승급패",
     "fixer": "고정기",
+    "exclusiveOptions": "전용 무기 옵션",
+    "optionReroll": "옵션 리롤",
+    "optionLock": "고정",
+    "optionLocked": "고정됨",
+    "optionRerollDone": "옵션을 다시 뽑았습니다.",
+    "optionLockDone": "옵션 고정을 바꿨습니다.",
     "army": "군대",
     "territory": "영토",
     "time": "시각"

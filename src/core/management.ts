@@ -4,6 +4,7 @@ import type { BuildingDef, Equipment, Hero, Policy, Soldier } from '../spec/type
 import { mergeMods, type UnitMods } from './battle';
 import { effectAppliesTo, effectLabel, resolveEffect, type CombatEffect } from './effects';
 import { hashSeed, mulberry32, shuffle } from './rng';
+import { initialOptions, optionCombatEffects } from './exclusive-options';
 import { firstDraw, gradeName, heroStatMul, heroTalentEffects, redrawCoinCost, redrawResult, maxGrade } from './talents';
 import type {
   BattleSummaryUnit,
@@ -848,6 +849,10 @@ export function craftEquipment(state: GameState, itemId: string): { ok: boolean;
     recrafts: 0,
     growth: (MGMT.craft.growthStats[itemId] ?? []).map(() => 0),
   };
+  if (item.kind === 'exclusive') {
+    inst.options = initialOptions(state.seed, id);
+    inst.optionRerolls = 0;
+  }
   state.equipment.push(inst);
   const names = inst.effects.map((e) => equipmentDef(e.itemId)?.name ?? e.itemId).join('·');
   state.log.push({
@@ -1029,12 +1034,14 @@ export function equipmentCombatEffects(inst: EquipmentInst, level: number): Comb
     const value = inst.growth?.[i] ?? 0;
     if (value > 0) out.push({ kind, value, scope: 'unit' });
   });
+  out.push(...optionCombatEffects(inst.options));
   return out;
 }
 
 /** 패널 표시용 장비 효과 요약. */
 export function equipmentEffectSummary(inst: EquipmentInst, level = 1): string[] {
-  const lines = equipmentCombatEffects(inst, level).map((e) => effectLabel(e));
+  // 전용 무기 랜덤 옵션은 옵션 목록에 따로 보여 주므로 여기서는 뺀다.
+  const lines = equipmentCombatEffects({ ...inst, options: undefined }, level).map((e) => effectLabel(e));
   if (isGrowthItem(inst.itemId)) lines.unshift(`재제작 ${inst.recrafts}/${MGMT.craft.growthMaxRecrafts}`);
   return lines;
 }
