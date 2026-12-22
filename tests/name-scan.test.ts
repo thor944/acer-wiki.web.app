@@ -179,7 +179,7 @@ describe('원작 명칭 전수 스캔', () => {
     expect(skinText(getSkin('default'), text)).toBe(text);
   });
 
-  it('모든 패널·탭(영웅 59·장비 66·정책 51·병종 26 보유)을 그려도 0건', () => {
+  it('모든 패널·탭(영웅 59·장비 66·정책 54·병종 26 보유)을 그려도 0건', () => {
     const state = richState();
     const ctx = context(state);
     let checked = 0;

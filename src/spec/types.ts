@@ -110,6 +110,8 @@ export interface Policy {
   effectText: string;
   levelValues: (number | string)[] | null;
   requires: string;
+  /** 위키에 없는 설계 정책(policy_052~)은 'design' */
+  provenance?: 'wiki' | 'secondary' | 'design';
 }
 
 export interface PoliciesSpec {
@@ -478,6 +480,7 @@ export type PolicyEffectKind =
   | 'freeHealTokens'
   | 'productionPctIfAbove'
   | 'byproductPct'
+  | 'diplomacy'
   | 'inert';
 
 export interface PolicyEffectDef {
@@ -490,6 +493,21 @@ export interface PolicyEffectDef {
   sourceResource?: string;
   /** M4 대체 효과: 보유량 임계 */
   threshold?: number;
+  /** 외교 정책(kind=diplomacy) 보정값 — src/core/diplomacy.ts DiplomacyModifiers 와 같은 키 */
+  diplomacy?: Partial<
+    Record<
+      | 'giftGainPct'
+      | 'thresholdShift'
+      | 'trustRecoveryMul'
+      | 'extraAllianceSlots'
+      | 'jointAttackAcceptPct'
+      | 'reinforcePct'
+      | 'casusBelliReductionPct'
+      | 'allyMarchSpeedPct'
+      | 'rumorAccelerationTurns',
+      number
+    >
+  >;
   note?: string;
 }
 

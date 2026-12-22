@@ -21,7 +21,7 @@ import {
 } from '../src/skins';
 
 /**
- * 확정 한국사 명칭(총괄 전달본 262키에서 공훈을 빼고 보물상자 아이템 3종을 더한 264키, 병원 추가 후 265키)이 `korea` 스킨에 빠짐없이 반영됐는지 검증한다.
+ * 확정 한국사 명칭(총괄 전달본 262키에서 공훈을 빼고 보물상자 아이템 3종을 더한 264키, 병원 추가 후 265키, 외교 정책 3종 추가 후 268키)이 `korea` 스킨에 빠짐없이 반영됐는지 검증한다.
  * - names.json 은 전달 원본을 그대로 보관한 파일이다.
  * - 병종·영웅·장비·정책·몹·지형·자원·자원지·건물·구조물·병과의 모든 스펙 id 가 키를 가져야 한다.
  */
@@ -45,19 +45,19 @@ const expectedKeys = (): string[] => {
   return keys;
 };
 
-describe('한국사 명칭 265키', () => {
-  it('전달본은 265키이고, 스펙의 모든 명칭 대상과 정확히 일치한다', () => {
-    expect(Object.keys(names)).toHaveLength(265);
+describe('한국사 명칭 268키', () => {
+  it('전달본은 268키이고, 스펙의 모든 명칭 대상과 정확히 일치한다', () => {
+    expect(Object.keys(names)).toHaveLength(268);
     const expected = expectedKeys();
-    expect(expected).toHaveLength(265);
-    expect(new Set(expected).size).toBe(265);
+    expect(expected).toHaveLength(268);
+    expect(new Set(expected).size).toBe(268);
     for (const key of expected) expect(names[key], `누락: ${key}`).toBeTruthy();
     expect(Object.keys(names).sort()).toEqual(expected.sort());
   });
 
   it('korea 스킨은 names.json 을 그대로 병합해 쓴다(단일 원천)', () => {
     expect(korea.names).toEqual(names);
-    expect(Object.keys(korea.names)).toHaveLength(265);
+    expect(Object.keys(korea.names)).toHaveLength(268);
   });
 
   it('스펙 id → 확정 명칭 대표 표본이 정확하다', () => {

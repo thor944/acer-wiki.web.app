@@ -436,6 +436,22 @@ def build_equipment():
 # ---------------------------------------------------------------- 정책
 
 
+# 위키에 없는 설계 정책(사용자 기획 2026-12-22): 외교·동맹 정책 3종. 효과는 policy-effects.json 의 diplomacy 값.
+DESIGN_POLICY_NOTE = ("policy_052~054(외교·동맹 정책 3종)는 위키가 아닌 사용자 기획(설계값)이다. 조건 건물은 대사관"
+                      "(korea 스킨 표기 예조) Lv.1 — 예조가 없으면 내정 후보에 나오지 않는다. 효과는 레벨과 무관하게"
+                      " policy-effects.json 의 diplomacy 값을 쓴다.")
+DESIGN_POLICIES = [
+    {"id": "policy_" + code, "code": code, "name": name, "effectText": text, "levelValues": levels,
+     "requires": "대사관 Lv.1", "provenance": "design",
+     "source": {"page": "design/alliance-policies (사용자 기획 2026-12-22)"}}
+    for code, name, text, levels in [
+        ("052", "교린 외교", "선물 우호도 +50%, 불가침·동맹 체결 우호도 문턱 -10(불가침 20+·동맹 50+), 신의도(신뢰) 자연 회복 속도 ×1.5", [50, 50, 50]),
+        ("053", "합종연횡", "최대 동맹 수 +1곳(예조 Lv.10 기준 3→4곳), 동맹 공동 공격 요청 수락률 +25%, 내 거점 침공 시 동맹 지원군 출병 확률 +20%", [1, 1, 1]),
+        ("054", "원교근공", "정당한 명분이 있을 때 배신 패널티 -50% 추가 감면, 동맹 영토 통과 행군 속도 +20%. 단, 명분 없는 배신은 소문이 1턴 빨리 퍼진다", [50, 50, 50]),
+    ]
+]
+
+
 def build_policies():
     items = []
     for i in range(1, 80):
@@ -472,8 +488,9 @@ def build_policies():
         "provenance": "wiki",
         "source": {"site": "https://acer-wiki.web.app/", "pages": "policies/list/001..%03d" % len(items), "retrievedAt": RETRIEVED},
         "notes": ["정책 51종. 효과 수치는 [1레벨/2레벨/3레벨] 순서이며 위키 표기를 그대로 보존했다.",
-                  "정책 슬롯 수·해금 비용·연구소 연계 수치는 위키에 없어 map.json(설계값)에서 정의한다."],
-        "policies": items,
+                  "정책 슬롯 수·해금 비용·연구소 연계 수치는 위키에 없어 map.json(설계값)에서 정의한다.",
+                  DESIGN_POLICY_NOTE],
+        "policies": items + DESIGN_POLICIES,
     }
 
 

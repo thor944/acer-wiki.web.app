@@ -19,7 +19,9 @@
           "name": { "type": "string" },
           "effectText": { "type": "string" },
           "levelValues": { "type": ["array", "null"], "items": { "type": ["number", "string"] } },
-          "requires": { "type": "string" }
+          "requires": { "type": "string" },
+          "provenance": { "enum": ["wiki", "secondary", "design"] },
+          "source": { "type": "object" }
         }
       }
     }
