@@ -10,6 +10,7 @@ import { initialOptions } from './exclusive-options';
 import { normalizeDraft } from './draft';
 import { normalizeHospital } from './hospital';
 import { normalizeGovernance } from './governance';
+import { normalizePolicyResearch } from './policy-research';
 import { normalizeDiplomacy } from './embassy';
 import { normalizeMarket } from './market';
 
@@ -209,6 +210,8 @@ function normalize(state: GameState): GameState {
   // 병원·내정: 필드가 없는 예전 세이브는 빈 병원·빈 정책 칸으로 시작한다(지은 건물·연구소 정책은 그대로).
   state.hospital = normalizeHospital(state.hospital);
   state.governance = normalizeGovernance(state.governance);
+  // 연구소 정책 연구: 필드가 없는 v7 세이브(연구소를 없앴던 버전)는 빈 목록으로 이어진다.
+  state.policyResearch = normalizePolicyResearch(state.policyResearch);
   // 외교·저잣거리: 필드가 없는 v7 세이브는 모든 세력과 우호도 0·신뢰 70, 빈 장부로 시작한다.
   normalizeDiplomacy(state);
   state.market = normalizeMarket(state.market);

@@ -17,6 +17,7 @@ import {
 import { buildRuin, canBuildRuin, rankings, ruinsOf } from './victory';
 import { canHeal, hospitalLevel, hospitalOf, startHeal } from './hospital';
 import { ensureGovernanceOffer, proclaimPolicy } from './governance';
+import { canResearchPolicy, startPolicyResearch } from './policy-research';
 import type { GameState, MatchResult } from './types';
 
 /**
@@ -125,6 +126,11 @@ function strengthenArmy(state: GameState): void {
   // 내정: 열린 정책 칸이 있으면 첫 후보를 반포한다.
   const offer = ensureGovernanceOffer(state);
   if (offer.length > 0) proclaimPolicy(state, offer[0]);
+  // 관청: 반포한 정책이 생기면 짓고(레벨은 거점을 따라 올린다), 연구할 수 있는 첫 정책을 연구한다.
+  const enacted = (state.governance?.slots ?? []).filter((id): id is string => !!id);
+  if (enacted.length > 0 && canBuild(state, 'research').ok && state.resources.wood > 900) startConstruction(state, 'research');
+  const next = enacted.find((id) => canResearchPolicy(state, id).ok);
+  if (next) startPolicyResearch(state, next);
 }
 
 export function autoplayStep(state: GameState, skill: number): void {

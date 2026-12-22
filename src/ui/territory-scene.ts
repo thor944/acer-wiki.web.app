@@ -42,6 +42,7 @@ export function placeAt<T extends HTMLElement>(node: T, col: number, row: number
 const ROOF_BY_BUILDING: Record<string, SceneSpriteId> = {
   barracks: 'houseMilitary',
   hospital: 'houseMilitary',
+  research: 'houseCulture',
   drill: 'houseMilitary',
   smithy: 'houseMilitary',
   watchtower: 'houseMilitary',

@@ -206,6 +206,16 @@ export interface HospitalState {
   seq: number;
 }
 
+/** 연구소 정책 연구 1건(management.json policy). */
+export interface PolicyResearchState {
+  /** 정책 id(내정으로 반포한 것) */
+  id: string;
+  /** 연구로 올린 효과 레벨(반포 기본 1레벨보다 높을 때만 의미가 있다) */
+  level: number;
+  /** 연구 중이면 끝나는 시각(분), 아니면 null */
+  researchingUntil: number | null;
+}
+
 /** 거점 내정 상태(management.json governance). */
 export interface GovernanceState {
   /** 칸별 반포한 정책 id(빈 칸 null). 길이 = 정책 칸 수 */
@@ -566,6 +576,8 @@ export interface GameState {
   hospital?: HospitalState;
   /** 거점 내정(정책 칸·반포). 정책을 얻는 유일한 길이다(연구소·정책 연구는 없앴다). 예전 세이브에는 없다(save.ts normalize 가 채운다). */
   governance?: GovernanceState;
+  /** 연구소(관청) 정책 연구: 내정으로 반포한 정책의 연구 레벨(2·3)과 진행 중 연구. 없으면 연구 없음. */
+  policyResearch?: PolicyResearchState[];
   /** 외교(예조): 세력 관계·신뢰·배신·소문·연합. 예전 v7 세이브에는 없다(save.ts normalize 가 채운다). */
   diplomacy?: DiplomacyState;
   /** 저잣거리 오늘 거래 장부. 예전 v7 세이브에는 없다(save.ts normalize 가 채운다). */

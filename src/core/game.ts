@@ -18,6 +18,7 @@ import { armyAway, resolveMarches } from './march';
 import { grantCaptureChest, harvestChests } from './treasure';
 import { aiInterval } from './pace';
 import { completeHeals, emptyHospital } from './hospital';
+import { completePolicyResearch } from './policy-research';
 import { emptyGovernance } from './governance';
 import { diplomacyTick, ensureDiplomacy } from './embassy';
 import { emptyMarket } from './market';
@@ -357,6 +358,7 @@ export function createGame(
     equipment: [],
     hospital: emptyHospital(),
     governance: emptyGovernance(),
+    policyResearch: [],
     selectedTile: null,
     log: [{ at: 0, text: `${difficulty.name} 난이도로 새 대전을 시작했습니다. 시작 거점을 고르세요.`, kind: 'info' }],
     lastReport: null,
@@ -548,6 +550,7 @@ export function advanceTime(state: GameState, minutes: number, _mapSpec: MapSpec
   completeRecruits(state);
   completeTrainings(state);
   completeHeals(state);
+  completePolicyResearch(state);
 
   const rates = hourlyProduction(state);
   const hours = minutes / 60;
@@ -567,6 +570,7 @@ export function advanceTime(state: GameState, minutes: number, _mapSpec: MapSpec
   completeRecruits(state);
   completeTrainings(state);
   completeHeals(state);
+  completePolicyResearch(state);
   completeHoldingBuilds(state);
   syncCastleLayout(state);
   // v6: 이 시간 동안 도착한 행군(공격 → 전투 → 귀환)을 처리한다.

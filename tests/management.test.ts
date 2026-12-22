@@ -196,10 +196,12 @@ describe('징집·배치', () => {
   });
 });
 
-describe('정책(내정 반포만)', () => {
-  it('연구소·정책 연구가 없다', () => {
-    expect(specs.map.buildings.some((b) => ['research', 'stable', 'factory'].includes(b.id))).toBe(false);
-    expect('policy' in specs.management).toBe(false);
+describe('정책(내정 반포 + 연구소 연구)', () => {
+  it('관청(연구소)은 있고 마방·화기청은 없다', () => {
+    const ids = specs.map.buildings.map((b) => b.id);
+    expect(ids).toContain('research');
+    expect(ids.some((id) => ['stable', 'factory'].includes(id))).toBe(false);
+    expect(specs.management.policy.maxLevel).toBe(3);
   });
 
   it('내정 칸에 든 정책만 생산·저장 수치를 올린다', () => {

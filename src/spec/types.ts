@@ -258,6 +258,8 @@ export interface BuildingRule {
   recruitTimeMulPerLevel?: number;
   heroSlots?: Record<string, number>;
   defensePerLevel?: number;
+  /** 수비 보정이 붙는 곳: 'capital' = 내성 칸, 그 밖 = 내가 가진 그 구조물 칸(예: fortress). */
+  defenseOn?: string[];
 }
 
 /** 전용 무기 랜덤 옵션 1종(management.json exclusiveOptions.pool). */
@@ -357,6 +359,8 @@ export interface ManagementSpec {
   hero: { cost: Record<string, number>; maxStacks: number; note?: string };
   /** 전용 무기 랜덤 옵션(리롤·고정기 잠금) */
   exclusiveOptions: ExclusiveOptionRules;
+  /** 연구소(관청) 정책 연구: 내정으로 반포한 정책을 Lv.2·3 으로 올린다. */
+  policy: { maxLevel: number; costPerLevel: Record<string, number>; minutesPerLevel: number; rules?: string[] };
   party: { maxSquads: number; soldiersPerSquad: number; reserveMax: number };
   /** 부대 편성 랜덤 모집(3지선다·무료 다시 뽑기) */
   draft: DraftRules;
@@ -369,6 +373,8 @@ export interface ManagementSpec {
     rowSpacing: number;
     terrainDefenseScale: number;
     structureDefense: Record<string, number>;
+    /** 수비 피해 감소 층(층별 상한·최종 상한) */
+    defenseLayers: { layerCap: number; totalCap: number; rules?: string[] };
     skillCooldownRounds: number;
     monster: { rageStart: number; rageMax: number; attackSpeed: number; level: number };
     aiDefender: {

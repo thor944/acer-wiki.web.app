@@ -720,7 +720,7 @@ function heroPeriodic(acting: Unit[], enemies: Unit[], ctx: PeriodicContext): vo
             const offensePct = dynamicOffensePct(owner, ctx.round, sideRigs(acting));
             const raw = (owner.atk * (effect.value ?? 100)) / 100 * (1 + offensePct / 100);
             const reduction = dynamicReduction(target, ctx.round, sideRigs(enemies));
-            const damage = Math.max(1, Math.round(raw * (1 - reduction) * (1 - Math.min(0.8, defense))));
+            const damage = Math.max(1, Math.round(raw * (1 - reduction) * (1 - Math.min(specs.management.battle.defenseLayers.totalCap, defense))));
             const killed = dealDamage(target, damage);
             ctx.lines.push({
               round: ctx.round,
@@ -879,8 +879,9 @@ export function simulateBattle(
   const maxRounds = options.maxRounds ?? rules.design.battleTimeoutTurns;
   const frontDistance = specs.management.battle.frontDistance;
   const spacing = specs.management.battle.rowSpacing;
-  const defenderDefense = Math.min(0.8, Math.max(0, options.defenderDefense ?? 0));
-  const attackerDefense = Math.min(0.8, Math.max(0, options.attackerDefense ?? 0));
+  const defenseCap = specs.management.battle.defenseLayers.totalCap;
+  const defenderDefense = Math.min(defenseCap, Math.max(0, options.defenderDefense ?? 0));
+  const attackerDefense = Math.min(defenseCap, Math.max(0, options.attackerDefense ?? 0));
 
   const push = (line: BattleReportLine) => {
     lines.push(line);

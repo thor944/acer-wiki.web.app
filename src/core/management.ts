@@ -1105,9 +1105,19 @@ export function governancePolicyLevel(state: GameState, policyId: string): numbe
   return state.governance?.slots.includes(policyId) ? MGMT.governance.policyLevel : 0;
 }
 
-/** 정책의 실제 효과 레벨. 정책은 거점 내정으로만 얻는다(연구소·정책 연구는 없앴다). */
+/** 연구소에서 올린 정책 연구 레벨(없으면 0). */
+export function researchedPolicyLevel(state: GameState, policyId: string): number {
+  return state.policyResearch?.find((r) => r.id === policyId)?.level ?? 0;
+}
+
+/**
+ * 정책의 실제 효과 레벨. 정책은 거점 내정으로 얻고(1레벨), 연구소에서 2·3레벨로 올린다.
+ * 내정 칸에 없는 정책은 연구 레벨이 남아 있어도 0이다.
+ */
 export function effectivePolicyLevel(state: GameState, policyId: string): number {
-  return governancePolicyLevel(state, policyId);
+  const base = governancePolicyLevel(state, policyId);
+  if (base < 1) return 0;
+  return Math.min(MGMT.policy.maxLevel, Math.max(base, researchedPolicyLevel(state, policyId)));
 }
 
 /** 효과가 켜진 정책 id(내정 정책 칸, 중복 없음). */
