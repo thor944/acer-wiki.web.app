@@ -1,7 +1,7 @@
 import { specs } from '../spec';
 import type { DifficultyDef, MapSpec } from '../spec/types';
 import { generateMap, neighbors } from './mapgen';
-import { mulberry32, rint, shuffle, type Rng } from './rng';
+import { mulberry32, shuffle, type Rng } from './rng';
 import { addBeastRewards, resolveBattle } from './combat';
 import { aiTick, emptyInvasionState } from './ai';
 import { assignAlliances, ensureMinRuins, initVictoryState, victoryTick } from './victory';
@@ -107,6 +107,39 @@ export function growTerritory(
   return owned;
 }
 
+/**
+ * AI 세력의 시작 거점과 2×2 정사각형 영지를 고른다.
+ * 1순위: 정사각형 전체가 다른 영지·시작 후보와 맞닿지 않는 자리(맨해튼 거리 2 이상).
+ * 2순위: 맞닿아도 겹치지만 않는 자리. 정사각형을 놓을 데가 없으면 거점에서 BFS 로 4칸을 키운다.
+ */
+export function placeAiStart(
+  spec: MapSpec,
+  tiles: Tile[],
+  pool: number[],
+  forbidden: Set<number>,
+): { capital: number; territory: number[] } | null {
+  const size = specs.territory.start.squareSize;
+  const blocked = [...forbidden];
+  const clear = (idx: number) => !forbidden.has(idx) && blocked.every((f) => distance(tiles, f, idx) >= 2);
+  const usable = (sq: number[] | null): sq is number[] => !!sq && sq.every((idx) => !forbidden.has(idx));
+  for (const candidate of pool) {
+    if (!clear(candidate)) continue;
+    const square = startSquare(spec, tiles, candidate, size);
+    if (usable(square) && square.every(clear)) return { capital: candidate, territory: square };
+  }
+  for (const candidate of pool) {
+    if (forbidden.has(candidate)) continue;
+    const square = startSquare(spec, tiles, candidate, size);
+    if (usable(square)) return { capital: candidate, territory: square };
+  }
+  for (const candidate of pool) {
+    if (!clear(candidate)) continue;
+    const territory = growTerritory(spec, tiles, candidate, size * size, forbidden);
+    if (territory.length > 0) return { capital: candidate, territory };
+  }
+  return null;
+}
+
 export function createGame(
   difficultyId: string,
   seed: number,
@@ -162,21 +195,11 @@ export function createGame(
   let lordNo = 1;
   for (const plan of plans) {
     const range = specs.difficulty.aiLords[plan.size];
-    const targetSize = rint(rng, range.tiles[0], range.tiles[1]);
-    let capital = -1;
-    for (const candidate of pool) {
-      if (forbidden.has(candidate)) continue;
-      // 기존 영지·후보와 최소 간격 확보
-      const tooClose = [...forbidden].some((f) => distance(tilesCopy, f, candidate) < 2);
-      if (!tooClose) {
-        capital = candidate;
-        break;
-      }
-    }
-    if (capital < 0) continue;
+    // 다른 세력도 플레이어처럼 거점을 한 모서리로 하는 2×2(4칸) 정사각형 영지로 시작한다.
+    const placed = placeAiStart(mapSpec, tilesCopy, pool, forbidden);
+    if (!placed) continue;
+    const { capital, territory } = placed;
     const id = `ai:${lordNo}`;
-    const territory = growTerritory(mapSpec, tilesCopy, capital, targetSize, forbidden);
-    if (territory.length === 0) continue;
     for (const idx of territory) {
       tilesCopy[idx].owner = id;
       forbidden.add(idx);

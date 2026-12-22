@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { specs } from '../src/spec';
-import { createGame, factionTerritoryCount, growTerritory } from '../src/core/game';
+import { createGame, growTerritory } from '../src/core/game';
+import { startSquare } from '../src/core/territory';
 import { passable } from '../src/core/game';
 import { neighbors } from '../src/core/mapgen';
 
@@ -35,13 +36,35 @@ describe('AI 적군 영지 생성', () => {
     }
   });
 
-  it('세력 크기별 영지 타일 수가 스펙 범위 안에 있다', () => {
-    const state = createGame('normal', 1004);
-    for (const f of state.factions.filter((x) => x.kind === 'ai')) {
-      const range = specs.difficulty.aiLords[f.size as 'small' | 'medium' | 'large'];
-      const count = factionTerritoryCount(state, f.id);
-      expect(count, `${f.id}(${f.size})`).toBeGreaterThanOrEqual(range.tiles[0]);
-      expect(count, `${f.id}(${f.size})`).toBeLessThanOrEqual(range.tiles[1]);
+  it('모든 AI 세력은 플레이어처럼 거점을 한 모서리로 하는 2×2(4칸) 정사각형으로 시작한다', () => {
+    for (const d of specs.difficulty.difficulties) {
+      const state = createGame(d.id, 1004);
+      for (const f of state.factions.filter((x) => x.kind === 'ai')) {
+        const owned = state.tiles.filter((t) => t.owner === f.id);
+        expect(owned, `${d.id} ${f.id}`).toHaveLength(4);
+        const xs = owned.map((t) => t.x);
+        const ys = owned.map((t) => t.y);
+        expect(Math.max(...xs) - Math.min(...xs), f.id).toBe(1);
+        expect(Math.max(...ys) - Math.min(...ys), f.id).toBe(1);
+        const cap = state.tiles[f.capital];
+        expect([Math.min(...xs), Math.max(...xs)]).toContain(cap.x);
+        expect([Math.min(...ys), Math.max(...ys)]).toContain(cap.y);
+      }
+    }
+  });
+
+  it('여유가 있으면 AI 시작 영지는 다른 세력·시작 후보 영지와 맞닿지 않는다', () => {
+    const state = createGame('brutal', 2024);
+    const w = specs.map.grid.mvpWidth;
+    const h = specs.map.grid.mvpHeight;
+    const reserved = new Set<number>();
+    for (const c of state.startCandidates) for (const idx of startSquare(specs.map, state.tiles, c) ?? [c]) reserved.add(idx);
+    for (const t of state.tiles.filter((x) => x.owner?.startsWith('ai:'))) {
+      for (const nb of neighbors(t.index, w, h)) {
+        const o = state.tiles[nb].owner;
+        expect(o === null || o === t.owner, `${t.owner} ↔ ${o}`).toBe(true);
+        expect(reserved.has(nb), `${t.owner} 이 시작 후보 영지에 붙음`).toBe(false);
+      }
     }
   });
 
