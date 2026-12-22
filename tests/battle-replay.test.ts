@@ -19,6 +19,7 @@ import { resolveBattle } from '../src/core/combat';
 import { chooseStart, createGame } from '../src/core/game';
 import { buildBattleOverlay } from '../src/ui/battle-view';
 import { replayControllerOf } from '../src/ui/battle-replay-view';
+import { battleStats, formatBattleClock, scoreLine } from '../src/core/battle-field';
 import { heroEffectEntry } from '../src/spec';
 import { getSkin } from '../src/skins';
 import type { BattleReport, BattleReportLine, BattleRosterUnit } from '../src/core/types';
@@ -339,6 +340,50 @@ describe('전장 아레나 (DOM)', () => {
     expect(node.querySelectorAll('.replay-unit.dead')).toHaveLength(deadGroups);
     node.remove();
     ctl.setSpeed(1);
+  });
+
+  it('격자 전장: 체커 격자·입구 길·깃발, 하단 줄 `생존 | 남은 시간 (배속) | 생존`, 좌하단 뒤로가기', () => {
+    const skin = getSkin('korea');
+    const { report } = realBattle(11);
+    let closed = 0;
+    const node = buildBattleOverlay(skin, report, { close: () => (closed += 1) });
+    const tl = buildReplayTimeline(report);
+    expect(node.querySelector('.arena-grid')).toBeTruthy();
+    expect(node.querySelectorAll('.arena-gate')).toHaveLength(4);
+    const mode = node.querySelector<HTMLElement>('.battle-replay')!.dataset.mode;
+    expect(['field', 'siege', 'boss']).toContain(mode);
+    if (mode !== 'boss') expect(node.querySelector('.arena-flag')).toBeTruthy();
+    // 머리 위 레벨 배지 + HP 바, 발 아래 이름표
+    expect(node.querySelectorAll('.unit-level').length).toBeGreaterThan(0);
+    expect(node.querySelectorAll('.replay-unit .unit-tags .replay-hp')).toHaveLength(tl.groups.length);
+    const left = sideAlive(tl, tl.initial, tl.leftSide);
+    const right = sideAlive(tl, tl.initial, tl.leftSide === 'attacker' ? 'defender' : 'attacker');
+    expect(node.querySelector('.replay-scoreline')!.textContent).toBe(scoreLine(left, tl.duration, 1, right));
+    node.querySelector<HTMLElement>('[data-action="replay-back"]')!.click();
+    expect(closed).toBe(1);
+  });
+
+  it('결과 바로보기 → 전투 통계 탭: 총합·부대별 9칸 아이콘(전사 회색)·소요 시간', () => {
+    const skin = getSkin('korea');
+    const { report } = realBattle(11);
+    const node = buildBattleOverlay(skin, report, { close: () => undefined });
+    const tl = buildReplayTimeline(report);
+    node.querySelector<HTMLElement>('[data-action="replay-skip"]')!.click();
+    expect(node.querySelector<HTMLElement>('.battle-replay')!.dataset.tab).toBe('stats');
+    expect(node.querySelector<HTMLElement>('.replay-stats')!.hidden).toBe(false);
+    expect(node.querySelector<HTMLElement>('.battle-arena')!.hidden).toBe(true);
+    const rows = node.querySelectorAll('.stats-row');
+    expect(rows).toHaveLength(tl.groups.length);
+    const stats = battleStats(tl);
+    for (const g of stats.groups) {
+      const row = node.querySelector(`.stats-row[data-group="${g.key}"]`)!;
+      expect(row.querySelectorAll('.soldier-icon')).toHaveLength(Math.min(9, g.count));
+      expect(row.querySelectorAll('.soldier-icon.dead')).toHaveLength(g.icons.filter((i) => i === 'dead').length);
+    }
+    expect(node.querySelector('.stats-time b')!.textContent).toBe(formatBattleClock(tl.duration));
+    // 전장 탭으로 돌아가기
+    node.querySelector<HTMLElement>('[data-action="replay-tab"][data-tab="field"]')!.click();
+    expect(node.querySelector<HTMLElement>('.battle-arena')!.hidden).toBe(false);
   });
 
   it('결과 바로보기는 마지막 상태로 건너뛰고, 텍스트 로그는 접기/펼치기 탭으로 남는다', () => {
