@@ -203,13 +203,6 @@ export interface GovernanceState {
   resets: number;
 }
 
-/** 반포했거나 연구 중인 정책. */
-export interface PolicyState {
-  id: string;
-  level: number;
-  researchingUntil: number | null;
-}
-
 export interface LogEntry {
   at: number;
   text: string;
@@ -556,10 +549,9 @@ export interface GameState {
   trainings: TrainingOrder[];
   heroes: HeroState[];
   equipment: EquipmentInst[];
-  policies: PolicyState[];
   /** 병원(부상병·치료). 예전 세이브에는 없다(save.ts normalize 가 채운다). */
   hospital?: HospitalState;
-  /** 거점 내정(정책 칸·반포). 예전 세이브에는 없다(save.ts normalize 가 채운다). */
+  /** 거점 내정(정책 칸·반포). 정책을 얻는 유일한 길이다(연구소·정책 연구는 없앴다). 예전 세이브에는 없다(save.ts normalize 가 채운다). */
   governance?: GovernanceState;
   selectedTile: number | null;
   log: LogEntry[];

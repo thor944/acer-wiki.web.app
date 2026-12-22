@@ -1,7 +1,7 @@
 import { aiInterval } from '../src/core/pace';
 import { describe, expect, it } from 'vitest';
 import { specs } from '../src/spec';
-import { advanceTime, chooseStart, createGame, STATE_VERSION } from '../src/core/game';
+import { advanceTime, chooseStart, createGame } from '../src/core/game';
 import { defenderSide } from '../src/core/combat';
 import { migrate } from '../src/core/save';
 import { autoplay } from '../src/core/autoplay';
@@ -245,25 +245,15 @@ describe('승리·패배 조건', () => {
   });
 });
 
-describe('세이브 v4 → v5', () => {
-  it('v4 세이브를 불러오면 유적·연맹 상태가 생기고 그 시각부터 대전 달력이 시작된다', () => {
-    const state = started();
-    state.clockMinutes = 2000;
-    const legacy = JSON.parse(JSON.stringify(state)) as Record<string, unknown>;
+describe('세이브 버전', () => {
+  it('예전(v4) 세이브는 이어받지 않는다', () => {
+    const legacy = JSON.parse(JSON.stringify(started())) as Record<string, unknown>;
     delete legacy.victory;
     legacy.version = 4;
-    for (const f of legacy.factions as Record<string, unknown>[]) delete f.leaderId;
-    const migrated = migrate(legacy as unknown as GameState)!;
-    expect(migrated.version).toBe(STATE_VERSION);
-    expect(STATE_VERSION).toBe(6);
-    expect(migrated.victory.startedAt).toBe(2000);
-    expect(migrated.victory.ruins.length).toBe(state.victory.ruins.length);
-    expect(leaders(migrated).length).toBeGreaterThan(0);
-    advanceTime(migrated, 10);
-    expect(migrated.victory.result).toBeNull();
+    expect(migrate(legacy as unknown as GameState)).toBeNull();
   });
 
-  it('v5 세이브는 그대로 왕복한다', () => {
+  it('현재 버전 세이브는 유적·연맹 상태 그대로 왕복한다', () => {
     const state = started();
     giveRuin(state, 4);
     const back = migrate(JSON.parse(JSON.stringify(state)) as GameState)!;

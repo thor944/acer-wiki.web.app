@@ -2,11 +2,12 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { specs } from '../src/spec';
-import { advanceTime, chooseStart, createGame, STATE_VERSION } from '../src/core/game';
+import { chooseStart, createGame, STATE_VERSION } from '../src/core/game';
 import { makeUnit, simulateBattle } from '../src/core/battle';
 import { COMBAT_EFFECT_KINDS, resolveEffect, type CombatEffect } from '../src/core/effects';
 import { playerArmySide } from '../src/core/combat';
 import { mulberry32 } from '../src/core/rng';
+import { givePolicy } from './support-policy';
 import {
   acquireHero,
   canCraft,
@@ -15,7 +16,6 @@ import {
   craftEffectPool,
   craftEquipment,
   embodyHero,
-  enactPolicy,
   equipItem,
   equipmentCombatEffects,
   exclusiveCraftLimit,
@@ -376,9 +376,7 @@ describe('대장간: 효과 풀·재제작·전용 무기', () => {
 
 describe('정책 대체 효과(M4)', () => {
   function enactAndWait(state: GameState, policyId: string): void {
-    setBuilding(state, 'research', 8);
-    expect(enactPolicy(state, policyId).ok).toBe(true);
-    advanceTime(state, 240);
+    givePolicy(state, policyId);
   }
 
   it('천추백련: 무료 제작권을 받고 제작 비용이 면제된다', () => {
@@ -441,19 +439,20 @@ describe('정책 대체 효과(M4)', () => {
   });
 });
 
-describe('세이브 v4 마이그레이션', () => {
-  it('v3 세이브의 영웅·장비에 급수·재능·효과·무료권을 채운다', () => {
+describe('예전 버전 세이브', () => {
+  it('v3 세이브는 이어받지 않는다(null)', () => {
     const state = started();
     const legacy = JSON.parse(JSON.stringify(state)) as Record<string, unknown>;
     legacy.version = 3;
-    legacy.heroes = [{ id: 'hero_001', level: 1, acquiredAt: 0 }];
-    legacy.equipment = [{ id: 'eq:x', itemId: 'eq_063', refine: 1, hp: 0, atk: 5, equippedSoldierId: null }];
-    delete legacy.freebies;
-    const migrated = migrate(legacy as unknown as GameState)!;
+    expect(migrate(legacy as unknown as GameState)).toBeNull();
+  });
+
+  it('현재 버전 세이브에 빠진 무료권은 0으로 채운다', () => {
+    const state = started();
+    const raw = JSON.parse(JSON.stringify(state)) as Record<string, unknown>;
+    delete raw.freebies;
+    const migrated = migrate(raw as unknown as GameState)!;
     expect(migrated.version).toBe(STATE_VERSION);
-    expect(migrated.heroes[0]).toMatchObject({ grade: 0, redraws: 0, talents: [] });
-    expect(migrated.equipment[0].effects).toEqual([{ itemId: 'eq_063', roll: 0.5 }]);
-    expect(migrated.equipment[0].recrafts).toBe(0);
     expect(migrated.freebies).toEqual({ craft: 0, recruit: 0, train: 0, heal: 0 });
   });
 });

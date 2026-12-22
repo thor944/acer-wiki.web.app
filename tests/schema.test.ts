@@ -55,12 +55,12 @@ describe('스펙 JSON Schema 검증 (data/schema)', () => {
     expect(errors.some((e) => e.path.includes('commitFraction'))).toBe(true);
   });
 
-  it('management.json 의 buildings 가 map.json 건물 15종(병원 포함)을 모두 설명한다', () => {
+  it('management.json 의 buildings 가 map.json 건물 12종(병원 포함, 마방·화기청·관청 없음)을 모두 설명한다', () => {
     const keys = Object.keys(specs.management.buildings);
     for (const building of specs.map.buildings) {
       expect(keys, `누락: ${building.id}`).toContain(building.id);
     }
-    expect(specs.map.buildings.length).toBe(15);
+    expect(specs.map.buildings.length).toBe(12);
   });
 
   it('hero-effects.json 이 영웅 59명을 빠짐없이 해석한다', () => {

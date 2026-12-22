@@ -4,8 +4,9 @@ import { specs } from '../src/spec';
 import { simulateBattle, makeUnit, makeBeastUnit } from '../src/core/battle';
 import { mulberry32 } from '../src/core/rng';
 import { attackTile, beastRewards, defenderSide, playerArmySide, structureDefense, terrainDefense } from '../src/core/combat';
-import { advanceTime, chooseStart, claimTile, createGame } from '../src/core/game';
-import { enactPolicy, policyValueByKind, squadBattleMods, startConstruction } from '../src/core/management';
+import { chooseStart, claimTile, createGame } from '../src/core/game';
+import { givePolicy } from './support-policy';
+import { policyValueByKind, squadBattleMods, startConstruction } from '../src/core/management';
 import { buildBattleOverlay, unitDisplayName } from '../src/ui/battle-view';
 import { buildHudModel, weatherView, DEFAULT_UI_SETTINGS } from '../src/ui/model';
 import { getSkin } from '../src/skins';
@@ -110,10 +111,7 @@ describe('보정이 전투 수치로 반영된다', () => {
 
   it('영웅·장비·정책 보정이 squadBattleMods 에 모인다', () => {
     const state = started();
-    state.buildings.find((b) => b.id === 'research')!.level = 1;
-    state.resources.coin = 500;
-    enactPolicy(state, 'policy_028'); // 전체 병사 공격력 +1
-    advanceTime(state, 60);
+    givePolicy(state, 'policy_028'); // 내정 반포: 전체 병사 공격력 +1
     expect(policyValueByKind(state, 'atkFlatAll')).toBe(1);
     const squad = state.army[0];
     const mods = squadBattleMods(state, squad, 'attacker');

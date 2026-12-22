@@ -18,14 +18,11 @@
     "note": "본성 진입 화면: 사각 성벽 안 6×5 마당. 맨 윗줄 가운데 두 칸은 내성(본청)이 차지한다. 건물마다 마당 자리가 정해져 있고(layout, 칸 번호 = 행×cols+열), 건설 팝업에서 고르면 그 자리에 선다. 자원 건물(농장·벌목장·채석장)은 본성이 아니라 외부 영토(holding)에 짓는다.",
     "layout": {
       "heroHall": 0,
-      "research": 1,
       "embassy": 4,
       "unionMarket": 5,
       "barracks": 6,
-      "stable": 7,
       "drill": 8,
       "smithy": 9,
-      "factory": 10,
       "watchtower": 11,
       "barn": 12,
       "warehouse": 13,
@@ -35,7 +32,7 @@
     "wall": {
       "id": "castleWall",
       "name": "성벽",
-      "maxLevel": 10,
+      "maxLevel": 20,
       "cost": { "wood": 60, "stone": 140 },
       "effect": "본성 수비 피해 감소 +2%/레벨",
       "defensePerLevel": 0.02

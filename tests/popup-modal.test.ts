@@ -181,6 +181,8 @@ describe('모달 패널', () => {
     expect(panel.cta?.action).toBe('build:capital');
     if (!panel.cta?.disabled) expect(state.resources.wood).toBeGreaterThan(0);
 
+    // 정책 칸은 거점 Lv.3 부터 열린다(내정 후보 3개).
+    state.buildings.find((b) => b.id === 'capital')!.level = 3;
     const interior = panelFor('building', panelContext(state), 'interior');
     expect(interior.activeTab).toBe('interior');
     expect(interior.body.querySelectorAll('.building-item').length).toBeGreaterThan(5);
