@@ -2814,6 +2814,11 @@ button:disabled {
   object-position: bottom center;
 }
 
+/* 병사·영웅·몹 PNG(units/)는 도트 그림이라 어느 화면(모집 카드·상세·전장·영지)에서 줄이고 키워도 픽셀을 뭉개지 않는다. */
+img[src*="/units/"] {
+  image-rendering: pixelated;
+}
+
 /* 스킨 매니페스트 scale(한 칸 = 1.0): 상자(레이아웃)는 그대로 두고 그림만 바닥 가운데 기준으로 늘리고 줄인다. */
 .unit-thumb,
 .hero-portrait,
