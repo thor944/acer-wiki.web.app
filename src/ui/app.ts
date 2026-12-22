@@ -51,7 +51,9 @@ import {
   type SeasonId,
   type Skin,
 } from '../skins';
-import { renderMap } from '../skins/default/renderer';
+import { renderMap, type MarchOverlay } from '../skins/default/renderer';
+import { drawMarchLayer } from '../skins/default/march-layer';
+import { interpolatedNow, representativeSoldier } from '../skins/default/march-motion';
 import { invalidateTerrainLayer } from '../skins/default/terrain-layer';
 import type { GameState } from '../core/types';
 import { buildHud, paletteVars } from './hud';
@@ -95,6 +97,14 @@ export class App {
   private canvas: HTMLCanvasElement | null = null;
   private ctx: CanvasRenderingContext2D | null = null;
   private weatherCanvas: HTMLCanvasElement | null = null;
+  /** 행군만 그리는 겹친 캔버스(지도 위·날씨 아래). 행군이 움직일 때 지도 본체는 다시 그리지 않는다. */
+  private marchCanvas: HTMLCanvasElement | null = null;
+  private marchCtx: CanvasRenderingContext2D | null = null;
+  /** 행군 애니메이션 루프(requestAnimationFrame id). 행군이 있을 때만 돈다. */
+  private marchFrame: number | null = null;
+  /** 마지막 게임 틱 시각(performance.now) — 틱 사이 위치를 메우는 기준 */
+  private lastTickAt = 0;
+  private marchSprites: ManifestSprites | null = null;
   private weatherCtx: CanvasRenderingContext2D | null = null;
   private toastText = '';
   private toastTimer: number | null = null;
@@ -284,6 +294,7 @@ export class App {
     const state = this.state;
     if (!state) return;
     this.stopWeather();
+    this.stopMarchAnim();
     this.root.replaceChildren();
 
     const view = weatherView(this.skin, state, this.settings);
@@ -301,6 +312,10 @@ export class App {
 
     const canvas = el('canvas', { className: 'map-canvas' });
     const weatherCanvas = el('canvas', { className: 'weather-canvas' });
+    const marchCanvas = el('canvas', { className: 'march-canvas' });
+    marchCanvas.setAttribute('aria-hidden', 'true');
+    this.marchCanvas = marchCanvas;
+    this.marchCtx = marchCanvas.getContext('2d');
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d');
     this.weatherCanvas = weatherCanvas;
@@ -361,7 +376,7 @@ export class App {
       controls.prepend(span(t(this.skin, 'chooseStartHint', '후보를 눌러 거점을 세우세요.'), 'hint'));
     }
 
-    stage.append(canvas, weatherCanvas, hud, log, controls);
+    stage.append(canvas, marchCanvas, weatherCanvas, hud, log, controls);
     if (this.viewMode === 'interior') stage.append(this.buildTerritory());
     const marchList = this.buildMarchList();
     if (marchList) stage.append(marchList);
@@ -553,7 +568,10 @@ export class App {
   private syncTicker(): void {
     const state = this.state;
     const active = !!state && state.phase === 'playing' && !state.victory.result && state.marches.length > 0;
-    if (active && this.ticker === null) this.ticker = setInterval(() => this.tick(), 1000);
+    if (active && this.ticker === null) {
+      this.lastTickAt = clockMs();
+      this.ticker = setInterval(() => this.tick(), 1000);
+    }
     if (!active && this.ticker !== null) {
       clearInterval(this.ticker);
       this.ticker = null;
@@ -587,6 +605,7 @@ export class App {
     const before = this.marchMark();
     const minute = state.clockMinutes;
     advanceSeconds(state, this.settings.marchSpeed);
+    this.lastTickAt = clockMs();
     if (this.noteArrivals(before) || state.victory.result || state.phase !== 'playing') {
       void saveGame(state, storage);
       this.renderGame();
@@ -1230,7 +1249,7 @@ export class App {
     const canvas = this.canvas;
     if (!canvas) return;
     const dpr = window.devicePixelRatio || 1;
-    for (const target of [this.canvas, this.weatherCanvas]) {
+    for (const target of [this.canvas, this.marchCanvas, this.weatherCanvas]) {
       if (!target) continue;
       const rect = target.getBoundingClientRect();
       target.width = Math.max(1, Math.floor(rect.width * dpr));
@@ -1242,6 +1261,7 @@ export class App {
       }
     }
     this.weatherCtx = this.weatherCanvas?.getContext('2d') ?? null;
+    this.marchCtx = this.marchCanvas?.getContext('2d') ?? null;
     this.draw();
     this.syncWeather(true);
   }
@@ -1263,6 +1283,8 @@ export class App {
       return;
     }
     const season = this.season();
+    const sprites = new ManifestSprites(this.skin.assets, this.loader, season);
+    this.marchSprites = sprites;
     renderMap(ctx, state, this.skin, {
       camera: this.camera,
       viewport: view,
@@ -1272,23 +1294,7 @@ export class App {
       selected: state.phase === 'choose-start' ? state.selectedTile : null,
       candidates: state.phase === 'choose-start' ? state.startCandidates : [],
       season,
-      sprites: new ManifestSprites(this.skin.assets, this.loader, season),
-      marches: state.marches.map((m) => {
-        const pos = marchPosition(state, m);
-        const now = nowSec(state);
-        const idx = m.path.findIndex((wp) => wp.at >= now);
-        const step = idx <= 0 ? 0 : idx - 1;
-        const fromCapital = m.from === capitalIndex(state);
-        const fast = m.speedMul > 1 && (fromCapital ? step < m.fastTiles : step >= m.tiles - m.fastTiles);
-        return {
-          id: m.id,
-          // 지도 렌더러는 점령 출정을 출정과 같은 모양으로 그린다.
-          kind: m.kind === 'claim' ? ('attack' as const) : m.kind,
-          points: m.path.map((wp) => ({ x: state.tiles[wp.index].x, y: state.tiles[wp.index].y })),
-          pos: { x: pos.x, y: pos.y },
-          fast,
-        };
-      }),
+      sprites,
       outposts: outposts(state).map((h) => h.index),
       tierOverlay:
         this.settings.levelOverlay && state.phase === 'playing'
@@ -1300,6 +1306,8 @@ export class App {
             }
           : undefined,
     });
+    this.drawMarches();
+    this.syncMarchAnim();
     this.positionHighlight();
   }
 
@@ -1398,6 +1406,82 @@ export class App {
     this.frameId = window.requestAnimationFrame(frame);
   }
 
+  /** 지금 게임 상태의 행군을 지도 겹침용 데이터로 바꾼다(경로 칸 좌표 + 칸별 도착 시각). */
+  private marchOverlays(state: GameState): MarchOverlay[] {
+    const now = nowSec(state);
+    const capital = capitalIndex(state);
+    return state.marches.map((m) => {
+      const pos = marchPosition(state, m);
+      const idx = m.path.findIndex((wp) => wp.at >= now);
+      const step = idx <= 0 ? 0 : idx - 1;
+      const fromCapital = m.from === capital;
+      const fast = m.speedMul > 1 && (fromCapital ? step < m.fastTiles : step >= m.tiles - m.fastTiles);
+      return {
+        id: m.id,
+        // 지도 렌더러는 점령 출정을 출정과 같은 모양으로 그린다.
+        kind: m.kind === 'claim' ? ('attack' as const) : m.kind,
+        points: m.path.map((wp) => ({ x: state.tiles[wp.index].x, y: state.tiles[wp.index].y })),
+        times: m.path.map((wp) => wp.at),
+        pos: { x: pos.x, y: pos.y },
+        fast,
+        arriveAt: m.arriveAt,
+        soldierId: representativeSoldier(m.troops),
+        troops: m.troops.reduce((n, t) => n + t.count, 0),
+      };
+    });
+  }
+
+  /** 행군 겹침 캔버스만 다시 그린다(지도 본체·지형 레이어 캐시는 건드리지 않는다). */
+  private drawMarches(timeMs = clockMs()): void {
+    const canvas = this.marchCanvas;
+    const ctx = this.marchCtx;
+    const state = this.state;
+    if (!canvas || !ctx) return;
+    const view = this.viewport(canvas);
+    if (typeof ctx.clearRect === 'function') ctx.clearRect(0, 0, view.width, view.height);
+    if (!state || state.marches.length === 0 || this.viewMode !== 'field') return;
+    // 시계가 흐르는 동안(티커 작동 중)에만 다음 틱까지 미리 당겨 그린다.
+    const speed = this.ticker !== null ? this.settings.marchSpeed : 0;
+    drawMarchLayer(ctx, this.marchOverlays(state), {
+      camera: this.camera,
+      viewport: view,
+      tilePx: specs.map.grid.tilePx,
+      sprites: this.marchSprites ?? undefined,
+      now: interpolatedNow(nowSec(state), timeMs - this.lastTickAt, speed),
+      timeMs,
+      reduced: prefersReducedMotion(),
+    });
+  }
+
+  /** 행군이 보일 때만 애니메이션 루프를 돌리고, 없으면 멈춘다(동작 줄이기면 돌리지 않는다). */
+  private syncMarchAnim(): void {
+    const state = this.state;
+    const want =
+      !!state &&
+      state.marches.length > 0 &&
+      this.viewMode === 'field' &&
+      !!this.marchCanvas?.isConnected &&
+      typeof window !== 'undefined' &&
+      typeof window.requestAnimationFrame === 'function' &&
+      !prefersReducedMotion();
+    if (!want) {
+      this.stopMarchAnim();
+      return;
+    }
+    if (this.marchFrame !== null) return;
+    const frame = (now: number) => {
+      this.marchFrame = null;
+      this.drawMarches(now);
+      this.syncMarchAnim();
+    };
+    this.marchFrame = window.requestAnimationFrame(frame);
+  }
+
+  private stopMarchAnim(): void {
+    if (this.marchFrame !== null && typeof window !== 'undefined') window.cancelAnimationFrame?.(this.marchFrame);
+    this.marchFrame = null;
+  }
+
   private stopWeather(): void {
     if (this.frameId !== null && typeof window !== 'undefined') {
       window.cancelAnimationFrame?.(this.frameId);
@@ -1439,4 +1523,13 @@ export function parseAction(actionId: string): [string, string, string | undefin
   }
   const [a, b] = rest.split(':');
   return [verb, a ?? '', b];
+}
+
+/** 애니메이션 시계(ms). requestAnimationFrame 콜백 시각과 같은 기준. */
+function clockMs(): number {
+  return typeof performance !== 'undefined' && typeof performance.now === 'function' ? performance.now() : Date.now();
+}
+
+function prefersReducedMotion(): boolean {
+  return typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 }

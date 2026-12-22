@@ -152,6 +152,7 @@ button:disabled {
 }
 
 .map-canvas,
+.march-canvas,
 .weather-canvas {
   position: absolute;
   inset: 0;
@@ -164,6 +165,7 @@ button:disabled {
   touch-action: none;
 }
 
+.march-canvas,
 .weather-canvas {
   pointer-events: none;
 }
