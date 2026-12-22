@@ -2,6 +2,8 @@
  * v2 월드맵 화면 모델(순수 함수). DOM·캔버스 없이 게임 상태에서 HUD·타일 카드에 보일 값만 뽑는다.
  * 게임 규칙 판단(점령 가능 여부 등)은 `src/core` 와 기존 `tileInfo` 결과를 그대로 따른다.
  */
+import { betrayalMultiplier, casusBelliFactor, isAttackForbidden } from '../core/diplomacy';
+import { hasCasusBelli } from '../core/embassy';
 import { canClaim } from '../core/game';
 import { specs } from '../spec';
 import { armyAway, armyGarrisoned, nowSec, fmtDuration } from '../core/march';
@@ -57,6 +59,15 @@ export interface TileCardButton {
   reason?: string;
   detail?: string;
   tone: 'gold' | 'green' | 'orange' | 'blue';
+  /** 누르기 전에 한 번 더 묻는 확인 창(동맹·불가침 세력 영지 점령 = 배신) */
+  confirm?: TileCardConfirm;
+}
+
+export interface TileCardConfirm {
+  title: string;
+  text: string;
+  yes: string;
+  no: string;
 }
 
 /** 짐승·산적 칸 팝업 그림: 스킨 PNG 가 있으면 url, 없으면 자체 도트 svg. */
@@ -157,6 +168,34 @@ export function isAllyTile(state: GameState, index: number): boolean {
 }
 
 /**
+ * 동맹·불가침 세력 영지를 점령하면 조약을 깨는 배신이 된다 → 확인 창 문구.
+ * 점령은 막지 않고, 패널티는 core(onPlayerAttack)와 같은 식으로 미리 계산해 보여 준다(규칙·수치는 그대로).
+ */
+export function betrayalConfirm(skin: Skin, state: GameState, index: number): TileCardConfirm | null {
+  const owner = state.tiles[index]?.owner;
+  const d = state.diplomacy;
+  const rel = owner ? d?.relations[owner] : undefined;
+  if (!d || !rel || !owner || !isAttackForbidden(rel, state.clockMinutes)) return null;
+  const name = state.factions.find((f) => f.id === owner)?.name ?? owner;
+  const pact = rel.allied ? (rel.treaty ? '동맹·조약' : '동맹') : '불가침 조약';
+  const justified = hasCasusBelli(state, owner);
+  const count = d.betrayalCount + (justified ? 0 : 1);
+  const mul = betrayalMultiplier(count) * casusBelliFactor(justified, d.modifiers ?? {});
+  const R = specs.diplomacy.rules;
+  const trust = Math.round(R.betrayalTrustLoss * mul);
+  const disgrace = Math.round(R.betrayalDisgraceTurns * mul);
+  const head = justified
+    ? `정당한 명분이 있어 패널티가 줄어듭니다(×${Math.round(mul * 100) / 100}).`
+    : `명분 없는 배신입니다(배신 ${count}회째, 패널티 ×${Math.round(mul * 100) / 100}).`;
+  return {
+    title: `${name}과(와)의 ${pact}을 깨고 점령할까요?`,
+    text: `${head} ${name}의 신의 -${trust}, 오명 ${disgrace}턴, 다른 세력에도 소문이 퍼집니다.${rel.allied ? ' 동맹·저잣거리 거래·지원군이 끊깁니다.' : ''}`,
+    yes: t(skin, 'v2BetrayClaim', '배신하고 점령'),
+    no: t(skin, 'cancel', '취소'),
+  };
+}
+
+/**
  * 타일 카드 버튼 분기.
  * - 내 거점·내 영토: [진입] + [행군]
  * - 산적 소굴(야수 칸): [점령]만
@@ -175,6 +214,8 @@ export function tileCardButtons(skin: Skin, state: GameState, info: TileInfoMode
     : { id: 'claim', label: t(skin, 'v2Claim', '점령'), action: 'expand', disabled: true, tone: 'green' };
   if (kind === 'my-capital' || kind === 'mine') return [enter, marchButton(skin, info)];
   if (kind === 'bandit') return [claim];
+  const confirm = claim.disabled ? null : betrayalConfirm(skin, state, info.index);
+  if (confirm) claim.confirm = confirm;
   const diplo = diploButton(skin, state, info.index);
   return diplo ? [enter, claim, diplo] : [enter, claim];
 }

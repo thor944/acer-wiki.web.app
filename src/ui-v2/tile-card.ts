@@ -8,7 +8,7 @@
  */
 import { el, span } from '../ui/dom';
 import { icon, type IconId } from '../ui/icons';
-import type { TileCardButton, TileCardModel } from './world-model';
+import type { TileCardButton, TileCardConfirm, TileCardModel } from './world-model';
 
 export interface TileCardHandlers {
   action(button: TileCardButton, index: number): void;
@@ -35,10 +35,34 @@ function actionButton(b: TileCardButton, index: number, handlers: TileCardHandle
     btn.disabled = true;
     btn.setAttribute('aria-disabled', 'true');
     if (b.reason) btn.title = b.reason;
+  } else if (b.confirm) {
+    // 배신이 되는 점령: 카드 아래에 확인 창을 한 번 띄우고, 확인해야 실행한다.
+    const confirm = b.confirm;
+    btn.dataset.confirm = 'true';
+    btn.addEventListener('click', () => {
+      const pop = btn.closest<HTMLElement>('.v2-popup');
+      if (!pop || pop.querySelector('.v2-pop-confirm')) return;
+      pop.append(confirmBox(confirm, () => handlers.action(b, index)));
+    });
   } else btn.addEventListener('click', () => handlers.action(b, index));
   const wrap = el('div', { className: 'v2-act-wrap' }, [btn]);
   if (b.disabled && b.reason) wrap.append(span(b.reason, 'v2-act-reason'));
   return wrap;
+}
+
+function confirmBox(c: TileCardConfirm, yes: () => void): HTMLElement {
+  const box = el('div', { className: 'v2-pop-confirm' });
+  box.setAttribute('role', 'alertdialog');
+  box.setAttribute('aria-label', c.title);
+  const no = el('button', { className: 'v2-pop-confirm-no', type: 'button', textContent: c.no });
+  no.addEventListener('click', () => box.remove());
+  const go = el('button', { className: 'v2-pop-confirm-yes', type: 'button', textContent: c.yes });
+  go.addEventListener('click', () => {
+    box.remove();
+    yes();
+  });
+  box.append(el('p', { className: 'v2-pop-confirm-title', textContent: c.title }), el('p', { className: 'v2-pop-confirm-text', textContent: c.text }), el('div', { className: 'v2-pop-confirm-foot' }, [no, go]));
+  return box;
 }
 
 function row(className: string, children: (Node | string)[]): HTMLElement {
