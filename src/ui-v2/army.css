@@ -1,0 +1,1093 @@
+/*
+ * v2 군대 화면(3단계): 군대 선택 · 현재 지역의 군대 · 군대 창(모든 군대/영지/전투 보고) · 보물상자 카드 · 생산량 정보.
+ * 위치·크기는 445×731 캡처에서 잰 값 × --u(= 프레임 너비/445).
+ */
+.v2-army-overlay {
+  --u: calc(min(100vw, var(--v2-frame-max, 480px)) / 445);
+  --aw-card: #e7dbc6;
+  --aw-body: #f7efde;
+  --aw-ink: #524d4a;
+  --aw-muted: #8c7b6b;
+  --aw-link: #946d5a;
+  position: absolute;
+  inset: 0;
+  z-index: 45;
+  display: flex;
+  justify-content: center;
+  background: rgba(28, 20, 13, 0.5);
+  font-family: var(--v2-font);
+  color: var(--aw-ink);
+  user-select: none;
+}
+
+.v2-army-overlay.is-chest {
+  z-index: 47;
+  background: rgba(20, 22, 18, 0.62);
+}
+
+.aw-frame {
+  position: relative;
+  width: calc(var(--u) * 445);
+  height: 100%;
+}
+
+.v2-army-overlay button {
+  appearance: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+  text-align: center;
+  cursor: pointer;
+}
+
+.v2-army-overlay .icon-wrap,
+.aw-px {
+  display: inline-flex;
+  flex: none;
+}
+
+.v2-army-overlay .v2-px,
+.v2-army-overlay .icon-wrap svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+}
+
+/* ── 창 ── */
+.aw-window {
+  position: absolute;
+  top: calc(var(--u) * 86 + env(safe-area-inset-top));
+  left: calc(var(--u) * 29);
+  width: calc(var(--u) * 387);
+  display: flex;
+  flex-direction: column;
+}
+
+.aw-window.aw-local {
+  top: calc(var(--u) * 102 + env(safe-area-inset-top));
+}
+
+.aw-window.aw-production {
+  top: calc(var(--u) * 108 + env(safe-area-inset-top));
+  left: calc(var(--u) * 28);
+  width: calc(var(--u) * 388);
+}
+
+/* 어두운 머리띠(출정 대상 · 탭) */
+.aw-band {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: calc(var(--u) * 48);
+  padding: 0 calc(var(--u) * 10);
+  background: #5a514a;
+  border: calc(var(--u) * 2) solid #423029;
+  border-bottom: 0;
+  border-radius: calc(var(--u) * 10) calc(var(--u) * 10) 0 0;
+  box-shadow: inset 0 calc(var(--u) * 4) 0 #6b5d5a;
+}
+
+.aw-band-target {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--u) * 3);
+  color: #fffbef;
+}
+
+.aw-band-title {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--u) * 5);
+  font-size: calc(var(--u) * 13);
+  font-weight: 700;
+}
+
+.aw-band-icon {
+  width: calc(var(--u) * 13);
+  height: calc(var(--u) * 13);
+}
+
+.aw-badge {
+  align-self: flex-start;
+  padding: 0 calc(var(--u) * 4);
+  border-radius: calc(var(--u) * 3);
+  background: var(--badge, #84a610);
+  color: #fffbef;
+  font-size: calc(var(--u) * 10);
+  font-weight: 700;
+  line-height: calc(var(--u) * 14);
+}
+
+.aw-band-owner {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--u) * 5);
+  font-size: calc(var(--u) * 11);
+  color: #e8dfcf;
+}
+
+.aw-band-house {
+  width: calc(var(--u) * 14);
+  height: calc(var(--u) * 14);
+}
+
+.aw-tools {
+  display: flex;
+  gap: calc(var(--u) * 7);
+}
+
+.v2-army-overlay .aw-tool {
+  display: grid;
+  place-items: center;
+  width: calc(var(--u) * 28);
+  height: calc(var(--u) * 26);
+  border: calc(var(--u) * 2) solid #523c39;
+  border-radius: calc(var(--u) * 6);
+  background: #fffbef;
+  box-shadow: inset 0 calc(var(--u) * -3) 0 #d7cdb8;
+}
+
+.aw-tool-art {
+  width: calc(var(--u) * 16);
+  height: calc(var(--u) * 16);
+}
+
+.aw-body {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: calc(var(--u) * 504);
+  padding: 0 calc(var(--u) * 9);
+  background: var(--aw-body);
+  border: calc(var(--u) * 2) solid #523c39;
+  border-top: 0;
+  border-radius: 0 0 calc(var(--u) * 6) calc(var(--u) * 6);
+  box-shadow: inset 0 calc(var(--u) * -3) 0 #ceba9c;
+  overflow: hidden;
+}
+
+.aw-local .aw-body,
+.aw-production .aw-body {
+  height: calc(var(--u) * 526);
+  border-top: calc(var(--u) * 2) solid #523c39;
+  border-radius: calc(var(--u) * 6);
+}
+
+.aw-production .aw-body {
+  height: calc(var(--u) * 516);
+}
+
+.aw-troops .aw-body {
+  height: calc(var(--u) * 494);
+  padding-top: calc(var(--u) * 16);
+}
+
+.aw-title {
+  flex: none;
+  margin: 0;
+  height: calc(var(--u) * 41);
+  color: #3d3a36;
+  font-size: calc(var(--u) * 16);
+  font-weight: 900;
+  letter-spacing: calc(var(--u) * 0.3);
+  line-height: calc(var(--u) * 41);
+  text-align: center;
+}
+
+.aw-local .aw-title {
+  height: calc(var(--u) * 33);
+  line-height: calc(var(--u) * 33);
+}
+
+/* 리본 제목 + 점선 + 도구 */
+.aw-ribbon-row {
+  flex: none;
+  display: flex;
+  align-items: center;
+  height: calc(var(--u) * 27);
+  margin: 0 0 calc(var(--u) * 7);
+}
+
+.aw-local .aw-ribbon-row {
+  margin-top: calc(var(--u) * 2);
+}
+
+.aw-ribbon {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--u) * 2);
+  height: calc(var(--u) * 25);
+  padding: 0 calc(var(--u) * 18) 0 calc(var(--u) * 11);
+  background: #e7dbc6;
+  clip-path: polygon(0 0, 100% 0, calc(100% - var(--u) * 9) 100%, 0 100%);
+  white-space: nowrap;
+}
+
+.aw-ribbon-text,
+.aw-ribbon-count {
+  color: var(--aw-ink);
+  font-size: calc(var(--u) * 13);
+  font-weight: 700;
+}
+
+.aw-dots {
+  flex: 1;
+  align-self: flex-end;
+  height: calc(var(--u) * 4);
+  margin: 0 calc(var(--u) * 8) calc(var(--u) * 3) calc(var(--u) * 8);
+  background: radial-gradient(circle, #e3d6c0 calc(var(--u) * 1.6), transparent calc(var(--u) * 1.8)) 0 50% / calc(var(--u) * 6) 100% repeat-x;
+}
+
+/* ── 카드 목록 ── */
+.aw-list {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--u) * 6);
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+
+.aw-dispatch .aw-list {
+  gap: calc(var(--u) * 5);
+}
+
+.aw-card {
+  position: relative;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  height: calc(var(--u) * 96);
+  padding: calc(var(--u) * 5) calc(var(--u) * 6) 0 calc(var(--u) * 7);
+  border-radius: calc(var(--u) * 4);
+  background: var(--aw-card);
+}
+
+.aw-dcard {
+  cursor: pointer;
+}
+
+.aw-dcard.is-checked {
+  background: #f7dfa5;
+}
+
+.aw-dcard.is-off:not(.is-checked) {
+  background: #dedbce;
+}
+
+.aw-card-top {
+  display: flex;
+  align-items: center;
+  height: calc(var(--u) * 18);
+}
+
+.aw-card-name {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--u) * 4);
+  width: calc(var(--u) * 150);
+  color: var(--aw-ink);
+  font-size: calc(var(--u) * 13);
+}
+
+.aw-check {
+  display: grid;
+  place-items: center;
+  width: calc(var(--u) * 13);
+  height: calc(var(--u) * 13);
+  border: calc(var(--u) * 1.5) solid #8c7b6b;
+  border-radius: calc(var(--u) * 3);
+  background: #fffbef;
+  color: #fff;
+  font-size: calc(var(--u) * 10);
+  font-weight: 800;
+  line-height: 1;
+}
+
+.is-checked .aw-check {
+  border-color: #2f7a1e;
+  background: #4ab231;
+}
+
+.v2-army-overlay .aw-corner {
+  flex: 1;
+  color: var(--aw-link);
+  font-size: calc(var(--u) * 11.5);
+  font-weight: 400;
+  line-height: 1;
+  text-align: center;
+  white-space: nowrap;
+}
+
+/* 위치는 카드 위 가운데(캡처), 속도·남은 시간은 오른쪽 */
+.v2-army-overlay .aw-corner.is-link {
+  position: absolute;
+  top: calc(var(--u) * 8);
+  left: 54%;
+  transform: translateX(-50%);
+  text-decoration: underline;
+  text-underline-offset: calc(var(--u) * 2);
+}
+
+.aw-dcard .aw-pin {
+  margin-left: auto;
+}
+
+.v2-army-overlay .aw-corner.is-plain {
+  text-align: right;
+  text-decoration: underline;
+  text-underline-offset: calc(var(--u) * 2);
+}
+
+.aw-dcard .aw-corner.is-plain {
+  text-align: center;
+  text-decoration: none;
+}
+
+/* 창 위 붉은 깃발 장식 */
+.aw-banner {
+  position: absolute;
+  top: calc(var(--u) * 44 + env(safe-area-inset-top));
+  left: calc(var(--u) * 214);
+  width: calc(var(--u) * 108);
+  height: calc(var(--u) * 57);
+  pointer-events: none;
+}
+
+.aw-pin {
+  width: calc(var(--u) * 14);
+  height: calc(var(--u) * 14);
+  margin-left: calc(var(--u) * 20);
+}
+
+.v2-army-overlay .aw-rename {
+  width: calc(var(--u) * 18);
+  height: calc(var(--u) * 18);
+  margin-left: calc(var(--u) * 4);
+}
+
+.aw-pencil {
+  width: 100%;
+  height: 100%;
+}
+
+/* 유닛 줄 */
+.aw-units {
+  display: flex;
+  gap: calc(var(--u) * 3);
+  height: calc(var(--u) * 50);
+  padding-top: calc(var(--u) * 8);
+}
+
+.aw-units.is-text {
+  align-items: center;
+  padding-top: 0;
+  font-size: calc(var(--u) * 13);
+  font-weight: 700;
+  color: #9c2e27;
+}
+
+.aw-unit {
+  position: relative;
+  width: calc(var(--u) * 36);
+  height: calc(var(--u) * 38);
+}
+
+.v2-army-overlay .aw-unit-art {
+  display: block;
+  width: calc(var(--u) * 36);
+  height: calc(var(--u) * 36);
+  object-fit: contain;
+  object-position: 50% 100%;
+  image-rendering: pixelated;
+}
+
+.aw-unit-glyph {
+  display: grid;
+  place-items: center;
+  width: calc(var(--u) * 32);
+  height: calc(var(--u) * 32);
+  border-radius: 50%;
+  background: #cdbf9f;
+  font-weight: 800;
+}
+
+.aw-unit-hp {
+  position: absolute;
+  left: calc(var(--u) * 1);
+  right: calc(var(--u) * 1);
+  bottom: 0;
+  height: calc(var(--u) * 2);
+  background: #e0402f;
+}
+
+.aw-unit-count {
+  position: absolute;
+  right: calc(var(--u) * -2);
+  top: 0;
+  min-width: calc(var(--u) * 13);
+  padding: 0 calc(var(--u) * 2);
+  border-radius: calc(var(--u) * 6);
+  background: rgba(61, 58, 54, 0.82);
+  color: #fffbef;
+  font-size: calc(var(--u) * 9);
+  font-weight: 700;
+  line-height: calc(var(--u) * 13);
+  text-align: center;
+}
+
+.aw-card-bottom {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--u) * 5);
+  height: calc(var(--u) * 20);
+  font-size: calc(var(--u) * 11.5);
+  white-space: nowrap;
+}
+
+.aw-muted {
+  color: var(--aw-muted);
+}
+
+.aw-time {
+  color: #5d9e1c;
+  font-weight: 600;
+}
+
+.aw-boost {
+  color: #a39684;
+  font-size: calc(var(--u) * 11);
+}
+
+.v2-army-overlay .aw-chest-link {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--u) * 4);
+  margin-left: auto;
+  color: #4c9a2a;
+  font-size: calc(var(--u) * 12);
+  text-decoration: underline;
+  text-underline-offset: calc(var(--u) * 2);
+}
+
+.aw-chest-mini {
+  width: calc(var(--u) * 15);
+  height: calc(var(--u) * 13);
+}
+
+.aw-empty {
+  flex: 1;
+  display: grid;
+  place-items: center;
+}
+
+.aw-empty-art {
+  width: calc(var(--u) * 74);
+  height: calc(var(--u) * 74);
+  opacity: 0.55;
+}
+
+.aw-empty-text {
+  margin: calc(var(--u) * 40) 0 0;
+  color: var(--aw-muted);
+  font-size: calc(var(--u) * 13);
+  text-align: center;
+}
+
+/* ── 버튼 ── */
+.v2-army-overlay .aw-btn {
+  display: grid;
+  place-items: center;
+  height: calc(var(--u) * 36);
+  border: calc(var(--u) * 2.5) solid #523c39;
+  border-radius: calc(var(--u) * 7);
+  background: #ffdb73;
+  box-shadow: inset 0 calc(var(--u) * -3) 0 #e7b74a, inset 0 calc(var(--u) * 2) 0 #fff0b0;
+  color: #3d3a36;
+  font-size: calc(var(--u) * 13.5);
+  font-weight: 800;
+}
+
+.v2-army-overlay .aw-btn.is-pale {
+  border-color: #c79b6e;
+  background: #ffdba5;
+  font-weight: 700;
+  box-shadow: inset 0 calc(var(--u) * -3) 0 #f0c48c;
+  color: #a37c5c;
+}
+
+.v2-army-overlay .aw-btn.is-orange {
+  background: #ffbe84;
+  box-shadow: inset 0 calc(var(--u) * -3) 0 #ea9f5e, inset 0 calc(var(--u) * 2) 0 #ffdcb8;
+}
+
+.v2-army-overlay .aw-btn:disabled,
+.v2-army-overlay .aw-btn.is-dim {
+  filter: saturate(0.55);
+  opacity: 0.8;
+}
+
+/* 출정 하단 */
+.aw-foot {
+  flex: none;
+  position: relative;
+}
+
+.aw-dispatch .aw-foot {
+  height: calc(var(--u) * 84);
+  margin: 0 calc(var(--u) * -9);
+  border-top: calc(var(--u) * 1) dashed #d9ccb4;
+}
+
+.aw-count {
+  position: absolute;
+  top: calc(var(--u) * 9);
+  left: 0;
+  right: 0;
+  color: var(--aw-ink);
+  font-size: calc(var(--u) * 12);
+  text-align: center;
+}
+
+.v2-army-overlay .aw-confirm {
+  position: absolute;
+  top: calc(var(--u) * 29);
+  left: calc(var(--u) * 112);
+  width: calc(var(--u) * 160);
+  height: calc(var(--u) * 39);
+  border-radius: calc(var(--u) * 19);
+  font-size: calc(var(--u) * 15);
+}
+
+.v2-army-overlay .aw-predict-btn {
+  position: absolute;
+  top: calc(var(--u) * 20);
+  right: calc(var(--u) * 9);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: calc(var(--u) * 50);
+  height: calc(var(--u) * 49);
+  border: calc(var(--u) * 2) solid #8c7b6b;
+  border-radius: calc(var(--u) * 5);
+  background: #fffbef;
+  box-shadow: inset 0 calc(var(--u) * -3) 0 #ddd3c0;
+  font-size: calc(var(--u) * 10);
+  font-weight: 700;
+}
+
+.aw-predict-art {
+  width: calc(var(--u) * 24);
+  height: calc(var(--u) * 19);
+}
+
+.aw-predict {
+  position: absolute;
+  right: calc(var(--u) * 10);
+  bottom: calc(var(--u) * 90);
+  width: calc(var(--u) * 200);
+  padding: calc(var(--u) * 8) calc(var(--u) * 10);
+  border: calc(var(--u) * 2) solid #523c39;
+  border-radius: calc(var(--u) * 6);
+  background: #fffbef;
+  font-size: calc(var(--u) * 12);
+}
+
+.aw-predict-head,
+.aw-predict-rate,
+.aw-predict-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: calc(var(--u) * 6);
+}
+
+.aw-predict-title {
+  font-weight: 800;
+}
+
+.aw-predict-rate b {
+  font-size: calc(var(--u) * 18);
+}
+
+.verdict-good .aw-predict-rate b {
+  color: #3d9a22;
+}
+
+.verdict-bad .aw-predict-rate b {
+  color: #c73b2e;
+}
+
+.aw-predict-note {
+  margin: calc(var(--u) * 4) 0 0;
+  color: var(--aw-muted);
+  font-size: calc(var(--u) * 10.5);
+}
+
+/* 현재 지역의 군대 하단 */
+.aw-sides {
+  display: flex;
+  justify-content: center;
+  gap: calc(var(--u) * 20);
+  height: calc(var(--u) * 51);
+}
+
+.aw-sides .aw-btn {
+  width: calc(var(--u) * 137);
+  height: calc(var(--u) * 35);
+}
+
+/* ── 군대 창 탭 ── */
+.aw-tabs {
+  align-items: flex-end;
+  justify-content: flex-start;
+  gap: calc(var(--u) * 4);
+  padding: 0 calc(var(--u) * 12);
+}
+
+.v2-army-overlay .aw-tab {
+  width: calc(var(--u) * 117);
+  height: calc(var(--u) * 32);
+  border-radius: calc(var(--u) * 8) calc(var(--u) * 8) 0 0;
+  background: #ad866b;
+  box-shadow: inset 0 calc(var(--u) * 3) 0 #c29e82;
+  color: #f7efde;
+  font-size: calc(var(--u) * 15);
+  font-weight: 700;
+}
+
+.v2-army-overlay .aw-tab.is-active {
+  background: var(--aw-body);
+  box-shadow: none;
+  color: #3d3a36;
+}
+
+/* 영지 탭 */
+.aw-terr-head {
+  flex: none;
+  display: grid;
+  grid-template-columns: calc(var(--u) * 58) 1fr;
+  height: calc(var(--u) * 104);
+  padding: calc(var(--u) * 9) calc(var(--u) * 10) 0;
+  border-radius: calc(var(--u) * 4);
+  background: var(--aw-card);
+  position: relative;
+  margin-top: calc(var(--u) * 2);
+}
+
+.aw-terr-icon {
+  display: grid;
+  place-items: center;
+  width: calc(var(--u) * 50);
+  height: calc(var(--u) * 48);
+}
+
+.aw-terr-img {
+  width: calc(var(--u) * 50);
+  height: calc(var(--u) * 48);
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+
+.aw-terr-capital {
+  width: calc(var(--u) * 46);
+  height: calc(var(--u) * 34);
+}
+
+.aw-terr-text {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: calc(var(--u) * 5);
+  font-size: calc(var(--u) * 13);
+}
+
+.aw-terr-line {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--u) * 4);
+}
+
+.aw-terr-score {
+  margin-left: auto;
+  color: var(--aw-muted);
+  font-size: calc(var(--u) * 12);
+}
+
+.aw-terr-shield {
+  width: calc(var(--u) * 12);
+  height: calc(var(--u) * 12);
+}
+
+.aw-truce.is-on {
+  color: #3d9a22;
+  font-weight: 700;
+}
+
+.aw-terr-desc {
+  grid-column: 1 / -1;
+  margin: calc(var(--u) * 6) 0 0;
+  color: var(--aw-muted);
+  font-size: calc(var(--u) * 11);
+  line-height: calc(var(--u) * 14);
+}
+
+.aw-sep {
+  flex: none;
+  display: block;
+  height: calc(var(--u) * 4);
+  margin: calc(var(--u) * 10) calc(var(--u) * -1) calc(var(--u) * 8);
+  background: radial-gradient(circle, #e3d6c0 calc(var(--u) * 1.6), transparent calc(var(--u) * 1.8)) 0 50% / calc(var(--u) * 6) 100% repeat-x;
+}
+
+.aw-terr-rows {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--u) * 6);
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.aw-terr-row {
+  flex: none;
+  display: flex;
+  align-items: flex-start;
+  height: calc(var(--u) * 50);
+  padding: calc(var(--u) * 6) calc(var(--u) * 9) 0;
+  border-radius: calc(var(--u) * 4);
+  background: var(--aw-card);
+  font-size: calc(var(--u) * 12);
+}
+
+.aw-terr-left {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--u) * 4);
+  width: calc(var(--u) * 222);
+}
+
+.aw-terr-sub {
+  color: var(--aw-muted);
+  font-size: calc(var(--u) * 11.5);
+}
+
+.aw-terr-right {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--u) * 2);
+  color: var(--aw-muted);
+}
+
+.is-owned .aw-terr-right {
+  color: var(--aw-ink);
+}
+
+.aw-terr-coin {
+  width: calc(var(--u) * 13);
+  height: calc(var(--u) * 13);
+}
+
+.aw-shortcuts {
+  display: flex;
+  gap: calc(var(--u) * 9.5);
+  height: calc(var(--u) * 58);
+  padding-top: calc(var(--u) * 11);
+}
+
+.aw-shortcuts .aw-btn {
+  width: calc(var(--u) * 83);
+}
+
+/* 전투 보고 */
+.aw-reports {
+  gap: calc(var(--u) * 8);
+}
+
+.aw-rcard {
+  height: calc(var(--u) * 126);
+  padding: 0;
+}
+
+.aw-rhead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: calc(var(--u) * 23);
+  padding-right: calc(var(--u) * 6);
+}
+
+.aw-rbadge {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--u) * 4);
+  height: calc(var(--u) * 21);
+  margin: calc(var(--u) * 1);
+  padding: 0 calc(var(--u) * 7) 0 calc(var(--u) * 5);
+  border-radius: calc(var(--u) * 2);
+  background: #e79e4a;
+  color: #fffbef;
+  font-size: calc(var(--u) * 13);
+  font-weight: 700;
+}
+
+.is-lost .aw-rbadge {
+  background: #8f8a84;
+}
+
+.aw-rbadge-art {
+  width: calc(var(--u) * 13);
+  height: calc(var(--u) * 13);
+}
+
+.aw-rtime {
+  color: #b8ab96;
+  font-size: calc(var(--u) * 11.5);
+}
+
+.aw-rlines {
+  padding: calc(var(--u) * 5) calc(var(--u) * 7) 0;
+}
+
+.aw-rlines p {
+  margin: 0;
+  color: #6b5d55;
+  font-size: calc(var(--u) * 11.5);
+  line-height: calc(var(--u) * 18.8);
+  white-space: nowrap;
+}
+
+.v2-army-overlay .aw-rstats {
+  position: absolute;
+  top: calc(var(--u) * 48);
+  left: calc(var(--u) * 333);
+  display: grid;
+  place-items: center;
+  width: calc(var(--u) * 26);
+  height: calc(var(--u) * 25);
+  border: calc(var(--u) * 2) solid #523c39;
+  border-radius: calc(var(--u) * 5);
+  background: #ffd76b;
+}
+
+.aw-rstats-art {
+  width: calc(var(--u) * 15);
+  height: calc(var(--u) * 12);
+}
+
+.v2-army-overlay .aw-replay {
+  position: absolute;
+  top: calc(var(--u) * 87);
+  left: calc(var(--u) * 280);
+  width: calc(var(--u) * 79);
+  height: calc(var(--u) * 31);
+  border-radius: calc(var(--u) * 6);
+  font-size: calc(var(--u) * 13);
+}
+
+/* ── 보물상자 카드 ── */
+.aw-chest {
+  position: absolute;
+  top: calc(var(--u) * 331);
+  left: calc(var(--u) * 31);
+  display: flex;
+  align-items: center;
+  gap: calc(var(--u) * 8);
+  width: calc(var(--u) * 383);
+  height: calc(var(--u) * 70);
+  padding: 0 calc(var(--u) * 12);
+  border: calc(var(--u) * 3) solid #fff3dd;
+  border-radius: calc(var(--u) * 4);
+  background: var(--aw-card);
+  box-shadow: 0 calc(var(--u) * 2) calc(var(--u) * 6) rgba(0, 0, 0, 0.35);
+}
+
+.aw-chest-art {
+  width: calc(var(--u) * 36);
+  height: calc(var(--u) * 27);
+}
+
+.aw-chest-text {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--u) * 6);
+}
+
+.aw-chest-title {
+  color: #3d3a36;
+  font-size: calc(var(--u) * 13);
+  font-weight: 700;
+}
+
+.aw-chest-desc {
+  color: #6b5d55;
+  font-size: calc(var(--u) * 12);
+}
+
+.aw-chest-rewards {
+  display: flex;
+  flex-wrap: wrap;
+  gap: calc(var(--u) * 8);
+  color: #8c6d5a;
+  font-size: calc(var(--u) * 13);
+}
+
+.aw-chest-reward {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--u) * 2);
+}
+
+.aw-chest-ricon {
+  width: calc(var(--u) * 15);
+  height: calc(var(--u) * 15);
+}
+
+.v2-army-overlay .aw-chest-btn {
+  width: calc(var(--u) * 66);
+  height: calc(var(--u) * 38);
+  font-size: calc(var(--u) * 14);
+}
+
+/* ── 생산량 정보 ── */
+.aw-production .aw-title {
+  height: calc(var(--u) * 42);
+  line-height: calc(var(--u) * 40);
+}
+
+.aw-ptable {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  height: calc(var(--u) * 191);
+  border: calc(var(--u) * 1) solid #ded3bd;
+  border-radius: calc(var(--u) * 4);
+  background: #fbf7e6;
+  overflow: hidden;
+}
+
+.aw-pscroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+.aw-prow {
+  display: grid;
+  grid-template-columns: calc(var(--u) * 194) calc(var(--u) * 90) 1fr;
+  align-items: center;
+  height: calc(var(--u) * 30);
+  margin: 0 calc(var(--u) * 9);
+  border-bottom: calc(var(--u) * 1) solid #e3dac6;
+  font-size: calc(var(--u) * 12.5);
+}
+
+.aw-prow.is-head {
+  flex: none;
+  height: calc(var(--u) * 28);
+  margin: 0;
+  padding: 0 calc(var(--u) * 9);
+  background: #ded3bd;
+  border: 0;
+  font-size: calc(var(--u) * 12);
+  font-weight: 700;
+}
+
+.aw-prow > span + span {
+  height: 100%;
+  border-left: calc(var(--u) * 1) solid #e3dac6;
+}
+
+.aw-prow.is-head > span + span {
+  border-left: 0;
+}
+
+.aw-pc-name {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--u) * 4);
+  color: #8c6d5a;
+}
+
+.aw-prow.is-head .aw-pc-name {
+  color: var(--aw-ink);
+}
+
+.aw-pc-num {
+  display: grid;
+  place-items: center;
+  color: var(--aw-ink);
+}
+
+.aw-picon {
+  flex: none;
+  width: calc(var(--u) * 22);
+  height: calc(var(--u) * 22);
+  image-rendering: pixelated;
+}
+
+.aw-picon-img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  object-position: 50% 100%;
+}
+
+.aw-psums {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--u) * 5);
+  margin-top: calc(var(--u) * 19);
+}
+
+.aw-psum {
+  display: grid;
+  grid-template-columns: calc(var(--u) * 203) calc(var(--u) * 90) 1fr;
+  align-items: center;
+  height: calc(var(--u) * 27);
+  padding-left: calc(var(--u) * 7);
+  border-radius: calc(var(--u) * 3);
+  background: #e7dfce;
+  font-size: calc(var(--u) * 12.5);
+}
+
+.aw-psum .aw-pc-name {
+  color: var(--aw-ink);
+}
+
+.aw-psum.is-total {
+  height: calc(var(--u) * 28);
+  background: #fbe3b0;
+  font-size: calc(var(--u) * 15);
+  font-weight: 900;
+}
+
+.aw-stock {
+  flex: none;
+  margin: calc(var(--u) * 9) 0 0;
+  color: #a39684;
+  font-size: calc(var(--u) * 12);
+}
+
+.aw-ptabs {
+  position: absolute;
+  left: calc(var(--u) * 53);
+  top: calc(var(--u) * 465);
+  display: flex;
+  gap: calc(var(--u) * 12);
+}
+
+.aw-ptabs .aw-btn {
+  width: calc(var(--u) * 86);
+}
