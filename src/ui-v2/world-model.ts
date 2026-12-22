@@ -1,0 +1,265 @@
+/**
+ * v2 월드맵 화면 모델(순수 함수). DOM·캔버스 없이 게임 상태에서 HUD·타일 카드에 보일 값만 뽑는다.
+ * 게임 규칙 판단(점령 가능 여부 등)은 `src/core` 와 기존 `tileInfo` 결과를 그대로 따른다.
+ */
+import { armyAway, armyGarrisoned, nowSec, fmtDuration } from '../core/march';
+import { capitalIndex, tileLevel, tileLevelTier } from '../core/territory';
+import type { GameState } from '../core/types';
+import { t, type Skin } from '../skins';
+import { tileInfo, tilePerHour, type HudModel, type TileActionModel, type TileInfoModel } from '../ui/model';
+
+// ── 주둔 팀 ──
+
+export interface GarrisonTeam {
+  /** 1부터: 1 = 출전 부대, 2~ = 외부 영토 주둔군(좌표 순) */
+  no: number;
+  label: string;
+  index: number;
+  troops: number;
+}
+
+/** 지도 위에 머무는 내 팀(행군 중인 출전 부대는 빠진다). */
+export function garrisonTeams(state: GameState): GarrisonTeam[] {
+  if (state.phase !== 'playing') return [];
+  const teams: GarrisonTeam[] = [];
+  const armyTroops = state.army.reduce((n, s) => n + s.count, 0);
+  if (armyTroops > 0 && !armyAway(state)) {
+    const at = armyGarrisoned(state) && state.armyAt !== null && state.armyAt !== undefined ? state.armyAt : capitalIndex(state);
+    if (at >= 0 && state.tiles[at]) teams.push({ no: 1, label: '팀 1', index: at, troops: armyTroops });
+  }
+  const holdings = [...(state.holdings ?? [])]
+    .filter((h) => state.tiles[h.index]?.owner === state.playerId)
+    .map((h) => ({ index: h.index, troops: h.garrison.reduce((n, s) => n + s.count, 0) }))
+    .filter((h) => h.troops > 0)
+    .sort((a, b) => a.index - b.index);
+  for (const h of holdings) {
+    const no = teams.length + 1;
+    teams.push({ no, label: `팀 ${no}`, index: h.index, troops: h.troops });
+  }
+  return teams;
+}
+
+// ── 타일 정보 카드 ──
+
+export type TileCardKind = 'my-capital' | 'mine' | 'bandit' | 'enemy' | 'neutral';
+
+export interface TileCardButton {
+  id: 'enter' | 'claim' | 'march';
+  label: string;
+  /** App 의 타일 액션 id(`enter`·`expand`·`attack`·`sortie`·`return-army`·`station`) 또는 HUD 액션(`open:troops`) */
+  action: string;
+  disabled: boolean;
+  reason?: string;
+  detail?: string;
+  tone: 'gold' | 'green' | 'orange';
+}
+
+export interface TileCardModel {
+  index: number;
+  kind: TileCardKind;
+  name: string;
+  coords: string;
+  /** `황야 (26,24)` */
+  heading: string;
+  /** 내구도(없으면 null) */
+  hp: string | null;
+  difficulty: { label: string; tier: string; sub: number; color: string } | null;
+  /** `+120/시간` (자원지가 아니면 null) */
+  yieldText: string | null;
+  teams: string[];
+  buttons: TileCardButton[];
+  /** 유적 건설처럼 두 버튼 밖의 보조 동작(있을 때만) */
+  extra: TileCardButton | null;
+}
+
+export function tileCardKind(state: GameState, index: number): TileCardKind {
+  const tile = state.tiles[index];
+  const capital = state.factions.find((f) => f.capital === index);
+  if (capital && capital.id === state.playerId) return 'my-capital';
+  if (tile?.beast) return 'bandit';
+  if (tile?.owner === state.playerId) return 'mine';
+  if (tile?.owner) return 'enemy';
+  return 'neutral';
+}
+
+function findAction(info: TileInfoModel, ...ids: string[]): TileActionModel | undefined {
+  for (const id of ids) {
+    const hit = info.actions.find((a) => a.id === id);
+    if (hit) return hit;
+  }
+  return undefined;
+}
+
+function fromAction(id: TileCardButton['id'], label: string, a: TileActionModel, tone: TileCardButton['tone']): TileCardButton {
+  return {
+    id,
+    label,
+    action: a.id,
+    disabled: !!a.disabled,
+    tone,
+    ...(a.reason ? { reason: a.reason } : {}),
+    ...(a.detail ? { detail: a.detail } : {}),
+  };
+}
+
+/** 내 땅의 [행군]: 주둔지면 출정, 다른 곳에 주둔 중이면 귀환, 옮길 수 있으면 부대 이동, 아니면 군대 목록. */
+function marchButton(skin: Skin, info: TileInfoModel): TileCardButton {
+  const label = t(skin, 'v2March', '행군');
+  const sortie = findAction(info, 'sortie');
+  if (sortie && !sortie.disabled) return fromAction('march', label, sortie, 'orange');
+  const back = findAction(info, 'return-army');
+  if (back && !back.disabled) return fromAction('march', label, back, 'orange');
+  const station = findAction(info, 'station');
+  if (station) return fromAction('march', label, station, 'orange');
+  return { id: 'march', label, action: 'open:troops', disabled: false, tone: 'orange', detail: t(skin, 'troops', '군대') };
+}
+
+/**
+ * 타일 카드 버튼 분기.
+ * - 내 거점·내 영토: [진입] + [행군]
+ * - 산적 소굴(야수 칸): [점령]만
+ * - 그 밖(무주지·적 영토): [진입] + [점령]
+ */
+export function tileCardButtons(skin: Skin, state: GameState, info: TileInfoModel): TileCardButton[] {
+  const kind = tileCardKind(state, info.index);
+  const enterAction = findAction(info, 'enter');
+  const enter: TileCardButton = enterAction
+    ? fromAction('enter', t(skin, 'v2Enter', '진입'), { ...enterAction, detail: undefined }, 'gold')
+    : { id: 'enter', label: t(skin, 'v2Enter', '진입'), action: 'enter', disabled: false, tone: 'gold' };
+  const claimAction = findAction(info, 'attack', 'expand');
+  const claim: TileCardButton = claimAction
+    ? fromAction('claim', t(skin, 'v2Claim', '점령'), claimAction, 'green')
+    : { id: 'claim', label: t(skin, 'v2Claim', '점령'), action: 'expand', disabled: true, tone: 'green' };
+  if (kind === 'my-capital' || kind === 'mine') return [enter, marchButton(skin, info)];
+  if (kind === 'bandit') return [claim];
+  return [enter, claim];
+}
+
+export function tileCardModel(skin: Skin, state: GameState, index: number | null): TileCardModel | null {
+  const info = tileInfo(skin, state, index);
+  if (!info) return null;
+  const tile = state.tiles[info.index];
+  const kind = tileCardKind(state, info.index);
+  const hpRow = info.rows.find((r) => r.id === 'hp')?.value ?? '—';
+  const levelNum = state.phase === 'playing' && kind !== 'my-capital' ? tileLevel(state, info.index) : 0;
+  const tier = levelNum > 0 ? tileLevelTier(levelNum) : null;
+  const perHour = tilePerHour(tile);
+  const teams = garrisonTeams(state)
+    .filter((team) => team.index === info.index)
+    .map((team) => `${team.label} · ${team.troops}기`);
+  const ruin = info.actions.find((a) => a.id === 'build-ruin' && a.detail);
+  const name = info.title;
+  return {
+    index: info.index,
+    kind,
+    name,
+    coords: info.coords,
+    heading: `${name} ${info.coords}`,
+    hp: hpRow === '—' ? null : hpRow,
+    difficulty: tier ? { label: `${tier.tier.name} ${tier.sub}`, tier: tier.tier.name, sub: tier.sub, color: tier.tier.color } : null,
+    yieldText: perHour > 0 ? `+${perHour}/${t(skin, 'hourShort', '시간')}` : null,
+    teams,
+    buttons: tileCardButtons(skin, state, info),
+    extra: ruin ? fromAction('march', ruin.detail ?? ruin.label, ruin, 'gold') : null,
+  };
+}
+
+// ── HUD ──
+
+export interface HudItem {
+  id: string;
+  label: string;
+  action: string;
+  /** 배지 숫자(0이면 숨김, null 이면 배지 없음) */
+  count: number | null;
+  /** 보조 표시(행군 남은 시간 등) */
+  sub?: string;
+}
+
+export interface WorldHudModel {
+  resources: { id: 'food' | 'wood' | 'stone'; label: string; amount: number; perHour: number; full: boolean; action: string }[];
+  /** 우측 2개: 엽전(금화) · 선물(보물상자) */
+  extras: { id: 'coin' | 'gift'; label: string; value: number; action: string | null }[];
+  /** 2×2 메뉴 드롭다운 */
+  menu: HudItem[];
+  profile: HudItem;
+  /** 우측 중간 세로 큐(건설·모집·보상) */
+  queue: HudItem[];
+  /** 좌하단: 영지로 */
+  bottomLeft: HudItem[];
+  /** 우하단: 행군·군대·건설 */
+  bottomRight: HudItem[];
+}
+
+/** 월드맵 하단에 두면 안 되는 액션(영웅·상점·부대 편성은 영지 화면 전용). */
+export const FIELD_BOTTOM_FORBIDDEN = ['open:heroes', 'open:shop', 'open:army'] as const;
+
+export function worldHudModel(skin: Skin, state: GameState, hud: HudModel): WorldHudModel {
+  const chests = (state.chests ?? []).length;
+  const recruits = (state.recruits ?? []).length + (state.trainings ?? []).length;
+  return {
+    resources: hud.resources.map((r) => ({
+      id: r.id,
+      label: r.label,
+      amount: r.amount,
+      perHour: r.perHour,
+      full: r.cap > 0 && r.amount >= r.cap,
+      action: `production:${r.id}`,
+    })),
+    extras: [
+      { id: 'coin', label: t(skin, 'v2Coin', t(skin, 'gold', '엽전')), value: Math.round(state.resources.coin), action: null },
+      { id: 'gift', label: t(skin, 'v2Gift', '선물'), value: chests, action: 'chest:popup' },
+    ],
+    menu: [
+      { id: 'settings', label: t(skin, 'settings', '설정'), action: 'open:menu', count: null },
+      { id: 'help', label: t(skin, 'v2Guide', '안내'), action: 'open:help', count: null },
+      { id: 'shop', label: t(skin, 'shop', '상점'), action: 'open:shop', count: null },
+      { id: 'time', label: t(skin, 'endTurn', '시간 보내기'), action: 'v2:advance', count: null },
+      { id: 'save', label: t(skin, 'save', '저장'), action: 'v2:save', count: null },
+      { id: 'title', label: t(skin, 'newGame', '새 게임'), action: 'v2:title', count: null },
+    ],
+    profile: { id: 'profile', label: t(skin, 'alliance', '연맹·세력'), action: 'open:alliance', count: null },
+    queue: [
+      { id: 'build', label: t(skin, 'v2QueueBuild', '건설'), action: 'open:interior', count: hud.buildCount },
+      { id: 'recruit', label: t(skin, 'v2QueueRecruit', '모집'), action: 'open:troops', count: recruits },
+      { id: 'reward', label: t(skin, 'v2QueueReward', '보상'), action: 'chest:popup', count: chests },
+    ],
+    bottomLeft: [{ id: 'home', label: t(skin, 'v2Home', '영지로'), action: 'toggle-view', count: null }],
+    bottomRight: [
+      { id: 'march', label: t(skin, 'marching', '행군'), action: 'toggle-march', count: state.marches.length, sub: hud.marchNext },
+      { id: 'army', label: t(skin, 'troops', '군대'), action: 'open:troops', count: null },
+      { id: 'build', label: t(skin, 'v2QueueBuild', '건설'), action: 'open:interior', count: hud.buildCount },
+    ],
+  };
+}
+
+// ── 행군 표시 ──
+
+export interface MarchBadge {
+  id: number;
+  /** 남은 시간 `m:ss` */
+  timer: string;
+  secondsLeft: number;
+}
+
+export function marchBadges(state: GameState): MarchBadge[] {
+  const now = nowSec(state);
+  return state.marches.map((m) => {
+    const left = Math.max(0, m.arriveAt - now);
+    return { id: m.id, timer: fmtDuration(left), secondsLeft: left };
+  });
+}
+
+/** 숫자 배지 표기(99 초과는 `99+`, 0 은 빈 문자열). */
+export function badgeLabel(count: number | null): string {
+  if (count === null || count <= 0) return '';
+  return count > 99 ? '99+' : String(count);
+}
+
+/** 큰 수를 HUD 알약에 맞게 줄인다(12,345 → `12.3K`). */
+export function compactNumber(n: number): string {
+  const v = Math.round(n);
+  if (Math.abs(v) >= 1_000_000) return `${(v / 1_000_000).toFixed(1).replace(/\.0$/, '')}M`;
+  if (Math.abs(v) >= 10_000) return `${(v / 1000).toFixed(1).replace(/\.0$/, '')}K`;
+  return v.toLocaleString('en-US');
+}
