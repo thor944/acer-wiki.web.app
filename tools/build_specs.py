@@ -598,7 +598,9 @@ def build_map():
             {"id": "iron", "name": "철", "capBuilding": "warehouse"},
             {"id": "ingot", "name": "위안바오", "premium": True},
             {"id": "coin", "name": "동전", "premium": False},
-            {"id": "rewardPoint", "name": "보상 포인트", "premium": False}
+            {"id": "scroll", "name": "경험치 두루마리", "item": True},
+            {"id": "levelUp", "name": "승급패", "item": True},
+            {"id": "fixer", "name": "고정기", "item": True}
         ],
         "buildings": [
             {"id": "capital", "name": "거점", "maxLevel": 20, "cost": {"wood": 120, "stone": 120, "food": 80}, "effect": "모든 건물 레벨의 상한"},
@@ -623,13 +625,12 @@ def build_map():
             {"id": "wall", "name": "성벽", "maxLevel": 10}
         ],
         "capture": {
-            "rewardPointCostPerTile": 1,
             "protectionMinutesAfterCapture": 30,
             "neutralBeastRespawnHours": 6,
-            "note": "땅을 점령하면 보호 시간이 붙고, 보상 포인트가 소모된다(나무위키 공략 기준 방향). 수치는 설계값."
+            "note": "땅을 점령하면 보호 시간이 붙고 보물상자를 하나 받는다(treasure.json). 보상 포인트(공훈)는 없앴다. 수치는 설계값."
         },
         "economy": {
-            "startResources": {"food": 500, "wood": 600, "stone": 400, "iron": 0, "coin": 300, "rewardPoint": 20},
+            "startResources": {"food": 500, "wood": 600, "stone": 400, "iron": 0, "coin": 300},
             "tickMinutes": 10,
             "storage": {"baseCap": 3000, "capPerBuildingLevel": 500},
             "claimCost": {"foodPerTile": 15, "foodPerPlotLevel": 10, "foodPerStructure": 20},
@@ -646,13 +647,13 @@ def build_difficulty():
         "source": {"basis": "기획 요구사항(난이도별 시작 거점 수, AI 공격성·성장 속도 차등)"},
         "difficulties": [
             {"id": "easy", "name": "쉬움", "startCandidates": 5, "aiLordCount": {"small": 6, "medium": 3, "large": 1},
-             "aiAggression": 0.5, "aiGrowthPerHour": 0.8, "playerBonus": {"startSoldiers": 3, "rewardPoint": 30}},
+             "aiAggression": 0.5, "aiGrowthPerHour": 0.8, "playerBonus": {"startSoldiers": 3}},
             {"id": "normal", "name": "보통", "startCandidates": 3, "aiLordCount": {"small": 8, "medium": 5, "large": 2},
-             "aiAggression": 0.75, "aiGrowthPerHour": 1.0, "playerBonus": {"startSoldiers": 2, "rewardPoint": 20}},
+             "aiAggression": 0.75, "aiGrowthPerHour": 1.0, "playerBonus": {"startSoldiers": 2}},
             {"id": "hard", "name": "어려움", "startCandidates": 2, "aiLordCount": {"small": 10, "medium": 7, "large": 3},
-             "aiAggression": 1.0, "aiGrowthPerHour": 1.3, "playerBonus": {"startSoldiers": 2, "rewardPoint": 10}},
+             "aiAggression": 1.0, "aiGrowthPerHour": 1.3, "playerBonus": {"startSoldiers": 2}},
             {"id": "brutal", "name": "매우 어려움", "startCandidates": 1, "aiLordCount": {"small": 12, "medium": 8, "large": 4},
-             "aiAggression": 1.25, "aiGrowthPerHour": 1.6, "playerBonus": {"startSoldiers": 2, "rewardPoint": 0}}
+             "aiAggression": 1.25, "aiGrowthPerHour": 1.6, "playerBonus": {"startSoldiers": 2}}
         ],
         "aiLords": {
             "small": {"tiles": [2, 4], "hpMul": 0.8, "atkMul": 0.8},
