@@ -1,5 +1,6 @@
 import { specs, soldierById } from '../spec';
 import { attackTile } from './combat';
+import { nextJointArrival, resolveJointArrival } from './joint-attack';
 import { canClaim, claimTile } from './game';
 import { rewardText } from './treasure';
 import { neighbors } from './mapgen';
@@ -553,6 +554,12 @@ export function resolveMarches(state: GameState): MarchArrival[] {
   for (let guard = 0; guard < 1000; guard += 1) {
     const now = nowSec(state);
     const due = state.marches.filter((m) => m.arriveAt <= now).sort((a, b) => a.arriveAt - b.arriveAt || a.id - b.id)[0];
+    // 공동 공격: 동맹 군대가 내 행군보다 먼저(같은 시각이면 먼저) 도착하면 그 전투부터 치른다.
+    const ally = nextJointArrival(state, due ? due.arriveAt : now);
+    if (ally) {
+      resolveJointArrival(state, ally);
+      continue;
+    }
     if (!due) break;
     state.marches = state.marches.filter((m) => m !== due);
     const tile = state.tiles[due.to];

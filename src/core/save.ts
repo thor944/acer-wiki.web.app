@@ -13,6 +13,7 @@ import { normalizeGovernance } from './governance';
 import { normalizePolicyResearch } from './policy-research';
 import { normalizeDiplomacy } from './embassy';
 import { normalizeMarket } from './market';
+import { normalizeJointAttacks } from './joint-attack';
 
 const specsInvasion = specs.invasion;
 
@@ -215,6 +216,8 @@ function normalize(state: GameState): GameState {
   // 외교·저잣거리: 필드가 없는 v7 세이브는 모든 세력과 우호도 0·신뢰 70, 빈 장부로 시작한다.
   normalizeDiplomacy(state);
   state.market = normalizeMarket(state.market);
+  // 공동 공격: 필드가 없는 세이브는 빈 목록(버전 올림 없음)
+  normalizeJointAttacks(state);
   return state;
 }
 

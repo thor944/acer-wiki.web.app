@@ -18,7 +18,6 @@
  */
 import {
   allianceThreshold,
-  canRequestJointAttack,
   getJointAttackAcceptChance,
   nonAggressionThreshold,
   playerAllies,
@@ -43,6 +42,7 @@ import {
   refuseText,
   treatyUnlocked,
 } from '../core/embassy';
+import { canRequestJoint } from '../core/joint-attack';
 import { fmtDuration } from '../core/march';
 import type { GameState } from '../core/types';
 import { specs } from '../spec';
@@ -55,11 +55,12 @@ export type DipFilter = 'all' | 'ally' | 'pact' | 'near' | 'hostile';
 export const DIP_FILTERS: readonly DipFilter[] = ['all', 'ally', 'pact', 'near', 'hostile'];
 
 /** 화면 안 선택(저장하지 않음): 목록 필터 · 검색어 · 고른 세력 · 확인 팝업. */
-export const diplomacyUi: { filter: DipFilter; query: string; selected: string | null; confirm: string | null } = {
+export const diplomacyUi: { filter: DipFilter; query: string; selected: string | null; confirm: string | null; target: number | null } = {
   filter: 'all',
   query: '',
   selected: null,
   confirm: null,
+  target: null,
 };
 
 export function resetDiplomacyUi(): void {
@@ -67,6 +68,7 @@ export function resetDiplomacyUi(): void {
   diplomacyUi.query = '';
   diplomacyUi.selected = null;
   diplomacyUi.confirm = null;
+  diplomacyUi.target = null;
 }
 
 // ── 모델 ──
@@ -106,8 +108,18 @@ export interface DipJoint {
   allyName: string;
   /** 받아들일 확률(%) */
   chancePct: number;
+  /** 보낼 병력 */
+  troops: number;
   ok: boolean;
   reason: string | null;
+  /** `dip:joint:<칸>|<동맹 id>` */
+  action: string;
+}
+
+/** 진행 중·최근 공동 공격 한 줄 */
+export interface DipJointStatus {
+  text: string;
+  tone: 'march' | 'won' | 'lost' | 'back';
 }
 
 export interface DipDetail {
@@ -132,6 +144,9 @@ export interface DipDetail {
   dissolve: DipAction | null;
   /** 이 세력을 함께 치자고 내 동맹에게 요청(동맹 세력이면 빈 목록) */
   joint: DipJoint[];
+  /** 함께 칠 땅(내 땅에서 가장 가까운 그 세력의 칸, 지도에서 고른 칸이 있으면 그 칸) */
+  jointTarget: { index: number; label: string } | null;
+  jointStatus: DipJointStatus[];
   capital: number | null;
 }
 
@@ -218,6 +233,41 @@ function distanceBetween(state: GameState, a: number, b: number): number {
   return Math.max(Math.abs(ta.x - tb.x), Math.abs(ta.y - tb.y));
 }
 
+/** 함께 칠 땅: 지도에서 고른 칸이 그 세력 땅이면 그 칸, 아니면 내 거점에서 가장 가까운 그 세력의 칸. */
+export function jointTargetFor(state: GameState, factionId: string): number | null {
+  const picked = diplomacyUi.target;
+  if (picked !== null && state.tiles[picked]?.owner === factionId) return picked;
+  const me = state.factions.find((f) => f.id === state.playerId);
+  let best: number | null = null;
+  let bestD = Infinity;
+  for (const tile of state.tiles) {
+    if (tile.owner !== factionId) continue;
+    const dist = me && me.capital >= 0 ? distanceBetween(state, me.capital, tile.index) : 0;
+    if (dist < bestD) {
+      bestD = dist;
+      best = tile.index;
+    }
+  }
+  return best;
+}
+
+function jointStatusFor(state: GameState, factionId: string): DipJointStatus[] {
+  const now = state.clockMinutes * 60 + (state.subSeconds ?? 0);
+  const name = (id: string) => state.factions.find((f) => f.id === id)?.name ?? id;
+  const out: DipJointStatus[] = [];
+  for (const j of state.jointAttacks ?? []) {
+    if (j.allyId !== factionId && j.targetOwner !== factionId) continue;
+    const tile = state.tiles[j.targetIndex];
+    const at = `(${tile?.x ?? 0},${tile?.y ?? 0})`;
+    if (j.marching) out.push({ text: `${name(j.allyId)} ${j.troops}기 → ${name(j.targetOwner)} ${at} · ${fmtDuration(Math.max(0, j.arriveAt - now))} 뒤 도착${j.defendersLeft !== null ? ` · 남은 수비군 ${j.defendersLeft}기` : ''}`, tone: 'march' });
+    else if (j.capturedBy === state.playerId) out.push({ text: `${at} 공동 공격 — 내가 차지했습니다`, tone: 'won' });
+    else if (j.capturedBy) out.push({ text: `${at} 공동 공격 — ${name(j.capturedBy)}이(가) 차지했습니다`, tone: 'won' });
+    else if (j.defendersLeft !== null) out.push({ text: `${at} 공동 공격 — 남은 수비군 ${j.defendersLeft}기(지금 치면 그만큼만 싸웁니다)`, tone: 'lost' });
+    else out.push({ text: `${at} 공동 공격 — ${name(j.allyId)} 군대가 돌아갔습니다`, tone: 'back' });
+  }
+  return out;
+}
+
 function detailOf(skin: Skin, state: GameState, row: DipRow): DipDetail {
   const d = ensureDiplomacy(state);
   const rel = d.relations[row.id];
@@ -255,20 +305,28 @@ function detailOf(skin: Skin, state: GameState, row: DipRow): DipDetail {
   }
 
   const joint: DipJoint[] = [];
-  if (!rel.allied) {
-    for (const allyId of playerAllies(d)) {
-      const ally = d.relations[allyId];
-      const can = canRequestJointAttack(ally, row.id, d);
-      joint.push({
-        allyId,
-        allyName: state.factions.find((f) => f.id === allyId)?.name ?? allyId,
-        chancePct: Math.round(getJointAttackAcceptChance(ally, row.id, d) * 100),
-        ok: false,
-        // 공동 공격의 게임 효과(같이 출병·전투)는 아직 규칙에 없다 → 확률만 보여 준다.
-        reason: can ? '공동 공격 규칙 준비 중' : '그 세력의 동맹이라 요청할 수 없습니다',
-      });
+  let jointTarget: DipDetail['jointTarget'] = null;
+  if (!rel.allied && playerAllies(d).length > 0) {
+    const index = jointTargetFor(state, row.id);
+    if (index !== null) {
+      const tile = state.tiles[index];
+      const isCapital = state.factions.some((f) => f.capital === index);
+      jointTarget = { index, label: `${isCapital ? '거점 ' : ''}(${tile.x},${tile.y})` };
+      for (const allyId of playerAllies(d)) {
+        const check = canRequestJoint(state, allyId, index);
+        joint.push({
+          allyId,
+          allyName: state.factions.find((f) => f.id === allyId)?.name ?? allyId,
+          chancePct: Math.round((check.ok ? check.chance : getJointAttackAcceptChance(d.relations[allyId], row.id, d)) * 100),
+          troops: check.troops,
+          ok: check.ok,
+          reason: check.reason,
+          action: `dip:joint:${index}|${allyId}`,
+        });
+      }
     }
   }
+  const jointStatus = jointStatusFor(state, row.id);
 
   let statusText: string;
   if (rel.allied) {
@@ -298,6 +356,8 @@ function detailOf(skin: Skin, state: GameState, row: DipRow): DipDetail {
     treaties,
     dissolve,
     joint,
+    jointTarget,
+    jointStatus,
     capital: capital >= 0 ? capital : null,
   };
 }
@@ -506,16 +566,17 @@ function detailNode(skin: Skin, m: DipDetail, handlers: BuildingWindowHandlers):
   tr.append(trRow);
   box.append(tr);
 
-  if (m.joint.length > 0) {
+  if (m.jointTarget) {
     const jt = el('div', { className: 'dp-d-line' }, [span(t(skin, 'dipJoint', '공동 공격'), 'dp-d-label')]);
     const jRow = el('div', { className: 'dp-btns' });
     for (const j of m.joint) {
-      const act: DipAction = { id: `joint-${j.allyId}`, label: `${j.allyName}에 요청 ${j.chancePct}%`, action: `dip:joint:${j.allyId}|${m.id}`, ok: j.ok, reason: j.reason, tone: 'blue' };
+      const act: DipAction = { id: `joint-${j.allyId}`, label: `${j.allyName} ${j.chancePct}%${j.ok ? ` · ${j.troops}기` : ''}`, action: j.action, ok: j.ok, reason: j.reason, tone: 'blue' };
       jRow.append(actButton(act, handlers));
     }
     jt.append(jRow);
-    box.append(jt);
+    box.append(jt, el('p', { className: 'dp-d-note', textContent: `${t(skin, 'dipJointTarget', '함께 칠 땅')} ${m.jointTarget.label} · 마지막 수비군을 쓰러뜨린 쪽이 차지` }));
   }
+  for (const st of m.jointStatus) box.append(el('p', { className: `dp-joint-status is-${st.tone}`, textContent: st.text }));
   return box;
 }
 

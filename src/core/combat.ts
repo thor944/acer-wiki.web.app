@@ -8,6 +8,7 @@ import { grantCaptureChest } from './treasure';
 import { recordBattle } from './battle-log';
 import { neighbors } from './mapgen';
 import { onPlayerAttackFaction } from './embassy';
+import { activeJointOn, jointCapturedByAlly, limitDefenders, notePlayerJointBattle } from './joint-attack';
 import { isLeader, victoryTick } from './victory';
 import { guardSoldierLevel, holdingAt, holdingLevel, palisadeDefense, tileGuards, tileLevel, wallDefense } from './territory';
 import {
@@ -259,9 +260,11 @@ export function resolveBattle(
   tile: Tile,
   seed = state.seed,
   nameOf?: (soldierId: string) => string,
+  /** 공동 공격: 앞 전투에서 살아남은 수비군 수(없으면 전부) */
+  defendersLeft?: number | null,
 ): BattleReport {
   const attacker = playerArmySide(state, nameOf);
-  const defender = defenderSide(state, tile, nameOf);
+  const defender = limitDefenders(defenderSide(state, tile, nameOf), defendersLeft);
   const defense = Math.min(DEFENSE_LAYERS.layerCap, defender.defense);
   const report = simulateBattle(attacker.units, defender.units, specs.battle, mulberry32(seed + tile.index), {
     defenderDefense: defense,
@@ -321,6 +324,10 @@ export function attackTile(state: GameState, index: number, seed = state.seed): 
   if (state.army.length === 0) return { ok: false, reason: '출전 부대가 없습니다', report: null, captured: false, rewards: null };
   if (tile.owner === state.playerId) return { ok: false, reason: '내 영지입니다', report: null, captured: false, rewards: null };
   if (tile.owner === null) return { ok: false, reason: '무주지는 확장으로 점령합니다', report: null, captured: false, rewards: null };
+  // 공동 공격으로 동맹이 먼저 차지한 땅: 동맹과 싸우지 않고(배신 아님) 돌아간다.
+  if (jointCapturedByAlly(state, index)) {
+    return { ok: false, reason: '공동 공격으로 동맹이 먼저 차지했습니다', report: null, captured: false, rewards: null };
+  }
   if (tile.protectionUntil > state.clockMinutes) {
     return { ok: false, reason: '휴전 중인 타일입니다', report: null, captured: false, rewards: null };
   }
@@ -333,7 +340,10 @@ export function attackTile(state: GameState, index: number, seed = state.seed): 
   onPlayerAttackFaction(state, tile.owner);
 
   const wasCapital = state.factions.some((f) => f.capital === tile.index);
-  const report = resolveBattle(state, tile, seed);
+  // 공동 공격 칸이면 앞 전투에서 쓰러진 수비군은 빼고 싸운다(일반 전투는 그대로).
+  const joint = activeJointOn(state, index);
+  const report = resolveBattle(state, tile, seed, undefined, joint?.defendersLeft);
+  if (joint) notePlayerJointBattle(state, index, report.won, report.defenderSurvivors);
   const lootPct = policyValueByKind(state, 'captureLootPct');
   const capitalLoot = wasCapital ? Math.round(specs.management.rewards.capitalCoin * (1 + lootPct / 100)) : 0;
   const rewards: BattleRewards | null = report.won

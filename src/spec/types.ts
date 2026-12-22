@@ -970,4 +970,14 @@ export interface DiplomacySpec {
     excluded: string[];
     note?: string;
   };
+  /** 공동 공격: 동맹이 보내는 병력·도착 시간·요청 간격·수비 피해 이어짐 */
+  jointAttack: {
+    commitFraction: number;
+    minTroops: number;
+    maxTroops: number;
+    travelMinutes: number;
+    cooldownMinutes: number;
+    carryOverMinutes: number;
+    note?: string;
+  };
 }
