@@ -267,7 +267,7 @@ HUD 는 `pointer-events: none` 오버레이이고 버튼만 입력을 받는다.
 - 하급은 목재·석재 소량, 중급은 식량·목재·석재·동전 적당량, 상급은 더 많은 자원. 영토 레벨당 +3%, 점령한 자원지의 자원 ×1.5, 정책 '특급 보상' 적용.
 - 특수 보상은 자원지 종류에 묶인다. 석재 자원지: 중급부터 철·고정기. 목재 자원지: 상급에서만 경험치 두루마리·승급패. 확률은 영토 레벨당 +3%(곱, 최대 95%).
 - 정기 수확: 매시 정각마다 내 자원지 하나하나가 3% 확률로 그 칸의 보물상자를 하나 더 준다(`harvestChestChance`, 등급·내용물 규칙은 점령과 같음, 저장 상한 적용).
-- 사용처: 경험치 두루마리 = 자원 대신 훈련(목표 레벨 L 에 `management.json` `scrollTraining.scrollsPerLevel`×(L−1)개), 승급패 = 훈련 없이 레벨 +1, 고정기 = 제련 때 철 대신 1개(`refine.fixerPerRefine`).
+- 사용처: 경험치 두루마리 = 훈련 시간·자원 없이 바로 레벨 +1(1레벨당 `management.json` `scrollTraining.scrollsPerLevel`개 = 1개), 승급패 = 훈련 없이 레벨 +1, 고정기 = 제련 때 철 대신 1개(`refine.fixerPerRefine`).
 
 ### 5.5 오토배틀 (MVP 규칙)
 - 유닛 = 병사 1기. HP·공격력은 `soldier.levels[level]`, 공격 속도·분노는 `soldier.stats`.

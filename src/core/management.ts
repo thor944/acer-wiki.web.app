@@ -552,9 +552,9 @@ export function completeTrainings(state: GameState): void {
   }
 }
 
-/** 두루마리 훈련 비용: 목표 레벨 L 에 scrollsPerLevel × (L-1) 개(management.json scrollTraining). */
-export function scrollTrainCost(targetLevel: number): number {
-  return MGMT.scrollTraining.scrollsPerLevel * Math.max(1, targetLevel - 1);
+/** 두루마리 레벨업 비용: 1레벨 올릴 때마다 scrollsPerLevel 개(management.json scrollTraining, 기본 1개). */
+export function scrollTrainCost(_targetLevel: number): number {
+  return MGMT.scrollTraining.scrollsPerLevel;
 }
 
 type ItemLevelCheck = { ok: boolean; reason: string | null; cost: Cost; level: number; cap: number };

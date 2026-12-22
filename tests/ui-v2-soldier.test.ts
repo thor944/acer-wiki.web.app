@@ -60,7 +60,7 @@ describe('병사 상태 창 모델', () => {
 });
 
 describe('병사 상태 창 DOM', () => {
-  it('레벨업은 경험치 두루마리 하나뿐: `📜3을(를) 사용해 Lv.1에서 Lv.2까지 업그레이드 하시겠습니까?` + 취소/확인', () => {
+  it('레벨업은 경험치 두루마리 하나뿐: `📜1을(를) 사용해 Lv.1에서 Lv.2까지 업그레이드 하시겠습니까?` + 취소/확인', () => {
     const state = playing();
     state.resources.scroll = 10;
     const m = soldierCardModel(skin, state, 'long_spear')!;
@@ -69,6 +69,7 @@ describe('병사 상태 창 DOM', () => {
     const confirm = vi.fn();
     const popup = vi.fn();
     const node = buildSoldierWindow(skin, m, 'scroll', [], { close: noop, popup, confirm, equip: noop, unequip: noop, formation: noop, soon: noop });
+    expect(m.scroll.costText).toBe('1');
     expect(node.querySelector('.sw-confirm-text')!.textContent).toBe(`${m.scroll.costText}을(를) 사용해 Lv.1에서 Lv.2까지 업그레이드 하시겠습니까?`);
     node.querySelector<HTMLElement>('[data-action="soldier-scroll"]')!.click();
     expect(confirm).toHaveBeenCalled();

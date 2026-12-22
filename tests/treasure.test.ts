@@ -250,7 +250,9 @@ describe('자원지 정기 수확 보물상자', () => {
     }
   });
 
-  it('두루마리 훈련 비용은 management.json scrollTraining 을 따른다', () => {
-    expect(scrollTrainCost(6)).toBe(specs.management.scrollTraining.scrollsPerLevel * 5);
+  it('두루마리는 1개당 1레벨(management.json scrollTraining), 목표 레벨과 상관없다', () => {
+    expect(specs.management.scrollTraining.scrollsPerLevel).toBe(1);
+    expect(scrollTrainCost(2)).toBe(1);
+    expect(scrollTrainCost(6)).toBe(1);
   });
 });

@@ -133,7 +133,7 @@ export function soldierCardModel(skin: Skin, state: GameState, soldierId: string
     equipped,
     spare,
     train: { ok: train.ok, reason: train.reason, costText: train.free ? t(skin, 'freeTrain', '무료 훈련권') : costText(skin, train.cost), from: level, to: level + 1 },
-    // 경험치 두루마리: 훈련 시간·자원 없이 바로 레벨업(확인 창은 `📜3을(를) 사용해 …`)
+    // 경험치 두루마리: 훈련 시간·자원 없이 바로 레벨업(확인 창은 `📜1을(를) 사용해 …`)
     scroll: { ok: scroll.ok, reason: scroll.reason, costText: String(scroll.cost.scroll ?? 0), from: level, to: level + 1 },
   };
 }
