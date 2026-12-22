@@ -7,6 +7,8 @@
  * - 외부 영토·정찰 화면·출정·전투 보고·결과 화면: 기존 UI 를 그대로 띄운다(다음 단계에서 교체 예정)
  */
 import { advanceTime } from '../core/game';
+import { proclaimPolicy, resetGovernanceOffer } from '../core/governance';
+import { startHeal } from '../core/hospital';
 import { fmtDuration, marchPosition, nowSec, sortieTargets } from '../core/march';
 import { BrowserStorage, saveGame } from '../core/save';
 import type { GameState } from '../core/types';
@@ -25,7 +27,9 @@ import { buildProductionPopup } from '../ui/production-view';
 import { buildResultOverlay } from '../ui/result-view';
 import { buildBottomHud, buildQueueRail, buildTopHud, patchHud } from './hud';
 import { buildBuildListWindow, buildBuildingInfoWindow } from './building-window';
-import { buildingInfoModel, buildListModel, buildQueueModel, castleSceneModel, interiorHudModel, marchListModel } from './interior-model';
+import { buildGovernanceWindow, governanceUi, governanceWindowModel, resetGovernanceUi } from './governance-window';
+import { buildHospitalWindow, hospitalUi, hospitalWindowModel, resetHospitalUi } from './hospital-window';
+import { buildingInfoModel, buildingTabs, buildListModel, buildQueueModel, castleSceneModel, interiorHudModel, marchListModel } from './interior-model';
 import { buildCastleScene, buildInteriorBottom, patchInteriorBottom } from './interior-view';
 import { buildBuildQueuePopup, buildMarchListPopup } from './queue-popups';
 import { buildRecruitWindow } from './recruit-window';
@@ -37,7 +41,7 @@ const storage = new BrowserStorage();
 
 /** v2 창·팝업(한 번에 하나). */
 export type V2Sheet =
-  | { kind: 'info'; id: string }
+  | { kind: 'info'; id: string; /** 두 번째 탭(거점 `policy` · 병원 `heal`), 없으면 건물 정보 */ tab?: 'policy' | 'heal' }
   | { kind: 'list'; cell: number | null }
   | { kind: 'marches' }
   | { kind: 'builds' }
@@ -247,6 +251,12 @@ export class AppV2 extends App {
 
   protected openSheet(sheet: V2Sheet): void {
     if (this.menuOpen) this.menuOpen = false;
+    // 다른 창으로 가거나 닫으면 내정·치료 창 안 선택을 잊는다(탭만 오가면 유지).
+    const keep = sheet?.kind === 'info' && this.sheet?.kind === 'info' && sheet.id === this.sheet.id;
+    if (!keep) {
+      resetGovernanceUi();
+      resetHospitalUi();
+    }
     this.sheet = sheet;
     this.renderGame();
   }
@@ -259,13 +269,19 @@ export class AppV2 extends App {
           this.onYardBuild(action.slice('build:'.length));
           return;
         }
+        if (this.onSheetAction(action)) return;
         this.onModalAction(action);
       },
       tab: (id: string) => {
         if (id === 'recruit') {
           this.sheet = null;
           this.openPanel('building', 'recruit');
+          return;
         }
+        const sheet = this.sheet;
+        if (sheet?.kind !== 'info') return;
+        if (id === 'info') this.openSheet({ kind: 'info', id: sheet.id });
+        else if (id === 'policy' || id === 'heal') this.openSheet({ kind: 'info', id: sheet.id, tab: id });
       },
       close: () => this.openSheet(null),
       soon: (label: string) => this.showToast(label),
@@ -277,6 +293,65 @@ export class AppV2 extends App {
     };
   }
 
+  /**
+   * 내정(`gov:*`)·부상병 치료(`heal:*`) 창 동작. 처리했으면 true.
+   * 고르기·접기·수량은 화면 상태만 바꾸고, 초기화·반포·치료는 규칙(core)을 부른 뒤 저장한다.
+   */
+  private onSheetAction(action: string): boolean {
+    const state = this.state;
+    if (!state) return false;
+    const parts = action.split(':');
+    const [verb, op] = parts;
+    if (verb !== 'gov' && verb !== 'heal') return false;
+    const commit = (result: { ok: boolean; reason: string | null }, done: string): void => {
+      if (!result.ok) {
+        this.showToast(result.reason ?? '실행할 수 없습니다.');
+        return;
+      }
+      this.showToast(done);
+      void saveGame(state, storage);
+      this.renderGame();
+    };
+    if (verb === 'gov') {
+      if (op === 'pick') governanceUi.selected = parts[2] ?? null;
+      else if (op === 'fold') governanceUi.folded = true;
+      else if (op === 'unfold') governanceUi.folded = false;
+      else if (op === 'reset') {
+        const result = resetGovernanceOffer(state);
+        if (result.ok) governanceUi.selected = null;
+        commit(result, t(this.skin, 'govResetDone', '후보 3개를 새로 뽑았습니다.'));
+        return true;
+      } else if (op === 'proclaim') {
+        const id = parts[2];
+        if (!id) {
+          this.showToast(t(this.skin, 'govPickOne', '정책을(를) 하나 선택하세요.'));
+          return true;
+        }
+        const result = proclaimPolicy(state, id);
+        if (result.ok) resetGovernanceUi();
+        commit(result, t(this.skin, 'govProclaimDone', '정책을 반포했습니다.'));
+        return true;
+      }
+      this.renderGame();
+      return true;
+    }
+    if (op === 'pick') {
+      hospitalUi.pick = parts.length >= 4 ? `${parts[2]}:${parts[3]}` : null;
+      hospitalUi.count = null;
+    } else if (op === 'less' || op === 'more') {
+      const m = hospitalWindowModel(state);
+      hospitalUi.count = Math.max(1, Math.min(m.maxCount, m.count + (op === 'more' ? 1 : -1)));
+    } else {
+      const [, soldierId, level, count] = parts;
+      const result = startHeal(state, soldierId, Number(level), Number(count));
+      if (result.ok) hospitalUi.count = null;
+      commit(result, t(this.skin, 'healStarted', '치료를 시작했습니다.'));
+      return true;
+    }
+    this.renderGame();
+    return true;
+  }
+
   /** 열려 있는 v2 창·팝업 DOM(없으면 null). */
   private buildSheet(state: GameState): HTMLElement | null {
     const sheet = this.sheet;
@@ -284,6 +359,8 @@ export class AppV2 extends App {
     const h = this.sheetHandlers();
     switch (sheet.kind) {
       case 'info':
+        if (sheet.tab === 'policy') return skinDom(this.skin, buildGovernanceWindow(this.skin, governanceWindowModel(this.skin, state), buildingTabs(sheet.id, state), h));
+        if (sheet.tab === 'heal') return skinDom(this.skin, buildHospitalWindow(this.skin, hospitalWindowModel(state), buildingTabs(sheet.id, state), h));
         return skinDom(this.skin, buildBuildingInfoWindow(this.skin, buildingInfoModel(this.skin, state, sheet.id), h));
       case 'list':
         return skinDom(this.skin, buildBuildListWindow(this.skin, buildListModel(this.skin, state, sheet.cell), h));

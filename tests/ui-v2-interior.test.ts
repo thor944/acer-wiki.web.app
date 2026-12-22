@@ -145,12 +145,13 @@ describe('영지 안 모델', () => {
 });
 
 describe('건물 정보 창', () => {
-  it('두 번째 탭: 군영은 [병사 모집], 거점 내정·병원 치료는 규칙(PR 34) 전까지 자리만', () => {
+  it('두 번째 탭: 군영은 [병사 모집], 거점은 [내정], 병원은 [부상병 치료]', () => {
     const state = playing();
     expect(buildingInfoModel(skin, state, 'barracks').tabs.map((t) => t.id)).toEqual(['info', 'recruit']);
-    expect(buildingInfoModel(skin, state, 'capital').tabs).toEqual([]);
-    expect(BUILDING_SECOND_TAB.capital).toMatchObject({ label: '내정', ready: false });
-    expect(BUILDING_SECOND_TAB.hospital).toMatchObject({ label: '부상병 치료', ready: false });
+    expect(buildingInfoModel(skin, state, 'capital').tabs.map((t) => t.id)).toEqual(['info', 'policy']);
+    expect(buildingInfoModel(skin, state, 'hospital').tabs.map((t) => t.id)).toEqual(['info', 'heal']);
+    expect(BUILDING_SECOND_TAB.capital).toMatchObject({ label: '내정', ready: true });
+    expect(BUILDING_SECOND_TAB.hospital).toMatchObject({ label: '부상병 치료', ready: true });
   });
 
   it('거점 레벨이 모자라면 `업그레이드 조건`, 되면 비용·시간과 [업그레이드]', () => {
@@ -184,7 +185,7 @@ describe('건물 정보 창', () => {
     expect(go.classList.contains('is-ready')).toBe(true);
     go.click();
     expect(acts).toEqual(['build:capital']);
-    expect(win.querySelector('.bw-title')?.textContent).toBe('건물 정보');
+    expect([...win.querySelectorAll('.rw-tab')].map((t) => t.firstChild?.textContent)).toEqual(['건물 정보', '내정']);
     buildingOf(state, 'barracks').level = 1;
     const gated = buildBuildingInfoWindow(skin, buildingInfoModel(skin, state, 'barracks'), h);
     expect(gated.querySelector<HTMLButtonElement>('.bw-go')!.disabled).toBe(true);
