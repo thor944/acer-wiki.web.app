@@ -494,7 +494,7 @@ export function returnToReserve(state: GameState, stacks: TroopStack[]): void {
 }
 
 /** 주둔 병력 손실을 앞 묶음부터 반영한다. 반영한 수를 돌려준다. */
-export function applyGarrisonLosses(holding: HoldingState | undefined, losses: number): number {
+export function applyGarrisonLosses(holding: HoldingState | undefined, losses: number, lost?: TroopStack[]): number {
   if (!holding) return 0;
   let remaining = losses;
   let applied = 0;
@@ -504,6 +504,7 @@ export function applyGarrisonLosses(holding: HoldingState | undefined, losses: n
     stack.count -= take;
     remaining -= take;
     applied += take;
+    if (take > 0) lost?.push({ soldierId: stack.soldierId, level: stack.level, count: take });
   }
   holding.garrison = holding.garrison.filter((s) => s.count > 0);
   return applied;

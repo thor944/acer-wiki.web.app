@@ -1,7 +1,7 @@
 {
   "specVersion": "1.0.0",
   "provenance": "design",
-  "note": "정책 51종의 효과 해석표. 수치는 policies.json 의 levelValues(1/2/3레벨)를 그대로 쓰고, 이 파일은 '어디에 어떻게 적용하는지'의 의미만 정한다. kind=inert 는 싱글모드 범위 밖(상인·연맹·부상병·확률 생산 등)이라는 뜻이며 UI 에 사유를 보여준다. M4: 재점화·천추백련·전쟁 준비·군웅 집결·넘치는 자원·농사/채석 달인은 싱글모드 대체 효과로 연결했다(note 참고).",
+  "note": "정책 51종의 효과 해석표. 수치는 policies.json 의 levelValues(1/2/3레벨)를 그대로 쓰고, 이 파일은 '어디에 어떻게 적용하는지'의 의미만 정한다. kind=inert 는 싱글모드 범위 밖(상인·연맹·확률 생산 등)이라는 뜻이며 UI 에 사유를 보여준다. M4: 재점화·천추백련·전쟁 준비·군웅 집결·넘치는 자원·농사/채석 달인은 싱글모드 대체 효과로 연결했다(note 참고). 병원 추가 후 발달한 교통·묘수회춘·뛰어난 의술을 병원 치료 규칙에 연결했다.",
   "effects": {
     "policy_001": {
       "kind": "productionFlat",
@@ -84,8 +84,8 @@
       "reason": "경험치 두루마리 자원은 싱글모드 범위 밖입니다"
     },
     "policy_022": {
-      "kind": "inert",
-      "reason": "부상병·병원은 싱글모드 범위 밖입니다"
+      "kind": "hospitalQueue",
+      "note": "병원 치료 대기열 +N(management.hospital.queueBase 에 더한다)"
     },
     "policy_023": {
       "kind": "inert",
@@ -125,12 +125,12 @@
       "reason": "둔전 보물상자는 싱글모드 범위 밖입니다"
     },
     "policy_034": {
-      "kind": "inert",
-      "reason": "부상병 치료는 싱글모드 범위 밖입니다"
+      "kind": "healTimePct",
+      "note": "부상병 치료 시간 -N%"
     },
     "policy_035": {
-      "kind": "inert",
-      "reason": "부상병 치료는 싱글모드 범위 밖입니다"
+      "kind": "freeHealTokens",
+      "note": "반포 레벨 값만큼 무료 치료권(1회 치료 비용 면제) 지급"
     },
     "policy_036": {
       "kind": "freeCraftTokens",

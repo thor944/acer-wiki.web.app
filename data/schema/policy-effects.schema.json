@@ -59,6 +59,9 @@
               "freeCraftTokens",
               "freeRecruitTokens",
               "freeTrainTokens",
+              "hospitalQueue",
+              "healTimePct",
+              "freeHealTokens",
               "productionPctIfAbove",
               "byproductPct",
               "inert"

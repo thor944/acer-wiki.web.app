@@ -1097,22 +1097,39 @@ export function policyLevelCap(state: GameState): number {
   return cap;
 }
 
-export function policyValue(state: GameState, policyId: string): number {
-  const own = policyState(state, policyId);
-  if (!own || own.level < 1) return 0;
-  const def = policyDef(policyId);
-  return def ? policyLevelValue(def, own.level) : 0;
+/** 거점 내정으로 반포한 정책의 효과 레벨(반포하지 않았으면 0). */
+export function governancePolicyLevel(state: GameState, policyId: string): number {
+  return state.governance?.slots.includes(policyId) ? MGMT.governance.policyLevel : 0;
 }
 
-/** 같은 종류의 정책 효과 합계(생산 +N 등). */
+/** 정책의 실제 효과 레벨: 연구소 반포 레벨과 내정 반포 레벨 중 높은 쪽. */
+export function effectivePolicyLevel(state: GameState, policyId: string): number {
+  return Math.max(policyState(state, policyId)?.level ?? 0, governancePolicyLevel(state, policyId));
+}
+
+/** 효과가 켜진 정책 id(연구소·내정, 중복 없음). */
+export function activePolicyIds(state: GameState): string[] {
+  const ids = new Set<string>();
+  for (const own of state.policies) if (own.level > 0) ids.add(own.id);
+  for (const id of state.governance?.slots ?? []) if (id) ids.add(id);
+  return [...ids];
+}
+
+export function policyValue(state: GameState, policyId: string): number {
+  const level = effectivePolicyLevel(state, policyId);
+  if (level < 1) return 0;
+  const def = policyDef(policyId);
+  return def ? policyLevelValue(def, level) : 0;
+}
+
+/** 같은 종류의 정책 효과 합계(생산 +N 등). 연구소·내정 반포를 모두 센다. */
 export function policyValueByKind(state: GameState, kind: string, resource?: string): number {
   let total = 0;
-  for (const own of state.policies) {
-    if (own.level < 1) continue;
-    const effect = policyEffect(own.id);
+  for (const id of activePolicyIds(state)) {
+    const effect = policyEffect(id);
     if (!effect || effect.kind !== kind) continue;
     if (resource && effect.resource && effect.resource !== resource) continue;
-    total += policyValue(state, own.id);
+    total += policyValue(state, id);
   }
   return total;
 }
@@ -1183,9 +1200,10 @@ export function enactPolicy(state: GameState, policyId: string): ActionResult {
 export function completePolicies(state: GameState): void {
   for (const own of state.policies) {
     if (own.researchingUntil !== null && own.researchingUntil <= state.clockMinutes) {
+      const before = effectivePolicyLevel(state, own.id);
       own.level += 1;
       own.researchingUntil = null;
-      grantPolicyTokens(state, own.id, own.level);
+      grantPolicyTokens(state, own.id, before, effectivePolicyLevel(state, own.id));
       state.log.push({
         at: state.clockMinutes,
         text: `${policyDef(own.id)?.name ?? own.id} Lv.${own.level} 반포 완료.`,
@@ -1200,17 +1218,21 @@ const TOKEN_KINDS: Record<string, keyof GameState['freebies']> = {
   freeCraftTokens: 'craft',
   freeRecruitTokens: 'recruit',
   freeTrainTokens: 'train',
+  freeHealTokens: 'heal',
 };
 
-/** 무료 사용권 정책(천추백련·전쟁 준비·군웅 집결): 레벨이 오를 때 늘어난 만큼 지급한다. */
-function grantPolicyTokens(state: GameState, policyId: string, level: number): void {
+/**
+ * 무료 사용권 정책(천추백련·전쟁 준비·군웅 집결·뛰어난 의술): 효과 레벨이 fromLevel → toLevel 로
+ * 오를 때 늘어난 만큼 지급한다(연구소·내정으로 같은 정책을 반포해도 두 번 받지 않는다).
+ */
+export function grantPolicyTokens(state: GameState, policyId: string, fromLevel: number, toLevel: number): void {
   const kind = policyEffect(policyId)?.kind;
   const slot = kind ? TOKEN_KINDS[kind] : undefined;
   const def = policyDef(policyId);
-  if (!slot || !def) return;
-  const gained = policyLevelValue(def, level) - (level > 1 ? policyLevelValue(def, level - 1) : 0);
+  if (!slot || !def || toLevel <= fromLevel) return;
+  const gained = policyLevelValue(def, toLevel) - (fromLevel > 0 ? policyLevelValue(def, fromLevel) : 0);
   if (gained <= 0) return;
-  state.freebies[slot] += gained;
+  state.freebies[slot] = (state.freebies[slot] ?? 0) + gained;
   state.log.push({ at: state.clockMinutes, text: `${def.name}: 무료 사용권 +${gained}.`, kind: 'info' });
 }
 
@@ -1228,12 +1250,12 @@ export function policyViews(state: GameState): PolicyView[] {
   return specs.policies.policies.map((policy) => {
     const own = policyState(state, policy.id);
     const effect = policyEffect(policy.id);
-    const def = policyDef(policy.id);
+    const level = effectivePolicyLevel(state, policy.id);
     return {
       id: policy.id,
-      level: own?.level ?? 0,
-      value: own && def ? policyLevelValue(def, own.level) : 0,
-      active: (own?.level ?? 0) > 0,
+      level,
+      value: policyValue(state, policy.id),
+      active: level > 0,
       researchingUntil: own?.researchingUntil ?? null,
       inert: effect?.kind === 'inert',
       reason: effect?.reason ?? null,

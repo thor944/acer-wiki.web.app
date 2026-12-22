@@ -454,7 +454,7 @@ describe('세이브 v4 마이그레이션', () => {
     expect(migrated.heroes[0]).toMatchObject({ grade: 0, redraws: 0, talents: [] });
     expect(migrated.equipment[0].effects).toEqual([{ itemId: 'eq_063', roll: 0.5 }]);
     expect(migrated.equipment[0].recrafts).toBe(0);
-    expect(migrated.freebies).toEqual({ craft: 0, recruit: 0, train: 0 });
+    expect(migrated.freebies).toEqual({ craft: 0, recruit: 0, train: 0, heal: 0 });
   });
 });
 

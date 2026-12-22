@@ -18,7 +18,9 @@
     "battle",
     "rewards",
     "talent",
-    "draft"
+    "draft",
+    "hospital",
+    "governance"
   ],
   "properties": {
     "specVersion": {
@@ -401,6 +403,121 @@
         }
       }
     },
+    "hospital": {
+      "type": "object",
+      "description": "병원: 부상병 입원·치료 규칙",
+      "required": [
+        "woundChanceByLevel",
+        "capacityPerLevel",
+        "queueBase",
+        "batchMax",
+        "minutesPerSoldier",
+        "costPerSoldier",
+        "levelCostMul",
+        "minTimeMul"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "woundChanceByLevel": {
+          "type": "object",
+          "description": "병원 레벨(키) 이상에서 잃은 병사 1기가 부상병이 될 확률",
+          "minProperties": 1,
+          "propertyNames": {
+            "pattern": "^[0-9]+$"
+          },
+          "additionalProperties": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          }
+        },
+        "capacityPerLevel": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "queueBase": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "batchMax": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "minutesPerSoldier": {
+          "type": "number",
+          "minimum": 0
+        },
+        "costPerSoldier": {
+          "$ref": "#/definitions/cost"
+        },
+        "levelCostMul": {
+          "type": "number",
+          "minimum": 1
+        },
+        "minTimeMul": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "rules": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "governance": {
+      "type": "object",
+      "description": "거점 내정: 정책 칸·3지선다 반포·무료 초기화",
+      "required": [
+        "slotUnlockCapitalLevels",
+        "choices",
+        "freeResets",
+        "resetCost",
+        "policyLevel"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "slotUnlockCapitalLevels": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "choices": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 6
+        },
+        "freeResets": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "resetCost": {
+          "$ref": "#/definitions/cost"
+        },
+        "policyLevel": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 3
+        },
+        "requiresAliases": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "rules": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
     "battle": {
       "type": "object",
       "required": [
@@ -715,7 +832,8 @@
             "train",
             "hero",
             "defense",
-            "multiplayer"
+            "multiplayer",
+            "hospital"
           ]
         },
         "levelGate": {

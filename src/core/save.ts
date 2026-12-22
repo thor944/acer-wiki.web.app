@@ -8,6 +8,8 @@ import { emptyCastle, syncCastleLayout, syncHoldingLayout } from './territory';
 import { equipmentEffectEntry, specs } from '../spec';
 import { initialOptions } from './exclusive-options';
 import { normalizeDraft } from './draft';
+import { normalizeHospital } from './hospital';
+import { normalizeGovernance } from './governance';
 
 const specsInvasion = specs.invasion;
 
@@ -213,7 +215,11 @@ function normalize(state: GameState): GameState {
     craft: state.freebies?.craft ?? 0,
     recruit: state.freebies?.recruit ?? 0,
     train: state.freebies?.train ?? 0,
+    heal: state.freebies?.heal ?? 0,
   };
+  // 병원·내정: 필드가 없는 예전 세이브는 빈 병원·빈 정책 칸으로 시작한다(지은 건물·연구소 정책은 그대로).
+  state.hospital = normalizeHospital(state.hospital);
+  state.governance = normalizeGovernance(state.governance);
   return state;
 }
 

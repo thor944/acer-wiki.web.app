@@ -1,5 +1,6 @@
 import { specs, soldierById } from '../spec';
-import type { BattleRewards, BattleReport, BattleSummaryUnit, GameState, Tile } from './types';
+import type { BattleRewards, BattleReport, BattleSummaryUnit, GameState, Tile, TroopStack } from './types';
+import { admitWounded } from './hospital';
 import { makeBeastUnit, makeUnit, simulateBattle, type Unit } from './battle';
 import { attachRoster } from './battle-replay';
 import { mulberry32 } from './rng';
@@ -240,13 +241,17 @@ export function resolveBattle(
 /** 앞 부대부터 손실을 반영한다(전장에서 앞줄이 먼저 쓰러진다). */
 export function applyAttackerLosses(state: GameState, losses: number): void {
   let remaining = losses;
+  const lost: TroopStack[] = [];
   for (const squad of state.army) {
     if (remaining <= 0) break;
     const take = Math.min(squad.count, remaining);
     squad.count -= take;
     remaining -= take;
+    if (take > 0) lost.push({ soldierId: squad.soldierId, level: squad.level, count: take });
   }
   state.army = state.army.filter((squad) => squad.count > 0);
+  // 병원: 잃은 병사 일부가 부상병으로 돌아온다.
+  admitWounded(state, lost);
 }
 
 export function captureRewardPct(state: GameState): number {

@@ -234,7 +234,7 @@ export interface RecruitRule {
 }
 
 export interface BuildingRule {
-  kind: 'core' | 'storage' | 'recruit' | 'craft' | 'policy' | 'train' | 'hero' | 'defense' | 'multiplayer';
+  kind: 'core' | 'storage' | 'recruit' | 'craft' | 'policy' | 'train' | 'hero' | 'defense' | 'multiplayer' | 'hospital';
   levelGate?: boolean;
   resources?: string[];
   classes?: string[];
@@ -285,6 +285,44 @@ export interface DraftRules {
   rules?: string[];
 }
 
+/** 병원 규칙(management.json hospital). 치료 시간 감소율은 buildings.hospital.timeMulPerLevel. */
+export interface HospitalRules {
+  /** 병원 레벨(키) 이상에서 잃은 병사 1기가 부상병이 될 확률(0~1). 키 이하 중 가장 큰 값을 쓴다 */
+  woundChanceByLevel: Record<string, number>;
+  /** 병원 레벨당 부상병 수용량 */
+  capacityPerLevel: number;
+  /** 치료 대기열 기본 칸 수 */
+  queueBase: number;
+  /** 한 번에 치료하는 최대 수 */
+  batchMax: number;
+  /** 1기 치료 시간(분) */
+  minutesPerSoldier: number;
+  /** 1기 치료 비용(Lv.1) */
+  costPerSoldier: Record<string, number>;
+  /** 레벨당 비용 배율 */
+  levelCostMul: number;
+  /** 치료 시간 최소 배율 */
+  minTimeMul: number;
+  rules?: string[];
+}
+
+/** 거점 내정 규칙(management.json governance). */
+export interface GovernanceRules {
+  /** 정책 칸 i 가 열리는 거점 레벨(칸 수 = 배열 길이) */
+  slotUnlockCapitalLevels: number[];
+  /** 후보 수 */
+  choices: number;
+  /** 칸마다 무료 초기화 횟수 */
+  freeResets: number;
+  /** 무료 횟수를 다 쓴 뒤 초기화 비용 */
+  resetCost: Record<string, number>;
+  /** 내정으로 반포한 정책의 효과 레벨 */
+  policyLevel: number;
+  /** policies.json requires 의 건물 이름 → 건물 id(map.json 이름과 다른 것만) */
+  requiresAliases?: Record<string, string>;
+  rules?: string[];
+}
+
 export interface ManagementSpec {
   specVersion: string;
   provenance: string;
@@ -314,6 +352,10 @@ export interface ManagementSpec {
   party: { maxSquads: number; soldiersPerSquad: number; reserveMax: number };
   /** 부대 편성 랜덤 모집(3지선다·무료 다시 뽑기) */
   draft: DraftRules;
+  /** 병원: 부상병 입원·치료 */
+  hospital: HospitalRules;
+  /** 거점 내정: 정책 칸·3지선다 반포 */
+  governance: GovernanceRules;
   battle: {
     frontDistance: number;
     rowSpacing: number;
@@ -424,6 +466,9 @@ export type PolicyEffectKind =
   | 'freeCraftTokens'
   | 'freeRecruitTokens'
   | 'freeTrainTokens'
+  | 'hospitalQueue'
+  | 'healTimePct'
+  | 'freeHealTokens'
   | 'productionPctIfAbove'
   | 'byproductPct'
   | 'inert';
