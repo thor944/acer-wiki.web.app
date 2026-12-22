@@ -4,6 +4,7 @@ import { buildResultOverlay } from './result-view';
 import { skinDom, skinText } from './naming';
 import { advanceSeconds, advanceTime, canClaim, chooseStart, createGame, factionTerritoryCount, passable } from '../core/game';
 import { rerollOptions, toggleOptionLock } from '../core/exclusive';
+import { pickDraft, rerollDraft } from '../core/draft';
 import { acquireHero, embodyHero, enactPolicy, craftEquipment, deploySquad, equipItem, promoteSquad, recallSquad, recraftEquipment, recruitSoldiers, redrawHero, refineEquipment, refineEquipmentWithFixer, startConstruction, trainSquad, trainSquadWithScroll } from '../core/management';
 import {
   MARCH_KIND_LABEL,
@@ -1234,6 +1235,9 @@ export class App {
         break;
       case 'recruit':
         result = recruitSoldiers(state, a, Number(b ?? 1));
+        break;
+      case 'draft':
+        result = a === 'reroll' ? rerollDraft(state) : a === 'pick' ? pickDraft(state, Number(b ?? -1)) : result;
         break;
       case 'deploy':
         result = deploySquad(state, a, Number(b ?? 1));
