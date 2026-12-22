@@ -142,7 +142,7 @@ describe('영지 안 모델', () => {
     const state = playing();
     const idle = interiorHudModel(skin, state, null);
     expect(idle.back.action).toBe('toggle-view');
-    expect(idle.dock.map((d) => d.action)).toEqual(['production:food', 'v2:build-list', 'open:army']);
+    expect(idle.dock.map((d) => d.action)).toEqual(['production:food', 'v2:build-list', 'v2:local-army']);
     expect(idle.progress).toEqual([]);
     // 부대 편성은 영지 안에만(월드맵 하단 금지 목록에 있다)
     expect(FIELD_BOTTOM_FORBIDDEN).toContain('open:army');

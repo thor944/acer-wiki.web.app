@@ -158,7 +158,7 @@ export function interiorHudModel(skin: Skin, state: GameState, quest: HudItem | 
     dock: [
       { id: 'production', label: t(skin, 'productionInfo', '생산량 정보'), action: 'production:food', count: null },
       { id: 'build', label: t(skin, 'buildingList', '건물 목록'), action: 'v2:build-list', count: null },
-      { id: 'army', label: t(skin, 'armyEdit', '부대 편성'), action: 'open:army', count: null },
+      { id: 'army', label: t(skin, 'localArmy', '현재 지역의 군대'), action: 'v2:local-army', count: null },
     ],
     progress,
     quest,

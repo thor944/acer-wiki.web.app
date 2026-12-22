@@ -7,6 +7,8 @@
  * - 외부 영토·정찰 화면·출정·전투 보고·결과 화면: 기존 UI 를 그대로 띄운다(다음 단계에서 교체 예정)
  */
 import { advanceTime } from '../core/game';
+import { dispatchArmies, predictBattle, toggleSelection } from '../core/dispatch';
+import { claimOpenedChests, openPendingChests, rewardText } from '../core/treasure';
 import { proclaimPolicy, resetGovernanceOffer } from '../core/governance';
 import { dissolveAllianceWith, giftToFaction, proposeAllianceTo, proposePactTo, proposeTreatyTo } from '../core/embassy';
 import type { GiftResource, HostageRank } from '../core/diplomacy';
@@ -20,7 +22,7 @@ import type { GameState } from '../core/types';
 import { capitalIndex, isHoldingTile, startHoldingBuild } from '../core/territory';
 import { clampCamera, tileToScreen } from '../core/view';
 import { specs } from '../spec';
-import { t, uiTheme } from '../skins';
+import { rewardLabels, t, uiTheme } from '../skins';
 import { App } from '../ui/app';
 import { buildBattleOverlay } from '../ui/battle-view';
 import { el, span } from '../ui/dom';
@@ -28,8 +30,9 @@ import { paletteVars } from '../ui/hud';
 import { nextMarchDrawer } from '../ui/hud-layout';
 import { buildHudModel, tileInfo, weatherView } from '../ui/model';
 import { skinDom, skinText } from '../ui/naming';
-import { buildProductionPopup } from '../ui/production-view';
 import { buildResultOverlay } from '../ui/result-view';
+import { allArmiesModel, chestCardModel, dispatchWindowModel, localArmyModel, productionWindowModel, reportCards, territoryTabModel } from './army-model';
+import { buildChestCard, buildDispatchWindow, buildLocalArmyWindow, buildProductionWindow, buildTroopsWindow, type TroopsTabId } from './army-window';
 import { buildBottomHud, buildQueueRail, buildTopHud, patchHud } from './hud';
 import { buildBuildListWindow, buildBuildingInfoWindow } from './building-window';
 import { buildGovernanceWindow, governanceUi, governanceWindowModel, resetGovernanceUi } from './governance-window';
@@ -206,7 +209,7 @@ export class AppV2 extends App {
     if (this.dispatch) stage.append(this.buildDispatchNode());
     if (this.production) {
       stage.append(
-        buildProductionPopup(this.skin, state, this.production, {
+        buildProductionWindow(this.skin, productionWindowModel(this.skin, state, this.production), {
           tab: (resource) => {
             this.production = resource;
             this.renderGame();
@@ -803,9 +806,10 @@ export class AppV2 extends App {
     top.replaceWith(skinDom(this.skin, buildTopHud(this.v2HudModel(state), this.hudHandlers(), open)));
   }
 
-  /** `병사 모집` 탭은 v2 창으로, 그 밖의 모달은 기존 화면으로. */
+  /** `병사 모집` 탭·군대 창은 v2 창으로, 그 밖의 모달은 기존 화면으로. */
   protected override buildModalNode(): HTMLElement {
     const panel = this.panel;
+    if (panel?.id === 'troops' && this.state) return skinDom(this.skin, this.buildArmyWindow(this.state, panel.tab));
     if (panel?.id === 'building' && panel.tab === 'recruit' && this.state) {
       return skinDom(
         this.skin,
@@ -827,7 +831,117 @@ export class AppV2 extends App {
     return super.buildModalNode();
   }
 
+  // ── 군대 화면(3단계: army-window.ts)
+
+  /** 군대 창: 탭 `armies`·`territory`·`reports`, `local`·`local:attack` = 현재 지역의 군대. */
+  private buildArmyWindow(state: GameState, tab = 'armies'): HTMLElement {
+    const common = {
+      focus: (index: number) => {
+        this.panel = null;
+        this.panelHistory = [];
+        this.viewMode = 'field';
+        this.focusTile(index);
+      },
+      chest: () => this.onModalAction('chest:popup'),
+      soon: (label: string) => this.showToast(label),
+      formation: () => this.openPanel('army'),
+      close: () => this.closePanel(),
+    };
+    if (tab.startsWith('local')) {
+      const index = this.territoryIndex !== null && this.territoryIndex >= 0 ? this.territoryIndex : capitalIndex(state);
+      const side = tab === 'local:attack' ? 'attack' : 'defense';
+      return buildLocalArmyWindow(this.skin, localArmyModel(this.skin, state, index, side), {
+        ...common,
+        side: (next) => {
+          this.panel = { id: 'troops', tab: next === 'attack' ? 'local:attack' : 'local' };
+          this.renderGame();
+        },
+      });
+    }
+    const id: TroopsTabId = tab === 'territory' || tab === 'reports' ? tab : 'armies';
+    return buildTroopsWindow(
+      this.skin,
+      {
+        tab: id,
+        ...(id === 'armies' ? { armies: allArmiesModel(this.skin, state) } : {}),
+        ...(id === 'territory' ? { territory: territoryTabModel(this.skin, state) } : {}),
+        ...(id === 'reports' ? { reports: reportCards(this.skin, state) } : {}),
+      },
+      {
+        ...common,
+        tab: (next) => {
+          this.panel = { id: 'troops', tab: next };
+          this.renderGame();
+        },
+        report: (mode, reportId) => this.onModalAction(`report:${mode}:${reportId}`),
+        shortcut: (target) => this.onTerritoryShortcut(target),
+      },
+    );
+  }
+
+  /** `군대 선택`(출정) 창 — 동작(토글·예측·확인)은 기존 App 과 같다. */
+  protected override buildDispatchNode(): HTMLElement {
+    const state = this.state;
+    const view = this.dispatch;
+    if (!state || !view) return el('div');
+    const redraw = (patch: Partial<typeof view> | null) => {
+      this.dispatch = patch && this.dispatch ? { ...this.dispatch, ...patch } : null;
+      this.renderGame();
+    };
+    return skinDom(
+      this.skin,
+      buildDispatchWindow(this.skin, dispatchWindowModel(this.skin, state, view.index, view.selected), view.prediction, {
+        toggle: (armyId) => redraw({ selected: toggleSelection(dispatchArmies(state, view.index), view.selected, armyId) }),
+        confirm: () => this.confirmDispatch(),
+        predict: () => redraw({ prediction: predictBattle(state, view.index) }),
+        closePrediction: () => redraw({ prediction: null }),
+        close: () => redraw(null),
+        focus: (index) => {
+          this.dispatch = null;
+          this.focusTile(index);
+        },
+        soon: (label) => this.showToast(label),
+        formation: () => {
+          this.dispatch = null;
+          this.openPanel('army');
+        },
+      }),
+    );
+  }
+
+  /** 보물상자 카드(열기 → 수령) — 동작은 기존 App 과 같다. */
+  protected override buildChestNode(): HTMLElement {
+    const state = this.state;
+    if (!state) return el('div');
+    return skinDom(
+      this.skin,
+      buildChestCard(this.skin, chestCardModel(this.skin, state), {
+        open: () => {
+          openPendingChests(state);
+          void saveGame(state, storage);
+          this.renderGame();
+        },
+        claim: () => {
+          const result = claimOpenedChests(state);
+          this.chestOpen = false;
+          void saveGame(state, storage);
+          if (result.claimed > 0) this.showToast(`보물상자 ${result.claimed}개 수령 · ${rewardText(result.rewards, rewardLabels(this.skin))}`);
+          this.renderGame();
+        },
+        close: () => {
+          this.chestOpen = false;
+          this.renderGame();
+        },
+      }),
+    );
+  }
+
   protected override onHudAction(action: string): void {
+    if (action === 'v2:local-army') {
+      if (this.menuOpen) this.menuOpen = false;
+      this.openPanel('troops', 'local');
+      return;
+    }
     if (action === 'v2:recruit') {
       if (this.menuOpen) this.menuOpen = false;
       this.openPanel('building', 'recruit');
