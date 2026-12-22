@@ -418,6 +418,159 @@
       "hero.archer": {
         "src": "units/hero_archer.png",
         "anchor": "bottom"
+      },
+      "policy.policy_001": {
+        "src": "policies/policy_001.png"
+      },
+      "policy.policy_002": {
+        "src": "policies/policy_002.png"
+      },
+      "policy.policy_003": {
+        "src": "policies/policy_003.png"
+      },
+      "policy.policy_004": {
+        "src": "policies/policy_004.png"
+      },
+      "policy.policy_005": {
+        "src": "policies/policy_005.png"
+      },
+      "policy.policy_006": {
+        "src": "policies/policy_006.png"
+      },
+      "policy.policy_007": {
+        "src": "policies/policy_007.png"
+      },
+      "policy.policy_008": {
+        "src": "policies/policy_008.png"
+      },
+      "policy.policy_009": {
+        "src": "policies/policy_009.png"
+      },
+      "policy.policy_010": {
+        "src": "policies/policy_010.png"
+      },
+      "policy.policy_011": {
+        "src": "policies/policy_011.png"
+      },
+      "policy.policy_012": {
+        "src": "policies/policy_012.png"
+      },
+      "policy.policy_013": {
+        "src": "policies/policy_013.png"
+      },
+      "policy.policy_014": {
+        "src": "policies/policy_014.png"
+      },
+      "policy.policy_015": {
+        "src": "policies/policy_015.png"
+      },
+      "policy.policy_016": {
+        "src": "policies/policy_016.png"
+      },
+      "policy.policy_017": {
+        "src": "policies/policy_017.png"
+      },
+      "policy.policy_018": {
+        "src": "policies/policy_018.png"
+      },
+      "policy.policy_019": {
+        "src": "policies/policy_019.png"
+      },
+      "policy.policy_020": {
+        "src": "policies/policy_020.png"
+      },
+      "policy.policy_021": {
+        "src": "policies/policy_021.png"
+      },
+      "policy.policy_022": {
+        "src": "policies/policy_022.png"
+      },
+      "policy.policy_023": {
+        "src": "policies/policy_023.png"
+      },
+      "policy.policy_024": {
+        "src": "policies/policy_024.png"
+      },
+      "policy.policy_025": {
+        "src": "policies/policy_025.png"
+      },
+      "policy.policy_026": {
+        "src": "policies/policy_026.png"
+      },
+      "policy.policy_027": {
+        "src": "policies/policy_027.png"
+      },
+      "policy.policy_028": {
+        "src": "policies/policy_028.png"
+      },
+      "policy.policy_029": {
+        "src": "policies/policy_029.png"
+      },
+      "policy.policy_030": {
+        "src": "policies/policy_030.png"
+      },
+      "policy.policy_031": {
+        "src": "policies/policy_031.png"
+      },
+      "policy.policy_032": {
+        "src": "policies/policy_032.png"
+      },
+      "policy.policy_033": {
+        "src": "policies/policy_033.png"
+      },
+      "policy.policy_034": {
+        "src": "policies/policy_034.png"
+      },
+      "policy.policy_035": {
+        "src": "policies/policy_035.png"
+      },
+      "policy.policy_036": {
+        "src": "policies/policy_036.png"
+      },
+      "policy.policy_037": {
+        "src": "policies/policy_037.png"
+      },
+      "policy.policy_038": {
+        "src": "policies/policy_038.png"
+      },
+      "policy.policy_039": {
+        "src": "policies/policy_039.png"
+      },
+      "policy.policy_040": {
+        "src": "policies/policy_040.png"
+      },
+      "policy.policy_041": {
+        "src": "policies/policy_041.png"
+      },
+      "policy.policy_042": {
+        "src": "policies/policy_042.png"
+      },
+      "policy.policy_043": {
+        "src": "policies/policy_043.png"
+      },
+      "policy.policy_044": {
+        "src": "policies/policy_044.png"
+      },
+      "policy.policy_045": {
+        "src": "policies/policy_045.png"
+      },
+      "policy.policy_046": {
+        "src": "policies/policy_046.png"
+      },
+      "policy.policy_047": {
+        "src": "policies/policy_047.png"
+      },
+      "policy.policy_048": {
+        "src": "policies/policy_048.png"
+      },
+      "policy.policy_049": {
+        "src": "policies/policy_049.png"
+      },
+      "policy.policy_050": {
+        "src": "policies/policy_050.png"
+      },
+      "policy.policy_051": {
+        "src": "policies/policy_051.png"
       }
     }
   },

@@ -73,6 +73,7 @@
 .gv-picon {
   position: relative;
   display: block;
+  flex-shrink: 0;
   width: calc(var(--u) * 36);
   height: calc(var(--u) * 36);
 }
@@ -90,6 +91,23 @@
   right: calc(var(--u) * -5);
   width: 45%;
   height: 45%;
+}
+
+.gv-picon img.gv-picon-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  object-position: center;
+  image-rendering: pixelated;
+  pointer-events: none;
+}
+
+/* 정책 PNG 가 있으면 자체 도트 바탕·배지는 숨긴다(로드 실패 시 has-img 가 빠져 다시 보인다). */
+.gv-picon.has-img svg.gv-picon-art,
+.gv-picon.has-img svg.gv-picon-badge {
+  display: none;
 }
 
 .gv-picon.is-small {
