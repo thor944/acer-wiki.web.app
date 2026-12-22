@@ -1,6 +1,7 @@
 import { specs, soldierById } from '../spec';
 import type { BattleRewards, BattleReport, BattleSummaryUnit, GameState, Tile } from './types';
 import { makeBeastUnit, makeUnit, simulateBattle, type Unit } from './battle';
+import { attachRoster } from './battle-replay';
 import { mulberry32 } from './rng';
 import { grantCaptureChest } from './treasure';
 import { neighbors } from './mapgen';
@@ -227,6 +228,8 @@ export function resolveBattle(
     attackerSquads: attacker.squads,
     defenderSquads: defender.squads,
   });
+  // 리플레이용 출전 명단(기록 전용 — 전투 결과·난수 순서와 무관)
+  attachRoster(report, attacker.units, defender.units);
   applyAttackerLosses(state, report.attackerLosses);
   state.lastReport = report;
   return report;

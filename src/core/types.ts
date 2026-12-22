@@ -264,6 +264,22 @@ export interface BattleSummaryUnit {
   equipmentNames: string[];
 }
 
+/**
+ * 전장 리플레이용 출전 유닛 명단(기록 전용 메타).
+ * 전투 계산에는 쓰이지 않으며, `simulateBattle` 에 넣은 유닛의 시작 상태를 그대로 옮겨 적는다.
+ */
+export interface BattleRosterUnit {
+  /** 로그의 유닛 id 와 같다(`long_spear#0-1`, `beast:멧돼지#3`) */
+  id: string;
+  side: 'attacker' | 'defender';
+  /** 시작 최대 HP */
+  hp: number;
+  /** 진형 위치(0 = 앞줄) */
+  pos: number;
+  attackRange: number;
+  classId: string;
+}
+
 export interface BattleReport {
   won: boolean;
   rounds: number;
@@ -292,6 +308,8 @@ export interface BattleReport {
   heroSkills?: string[];
   /** 점령으로 받은 보물상자 */
   chest?: ChestResult;
+  /** 전장 리플레이용 출전 유닛 명단(없으면 텍스트 로그만 보여 준다) */
+  roster?: BattleRosterUnit[];
 }
 
 /* ── M5 승리 조건 ── */

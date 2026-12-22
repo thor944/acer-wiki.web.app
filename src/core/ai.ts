@@ -1,6 +1,7 @@
 import { invasionProfile, specs } from '../spec';
 import type { MapSpec } from '../spec/types';
 import { makeUnit, simulateBattle, type Unit } from './battle';
+import { attachRoster } from './battle-replay';
 import { garrisonSide, playerArmySide, playerDefenseBonus } from './combat';
 import { applyGarrisonLosses, holdingAt } from './territory';
 import { buildingLevel, soldierNameOf, territoryCount } from './management';
@@ -294,6 +295,8 @@ function resolvePlayerInvasion(state: GameState, threat: PendingInvasion): void 
     defenderSquads: defender.squads,
   });
   report.defense = true;
+  // 리플레이용 출전 명단(기록 전용 — 전투 결과·난수 순서와 무관)
+  attachRoster(report, attackUnits, defender.units);
   const garrisonLosses = applyGarrisonLosses(holdingAt(state, tile.index), report.defenderLosses);
   const playerLosses = garrisonLosses + (away ? 0 : applyDefenderLosses(state, report.defenderLosses - garrisonLosses));
   faction.troops = Math.max(0, faction.troops - report.attackerLosses);
