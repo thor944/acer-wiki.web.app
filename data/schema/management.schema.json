@@ -407,7 +407,7 @@
       "type": "object",
       "description": "병원: 부상병 입원·치료 규칙",
       "required": [
-        "woundChance",
+        "woundChanceByLevel",
         "capacityPerLevel",
         "queueBase",
         "batchMax",
@@ -418,10 +418,18 @@
       ],
       "additionalProperties": false,
       "properties": {
-        "woundChance": {
-          "type": "number",
-          "minimum": 0,
-          "maximum": 1
+        "woundChanceByLevel": {
+          "type": "object",
+          "description": "병원 레벨(키) 이상에서 잃은 병사 1기가 부상병이 될 확률",
+          "minProperties": 1,
+          "propertyNames": {
+            "pattern": "^[0-9]+$"
+          },
+          "additionalProperties": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          }
         },
         "capacityPerLevel": {
           "type": "integer",

@@ -17,11 +17,11 @@ import type { GameState, GovernanceState } from './types';
 /**
  * 거점 내정(정책 칸·3지선다 반포·무료 초기화).
  *
- * - 정책 칸: `governance.slotUnlockCapitalLevels` 길이만큼(캡처 5칸). 거점 레벨이 i번째 값에 닿으면 i번째 칸이 열린다
+ * - 정책 칸: `governance.slotUnlockCapitalLevels` 길이만큼(6칸: 거점 Lv.3·5·7·10·15·20). 거점 레벨이 i번째 값에 닿으면 i번째 칸이 열린다
  *   (캡처: 거점 Lv.3 에 첫 칸). 칸은 앞에서부터 채운다.
  * - 후보: 열린 빈 칸마다 `choices` 개. 풀 = 싱글모드 효과가 있고(inert 아님), 아직 내정으로 반포하지 않았고,
  *   조건 건물(policies.json `requires`)을 지은 정책. 대전 시드·칸·초기화 횟수로 정해지는 결정적 난수.
- * - 무료 초기화: 칸마다 `freeResets` 회, 그 뒤로는 `resetCost`.
+ * - 무료 초기화: 후보 `choices` 개 전체를 한꺼번에 새로 뽑는다(직전 후보 제외). 칸마다 `freeResets` 회, 그 뒤로는 `resetCost`.
  * - 반포: 비용·시간 없이 그 칸에 영구히 들어가고, `policyLevel` 레벨 효과를 낸다.
  *
  * 상태(`state.governance`)는 세이브에 들어가므로, 다시 불러와도 후보·무료 초기화가 되살아나지 않는다.

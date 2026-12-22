@@ -287,8 +287,8 @@ export interface DraftRules {
 
 /** 병원 규칙(management.json hospital). 치료 시간 감소율은 buildings.hospital.timeMulPerLevel. */
 export interface HospitalRules {
-  /** 잃은 병사 1기가 부상병이 될 확률(0~1) */
-  woundChance: number;
+  /** 병원 레벨(키) 이상에서 잃은 병사 1기가 부상병이 될 확률(0~1). 키 이하 중 가장 큰 값을 쓴다 */
+  woundChanceByLevel: Record<string, number>;
   /** 병원 레벨당 부상병 수용량 */
   capacityPerLevel: number;
   /** 치료 대기열 기본 칸 수 */

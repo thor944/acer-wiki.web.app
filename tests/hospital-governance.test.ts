@@ -13,6 +13,7 @@ import {
   hospitalTimeReductionPct,
   hospitalView,
   startHeal,
+  woundChanceFor,
   woundedCapacity,
   woundedCount,
 } from '../src/core/hospital';
@@ -118,7 +119,14 @@ describe('병원 — 입원', () => {
     expect(woundedCount(state)).toBe(0);
   });
 
-  it('병원이 있으면 woundChance 근처 비율로 부상병이 되고, 같은 시드면 결과가 같다', () => {
+  it('병원 진입 확률: Lv.1 30%, Lv.2 이상 50%', () => {
+    expect(woundChanceFor(0)).toBe(0);
+    expect(woundChanceFor(1)).toBe(0.3);
+    expect(woundChanceFor(2)).toBe(0.5);
+    expect(woundChanceFor(20)).toBe(0.5);
+  });
+
+  it('병원이 있으면 진입 확률 근처 비율로 부상병이 되고, 같은 시드면 결과가 같다', () => {
     const a = started();
     const b = started();
     setLevel(a, 'hospital', 5);
@@ -127,7 +135,7 @@ describe('병원 — 입원', () => {
     expect(admitWounded(b, lost)).toBe(n);
     expect(n).toBeGreaterThan(0);
     expect(n).toBeLessThan(40);
-    expect(Math.abs(n / 40 - HOSPITAL.woundChance)).toBeLessThan(0.2);
+    expect(Math.abs(n / 40 - 0.5)).toBeLessThan(0.2);
     expect(a.hospital?.wounded).toEqual([{ soldierId: 'long_spear', level: 1, count: n }]);
   });
 
@@ -227,25 +235,30 @@ describe('병원 — 치료', () => {
   it('hospitalView: 건물 정보·부상병 치료 탭 값', () => {
     const state = withWounded(6);
     const view = hospitalView(state);
-    expect(view).toMatchObject({ level: 1, reductionPct: 0, nextReductionPct: 4, woundChancePct: 30, capacity: 20, used: 6, queueLimit: 3, freeHeals: 0 });
+    expect(view).toMatchObject({ level: 1, reductionPct: 0, nextReductionPct: 4, woundChancePct: 30, nextWoundChancePct: 50, capacity: 20, used: 6, queueLimit: 3, freeHeals: 0 });
   });
 });
 
 describe('거점 내정 — 정책 칸', () => {
-  it('정책 칸 5개, 거점 Lv.3 에 첫 칸이 열린다(캡처)', () => {
-    expect(GOV.slotUnlockCapitalLevels).toHaveLength(5);
-    expect(GOV.slotUnlockCapitalLevels[0]).toBe(3);
+  it('정책 칸 6개, 거점 Lv.3·5·7·10·15·20 에 하나씩 열린다', () => {
+    expect(GOV.slotUnlockCapitalLevels).toEqual([3, 5, 7, 10, 15, 20]);
+    const capitalMax = specs.map.buildings.find((b) => b.id === 'capital')?.maxLevel ?? 0;
+    expect(capitalMax).toBeGreaterThanOrEqual(20);
     const state = started();
     expect(unlockedSlotCount(state)).toBe(0);
     expect(openSlotIndex(state)).toBeNull();
     expect(ensureGovernanceOffer(state)).toEqual([]);
     expect(canProclaim(state, 'policy_001').reason).toBe('거점 Lv.3 달성 시 정책 칸 해제');
     const view = governanceView(state);
-    expect(view.slots.map((s) => s.unlocked)).toEqual([false, false, false, false, false]);
+    expect(view.slots.map((s) => s.unlocked)).toEqual([false, false, false, false, false, false]);
     expect(view.nextUnlockLevel).toBe(3);
     setLevel(state, 'capital', 3);
     expect(unlockedSlotCount(state)).toBe(1);
     expect(openSlotIndex(state)).toBe(0);
+    for (const [level, n] of [[4, 1], [5, 2], [7, 3], [10, 4], [15, 5], [20, 6]]) {
+      setLevel(state, 'capital', level);
+      expect(unlockedSlotCount(state)).toBe(n);
+    }
   });
 
   it('후보 3개: 중복 없음, 싱글모드 효과가 있는 정책만, 같은 시드면 같은 후보', () => {
@@ -279,7 +292,7 @@ describe('거점 내정 — 정책 칸', () => {
     }
   });
 
-  it(`무료 초기화 ${GOV.freeResets}회 → 그 뒤로는 비용, 직전 후보는 다시 나오지 않는다`, () => {
+  it(`무료 초기화: 후보 3개 전체를 새로 뽑는다(${GOV.freeResets}회 무료, 그 뒤로는 비용)`, () => {
     const state = started();
     setLevel(state, 'capital', 3);
     for (let i = 0; i < GOV.freeResets; i += 1) {
@@ -290,6 +303,7 @@ describe('거점 내정 — 정책 칸', () => {
       expect(resetGovernanceOffer(state).ok).toBe(true);
       expect(state.resources.coin).toBe(coin);
       const after = ensureGovernanceOffer(state);
+      expect(after).toHaveLength(GOV.choices);
       for (const id of after) expect(before).not.toContain(id);
     }
     const paid = canResetGovernance(state);
@@ -368,7 +382,7 @@ describe('세이브 호환', () => {
     const loaded = migrate(deserializeState(JSON.stringify(legacy)) as GameState)!;
     expect(loaded).not.toBeNull();
     expect(loaded.hospital).toEqual({ wounded: [], heals: [], rolls: 0, seq: 1 });
-    expect(loaded.governance).toEqual({ slots: [null, null, null, null, null], choices: [], resets: 0 });
+    expect(loaded.governance).toEqual({ slots: [null, null, null, null, null, null], choices: [], resets: 0 });
     expect(loaded.freebies.heal).toBe(0);
     expect(woundedCapacity(loaded)).toBe(0);
   });
@@ -393,6 +407,6 @@ describe('세이브 호환', () => {
     (state as unknown as Record<string, unknown>).governance = { slots: ['policy_001', 'policy_001', 'zzz'], choices: ['zzz'], resets: -1 };
     const loaded = reload(state);
     expect(loaded.hospital?.wounded).toEqual([]);
-    expect(loaded.governance).toEqual({ slots: ['policy_001', null, null, null, null], choices: [], resets: 0 });
+    expect(loaded.governance).toEqual({ slots: ['policy_001', null, null, null, null, null], choices: [], resets: 0 });
   });
 });

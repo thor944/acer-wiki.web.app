@@ -349,7 +349,10 @@
     ]
   },
   "hospital": {
-    "woundChance": 0.3,
+    "woundChanceByLevel": {
+      "1": 0.3,
+      "2": 0.5
+    },
     "capacityPerLevel": 20,
     "queueBase": 3,
     "batchMax": 10,
@@ -362,20 +365,21 @@
     "minTimeMul": 0.15,
     "rules": [
       "원작(9만 에이커 병원): 병사가 전패한 후 일정 확률로 병원에 돌아오며, 치료를 마친 후 다시 전장에 나갈 수 있다. 병원 레벨이 높을수록 치료 시간이 단축된다.",
-      "병원을 지은 뒤 잃은 병사(공격·방어·주둔 모두)는 1기마다 woundChance 확률로 부상병이 된다. 부상병 수는 병원 레벨 × capacityPerLevel 을 넘지 못하고, 넘친 병사는 전사한다.",
+      "병원을 지은 뒤 잃은 병사(공격·방어·주둔 모두)는 1기마다 woundChanceByLevel(병원 레벨 키 이하 중 가장 큰 값: Lv.1 30%, Lv.2 이상 50%) 확률로 부상병이 된다. 부상병 수는 병원 레벨 × capacityPerLevel 을 넘지 못하고, 넘친 병사는 전사한다.",
       "치료: 부상병을 골라 치료 대기열(queueBase + 정책 발달한 교통)에 넣는다. 1기당 costPerSoldier × levelCostMul^(레벨-1) 비용, minutesPerSoldier 분. 무료 치료권(정책 뛰어난 의술)이 있으면 비용을 면제한다.",
       "치료 시간 감소 = 병원 (레벨-1) × buildings.hospital.timeMulPerLevel(캡처: Lv.2 4%) + 정책 묘수회춘. 최소 minTimeMul 배.",
       "치료가 끝난 병사는 같은 레벨로 예비 병력에 돌아온다.",
-      "timeMulPerLevel(4%/레벨)만 캡처 값이고, 나머지 수치는 설계값이다."
+      "timeMulPerLevel(4%/레벨)은 캡처 값, woundChanceByLevel 은 사용자 지정 값이고, 나머지 수치는 설계값이다."
     ]
   },
   "governance": {
     "slotUnlockCapitalLevels": [
       3,
-      6,
+      5,
+      7,
       10,
-      14,
-      18
+      15,
+      20
     ],
     "choices": 3,
     "freeResets": 2,
@@ -387,12 +391,12 @@
       "연병장": "drill"
     },
     "rules": [
-      "원작(9만 에이커 거점 내정): 거점 레벨을 강화하면 정책 슬롯을 확보한다. 캡처: 정책 칸 5개, 거점 Lv.3 에 첫 칸 해제.",
+      "원작(9만 에이커 거점 내정): 거점 레벨을 강화하면 정책 슬롯을 확보한다. 정책 칸 6개, 거점 Lv.3·5·7·10·15·20 에 하나씩 해제(첫 칸 Lv.3 은 캡처 값, 나머지는 사용자 지정).",
       "열린 빈 칸마다 반포할 정책 후보 choices 개를 보여 준다(대전 시드·칸·초기화 횟수로 정해지는 결정적 난수). 하나를 골라 [반포]하면 그 칸에 영구히 들어가고 비용·시간은 없다.",
       "후보 풀: inert(싱글모드 범위 밖)가 아니고, 아직 반포하지 않았고, 조건 건물(policies.json requires)을 지은 정책.",
-      "[무료 초기화]: 칸마다 freeResets 회 무료로 후보를 다시 뽑고, 그 뒤로는 resetCost 를 낸다.",
+      "[무료 초기화]: 후보 choices 개 전체를 한꺼번에 새로 뽑는다(직전 후보 제외). 칸마다 freeResets 회 무료, 그 뒤로는 resetCost 를 낸다.",
       "내정으로 반포한 정책은 policyLevel 레벨 효과를 낸다(캡처 후보 문구가 1레벨 수치). 연구소로 같은 정책을 더 높게 연구했으면 높은 쪽을 쓴다.",
-      "slotUnlockCapitalLevels 의 첫 값(3)은 캡처 값, 2~5칸 해제 레벨·freeResets·resetCost 는 설계값이다."
+      "slotUnlockCapitalLevels 는 캡처·사용자 지정 값, freeResets·resetCost 는 설계값이다."
     ]
   },
   "battle": {

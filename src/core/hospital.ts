@@ -8,7 +8,7 @@ import type { GameState, HealOrder, HospitalState, TroopStack } from './types';
  *
  * - 원작 설명: 병사가 전패한 후 일정 확률로 병원에 돌아오며, 치료를 마친 후 다시 전장에 나갈 수 있다.
  *   병원 레벨이 높을수록 치료 시간이 단축된다(캡처: Lv.1 0% → Lv.2 4%).
- * - 입원: 병원을 지은 뒤 잃은 병사 1기마다 `hospital.woundChance` 확률로 부상병이 된다(결정적 난수).
+ * - 입원: 병원을 지은 뒤 잃은 병사 1기마다 `hospital.woundChanceByLevel` 확률(Lv.1 30%, Lv.2+ 50%)로 부상병이 된다(결정적 난수).
  *   부상병 수는 병원 레벨 × `capacityPerLevel` 을 넘지 못하고, 넘친 병사는 전사한다.
  * - 치료: 부상병을 골라 치료 대기열에 넣는다(비용·시간). 끝나면 같은 레벨로 예비 병력에 돌아온다.
  * - 정책: 발달한 교통(치료 대기열 +N), 묘수회춘(치료 시간 -N%), 뛰어난 의술(무료 치료권).
@@ -44,6 +44,20 @@ export function hospitalOf(state: GameState): HospitalState {
 
 export function hospitalLevel(state: GameState): number {
   return buildingLevel(state, HOSPITAL_ID);
+}
+
+/** 병원 레벨에 따른 병원 진입 확률(0~1): 레벨 키 이하 중 가장 큰 키의 값. 병원이 없으면 0. */
+export function woundChanceFor(level: number): number {
+  let best = -1;
+  let chance = 0;
+  for (const [key, value] of Object.entries(RULES.woundChanceByLevel)) {
+    const need = Number(key);
+    if (level >= need && need > best) {
+      best = need;
+      chance = value;
+    }
+  }
+  return level >= 1 ? chance : 0;
 }
 
 /** 부상병 수용량(병원 레벨 × capacityPerLevel). 병원이 없으면 0. */
@@ -93,7 +107,7 @@ function addStack(list: TroopStack[], soldierId: string, level: number, count: n
 }
 
 /**
- * 잃은 병사를 병원에 받는다. 1기마다 woundChance 확률(결정적 난수)로 부상병이 되고,
+ * 잃은 병사를 병원에 받는다. 1기마다 woundChanceFor(병원 레벨) 확률(결정적 난수)로 부상병이 되고,
  * 수용량을 넘으면 받지 않는다. 받은 수를 돌려준다.
  */
 export function admitWounded(state: GameState, lost: readonly TroopStack[]): number {
@@ -102,13 +116,14 @@ export function admitWounded(state: GameState, lost: readonly TroopStack[]): num
   const h = hospitalOf(state);
   let room = woundedCapacity(state) - woundedCount(state);
   if (room <= 0) return 0;
+  const chance = woundChanceFor(hospitalLevel(state));
   const rng = mulberry32((state.seed ^ hashSeed(`wound:${h.rolls}`)) >>> 0);
   h.rolls += 1;
   let admitted = 0;
   for (const stack of lost) {
     let hit = 0;
     for (let i = 0; i < stack.count && room > 0; i += 1) {
-      if (rng() < RULES.woundChance) {
+      if (rng() < chance) {
         hit += 1;
         room -= 1;
       }
@@ -195,6 +210,8 @@ export interface HospitalView {
   nextReductionPct: number;
   /** 전패 후 병원 진입 확률(%) */
   woundChancePct: number;
+  /** 다음 레벨의 병원 진입 확률(%) */
+  nextWoundChancePct: number;
   capacity: number;
   used: number;
   wounded: TroopStack[];
@@ -212,7 +229,8 @@ export function hospitalView(state: GameState): HospitalView {
     level,
     reductionPct: hospitalTimeReductionPct(level),
     nextReductionPct: hospitalTimeReductionPct(level + 1),
-    woundChancePct: Math.round(RULES.woundChance * 100),
+    woundChancePct: Math.round(woundChanceFor(level) * 100),
+    nextWoundChancePct: Math.round(woundChanceFor(level + 1) * 100),
     capacity: woundedCapacity(state),
     used: woundedCount(state),
     wounded: h.wounded.map((w) => ({ ...w })),
