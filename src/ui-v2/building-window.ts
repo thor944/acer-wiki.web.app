@@ -12,7 +12,6 @@
  *
  * 창 틀(어두운 탭 바·뒤로 버튼)은 v2 `병사 모집` 창(recruit.css)과 같은 클래스를 쓴다.
  */
-import { specs } from '../spec';
 import type { CostLine } from '../core/recruit-view';
 import { pixelArtSvg, type PixelArt } from '../skins/assets/pixel';
 import { SCENE_SPRITES } from '../skins/default/scene-sprites';
@@ -20,6 +19,7 @@ import { resourceName, t, type Skin } from '../skins';
 import { el, span } from '../ui/dom';
 import { hasIcon, icon, type IconId } from '../ui/icons';
 import { buildingArt } from '../ui/territory-scene';
+import { v2BuildingArt } from './building-art';
 import type { BuildListCard, BuildingInfoModel } from './interior-model';
 
 const UNLOCK_ICON: Record<string, IconId> = { soldier: 'helmet', policy: 'scroll', hero: 'heroes', gear: 'ingot' };
@@ -40,9 +40,21 @@ function pixel(art: PixelArt, className: string): HTMLElement {
 
 /** 창 머리 그림: 내성은 전각, 성벽은 탑, 나머지는 마당 건물 그림. */
 export function buildingIcon(id: string, className: string): HTMLElement {
-  if (id === 'capital') return pixel(SCENE_SPRITES.palace, `${className} is-wide`);
-  if (id === specs.territory.castle.wall.id) return pixel(SCENE_SPRITES.tower, className);
-  return pixel(buildingArt(id), className);
+  if (id === 'capital') {
+    // 거점은 월드맵과 같은 성 그림(사용자 제공 내성 이미지를 도트로 다듬은 것), 없으면 전각 도트
+    const box = el('span', { className: `${className} is-capital` });
+    box.setAttribute('aria-hidden', 'true');
+    const fallback = pixel(SCENE_SPRITES.palace, 'v2-capital-px');
+    const img = el('img', { className: 'v2-capital-img', src: 'sprites/v2/capital-56.png', alt: '' });
+    img.addEventListener('error', () => {
+      img.remove();
+      fallback.style.display = '';
+    });
+    fallback.style.display = 'none';
+    box.append(img, fallback);
+    return box;
+  }
+  return pixel(v2BuildingArt(id) ?? buildingArt(id), className);
 }
 
 function costItem(skin: Skin, line: CostLine): HTMLElement {

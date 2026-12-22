@@ -12,6 +12,7 @@
  *
  * 치수는 445px 폭 캡처를 재서 `--u`(프레임 폭 / 445) 배수로 쓴다. 규칙은 모델(interior-model)이 계산한다.
  */
+import { specs } from '../spec';
 import { pixelArtSvg, type PixelArt } from '../skins/assets/pixel';
 import { SCENE_SPRITES, soldierArt } from '../skins/default/scene-sprites';
 import { soldierClassOf } from '../core/management';
@@ -20,6 +21,7 @@ import { el, span } from '../ui/dom';
 import { icon, type IconId } from '../ui/icons';
 import { unitThumb } from '../ui/sprites';
 import { buildingArt } from '../ui/territory-scene';
+import { v2BuildingArt } from './building-art';
 import { CASTLE, LOT_ART, SCAFFOLD_ART, TAG_ART, castleArt } from './castle-art';
 import type { CastleSceneModel, InteriorHudModel } from './interior-model';
 import type { HudItem } from './world-model';
@@ -75,6 +77,14 @@ function soldierFigure(skin: Skin, soldierId: string): HTMLElement {
   return box;
 }
 
+/** 마당에서 건물이 서는 줄 수(내성 줄 포함, 최소 3). 이 줄들을 마당 높이에 고르게 펼친다. */
+export function visualRows(m: CastleSceneModel): number {
+  let last = Math.max(...m.keep.cells.map((c) => Math.floor(c / m.cols)));
+  for (const c of m.cells) if (c.kind !== 'empty' || c.id) last = Math.max(last, c.row);
+  for (const cell of Object.values(specs.territory.castle.layout)) last = Math.max(last, Math.floor(cell / m.cols));
+  return Math.min(m.rows, Math.max(3, last + 1));
+}
+
 export function buildCastleScene(skin: Skin, m: CastleSceneModel, handlers: InteriorHandlers): HTMLElement {
   const scene = el('div', { className: 'v2-castle-scene' });
   // 바닥: 모래 체커 + 위·아래 흙길
@@ -105,13 +115,15 @@ export function buildCastleScene(skin: Skin, m: CastleSceneModel, handlers: Inte
   castle.append(place(hp, { left: (gate.x + 1) * P + 3, top: (gate.y - 3) * P, width: (gate.w - 2) * P - 6 }));
   castle.append(place(levelTag(m.wall.timer ?? m.wall.level, 'is-wall'), { left: 4, top: (CASTLE.h - 22) * P }));
 
+  // 화면 줄 수: 건물이 서는 줄만 마당 높이에 고르게 펼친다(스펙 자리는 그대로, 그림이 겹치지 않게).
+  const rows = visualRows(m);
   // 내성(거점) + 화분 나무
   const k0 = m.keep.cells[0];
-  const kb = cellBox(k0 % m.cols, Math.floor(k0 / m.cols), m.cols, m.rows);
+  const kb = cellBox(k0 % m.cols, Math.floor(k0 / m.cols), m.cols, rows);
   const keepW = kb.width * m.keep.cells.length;
   for (const side of [-1, 1]) {
     const tree = pixel(SCENE_SPRITES.potTree, 'v2-keep-tree');
-    castle.append(place(tree, { left: side < 0 ? kb.left - 23 : kb.left + keepW + 1, top: kb.top - 6 }));
+    castle.append(place(tree, { left: side < 0 ? kb.left - 23 : kb.left + keepW + 1, top: kb.top + kb.height - 38 }));
   }
   const keep = el('button', { className: 'v2-keep', type: 'button' });
   keep.dataset.building = 'capital';
@@ -119,12 +131,12 @@ export function buildCastleScene(skin: Skin, m: CastleSceneModel, handlers: Inte
   keep.append(pixel(SCENE_SPRITES.palace, 'v2-keep-art'));
   keep.addEventListener('click', () => handlers.building('capital'));
   castle.append(place(keep, { left: kb.left, top: kb.top, width: keepW, height: kb.height }));
-  castle.append(place(m.keep.timer ? timerText(m.keep.timer) : levelTag(m.keep.level, 'is-keep'), { left: kb.left + keepW / 2, top: kb.top - 22 }));
+  castle.append(place(m.keep.timer ? timerText(m.keep.timer) : levelTag(m.keep.level, 'is-keep'), { left: kb.left + keepW / 2, top: kb.top + kb.height - 54 }));
 
   // 마당 칸
   for (const c of m.cells) {
-    const box = cellBox(c.col, c.row, m.cols, m.rows);
-    if (c.kind === 'empty') continue;
+    if (c.kind === 'empty' || c.row >= rows) continue;
+    const box = cellBox(c.col, c.row, m.cols, rows);
     if (c.kind === 'lot') {
       const lot = el('button', { className: 'v2-lot', type: 'button' });
       lot.dataset.cell = String(c.cell);
@@ -140,10 +152,10 @@ export function buildCastleScene(skin: Skin, m: CastleSceneModel, handlers: Inte
     node.dataset.building = id;
     node.dataset.cell = String(c.cell);
     node.setAttribute('aria-label', `${c.name} ${c.timer ? `${t(skin, 'buildingNow', '건설 중')} ${c.timer}` : `Lv.${c.level}`}`);
-    node.append(pixel(c.timer && c.level === 0 ? SCAFFOLD_ART : buildingArt(id), 'v2-bld-art'));
+    node.append(pixel(c.timer && c.level === 0 ? SCAFFOLD_ART : (v2BuildingArt(id) ?? buildingArt(id)), `v2-bld-art${c.timer && c.level === 0 ? ' is-scaffold' : ''}`));
     node.addEventListener('click', () => handlers.building(id));
     castle.append(place(node, box));
-    const top = { left: box.left + box.width / 2, top: box.top + 2 };
+    const top = { left: box.left + box.width / 2, top: box.top + box.height - (c.timer && c.level === 0 ? 32 : 36) };
     if (c.timer) castle.append(place(timerText(c.timer), top));
     else if (c.level > 0) castle.append(place(levelTag(c.level), top));
   }

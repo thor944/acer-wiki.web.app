@@ -8,6 +8,8 @@ import { getSkin } from '../src/skins';
 import { specs } from '../src/spec';
 import { AppV2 } from '../src/ui-v2/app-v2';
 import { buildBuildingInfoWindow, buildBuildListWindow } from '../src/ui-v2/building-window';
+import { BUILDING_ART_IDS, BUILDING_ART_SIZE, buildingArtRows } from '../src/ui-v2/building-art';
+import { yardBuildingIds } from '../src/core/territory';
 import { CASTLE, LOT_ROWS, SCAFFOLD_ROWS, TAG_ROWS, castleRows } from '../src/ui-v2/castle-art';
 import {
   BUILDING_SECOND_TAB,
@@ -63,6 +65,20 @@ describe('성 도트 그림', () => {
     expect(first.top).toBe(CASTLE.yard.y * CASTLE.px);
     expect(last.left + last.width).toBeCloseTo((CASTLE.yard.x + CASTLE.yard.w) * CASTLE.px);
     expect(last.top + last.height).toBeCloseTo((CASTLE.yard.y + CASTLE.yard.h) * CASTLE.px);
+  });
+});
+
+describe('건물 도트', () => {
+  it('마당 건물·성벽·병원 모두 20×20 도트, 서로 다른 그림', () => {
+    for (const id of [...yardBuildingIds(), specs.territory.castle.wall.id, 'hospital']) expect(BUILDING_ART_IDS).toContain(id);
+    const seen = new Set<string>();
+    for (const id of BUILDING_ART_IDS) {
+      const rows = buildingArtRows(id)!;
+      expect(rows).toHaveLength(BUILDING_ART_SIZE);
+      expect(new Set(rows.map((r) => r.length))).toEqual(new Set([BUILDING_ART_SIZE]));
+      seen.add(rows.join('/'));
+    }
+    expect(seen.size).toBe(BUILDING_ART_IDS.length);
   });
 });
 
