@@ -13,6 +13,7 @@
     "craft",
     "refine",
     "hero",
+    "policy",
     "party",
     "battle",
     "rewards",
@@ -505,7 +506,8 @@
         "structureDefense",
         "skillCooldownRounds",
         "monster",
-        "aiDefender"
+        "aiDefender",
+        "defenseLayers"
       ],
       "properties": {
         "frontDistance": {
@@ -596,6 +598,31 @@
         },
         "note": {
           "type": "string"
+        },
+        "defenseLayers": {
+          "type": "object",
+          "required": [
+            "layerCap",
+            "totalCap"
+          ],
+          "properties": {
+            "layerCap": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "totalCap": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "rules": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
         }
       }
     },
@@ -784,6 +811,33 @@
           }
         }
       }
+    },
+    "policy": {
+      "type": "object",
+      "required": [
+        "maxLevel",
+        "costPerLevel",
+        "minutesPerLevel"
+      ],
+      "properties": {
+        "maxLevel": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "costPerLevel": {
+          "$ref": "#/definitions/cost"
+        },
+        "minutesPerLevel": {
+          "type": "number",
+          "minimum": 0
+        },
+        "rules": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
     }
   },
   "definitions": {
@@ -893,6 +947,12 @@
               "type": "string",
               "pattern": "^[a-z_]+$"
             }
+          }
+        },
+        "defenseOn": {
+          "type": "array",
+          "items": {
+            "type": "string"
           }
         }
       }

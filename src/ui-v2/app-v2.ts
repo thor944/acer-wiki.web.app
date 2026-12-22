@@ -12,6 +12,7 @@ import { dissolveAllianceWith, giftToFaction, proposeAllianceTo, proposePactTo, 
 import type { GiftResource, HostageRank } from '../core/diplomacy';
 import { startHeal } from '../core/hospital';
 import { tradeWithAlly } from '../core/market';
+import { startPolicyResearch } from '../core/policy-research';
 import { fmtDuration, marchPosition, nowSec, sortieTargets } from '../core/march';
 import { BrowserStorage, saveGame } from '../core/save';
 import type { GameState } from '../core/types';
@@ -34,6 +35,7 @@ import { buildGovernanceWindow, governanceUi, governanceWindowModel, resetGovern
 import { buildDiplomacyWindow, DIP_FILTERS, diplomacyUi, diplomacyWindowModel, resetDiplomacyUi, type DipFilter } from './diplomacy-window';
 import { buildMarketWindow, marketUi, marketWindowModel, resetMarketUi } from './market-window';
 import { buildHospitalWindow, hospitalUi, hospitalWindowModel, resetHospitalUi } from './hospital-window';
+import { buildResearchWindow, researchUi, researchWindowModel, resetResearchUi } from './research-window';
 import { buildingInfoModel, buildingTabs, buildListModel, buildQueueModel, castleSceneModel, interiorHudModel, marchListModel } from './interior-model';
 import { buildCastleScene, buildInteriorBottom, patchInteriorBottom } from './interior-view';
 import { buildBuildQueuePopup, buildMarchListPopup } from './queue-popups';
@@ -46,7 +48,7 @@ const storage = new BrowserStorage();
 
 /** v2 창·팝업(한 번에 하나). */
 export type V2Sheet =
-  | { kind: 'info'; id: string; /** 두 번째 탭(거점 `policy` · 병원 `heal` · 예조 `diplo` · 저잣거리 `trade`), 없으면 건물 정보 */ tab?: 'policy' | 'heal' | 'diplo' | 'trade' }
+  | { kind: 'info'; id: string; /** 두 번째 탭(거점 `policy` · 병원 `heal` · 예조 `diplo` · 저잣거리 `trade` · 관청 `research`), 없으면 건물 정보 */ tab?: 'policy' | 'heal' | 'diplo' | 'trade' | 'research' }
   | { kind: 'list'; cell: number | null }
   | { kind: 'marches' }
   | { kind: 'builds' }
@@ -263,6 +265,7 @@ export class AppV2 extends App {
       resetHospitalUi();
       resetDiplomacyUi();
       resetMarketUi();
+      resetResearchUi();
     }
     this.sheet = sheet;
     this.renderGame();
@@ -288,7 +291,7 @@ export class AppV2 extends App {
         const sheet = this.sheet;
         if (sheet?.kind !== 'info') return;
         if (id === 'info') this.openSheet({ kind: 'info', id: sheet.id });
-        else if (id === 'policy' || id === 'heal' || id === 'diplo' || id === 'trade') this.openSheet({ kind: 'info', id: sheet.id, tab: id });
+        else if (id === 'policy' || id === 'heal' || id === 'diplo' || id === 'trade' || id === 'research') this.openSheet({ kind: 'info', id: sheet.id, tab: id });
       },
       close: () => this.openSheet(null),
       soon: (label: string) => this.showToast(label),
@@ -311,7 +314,7 @@ export class AppV2 extends App {
     const [verb, op] = parts;
     if (verb === 'dip') return this.onDiplomacyAction(state, parts);
     if (verb === 'mkt') return this.onMarketAction(state, parts);
-    if (verb !== 'gov' && verb !== 'heal') return false;
+    if (verb !== 'gov' && verb !== 'heal' && verb !== 'research') return false;
     const commit = (result: { ok: boolean; reason: string | null }, done: string): void => {
       if (!result.ok) {
         this.showToast(result.reason ?? '실행할 수 없습니다.');
@@ -321,6 +324,15 @@ export class AppV2 extends App {
       void saveGame(state, storage);
       this.renderGame();
     };
+    if (verb === 'research') {
+      if (op === 'start' && parts[2]) {
+        commit(startPolicyResearch(state, parts[2]), t(this.skin, 'researchStarted', '정책 연구를 시작했습니다.'));
+        return true;
+      }
+      if (op === 'pick') researchUi.pick = parts[2] ?? null;
+      this.renderGame();
+      return true;
+    }
     if (verb === 'gov') {
       if (op === 'pick') governanceUi.selected = parts[2] ?? null;
       else if (op === 'fold') governanceUi.folded = true;
@@ -491,6 +503,7 @@ export class AppV2 extends App {
         if (sheet.tab === 'diplo') return skinDom(this.skin, buildDiplomacyWindow(this.skin, diplomacyWindowModel(this.skin, state), buildingTabs(sheet.id, state), h));
         if (sheet.tab === 'trade') return skinDom(this.skin, buildMarketWindow(this.skin, marketWindowModel(this.skin, state), buildingTabs(sheet.id, state), h));
         if (sheet.tab === 'heal') return skinDom(this.skin, buildHospitalWindow(this.skin, hospitalWindowModel(state), buildingTabs(sheet.id, state), h));
+        if (sheet.tab === 'research') return skinDom(this.skin, buildResearchWindow(this.skin, researchWindowModel(this.skin, state), buildingTabs(sheet.id, state), h));
         return skinDom(this.skin, buildBuildingInfoWindow(this.skin, buildingInfoModel(this.skin, state, sheet.id), h));
       case 'list':
         return skinDom(this.skin, buildBuildListWindow(this.skin, buildListModel(this.skin, state, sheet.cell), h));

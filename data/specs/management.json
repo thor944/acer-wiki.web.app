@@ -127,6 +127,16 @@
         18
       ]
     },
+    "research": {
+      "kind": "policy",
+      "policyLevelUnlock": {
+        "1": 1,
+        "3": 2,
+        "8": 3
+      },
+      "timeMulPerLevel": 0.04,
+      "minTimeMul": 0.4
+    },
     "drill": {
       "kind": "train",
       "recruitTimeMulPerLevel": 0.03,
@@ -143,11 +153,17 @@
     },
     "frontier": {
       "kind": "defense",
-      "defensePerLevel": 0.02
+      "defensePerLevel": 0.02,
+      "defenseOn": [
+        "capital"
+      ]
     },
     "watchtower": {
       "kind": "defense",
-      "defensePerLevel": 0.03
+      "defensePerLevel": 0.03,
+      "defenseOn": [
+        "outpost"
+      ]
     },
     "embassy": {
       "kind": "diplomacy"
@@ -293,6 +309,20 @@
       "옵션 풀·수치·비용은 설계값이다."
     ]
   },
+  "policy": {
+    "maxLevel": 3,
+    "costPerLevel": {
+      "coin": 25
+    },
+    "minutesPerLevel": 10,
+    "rules": [
+      "연구소(관청)에서 거점 내정으로 반포한 정책의 레벨을 올린다(Lv.1 → 2 → 3). 반포하지 않은 정책은 연구할 수 없다.",
+      "연구 상한은 연구소 레벨로 정한다(buildings.research.policyLevelUnlock: Lv.1 → 정책 Lv.1, Lv.3 → 2, Lv.8 → 3).",
+      "비용 = costPerLevel × 목표 레벨, 시간 = minutesPerLevel × 목표 레벨 × 연구소 시간 배수(레벨당 -4%, 최소 40%). 정책마다 따로 연구할 수 있다.",
+      "레벨마다 효과 수치가 같은 정책(외교·동맹 3종 등)은 연구해도 달라지지 않으므로 연구 대상에서 뺀다.",
+      "값은 연구소를 없애기 전(PR 43 이전)의 값을 그대로 쓴다."
+    ]
+  },
   "party": {
     "maxSquads": 5,
     "soldiersPerSquad": 20,
@@ -359,7 +389,7 @@
       "열린 빈 칸마다 반포할 정책 후보 choices 개를 보여 준다(대전 시드·칸·초기화 횟수로 정해지는 결정적 난수). 하나를 골라 [반포]하면 그 칸에 영구히 들어가고 비용·시간은 없다.",
       "후보 풀: inert(싱글모드 범위 밖)가 아니고, 아직 반포하지 않았고, 조건 건물(policies.json requires)을 지은 정책.",
       "[무료 초기화]: 후보 choices 개 전체를 한꺼번에 새로 뽑는다(직전 후보 제외). 칸마다 freeResets 회 무료, 그 뒤로는 resetCost 를 낸다.",
-      "내정으로 반포한 정책은 policyLevel 레벨 효과를 낸다(캡처 후보 문구가 1레벨 수치). 정책을 얻는 길은 내정뿐이다(연구소·정책 연구 없음).",
+      "내정으로 반포한 정책은 policyLevel 레벨 효과를 낸다(캡처 후보 문구가 1레벨 수치). 정책을 얻는 길은 내정뿐이고, 반포한 정책은 연구소에서 Lv.2·3으로 올린다(policy).",
       "slotUnlockCapitalLevels 는 캡처·사용자 지정 값, freeResets·resetCost 는 설계값이다."
     ]
   },
@@ -388,6 +418,16 @@
       "minSoldiers": 2,
       "maxSoldiers": 12,
       "level": 1
+    },
+    "defenseLayers": {
+      "layerCap": 0.8,
+      "totalCap": 0.9,
+      "rules": [
+        "수비 피해 감소는 층마다 따로 계산해 곱한다: 최종 = 1 − (1 − 기본) × (1 − 성벽) × (1 − 진·관) × (1 − 봉수대).",
+        "기본 층 = 지형 + 구조물 + 목책(외부 영토), 최대 layerCap. 성벽은 내성(본성) 칸에만, 건물 층은 buildings.<id>.defenseOn 에 적힌 곳에만 붙는다.",
+        "defenseOn: 'capital' = 내 내성(본성) 칸, 'outpost' = 초소를 세운 내 외부 영토, 그 밖의 값 = 내가 가진 그 구조물 칸(map.json structures id, 예: fortress = 산성). 적용 대상을 바꾸려면 이 목록만 고친다.",
+        "최종 값은 totalCap 을 넘지 않는다(전투 계산도 같은 상한). layerCap·totalCap 은 설계값이다."
+      ]
     },
     "skillCooldownRounds": 8,
     "note": "전장 배치는 앞줄 거리 frontDistance, 같은 편 다음 줄 간격 rowSpacing. 사거리보다 먼 대상은 때리지 못하고, 남은 유닛은 앞으로 나아가지 못한 채 대기한다(원거리 유닛 우선 사격). 액티브 스킬은 분노가 최대일 때 발동하고, 한 번 쓰면 skillCooldownRounds 라운드 동안 다시 쓰지 못한다. 원작 위키에 스킬 쿨다운 수치가 없어, '이미 잃은 HP의 30% 회복' 같은 회복 스킬이 2~3라운드마다 반복되면 1:1 전투가 영원히 끝나지 않는 문제를 막는 설계값이다."

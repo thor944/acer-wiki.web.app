@@ -5,5 +5,6 @@ import './recruit.css';
 import './interior.css';
 import './governance.css';
 import './diplomacy.css';
+import './research.css';
 
 export { AppV2 } from './app-v2';

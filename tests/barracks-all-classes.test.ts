@@ -32,9 +32,9 @@ function setLevel(state: GameState, id: string, level: number): void {
 }
 
 describe('군영 하나에서 전 병종 모집', () => {
-  it('마방·화기청·관청은 없고, 군영이 창·방패·궁·기병·병기를 모두 모집한다', () => {
+  it('마방·화기청은 없고, 군영이 창·방패·궁·기병·병기를 모두 모집한다', () => {
     const ids = specs.map.buildings.map((b) => b.id);
-    for (const gone of ['stable', 'factory', 'research']) expect(ids).not.toContain(gone);
+    for (const gone of ['stable', 'factory']) expect(ids).not.toContain(gone);
     expect(specs.management.buildings.barracks.classes).toEqual(['spear', 'shield', 'bow', 'cavalry', 'siege']);
     // 모든 병사가 군영 해금표에 정확히 한 번 나온다.
     const unlock = Object.values(specs.management.buildings.barracks.soldierUnlock ?? {}).flat();

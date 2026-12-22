@@ -9,7 +9,7 @@ import { recordBattle } from './battle-log';
 import { neighbors } from './mapgen';
 import { onPlayerAttackFaction } from './embassy';
 import { isLeader, victoryTick } from './victory';
-import { guardSoldierLevel, holdingAt, palisadeDefense, tileGuards, tileLevel, wallDefense } from './territory';
+import { guardSoldierLevel, holdingAt, holdingLevel, palisadeDefense, tileGuards, tileLevel, wallDefense } from './territory';
 import {
   buildingLevel,
   policyValueByKind,
@@ -188,26 +188,65 @@ export function structureDefense(tile: Tile): number {
   return table[tile.structure] ?? 0;
 }
 
-/**
- * 거점 건물 방어: 봉수대·국경 수비대 레벨만큼 내 영지 방어가 오른다.
- * M3 의 AI 침공 방어전에서 수비 측 피해 감소로 들어간다.
- */
-export function buildingDefense(state: GameState): number {
-  const watchtower = specs.management.buildings.watchtower?.defensePerLevel ?? 0;
-  const frontier = specs.management.buildings.frontier?.defensePerLevel ?? 0;
-  return watchtower * buildingLevel(state, 'watchtower') + frontier * buildingLevel(state, 'frontier');
+const DEFENSE_LAYERS = specs.management.battle.defenseLayers;
+/** 수비 건물(kind 'defense') — 봉수대·진관 등. 적용 대상은 스펙 `defenseOn`. */
+const DEFENSE_BUILDINGS = Object.entries(specs.management.buildings).filter(([, rule]) => rule.kind === 'defense');
+
+/** 내 내성(본성) 칸인가. */
+function isPlayerCapital(state: GameState, tile: Tile): boolean {
+  return state.factions.find((f) => f.id === state.playerId)?.capital === tile.index;
 }
 
-/** v6: 본성은 성벽, 외부 영토는 목책 레벨만큼 수비가 오른다. */
+/** `defenseOn` 한 항목이 이 칸에 해당하는가('capital' = 내성, 그 밖 = 구조물 id). */
+function defenseTargetMatches(state: GameState, tile: Tile, target: string): boolean {
+  if (target === 'capital') return isPlayerCapital(state, tile);
+  if (tile.owner !== state.playerId) return false;
+  // 'outpost' = 초소를 세운 내 외부 영토.
+  if (target === 'outpost') return holdingLevel(holdingAt(state, tile.index), 'outpost') > 0;
+  if (!tile.structure) return false;
+  // 지도 칸의 보루는 'watchtower', 스펙 구조물 id 는 'watchtowerStructure'.
+  return tile.structure === target || (target === 'watchtowerStructure' && tile.structure === 'watchtower');
+}
+
+/**
+ * 거점 수비 건물(봉수대·진관)의 이 칸 수비 보정. 건물마다 `defenseOn` 에 적힌 곳에서만 붙는다
+ * (진·관 = 내성, 봉수대 = 초소를 세운 외부 영토). 칸 없이 부르면 내성 기준.
+ */
+export function buildingDefenseLayers(state: GameState, tile: Tile): { id: string; value: number }[] {
+  const out: { id: string; value: number }[] = [];
+  for (const [id, rule] of DEFENSE_BUILDINGS) {
+    const per = rule.defensePerLevel ?? 0;
+    const level = buildingLevel(state, id);
+    if (per <= 0 || level <= 0) continue;
+    if (!(rule.defenseOn ?? []).some((target) => defenseTargetMatches(state, tile, target))) continue;
+    out.push({ id, value: Math.min(DEFENSE_LAYERS.layerCap, per * level) });
+  }
+  return out;
+}
+
+/** v6: 외부 영토는 목책 레벨만큼 수비가 오른다(본성은 성벽 — 따로 곱하는 층). */
 export function territoryDefense(state: GameState, tile: Tile): number {
-  const capital = state.factions.find((f) => f.id === state.playerId)?.capital;
-  if (tile.index === capital) return wallDefense(state);
+  if (isPlayerCapital(state, tile)) return 0;
   return palisadeDefense(holdingAt(state, tile.index));
 }
 
-/** 내 영지 타일을 지킬 때의 총 방어(지형 + 구조물 + 봉수대·국경 수비대 + 성벽/목책). */
+/** 수비 층: 기본(지형+구조물+목책) · 성벽(내성) · 수비 건물. 층마다 layerCap. */
+export function playerDefenseLayers(state: GameState, tile: Tile): { id: string; value: number }[] {
+  const layers = [{ id: 'base', value: Math.min(DEFENSE_LAYERS.layerCap, terrainDefense(tile) + structureDefense(tile) + territoryDefense(state, tile)) }];
+  if (isPlayerCapital(state, tile)) layers.push({ id: 'castleWall', value: Math.min(DEFENSE_LAYERS.layerCap, wallDefense(state)) });
+  layers.push(...buildingDefenseLayers(state, tile));
+  return layers.filter((l) => l.value > 0);
+}
+
+/** 층을 따로 곱한 최종 수비: 1 − Π(1 − 층), 최대 totalCap. */
+export function combineDefenseLayers(values: readonly number[]): number {
+  const through = values.reduce((acc, v) => acc * (1 - Math.max(0, Math.min(DEFENSE_LAYERS.layerCap, v))), 1);
+  return Math.min(DEFENSE_LAYERS.totalCap, 1 - through);
+}
+
+/** 내 영지 타일을 지킬 때의 총 방어(층별 계산 — 성벽·진관·봉수대가 서로의 상한을 잡아먹지 않는다). */
 export function playerDefenseBonus(state: GameState, tile: Tile): number {
-  return Math.min(0.8, terrainDefense(tile) + structureDefense(tile) + buildingDefense(state) + territoryDefense(state, tile));
+  return combineDefenseLayers(playerDefenseLayers(state, tile).map((l) => l.value));
 }
 
 export interface BattleResult {
@@ -223,7 +262,7 @@ export function resolveBattle(
 ): BattleReport {
   const attacker = playerArmySide(state, nameOf);
   const defender = defenderSide(state, tile, nameOf);
-  const defense = Math.min(0.8, defender.defense);
+  const defense = Math.min(DEFENSE_LAYERS.layerCap, defender.defense);
   const report = simulateBattle(attacker.units, defender.units, specs.battle, mulberry32(seed + tile.index), {
     defenderDefense: defense,
     attackerLabel: attacker.label,

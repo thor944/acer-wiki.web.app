@@ -15,6 +15,7 @@ import { activeBuilds, armyCap, buildTimeReductionPct, buildingDef, buildingLeve
 import { armyAway, armyGarrisoned, nowSec } from '../core/march';
 import { buildListEntries, costLines, type CostLine } from '../core/recruit-view';
 import { openSlotIndex } from '../core/governance';
+import { canResearchAny } from '../core/policy-research';
 import { HOSPITAL_ID, hospitalTimeReductionPct, woundChanceFor } from '../core/hospital';
 import { castleBuildingAt, castleCellCount, isKeepCell, syncCastleLayout } from '../core/territory';
 import type { GameState } from '../core/types';
@@ -175,13 +176,15 @@ export const BUILDING_SECOND_TAB: Record<string, { id: string; label: string; re
   hospital: { id: 'heal', label: '부상병 치료', ready: true },
   embassy: { id: 'diplo', label: '외교', ready: true },
   unionMarket: { id: 'trade', label: '거래', ready: true },
+  research: { id: 'research', label: '정책 연구', ready: true },
 };
 
 /** 건물 창 탭. 상태를 주면 거점 `내정` 탭에 반포할 빈 칸이 있을 때 NEW 배지를 단다. */
 export function buildingTabs(id: string, state?: GameState): { id: string; label: string; badge?: string | null }[] {
   const second = BUILDING_SECOND_TAB[id];
   if (!second?.ready) return [];
-  const badge = id === 'capital' && state && openSlotIndex(state) !== null ? 'NEW' : null;
+  const badge =
+    (id === 'capital' && state && openSlotIndex(state) !== null) || (id === 'research' && state && canResearchAny(state)) ? 'NEW' : null;
   return [
     { id: 'info', label: '건물 정보' },
     { id: second.id, label: second.label, badge },
@@ -197,12 +200,12 @@ const BUILDING_DESC: Record<string, string> = {
   stable: '기병을 모집하는 곳. 레벨이 높을수록 기병의 레벨 상한이 오른다.',
   factory: '공성 병기를 만드는 곳. 레벨이 높을수록 병기의 레벨 상한이 오른다.',
   smithy: '장비를 제작하고 정련하는 곳. 레벨이 오르면 더 좋은 장비와 전용 장비가 해금된다.',
-  research: '정책을 연구하는 곳. 레벨이 높을수록 연구 시간이 줄고 더 높은 단계의 정책을 익힐 수 있다.',
+  research: '거점 내정에서 반포한 정책의 레벨을 올리는 곳. 레벨이 높을수록 연구 시간이 줄고 더 높은 단계(Lv.2·3)까지 연구할 수 있다.',
   drill: '병사를 훈련하는 곳. 레벨이 높을수록 병사 모집 시간이 줄어든다.',
   heroHall: '영웅을 모시는 곳. 레벨이 오르면 함께할 수 있는 영웅 수가 늘어난다.',
   embassy: '다른 세력과 선물·불가침·동맹을 주고받는 곳. 레벨이 오르면 맺을 수 있는 동맹 수가 늘고, 10레벨부터 혼인·인질 동맹을 맺을 수 있다.',
-  frontier: '국경을 지키는 수비대. 레벨이 높을수록 요새의 내구와 공격이 강해진다.',
-  watchtower: '적의 침공을 미리 알리는 봉수대. 레벨이 높을수록 감시탑의 내구와 공격이 강해진다.',
+  frontier: '내성을 지키는 수비대. 레벨이 높을수록 내성(본성)을 지킬 때 받는 피해가 줄어든다.',
+  watchtower: '적의 침공을 미리 알리는 봉수대. 레벨이 높을수록 초소를 세운 외부 영토를 지킬 때 받는 피해가 줄어든다.',
   unionMarket: '동맹과 자원·아이템을 맞바꾸는 시장. 레벨이 높을수록 수수료가 줄고 하루 거래량이 늘어난다.',
   castleWall: '견고한 성벽은 적의 침입을 막아 낸다. 레벨이 높을수록 본성 수비 피해가 줄어든다.',
 };
@@ -229,6 +232,7 @@ interface Rule {
   minTimeMul?: number;
   recruitTimeMulPerLevel?: number;
   heroSlots?: Record<string, number>;
+  defenseOn?: string[];
   defensePerLevel?: number;
   refineUnlockLevel?: number;
   exclusiveUnlockLevels?: number[];
@@ -295,13 +299,13 @@ export function buildingStats(state: GameState, id: string, level: number): { la
       const cap = 1 - (rule.minTimeMul ?? 0.4);
       return [
         { label: '연구 시간 감소', value: pct(Math.min(cap, (rule.timeMulPerLevel ?? 0) * level) * 100) },
-        { label: '정책 단계', value: String(tableValue(rule.policyLevelUnlock, level, 0)) },
+        { label: '정책 연구 최고 단계', value: String(tableValue(rule.policyLevelUnlock, level, 0)) },
       ];
     }
     case 'hero':
       return [{ label: '영웅 자리', value: String(tableValue(rule.heroSlots, level, 0)) }];
     case 'defense':
-      return [{ label: '방어 강화', value: pct((rule.defensePerLevel ?? 0) * level * 100) }];
+      return [{ label: (rule.defenseOn ?? []).includes('capital') ? '내성 피해 감소' : '초소 피해 감소', value: pct((rule.defensePerLevel ?? 0) * level * 100) }];
     case 'craft':
       return [
         { label: '정련', value: level >= (rule.refineUnlockLevel ?? 1) ? '가능' : '불가' },
@@ -353,7 +357,7 @@ export function unlockNote(id: string, level: number): UnlockNote | null {
     what = '병사 레벨 상한 상승';
   } else if (rule.policyLevelUnlock) {
     at = firstAbove(Object.keys(rule.policyLevelUnlock).map(Number));
-    what = '새로운 정책 해제';
+    what = '정책 연구 단계 상승';
     kind = 'policy';
   } else if (rule.heroSlots) {
     at = firstAbove(Object.keys(rule.heroSlots).map(Number));

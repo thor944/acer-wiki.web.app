@@ -1,0 +1,67 @@
+/* v2 연구소(관청) `정책 연구` 탭 — 병사 모집 창(recruit.css)·내정 탭(governance.css) 모양을 따른다. 445px 폭 기준(--u 배수). */
+.bw-body.is-research {
+  padding: calc(var(--u) * 14) calc(var(--u) * 10) calc(var(--u) * 16);
+  background: #f7efde;
+  overflow-y: auto;
+}
+
+/* 내정 칸 6개를 한 줄에 */
+.rs-slots {
+  gap: calc(var(--u) * 6);
+}
+
+.v2-recruit-overlay .rs-slot {
+  width: calc(var(--u) * 52);
+  height: calc(var(--u) * 54);
+}
+
+.v2-recruit-overlay .rs-slot.is-empty {
+  background: #efe3ce;
+  box-shadow: none;
+}
+
+.rs-slot .gv-picon {
+  width: calc(var(--u) * 40);
+  height: calc(var(--u) * 40);
+}
+
+.rs-busy {
+  position: absolute;
+  top: calc(var(--u) * 2);
+  right: calc(var(--u) * 2);
+  width: calc(var(--u) * 14);
+  height: calc(var(--u) * 14);
+}
+
+.rs-desc {
+  min-height: 0;
+  margin-top: calc(var(--u) * 10);
+  padding: calc(var(--u) * 7) calc(var(--u) * 9);
+}
+
+.rs-desc .gv-desc-name {
+  display: flex;
+  justify-content: space-between;
+  gap: calc(var(--u) * 8);
+}
+
+.rs-lv {
+  color: #6a9a1f;
+  font-size: calc(var(--u) * 13);
+  font-weight: 900;
+  white-space: nowrap;
+}
+
+.rs-next {
+  color: #4e6b1f;
+  font-weight: 700;
+}
+
+.rs-queue {
+  flex-wrap: wrap;
+  min-height: calc(var(--u) * 50);
+}
+
+.rs-queue .hw-empty {
+  width: 100%;
+}

@@ -170,7 +170,7 @@ describe('건물 정보 창', () => {
 
   it('해금 알림: 다음 레벨이면 초록, 더 위면 회색 · 레벨표 읽기', () => {
     expect(unlockNote('barracks', 1)).toMatchObject({ text: 'Lv.2 달성 시 새로운 병사 해제', next: true, icon: 'soldier' });
-    expect(unlockNote('research', 1)).toBeNull(); // 관청은 없어졌다(정책은 거점 내정)
+    expect(unlockNote('research', 1)).toMatchObject({ text: 'Lv.3 달성 시 정책 연구 단계 상승', next: false });
     expect(unlockNote('frontier', 1)).toBeNull();
     expect(tableValue({ '1': 2, '5': 3, '10': 4 }, 7, 1)).toBe(3);
     expect(tableValue({ '1': 2 }, 0, 1)).toBe(1);
