@@ -1,14 +1,16 @@
 /**
- * v2 화면 오케스트레이터(1단계: 월드맵).
+ * v2 화면 오케스트레이터(1단계: 월드맵 · 2단계: 영지 안).
  *
- * 게임 상태·세이브·규칙 호출은 기존 `App` 이 그대로 맡고, 이 클래스는 **월드맵 화면만** 새 UI 레이어로 그린다.
+ * 게임 상태·세이브·규칙 호출은 기존 `App` 이 그대로 맡고, 이 클래스는 화면만 새 UI 레이어로 그린다.
  * - 월드맵(field): v2 캔버스 렌더러 + 상단/우측/하단 HUD + 타일 정보 카드
- * - 영지 화면(interior)·모달·출정·전투 보고·결과 화면: 기존 UI 를 그대로 띄운다(2단계 이후 교체 예정)
+ * - 영지 안(본성): v2 성 장면 + 하단 HUD + 건물 정보/건물 목록 창 + 행군 목록/건설 대기열 팝업
+ * - 외부 영토·정찰 화면·출정·전투 보고·결과 화면: 기존 UI 를 그대로 띄운다(다음 단계에서 교체 예정)
  */
 import { advanceTime } from '../core/game';
 import { fmtDuration, marchPosition, nowSec, sortieTargets } from '../core/march';
 import { BrowserStorage, saveGame } from '../core/save';
 import type { GameState } from '../core/types';
+import { capitalIndex } from '../core/territory';
 import { clampCamera, tileToScreen } from '../core/view';
 import { specs } from '../spec';
 import { t, uiTheme } from '../skins';
@@ -17,11 +19,15 @@ import { buildBattleOverlay } from '../ui/battle-view';
 import { el, span } from '../ui/dom';
 import { paletteVars } from '../ui/hud';
 import { nextMarchDrawer } from '../ui/hud-layout';
-import { buildHudModel, weatherView } from '../ui/model';
+import { buildHudModel, tileInfo, weatherView } from '../ui/model';
 import { skinDom, skinText } from '../ui/naming';
 import { buildProductionPopup } from '../ui/production-view';
 import { buildResultOverlay } from '../ui/result-view';
 import { buildBottomHud, buildQueueRail, buildTopHud, patchHud } from './hud';
+import { buildBuildListWindow, buildBuildingInfoWindow } from './building-window';
+import { buildingInfoModel, buildListModel, buildQueueModel, castleSceneModel, interiorHudModel, marchListModel } from './interior-model';
+import { buildCastleScene, buildInteriorBottom, patchInteriorBottom } from './interior-view';
+import { buildBuildQueuePopup, buildMarchListPopup } from './queue-popups';
 import { buildRecruitWindow } from './recruit-window';
 import { buildTileCard } from './tile-card';
 import { garrisonTeams, tileCardModel, worldHudModel, type TileCardButton, type WorldHudModel } from './world-model';
@@ -29,9 +35,27 @@ import { renderMarches, renderWorld, type MarchLine } from './world-renderer';
 
 const storage = new BrowserStorage();
 
+/** v2 창·팝업(한 번에 하나). */
+export type V2Sheet =
+  | { kind: 'info'; id: string }
+  | { kind: 'list'; cell: number | null }
+  | { kind: 'marches' }
+  | { kind: 'builds' }
+  | null;
+
 export class AppV2 extends App {
   /** 우상단 2×2 메뉴 드롭다운 펼침 */
   private menuOpen = false;
+  /** 열려 있는 v2 창·팝업 */
+  protected sheet: V2Sheet = null;
+
+  /** 본성(영지 안) 화면인가. 외부 영토·정찰 화면은 기존 UI 를 쓴다. */
+  private isCastle(): boolean {
+    const state = this.state;
+    if (this.viewMode !== 'interior' || !state) return false;
+    const index = this.territoryIndex ?? capitalIndex(state);
+    return index === capitalIndex(state) || index < 0 || !state.tiles[index];
+  }
 
   private isField(): boolean {
     return this.viewMode === 'field';
@@ -52,6 +76,10 @@ export class AppV2 extends App {
   protected override renderGame(): void {
     const state = this.state;
     if (!state) return;
+    if (this.isCastle()) {
+      this.renderCastle(state);
+      return;
+    }
     if (!this.isField()) {
       super.renderGame();
       return;
@@ -102,10 +130,22 @@ export class AppV2 extends App {
     if (state.phase === 'choose-start') {
       stage.append(el('div', { className: 'v2-hint', textContent: t(this.skin, 'chooseStartHint', '후보를 눌러 거점을 세우세요.') }));
     }
-    const marchList = this.buildMarchList();
-    if (marchList) stage.append(marchList);
+    this.appendOverlays(stage, state);
+    wrap.append(stage);
+    skinDom(this.skin, wrap);
+    this.root.append(wrap);
 
-    // 기존 UI 오버레이(2단계 이후 교체)
+    this.attachCanvasEvents(canvas);
+    this.resize();
+    this.observeStageSize(stage);
+    this.draw();
+    this.drawPopup();
+    if (this.toastText) this.showToast(this.toastText, true);
+    this.syncTicker();
+  }
+
+  /** 전투 보고·결과·출정·생산량·모달·보물상자(기존 UI) + v2 창·팝업. */
+  private appendOverlays(stage: HTMLElement, state: GameState): void {
     if (this.report) {
       stage.append(
         buildBattleOverlay(
@@ -150,18 +190,124 @@ export class AppV2 extends App {
     }
     if (this.panel) stage.append(this.buildModalNode());
     if (this.chestOpen) stage.append(this.buildChestNode());
+    const sheet = this.buildSheet(state);
+    if (sheet) stage.append(sheet);
+  }
 
+  // ── 영지 안(본성)
+
+  private renderCastle(state: GameState): void {
+    this.stopWeather();
+    this.stopMarchAnim();
+    this.root.replaceChildren();
+    const view = weatherView(this.skin, state, this.settings);
+    const wrap = el('div', { className: 'v2-root' });
+    wrap.setAttribute('style', paletteVars(uiTheme(this.skin)));
+    wrap.dataset.skin = this.skinId;
+    const stage = el('div', { className: 'stage v2-stage v2-interior' });
+    stage.dataset.view = 'interior';
+    stage.dataset.season = view.season.id;
+    stage.dataset.phase = state.phase;
+    this.stage = stage;
+    stage.addEventListener('pointerdown', (event) => {
+      const target = event.target as Element | null;
+      if (this.menuOpen && !target?.closest?.('.v2-top-right')) this.setMenu(false);
+    });
+    // 영지 안에는 지도 캔버스가 없다.
+    this.canvas = null;
+    this.ctx = null;
+    this.marchCanvas = null;
+    this.marchCtx = null;
+    this.weatherCanvas = null;
+    this.weatherCtx = null;
+
+    const model = this.v2HudModel(state);
+    const handlers = this.interiorHandlers();
+    stage.append(
+      buildCastleScene(this.skin, castleSceneModel(this.skin, state), handlers),
+      buildTopHud(model, this.hudHandlers(), this.menuOpen),
+      buildQueueRail({ ...model, queue: model.queue.filter((q) => q.id === 'reward') }, this.hudHandlers()),
+      buildInteriorBottom(interiorHudModel(this.skin, state, model.quest), handlers),
+    );
+    this.appendOverlays(stage, state);
     wrap.append(stage);
     skinDom(this.skin, wrap);
     this.root.append(wrap);
-
-    this.attachCanvasEvents(canvas);
-    this.resize();
-    this.observeStageSize(stage);
-    this.draw();
-    this.drawPopup();
     if (this.toastText) this.showToast(this.toastText, true);
     this.syncTicker();
+  }
+
+  private interiorHandlers() {
+    return {
+      building: (id: string) => this.openSheet({ kind: 'info', id }),
+      lot: (cell: number) => this.openSheet({ kind: 'list', cell }),
+      action: (id: string) => this.onHudAction(id),
+    };
+  }
+
+  protected openSheet(sheet: V2Sheet): void {
+    if (this.menuOpen) this.menuOpen = false;
+    this.sheet = sheet;
+    this.renderGame();
+  }
+
+  private sheetHandlers() {
+    return {
+      act: (action: string) => {
+        if (action.startsWith('build:')) {
+          this.sheet = null;
+          this.onYardBuild(action.slice('build:'.length));
+          return;
+        }
+        this.onModalAction(action);
+      },
+      tab: (id: string) => {
+        if (id === 'recruit') {
+          this.sheet = null;
+          this.openPanel('building', 'recruit');
+        }
+      },
+      close: () => this.openSheet(null),
+      soon: (label: string) => this.showToast(label),
+      focus: (index: number) => {
+        this.sheet = null;
+        this.viewMode = 'field';
+        this.focusTile(index);
+      },
+    };
+  }
+
+  /** 열려 있는 v2 창·팝업 DOM(없으면 null). */
+  private buildSheet(state: GameState): HTMLElement | null {
+    const sheet = this.sheet;
+    if (!sheet) return null;
+    const h = this.sheetHandlers();
+    switch (sheet.kind) {
+      case 'info':
+        return skinDom(this.skin, buildBuildingInfoWindow(this.skin, buildingInfoModel(this.skin, state, sheet.id), h));
+      case 'list':
+        return skinDom(this.skin, buildBuildListWindow(this.skin, buildListModel(this.skin, state, sheet.cell), h));
+      case 'marches':
+        if (state.marches.length === 0) return null;
+        return skinDom(
+          this.skin,
+          buildMarchListPopup(this.skin, marchListModel(this.skin, state, (i) => tileInfo(this.skin, state, i)?.title.replace(/ Lv\.\d+$/, '') ?? ''), h),
+        );
+      case 'builds':
+        return skinDom(this.skin, buildBuildQueuePopup(this.skin, buildQueueModel(this.skin, state), h));
+      default:
+        return null;
+    }
+  }
+
+  /** v2 월드맵은 기존 행군 드로어 대신 `행군 목록` 팝업을 쓴다. */
+  protected override buildMarchList(): HTMLElement | null {
+    return null;
+  }
+
+  protected override setView(mode: 'field' | 'interior'): void {
+    this.sheet = null;
+    super.setView(mode);
   }
 
   // ── 그리기
@@ -315,6 +461,11 @@ export class AppV2 extends App {
         buildRecruitWindow(this.panelContext(), {
           act: (action) => this.onModalAction(action),
           tab: (id) => {
+            if (id === 'building') {
+              this.panel = null;
+              this.openSheet({ kind: 'info', id: 'barracks' });
+              return;
+            }
             this.panel = { id: 'building', tab: id };
             this.renderGame();
           },
@@ -331,7 +482,23 @@ export class AppV2 extends App {
       this.openPanel('building', 'recruit');
       return;
     }
-    if (!this.isField()) {
+    if (action === 'toggle-march' || action === 'v2:marches') {
+      if ((this.state?.marches.length ?? 0) === 0) {
+        this.showToast(t(this.skin, 'noMarch', '진행 중인 행군이 없습니다.'));
+        return;
+      }
+      this.openSheet(this.sheet?.kind === 'marches' ? null : { kind: 'marches' });
+      return;
+    }
+    if (action === 'v2:builds') {
+      this.openSheet(this.sheet?.kind === 'builds' ? null : { kind: 'builds' });
+      return;
+    }
+    if (action === 'v2:build-list') {
+      this.openSheet({ kind: 'list', cell: null });
+      return;
+    }
+    if (!this.isField() && !this.isCastle()) {
       super.onHudAction(action);
       return;
     }
@@ -400,12 +567,29 @@ export class AppV2 extends App {
     super.tick();
     const state = this.state;
     const stage = this.stage;
-    if (!state || !stage || !this.isField() || !stage.querySelector('.v2-top')) return;
-    patchHud(stage, this.v2HudModel(state));
+    if (!state || !stage || !stage.querySelector('.v2-top')) return;
+    if (this.isField()) {
+      patchHud(stage, this.v2HudModel(state));
+      if (this.sheet?.kind === 'marches') this.refreshSheet(state);
+      return;
+    }
+    if (!this.isCastle()) return;
+    const model = this.v2HudModel(state);
+    patchHud(stage, model);
+    if (!patchInteriorBottom(stage, interiorHudModel(this.skin, state, model.quest))) this.renderGame();
+    else if (this.sheet?.kind === 'marches' || this.sheet?.kind === 'builds') this.refreshSheet(state);
+  }
+
+  /** 행군 목록·건설 대기열 팝업의 남은 시간을 새로 그린다. */
+  private refreshSheet(state: GameState): void {
+    const old = this.stage?.querySelector('.v2-qp-overlay');
+    const next = this.buildSheet(state);
+    if (old && next) old.replaceWith(next);
+    else if (old) old.remove();
   }
 
   protected override showToast(text: string, keep = false): void {
-    const slot = this.isField() ? this.stage?.querySelector<HTMLElement>('.v2-toast-slot') : null;
+    const slot = this.isField() || this.isCastle() ? this.stage?.querySelector<HTMLElement>('.v2-toast-slot') : null;
     if (!slot) {
       super.showToast(text, keep);
       return;

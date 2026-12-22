@@ -84,11 +84,12 @@ describe('v2 월드맵 화면(jsdom)', () => {
     expect(root.querySelector('.v2-dropdown')).toBeNull();
   });
 
-  it('`영지로` → 기존 영지 화면, 다시 월드맵으로 돌아오면 v2', async () => {
+  it('`영지로` → v2 영지 안 화면(2단계), 다시 월드맵으로 돌아오면 v2 월드맵', async () => {
     const root = await loadApp(playing());
     root.querySelector<HTMLButtonElement>('.v2-home')?.click();
     await vi.waitFor(() => expect(root.querySelector('.stage[data-view="interior"]')).toBeTruthy());
-    expect(root.querySelector('.v2-root')).toBeNull();
+    expect(root.querySelector('.v2-root .v2-castle')).toBeTruthy();
+    expect(root.querySelector('.castle-view')).toBeNull();
     const back = root.querySelector<HTMLButtonElement>('[data-action="toggle-view"]');
     expect(back).toBeTruthy();
     back?.click();

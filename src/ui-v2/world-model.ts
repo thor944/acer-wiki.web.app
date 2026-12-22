@@ -236,7 +236,7 @@ export function worldHudModel(skin: Skin, state: GameState, hud: HudModel): Worl
   const quest = hud.quests.find((q) => !q.done) ?? null;
   const queue: HudItem[] = [{ id: 'reward', label: t(skin, 'v2QueueReward', '보상'), action: 'chest:popup', count: chests }];
   if (recruits > 0) queue.push({ id: 'recruit', label: t(skin, 'v2QueueRecruit', '모집'), action: 'v2:recruit', count: recruits });
-  if (hud.buildCount > 0) queue.push({ id: 'build', label: t(skin, 'v2QueueBuild', '건설'), action: 'open:interior', count: hud.buildCount });
+  if (hud.buildCount > 0) queue.push({ id: 'build', label: t(skin, 'v2QueueBuild', '건설'), action: 'v2:builds', count: hud.buildCount });
   return {
     resources: hud.resources.map((r) => ({
       id: r.id,
