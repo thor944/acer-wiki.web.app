@@ -142,3 +142,109 @@ export function visibleTileRange(
     y1: Math.min(mapH - 1, Math.ceil(camera.y + halfH) + 1),
   };
 }
+
+/**
+ * 지도 위에 HUD·하단 바·우측 아이콘 바가 덮는 만큼의 안전 여백(px).
+ * 이 여백 안쪽에 있는 칸만 "편하게 보이는" 칸으로 친다.
+ */
+export interface SafeInsets {
+  left: number;
+  right: number;
+  top: number;
+  bottom: number;
+}
+
+function clampNum(v: number, lo: number, hi: number): number {
+  return Math.min(hi, Math.max(lo, v));
+}
+
+/**
+ * 뷰포트 크기에 비례한 기본 안전 여백.
+ * - 왼쪽: 화면 폭의 20%(48~140px).
+ * - 오른쪽: 화면 폭의 24%(64~160px). 우측 아이콘 바가 덮는 만큼 조금 더 둔다.
+ * 팝업 자체가 잘리지 않는 것은 revealTileCamera 의 `reach`(실제 팝업 크기)로 따로 맞춘다.
+ * - 위: HUD 아래 140px(화면 높이의 22% 이내), 아래: 하단 바 위 150px(화면 높이의 24% 이내).
+ * 여백이 화면을 다 먹지 않도록 가운데에 최소 `minInner` px 은 남긴다.
+ */
+export function defaultSafeInsets(view: Viewport, minInner = 64): SafeInsets {
+  let left = clampNum(view.width * 0.2, 48, 140);
+  let right = clampNum(view.width * 0.24, 64, 160);
+  let top = Math.min(140, view.height * 0.22);
+  let bottom = Math.min(150, view.height * 0.24);
+  const fit = (a: number, b: number, size: number): [number, number] => {
+    const room = size - minInner;
+    if (a + b <= room) return [a, b];
+    const k = Math.max(0, room) / (a + b);
+    return [a * k, b * k];
+  };
+  [left, right] = fit(left, right, view.width);
+  [top, bottom] = fit(top, bottom, view.height);
+  return { left, right, top, bottom };
+}
+
+/** 칸 가운데에서 팝업 같은 딸린 UI 가 뻗는 거리(px). 이만큼도 화면 안에 들어와야 한다. */
+export interface Reach {
+  left: number;
+  right: number;
+  top: number;
+  bottom: number;
+}
+
+export const NO_REACH: Reach = { left: 0, right: 0, top: 0, bottom: 0 };
+
+/**
+ * 칸 (tx,ty) 의 가운데가 안전 영역(`insets`) 안에 들어오고, 칸에 붙은 팝업(`reach`)도
+ * `bounds`(화면 가장자리·HUD 가 덮는 띠, 기본은 사방 8px) 안쪽에 들어오도록 카메라를 **최소한만** 옮긴 목표 카메라.
+ * 이미 안쪽이면 카메라를 그대로(같은 좌표) 돌려준다. 맵 끝에서는 clampCamera 로 묶인다.
+ */
+export function revealTileCamera(
+  camera: Camera,
+  view: Viewport,
+  tilePx: number,
+  tx: number,
+  ty: number,
+  mapW: number,
+  mapH: number,
+  insets: SafeInsets = defaultSafeInsets(view),
+  reach: Reach = NO_REACH,
+  bounds: SafeInsets = { left: 8, right: 8, top: 8, bottom: 8 },
+): Camera {
+  const p = tileToScreen(tx, ty, camera, view, tilePx);
+  const scale = tilePx * camera.zoom;
+  const shift = (pos: number, lo: number, hi: number): number => {
+    if (hi < lo) return pos - (lo + hi) / 2; // 들어갈 자리가 없으면 가운데로
+    if (pos < lo) return pos - lo;
+    if (pos > hi) return pos - hi;
+    return 0;
+  };
+  const dx = shift(
+    p.x,
+    Math.max(insets.left, bounds.left + reach.left),
+    Math.min(view.width - insets.right, view.width - bounds.right - reach.right),
+  );
+  const dy = shift(
+    p.y,
+    Math.max(insets.top, bounds.top + reach.top),
+    Math.min(view.height - insets.bottom, view.height - bounds.bottom - reach.bottom),
+  );
+  if (dx === 0 && dy === 0) return clampCamera(camera, view, mapW, mapH, tilePx);
+  return clampCamera({ x: camera.x + dx / scale, y: camera.y + dy / scale, zoom: camera.zoom }, view, mapW, mapH, tilePx);
+}
+
+/** 감속 곡선(ease-out cubic). t 는 0~1 로 묶는다. */
+export function easeOutCubic(t: number): number {
+  const u = 1 - clampNum(t, 0, 1);
+  return 1 - u * u * u;
+}
+
+/** 두 카메라 사이를 t(0~1, 이미 감속 적용) 만큼 보간한다. 줌은 목표 쪽 값을 그대로 쓴다. */
+export function lerpCamera(from: Camera, to: Camera, t: number): Camera {
+  const k = clampNum(t, 0, 1);
+  return { x: from.x + (to.x - from.x) * k, y: from.y + (to.y - from.y) * k, zoom: from.zoom + (to.zoom - from.zoom) * k };
+}
+
+/** 두 카메라가 화면에서 반 픽셀 안쪽으로 같은 자리면 true(패닝할 필요 없음). */
+export function sameCameraSpot(a: Camera, b: Camera, tilePx: number): boolean {
+  const scale = tilePx * b.zoom;
+  return Math.abs(a.x - b.x) * scale < 0.5 && Math.abs(a.y - b.y) * scale < 0.5 && Math.abs(a.zoom - b.zoom) < 1e-6;
+}
