@@ -1,0 +1,142 @@
+{
+  "specVersion": "1.0.0",
+  "provenance": "design",
+  "source": {
+    "basis": "사용자 기획(2026-12-22): 세력 관계(-100~100)·성격 4종·불가침/동맹/혼인·인질 동맹·신뢰·배신 누적·명분·소문 전파·단독 승리. 예조로 외교를 열고, 저잣거리로 동맹과 자원·아이템을 맞바꾼다.",
+    "note": "사용자가 준 값(임계값·신뢰 거절선·배신 배율·명분 0.3·소문 1~3턴·예조 레벨별 동맹 수·저잣거리 수수료·하루 거래량 1000/레벨)을 빼면 모두 설계값이다. 외교 턴 = 게임 1시간, 하루 = 게임 1440분."
+  },
+  "rules": {
+    "relationMin": -100,
+    "relationMax": 100,
+    "relationInitial": 0,
+    "trustMin": 0,
+    "trustMax": 100,
+    "trustInitial": 70,
+    "hostileAtOrBelow": -30,
+    "nonAggressionAtOrAbove": 30,
+    "allianceAtOrAbove": 60,
+    "trustForTreaty": 60,
+    "trustForAlliance": 40,
+    "trustForNonAggression": 20,
+    "maxAlliances": 3,
+    "nonAggressionMinutes": 1440,
+    "giftRelationGain": 8,
+    "giftCost": 500,
+    "jointEnemyGain": 6,
+    "attackTargetDrop": 40,
+    "attackAllyDrop": 25,
+    "betrayalTrustLoss": 40,
+    "betrayalRelationDrop": 30,
+    "betrayalDisgraceTurns": 6,
+    "rumorTrustLoss": 15,
+    "rumorRelationDrop": 5,
+    "casusBelliNone": 1.0,
+    "casusBelliJust": 0.3,
+    "betrayalStep": 0.5,
+    "betrayalCap": 2.5,
+    "rumorDelayNeighbor": 1,
+    "rumorDelayAlly": 2,
+    "rumorDelayFar": 3,
+    "trustRecoverPerTurn": 1,
+    "reinforceBase": 0.3,
+    "reinforcePerRelationOver60": 0.0075,
+    "reinforceMarriageBonus": 0.1,
+    "reinforceHeirBonus": 0.15,
+    "reinforceBranchBonus": 0.05,
+    "reinforceCap": 0.9,
+    "reinforceFinalRivalryMul": 0.5,
+    "finalRivalryTrustLoss": 20,
+    "jointAttackAcceptBase": 0.5,
+    "jointAttackAcceptCap": 0.95,
+    "coalitionShare": 0.3,
+    "coalitionRatio": 1.5,
+    "coalitionHostility": 20
+  },
+  "personalities": {
+    "aggressive": {
+      "name": "호전적",
+      "gift": 0.75,
+      "jointEnemy": 1.5,
+      "attacked": 1.25,
+      "reinforce": 1.1
+    },
+    "moderate": {
+      "name": "온건",
+      "gift": 1,
+      "jointEnemy": 1,
+      "attacked": 1,
+      "reinforce": 1
+    },
+    "merchant": {
+      "name": "교역형",
+      "gift": 1.5,
+      "jointEnemy": 0.75,
+      "attacked": 1,
+      "reinforce": 0.9
+    },
+    "treacherous": {
+      "name": "배신형",
+      "gift": 1,
+      "jointEnemy": 1,
+      "attacked": 1,
+      "reinforce": 0.5
+    }
+  },
+  "game": {
+    "turnMinutes": 60,
+    "dayMinutes": 1440,
+    "coalitionCheckTurns": 6,
+    "casusBelliMinutes": 1440,
+    "note": "외교 턴 = turnMinutes 분(소문 지연·오명·신뢰 회복 단위). 대세력 견제는 coalitionCheckTurns 턴마다 영지 수로 판정하고, 1위가 바뀔 때만 새 연합이 결성된다. 명분: 그 세력이 최근 casusBelliMinutes 분 안에 내 영지를 침공했으면 정당한 명분이 있다. 지원군: 내 영지가 침공당하면 동맹마다 getReinforcementChance 로 굴려, 출병한 동맹 병력의 reinforceTroopShare 만큼 침공군을 줄인다(합계는 침공군의 reinforceMaxCutPct% 까지, 동맹 병력도 그만큼 준다). 오래 자리를 비운 뒤 한 번에 흐른 시간은 최근 maxTurnsPerTick 턴만 처리한다.",
+    "reinforceTroopShare": 0.2,
+    "reinforceMaxCutPct": 50,
+    "maxTurnsPerTick": 200
+  },
+  "embassy": {
+    "allianceSlotsByLevel": {
+      "1": 1,
+      "5": 2,
+      "10": 3
+    },
+    "treatyLevel": 10,
+    "note": "예조가 없으면(Lv.0) 선물·불가침·동맹 제안을 할 수 없다. 동맹 수 상한은 예조 레벨표(1/5/10레벨 1/2/3곳), 혼인·인질 동맹은 treatyLevel 부터."
+  },
+  "market": {
+    "feeBasePct": 30,
+    "feeStepPct": 1,
+    "merchantDiscountPct": 5,
+    "dailyValuePerLevel": 1000,
+    "relationPerTrade": 1,
+    "relationPerDayMax": 3,
+    "minTradeValueForRelation": 100,
+    "values": {
+      "food": 1,
+      "wood": 1.3,
+      "stone": 1.7,
+      "iron": 4,
+      "coin": 5,
+      "fixer": 100,
+      "scroll": 320,
+      "levelUp": 1600
+    },
+    "stockPerTile": {
+      "food": 240,
+      "wood": 180,
+      "stone": 140,
+      "iron": 60,
+      "coin": 12
+    },
+    "tilesPerItem": {
+      "fixer": 5,
+      "scroll": 3,
+      "levelUp": 15
+    },
+    "stockMinTiles": 10,
+    "excluded": [
+      "ingot",
+      "equipment",
+      "exclusive"
+    ],
+    "note": "동맹과만 거래한다. 수수료 = feeBasePct - feeStepPct × (레벨-1) (Lv.1 30% → Lv.20 11%), 교역형 성격 -merchantDiscountPct%p. 받는 양 = 내는 양 × 내는 가치 × (1-수수료) ÷ 받는 가치(내림). 하루 거래량은 내는 쪽 가치 합으로 세고 Lv × dailyValuePerLevel. 상대 재고(하루) = 상대 영지 수(최소 stockMinTiles 칸으로 셈) × stockPerTile(자원: 자원지 시간당 산출의 약 2시간 분) / 영지 tilesPerItem 칸당 1개(아이템: 보물상자에서 두루마리·고정기가 승급패보다 훨씬 자주 나오는 비율). 가치 근거: 자원은 자원지 시간당 산출의 역수(식량 120·목재 90·석재 70·철 30), 동전은 보물상자에서 다른 자원의 약 1/5 수량으로 나오는 점, 고정기는 제련 1회 철 8×레벨(평균 Lv.3 = 철 24)을 대신하는 값, 두루마리는 20기 부대 Lv.2 훈련비(약 1,930)÷3개의 절반, 승급패는 같은 훈련 1회 값의 약 80%. 위안바오(유료 재화)와 장비·전용 무기(개별 옵션이 붙은 인스턴스)는 거래하지 않는다."
+  }
+}

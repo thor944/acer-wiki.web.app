@@ -11,6 +11,8 @@ import { aiElapsed, aiInterval } from './pace';
 import { mulberry32 } from './rng';
 import type { BattleReport, DefenseRecord, Faction, GameState, InvasionState, PendingInvasion, Tile, TroopStack } from './types';
 import { admitWounded } from './hospital';
+import { adjustAiRelation } from './diplomacy';
+import { aiMayAttackPlayer, applyAllyReinforcements } from './embassy';
 
 /**
  * AI 세력 성장·확장·침공·방어(M3).
@@ -186,6 +188,8 @@ export function planInvasion(state: GameState, faction: Faction): void {
   // 이미 보낸 침공이 도착 전이면 같은 병력을 또 보내지 않는다.
   if (state.invasion.threats.some((t) => t.factionId === faction.id)) return;
   if (faction.troops < inv.minTroops) return;
+  // 외교: 동맹·불가침 중인 세력은 플레이어를 노리지 않는다.
+  if (!aiMayAttackPlayer(state, faction.id)) return;
   const target = playerTarget(state, faction);
   if (target === null) return;
   const troops = Math.min(inv.maxInvaders, Math.floor(faction.troops * inv.commitFraction));
@@ -279,6 +283,12 @@ function resolvePlayerInvasion(state: GameState, threat: PendingInvasion): void 
     // 계획과 도착 사이에 대상이 바뀌었다 — 병력은 돌아온다.
     return;
   }
+  // 외교: 동맹이 확률로 지원군을 보내 침공군을 줄인다.
+  applyAllyReinforcements(state, threat);
+  if (threat.troops < 1) {
+    state.log.push({ at: state.clockMinutes, text: `동맹 지원군이 ${faction.name}의 침공을 막아 냈습니다.`, kind: 'invasion' });
+    return;
+  }
   // v6: 출정 중인 부대는 수비에 오지 못하고, 그 영토의 주둔 병력이 앞에 선다.
   const away = (state.marches ?? []).some((m) => m.usesArmy);
   const army = away ? { units: [], squads: [], label: '내 부대', defense: 0 } : playerArmySide(state, undefined, 'defender');
@@ -364,6 +374,8 @@ function aiSkirmish(state: GameState, faction: Faction): void {
   const attackerLoss = Math.min(faction.troops, Math.round(defense * 0.3));
   faction.troops = Math.max(0, faction.troops - attackerLoss);
   rival.troops = Math.max(0, rival.troops - Math.round(attack * 0.2));
+  // 외교: AI 끼리 공격하면 서로의 우호도가 떨어진다(공동 적·AI 동맹 판정에 쓰인다).
+  if (state.diplomacy) state.diplomacy = adjustAiRelation(state.diplomacy, faction.id, rival.id, -specs.diplomacy.rules.attackTargetDrop);
   if (attack <= defense) return;
   const tile = state.tiles[target.index];
   tile.owner = faction.id;

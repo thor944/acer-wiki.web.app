@@ -1,3 +1,4 @@
+import type { DiplomacyState } from './diplomacy';
 import type { DifficultyDef, MapSpec } from '../spec/types';
 
 export type TerrainId = 'plain' | 'forest' | 'hill' | 'water' | 'mountain';
@@ -59,6 +60,18 @@ export interface Faction {
   leaderId?: string | null;
   /** M5: 맹주 거점 함락 등으로 대전에서 이탈한 시각 */
   eliminatedAt?: number | null;
+}
+
+/** 저잣거리 하루 장부(diplomacy.json market). 날이 바뀌면 비운다. */
+export interface MarketState {
+  /** 장부의 날(`d<일>`) */
+  day: string;
+  /** 오늘 쓴 거래량(내는 쪽 가치 합) */
+  usedValue: number;
+  /** 세력별 오늘 산 양(상대 재고 차감) */
+  bought: Record<string, Record<string, number>>;
+  /** 세력별 오늘 거래로 오른 우호도 */
+  relationGained: Record<string, number>;
 }
 
 export interface Resources {
@@ -553,6 +566,10 @@ export interface GameState {
   hospital?: HospitalState;
   /** 거점 내정(정책 칸·반포). 정책을 얻는 유일한 길이다(연구소·정책 연구는 없앴다). 예전 세이브에는 없다(save.ts normalize 가 채운다). */
   governance?: GovernanceState;
+  /** 외교(예조): 세력 관계·신뢰·배신·소문·연합. 예전 v7 세이브에는 없다(save.ts normalize 가 채운다). */
+  diplomacy?: DiplomacyState;
+  /** 저잣거리 오늘 거래 장부. 예전 v7 세이브에는 없다(save.ts normalize 가 채운다). */
+  market?: MarketState;
   selectedTile: number | null;
   log: LogEntry[];
   lastReport: BattleReport | null;

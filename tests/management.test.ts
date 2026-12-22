@@ -88,11 +88,13 @@ describe('건설·업그레이드', () => {
     expect(check.reason).toContain('거점 Lv.2');
   });
 
-  it('연맹 건물은 싱글모드 범위 밖으로 잠긴다', () => {
+  it('예조(대사관)·저잣거리(연맹 시장)는 외교 건물로 지을 수 있다', () => {
     const state = started();
-    const check = canBuild(state, 'embassy');
-    expect(check.ok).toBe(false);
-    expect(check.reason).toContain('싱글모드');
+    for (const id of ['embassy', 'unionMarket']) {
+      const check = canBuild(state, id);
+      expect(check.available, id).toBe(true);
+      expect(check.reason ?? '', id).not.toContain('싱글모드');
+    }
   });
 
   it('자원이 모자라면 건설이 거부되고 아무것도 빠지지 않는다', () => {

@@ -15,6 +15,7 @@ import equipmentEffectsJson from '../../data/specs/equipment-effects.json';
 import victoryJson from '../../data/specs/victory.json';
 import territoryJson from '../../data/specs/territory.json';
 import treasureJson from '../../data/specs/treasure.json';
+import diplomacyJson from '../../data/specs/diplomacy.json';
 import type {
   SpecSet,
   Soldier,
@@ -54,6 +55,7 @@ export const specs: SpecSet = {
   victory: victoryJson as unknown as SpecSet['victory'],
   territory: territoryJson as unknown as SpecSet['territory'],
   treasure: treasureJson as unknown as SpecSet['treasure'],
+  diplomacy: diplomacyJson as unknown as SpecSet['diplomacy'],
 };
 
 export function soldierById(id: string): Soldier {

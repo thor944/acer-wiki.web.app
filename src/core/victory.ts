@@ -1,6 +1,7 @@
 import { specs } from '../spec';
 import type { SeasonKey } from '../spec/types';
 import { aiElapsed } from './pace';
+import { checkSoleVictory } from './diplomacy';
 import { hashSeed, mulberry32, shuffle, type Rng } from './rng';
 import type {
   Faction,
@@ -382,6 +383,18 @@ function leaderFalls(state: GameState): void {
   }
 }
 
+/**
+ * 단독 승리(외교): 동맹을 포함해 거점을 지킨 다른 세력이 하나라도 남으면 최후 혈전 승리가 아니다.
+ * 동맹만 남은 "천하의 주인은 하나" 상태는 embassy.ts diplomacyTick 이 표시한다.
+ */
+function soleSurvivor(state: GameState): boolean {
+  const flags = state.factions.map((f) => ({
+    id: f.id,
+    alive: f.id === state.playerId || (!f.eliminatedAt && state.tiles[f.capital]?.owner === f.id),
+  }));
+  return checkSoleVictory(flags, state.playerId, state.diplomacy).victory;
+}
+
 /** 즉시 승리 조건 검사. 승자가 있으면 id 와 사유를 돌려준다. */
 export function instantWinner(state: GameState): { winnerId: string; reason: VictoryReason } | null {
   const r = V().ruins;
@@ -399,7 +412,7 @@ export function instantWinner(state: GameState): { winnerId: string; reason: Vic
     if (owned.filter((x) => x.level >= r.tripleLevel).length >= r.tripleCount) return { winnerId: f.id, reason: 'ruinTriple' };
   }
   const allLeaders = leaders(state);
-  if (allLeaders.length > 0 && allLeaders.every((l) => state.tiles[l.capital]?.owner === state.playerId)) {
+  if (allLeaders.length > 0 && allLeaders.every((l) => state.tiles[l.capital]?.owner === state.playerId) && soleSurvivor(state)) {
     return { winnerId: state.playerId, reason: 'finalBattle' };
   }
   return null;

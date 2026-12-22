@@ -150,10 +150,10 @@
       "defensePerLevel": 0.03
     },
     "embassy": {
-      "kind": "multiplayer"
+      "kind": "diplomacy"
     },
     "unionMarket": {
-      "kind": "multiplayer"
+      "kind": "market"
     },
     "hospital": {
       "kind": "hospital",

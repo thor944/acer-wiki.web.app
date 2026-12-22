@@ -627,10 +627,10 @@ def build_map():
             {"id": "smithy", "name": "대장간", "maxLevel": 20, "cost": {"wood": 120, "stone": 120, "iron": 30}, "effect": "장비 제작·해금(1,3,5,7,12,14,16,20레벨 + 전용 10·18레벨)"},
             {"id": "drill", "name": "훈련장", "maxLevel": 20, "cost": {"wood": 100, "stone": 80}, "effect": "병사 훈련"},
             {"id": "heroHall", "name": "영웅 전당", "maxLevel": 20, "cost": {"wood": 150, "stone": 120}, "effect": "영웅 공봉(1/10/15/20레벨마다 1명)"},
-            {"id": "embassy", "name": "대사관", "maxLevel": 20, "cost": {"wood": 100, "stone": 100}, "effect": "연맹 가입(1레벨)·창설(3레벨)"},
+            {"id": "embassy", "name": "대사관", "maxLevel": 20, "cost": {"wood": 100, "stone": 100}, "effect": "다른 세력과 외교(선물·불가침·동맹, 1/5/10레벨 동맹 1/2/3곳, 10레벨 혼인·인질 동맹)"},
             {"id": "frontier", "name": "국경 수비대", "maxLevel": 20, "cost": {"wood": 90, "stone": 90}, "effect": "요새 내구·공격 강화"},
             {"id": "watchtower", "name": "봉수대", "maxLevel": 20, "cost": {"wood": 80, "stone": 100}, "effect": "감시탑 내구·공격 강화"},
-            {"id": "unionMarket", "name": "연맹 시장", "maxLevel": 20, "cost": {"wood": 100, "stone": 100}, "effect": "연맹원 교역"},
+            {"id": "unionMarket", "name": "연맹 시장", "maxLevel": 20, "cost": {"wood": 100, "stone": 100}, "effect": "동맹과 자원·아이템 교환(수수료 30%→11%, 하루 거래량 레벨×1000)"},
             {"id": "hospital", "name": "병원", "maxLevel": 20, "cost": {"wood": 145, "stone": 115}, "effect": "병사가 전패한 후 일정 확률로 병원에 돌아오며, 치료를 마친 후 다시 전장에 나갈 수 있다. 병원 레벨이 높을수록 치료 시간이 단축된다."}
         ],
         "structures": [

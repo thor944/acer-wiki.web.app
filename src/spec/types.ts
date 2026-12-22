@@ -243,7 +243,7 @@ export interface RecruitRule {
 }
 
 export interface BuildingRule {
-  kind: 'core' | 'storage' | 'recruit' | 'craft' | 'policy' | 'train' | 'hero' | 'defense' | 'multiplayer' | 'hospital';
+  kind: 'core' | 'storage' | 'recruit' | 'craft' | 'policy' | 'train' | 'hero' | 'defense' | 'multiplayer' | 'hospital' | 'diplomacy' | 'market';
   levelGate?: boolean;
   resources?: string[];
   classes?: string[];
@@ -821,6 +821,7 @@ export interface SpecSet {
   victory: VictorySpec;
   territory: TerritorySpec;
   treasure: TreasureSpec;
+  diplomacy: DiplomacySpec;
 }
 
 export type ChestGradeId = 'low' | 'mid' | 'high';
@@ -862,6 +863,105 @@ export interface TreasureSpec {
     pointsPerTier: number[];
     /** minScore 오름차순. 점수가 넘은 가장 높은 단계가 적용된다 */
     bonusSteps: { minScore: number; resourcePct: number; highWeight: number }[];
+    note?: string;
+  };
+}
+
+/* ── 외교·예조·저잣거리 (data/specs/diplomacy.json) ─────────────────── */
+
+export type PersonalityId = 'aggressive' | 'moderate' | 'merchant' | 'treacherous';
+
+export interface DiplomacyRulesSpec {
+  relationMin: number;
+  relationMax: number;
+  relationInitial: number;
+  trustMin: number;
+  trustMax: number;
+  trustInitial: number;
+  hostileAtOrBelow: number;
+  nonAggressionAtOrAbove: number;
+  allianceAtOrAbove: number;
+  trustForTreaty: number;
+  trustForAlliance: number;
+  trustForNonAggression: number;
+  maxAlliances: number;
+  nonAggressionMinutes: number;
+  giftRelationGain: number;
+  giftCost: number;
+  jointEnemyGain: number;
+  attackTargetDrop: number;
+  attackAllyDrop: number;
+  betrayalTrustLoss: number;
+  betrayalRelationDrop: number;
+  betrayalDisgraceTurns: number;
+  rumorTrustLoss: number;
+  rumorRelationDrop: number;
+  casusBelliNone: number;
+  casusBelliJust: number;
+  betrayalStep: number;
+  betrayalCap: number;
+  rumorDelayNeighbor: number;
+  rumorDelayAlly: number;
+  rumorDelayFar: number;
+  trustRecoverPerTurn: number;
+  reinforceBase: number;
+  reinforcePerRelationOver60: number;
+  reinforceMarriageBonus: number;
+  reinforceHeirBonus: number;
+  reinforceBranchBonus: number;
+  reinforceCap: number;
+  reinforceFinalRivalryMul: number;
+  finalRivalryTrustLoss: number;
+  jointAttackAcceptBase: number;
+  jointAttackAcceptCap: number;
+  coalitionShare: number;
+  coalitionRatio: number;
+  coalitionHostility: number;
+}
+
+export interface PersonalitySpec {
+  name: string;
+  gift: number;
+  jointEnemy: number;
+  attacked: number;
+  reinforce: number;
+}
+
+/** diplomacy.json — 외교·동맹 규칙, 예조 레벨표, 저잣거리 거래(설계값). */
+export interface DiplomacySpec {
+  specVersion: string;
+  provenance: string;
+  source: { basis: string; note?: string };
+  rules: DiplomacyRulesSpec;
+  personalities: Record<PersonalityId, PersonalitySpec>;
+  game: {
+    turnMinutes: number;
+    dayMinutes: number;
+    coalitionCheckTurns: number;
+    casusBelliMinutes: number;
+    reinforceTroopShare: number;
+    reinforceMaxCutPct: number;
+    maxTurnsPerTick: number;
+    note?: string;
+  };
+  embassy: { allianceSlotsByLevel: Record<string, number>; treatyLevel: number; note?: string };
+  market: {
+    feeBasePct: number;
+    feeStepPct: number;
+    merchantDiscountPct: number;
+    dailyValuePerLevel: number;
+    relationPerTrade: number;
+    relationPerDayMax: number;
+    minTradeValueForRelation: number;
+    /** 거래 가치(식량 1 기준) */
+    values: Record<string, number>;
+    /** 상대 하루 재고: 영지 1칸당 자원 */
+    stockPerTile: Record<string, number>;
+    /** 상대 하루 재고: 영지 N칸당 아이템 1개 */
+    tilesPerItem: Record<string, number>;
+    /** 재고를 셀 때 영지 수의 최솟값(작은 세력도 거래가 되게) */
+    stockMinTiles: number;
+    excluded: string[];
     note?: string;
   };
 }
