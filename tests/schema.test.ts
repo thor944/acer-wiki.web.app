@@ -80,11 +80,11 @@ describe('스펙 JSON Schema 검증 (data/schema)', () => {
     expect(Object.keys(specs.invasion.difficulty).sort()).toEqual(ids);
   });
 
-  it('policy-effects.json 의 효과 종류가 모두 정책 51종에 연결된다', () => {
+  it('policy-effects.json 의 효과 종류가 모두 정책 54종에 연결된다', () => {
     const policyIds = new Set(specs.policies.policies.map((p) => p.id));
     for (const id of Object.keys(specs.policyEffects.effects)) {
       expect(policyIds.has(id), `알 수 없는 정책: ${id}`).toBe(true);
     }
-    expect(specs.policies.policies.length).toBe(51);
+    expect(specs.policies.policies.length).toBe(54);
   });
 });

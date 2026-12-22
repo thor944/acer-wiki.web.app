@@ -1,9 +1,15 @@
 import { describe, expect, it } from 'vitest';
+import { specs } from '../src/spec';
+import { createGame } from '../src/core/game';
+import { ensureBuilding } from '../src/core/management';
+import { governancePool, policyRequirements } from '../src/core/governance';
 import {
   DIPLOMACY_RULES as R,
   adjustAiRelation,
   adjustRelation,
   adjustTrust,
+  allianceThreshold,
+  allyMarchSpeedMul,
   applyCoalition,
   assignPersonality,
   betrayalMultiplier,
@@ -12,12 +18,16 @@ import {
   checkCoalitionThreat,
   checkSoleVictory,
   createDiplomacyState,
+  diplomacyPolicyModifiers,
   diplomaticStatus,
   enterFinalRivalry,
   formAiAlliance,
   getAiRelation,
+  getJointAttackAcceptChance,
   getReinforcementChance,
   isAttackForbidden,
+  maxPlayerAlliances,
+  nonAggressionThreshold,
   onPlayerAttack,
   playerAllies,
   processRumors,
@@ -27,6 +37,8 @@ import {
   relationStage,
   sendGift,
   tickDiplomacyTurn,
+  trustRecoveryAt,
+  type DiplomacyModifiers,
   type DiplomacyState,
   type Personality,
 } from '../src/core/diplomacy';
@@ -442,5 +454,156 @@ describe('규모', () => {
     const ms = performance.now() - t0;
     expect(ms).toBeLessThan(2000);
     expect(s.rumorQueue.every((r) => r.deliverTurn >= 200)).toBe(true);
+  });
+});
+
+describe('외교 정책 3종 (policy_052~054)', () => {
+  const withMods = (s: DiplomacyState, ids: string[]): DiplomacyState => ({
+    ...s,
+    modifiers: diplomacyPolicyModifiers(ids),
+  });
+
+  it('스펙: 3종이 kind=diplomacy 로 등록되고 조건 건물은 대사관(예조) Lv.1', () => {
+    for (const id of ['policy_052', 'policy_053', 'policy_054']) {
+      const def = specs.policies.policies.find((p) => p.id === id);
+      expect(def?.provenance).toBe('design');
+      expect(specs.policyEffects.effects[id].kind).toBe('diplomacy');
+      expect(policyRequirements(def!)).toEqual([{ buildingId: 'embassy', name: '대사관', level: 1 }]);
+    }
+    expect(diplomacyPolicyModifiers(['policy_052', 'policy_053', 'policy_054'])).toEqual({
+      giftGainPct: 50,
+      thresholdShift: -10,
+      trustRecoveryMul: 1.5,
+      extraAllianceSlots: 1,
+      jointAttackAcceptPct: 25,
+      reinforcePct: 20,
+      casusBelliReductionPct: 50,
+      allyMarchSpeedPct: 20,
+      rumorAccelerationTurns: 1,
+    });
+    // 외교와 무관한 정책·중복은 무시
+    expect(diplomacyPolicyModifiers(['policy_001', 'policy_052', 'policy_052'])).toEqual({
+      giftGainPct: 50,
+      thresholdShift: -10,
+      trustRecoveryMul: 1.5,
+    });
+  });
+
+  it('예조(대사관)가 없으면 내정 후보에 안 나오고, 지으면 나온다', () => {
+    const game = createGame('normal', 7);
+    const ids = ['policy_052', 'policy_053', 'policy_054'];
+    expect(governancePool(game).filter((id) => ids.includes(id))).toEqual([]);
+    ensureBuilding(game, 'embassy').level = 1;
+    expect(governancePool(game).filter((id) => ids.includes(id))).toEqual(ids);
+  });
+
+  it('교린 외교: 선물 +50%', () => {
+    const base = mk({ a: 'moderate', b: 'merchant' });
+    const s = withMods(base, ['policy_052']);
+    expect(sendGift(s, 'a', 'food', 'd').gained).toBe(Math.round(R.giftRelationGain * 1.5));
+    expect(sendGift(s, 'b', 'food', 'd').gained).toBe(Math.round(R.giftRelationGain * 1.5 * 1.5));
+    expect(sendGift(s, 'a', 'food', 'd').gained).toBeGreaterThan(sendGift(base, 'a', 'food', 'd').gained);
+  });
+
+  it('교린 외교: 불가침 20+, 동맹 50+ (문턱 -10)', () => {
+    const mods: DiplomacyModifiers = diplomacyPolicyModifiers(['policy_052']);
+    expect(nonAggressionThreshold(mods)).toBe(20);
+    expect(allianceThreshold(mods)).toBe(50);
+    expect(relationStage(20, mods)).toBe('non_aggression');
+    expect(relationStage(19, mods)).toBe('neutral');
+    expect(relationStage(50, mods)).toBe('alliance');
+
+    let s = withMods(adjustRelation(mk(), 'a', 19), ['policy_052']);
+    expect(proposeNonAggression(s, 'a', 0)).toMatchObject({ accepted: false, reason: 'relation_too_low' });
+    s = adjustRelation(s, 'a', 1);
+    expect(proposeNonAggression(s, 'a', 0).accepted).toBe(true);
+    expect(proposeNonAggression(adjustRelation(mk(), 'a', 20), 'a', 0).accepted).toBe(false); // 정책 없으면 거절
+
+    s = adjustRelation(s, 'a', 29); // 49
+    expect(proposeAlliance(s, 'a')).toMatchObject({ accepted: false, reason: 'relation_too_low' });
+    const ok = proposeAlliance(adjustRelation(s, 'a', 1), 'a'); // 50
+    expect(ok.accepted).toBe(true);
+    // 문턱이 50 이므로 55 에서도 동맹이 유지된다
+    const kept = adjustRelation(ok.state, 'a', 5);
+    expect(kept.relations.a.allied).toBe(true);
+    expect(adjustRelation(kept, 'a', -6).relations.a.allied).toBe(false); // 49
+  });
+
+  it('교린 외교: 신뢰 회복 ×1.5 (턴마다 1,2,1,2 … 누적 정확히 1.5배)', () => {
+    const mods = diplomacyPolicyModifiers(['policy_052']);
+    const per = Array.from({ length: 4 }, (_, t) => trustRecoveryAt(t, mods));
+    expect(per).toEqual([1, 2, 1, 2]);
+    expect(Array.from({ length: 10 }, (_, t) => trustRecoveryAt(t)).every((v) => v === 1)).toBe(true);
+
+    let plain = adjustTrust(mk(), 'a', -40); // 30
+    let fast = withMods(plain, ['policy_052']);
+    for (let t = 0; t < 10; t++) {
+      plain = tickDiplomacyTurn(plain, t);
+      fast = tickDiplomacyTurn(fast, t);
+    }
+    expect(plain.relations.a.trust).toBe(40);
+    expect(fast.relations.a.trust).toBe(45);
+  });
+
+  it('합종연횡: 최대 동맹 3 → 4곳 (예조 레벨 상한 + 1)', () => {
+    let s = withMods(mk(), ['policy_053']);
+    expect(maxPlayerAlliances(s.modifiers)).toBe(4);
+    expect(maxPlayerAlliances(s.modifiers, 1)).toBe(2); // 예조 Lv.1 상한 1곳 + 1
+    for (const id of ['a', 'b', 'c', 'd']) s = ally(s, id);
+    expect(playerAllies(s)).toHaveLength(4);
+    expect(proposeAlliance(adjustRelation(s, 'e', 80), 'e')).toMatchObject({ accepted: false, reason: 'alliance_limit' });
+    // 예조 상한을 넘기면 거절
+    let low = withMods(mk(), ['policy_053']);
+    low = ally(low, 'a');
+    expect(proposeAlliance(adjustRelation(low, 'b', 80), 'b', 1).accepted).toBe(true);
+  });
+
+  it('합종연횡: 공동 공격 수락률 +25%p, 지원군 +20%p', () => {
+    const base = ally(mk(), 'a');
+    const s = withMods(base, ['policy_053']);
+    const p0 = getJointAttackAcceptChance(base.relations.a, 'c', base);
+    const p1 = getJointAttackAcceptChance(s.relations.a, 'c', s);
+    expect(p0).toBeCloseTo(R.jointAttackAcceptBase * 0.7);
+    expect(p1).toBeCloseTo(p0 + 0.25);
+    expect(getJointAttackAcceptChance(s.relations.a, 'a', s)).toBe(0);
+    const r0 = getReinforcementChance(base.relations.a);
+    const r1 = getReinforcementChance(s.relations.a, false, s.modifiers);
+    expect(r1).toBeCloseTo(r0 + 0.2);
+    expect(getReinforcementChance(s.relations.a, true, s.modifiers)).toBeCloseTo((r0 + 0.2) * R.reinforceFinalRivalryMul);
+    expect(getReinforcementChance(s.relations.b, false, s.modifiers)).toBe(0); // 동맹 아님
+  });
+
+  it('원교근공: 정당 명분 배신 패널티 0.3 → 0.15, 무명분은 그대로', () => {
+    const base = ally(mk(), 'a');
+    const s = withMods(base, ['policy_054']);
+    const just = onPlayerAttack(s, 'a', { now: 0, turn: 0, casusBelli: true });
+    expect(just.penaltyMul).toBeCloseTo(0.15);
+    expect(70 - just.state.relations.a.trust).toBe(Math.round(R.betrayalTrustLoss * 0.15));
+    expect(onPlayerAttack(base, 'a', { now: 0, turn: 0, casusBelli: true }).penaltyMul).toBeCloseTo(0.3);
+    expect(onPlayerAttack(s, 'a', { now: 0, turn: 0 }).penaltyMul).toBe(1);
+  });
+
+  it('원교근공: 동맹 영토 통과 행군 +20%', () => {
+    expect(allyMarchSpeedMul()).toBe(1);
+    expect(allyMarchSpeedMul(diplomacyPolicyModifiers(['policy_054']))).toBeCloseTo(1.2);
+  });
+
+  it('원교근공 리스크: 무명분 배신 소문만 1턴 빨라진다', () => {
+    let base = ally(mk(), 'a');
+    base = ally(base, 'c');
+    const s = withMods(base, ['policy_054']);
+    const delays = (st: DiplomacyState, casusBelli: boolean) =>
+      Object.fromEntries(
+        onPlayerAttack(st, 'a', { now: 0, turn: 10, neighbors: ['b'], casusBelli }).state.rumorQueue.map((q) => [
+          q.factionId,
+          q.deliverTurn - 10,
+        ]),
+      );
+    expect(delays(base, false)).toEqual({ b: 1, c: 2, d: 3, e: 3 });
+    expect(delays(s, false)).toEqual({ b: 0, c: 1, d: 2, e: 2 });
+    expect(delays(s, true)).toEqual({ b: 1, c: 2, d: 3, e: 3 });
+    // 0턴 소문은 같은 턴 처리에서 바로 도착
+    const r = onPlayerAttack(s, 'a', { now: 0, turn: 10, neighbors: ['b'] });
+    expect(processRumors(r.state, 10).relations.b.trust).toBeLessThan(70);
   });
 });

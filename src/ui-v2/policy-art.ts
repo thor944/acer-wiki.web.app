@@ -8,6 +8,7 @@ import { policyEffect } from '../spec';
 import { parsePixelArt, pixelArtSvg, type PixelArt } from '../skins/assets/pixel';
 import { hasIcon, iconArt } from '../ui/icons';
 import { el } from '../ui/dom';
+import { policySpriteUrl, type Skin } from '../skins';
 
 export const POLICY_ART_SIZE = 14;
 
@@ -135,6 +136,8 @@ const KIND_ART: Record<string, string> = {
   freeCraftTokens: 'ingot',
   freeRecruitTokens: 'helmet',
   freeTrainTokens: 'levelUp',
+  // 외교 정책(052~054): PNG 가 없는 스킨(default·steppe)의 자체 도트 바탕
+  diplomacy: 'flag',
 };
 
 const cache = new Map<string, PixelArt>();
@@ -167,12 +170,30 @@ export function policyArt(policyId: string): PixelArt {
   return own(key) ?? (hasIcon(key) ? iconArt(key) : iconArt('scroll'));
 }
 
-/** 정책 아이콘(바탕 + 배지). */
-export function policyIcon(policyId: string, className = 'gv-picon'): HTMLElement {
+/**
+ * 정책 아이콘.
+ * 스킨에 정책 PNG(`policy.<id>`)가 있으면 그 그림을 쓰고, 없거나 로드에 실패하면 자체 도트(바탕 + 배지)로 그린다.
+ */
+export function policyIcon(policyId: string, className = 'gv-picon', skin?: Skin): HTMLElement {
   const box = el('span', { className });
   box.setAttribute('aria-hidden', 'true');
   box.dataset.art = policyArtKey(policyId);
   box.innerHTML = pixelArtSvg(policyArt(policyId), 'v2-px gv-picon-art') + pixelArtSvg(parsePixelArt(BADGE_ROWS[policyBadge(policyId)]), 'v2-px gv-picon-badge');
+  const url = policySpriteUrl(skin, policyId);
+  if (url) {
+    const img = el('img', { className: 'gv-picon-img', alt: '' }) as HTMLImageElement;
+    img.decoding = 'async';
+    img.draggable = false;
+    img.src = url;
+    img.addEventListener('error', () => {
+      img.remove();
+      box.classList.remove('has-img');
+      delete box.dataset.sprite;
+    });
+    box.classList.add('has-img');
+    box.dataset.sprite = url;
+    box.prepend(img);
+  }
   return box;
 }
 

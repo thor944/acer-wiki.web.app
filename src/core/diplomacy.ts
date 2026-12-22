@@ -1,3 +1,4 @@
+import { policyEffect } from '../spec';
 import { hashSeed } from './rng';
 
 /**
@@ -84,6 +85,10 @@ export const DIPLOMACY_RULES = {
   /** 최후 경쟁 진입 시 동맹 신뢰 하락 */
   finalRivalryTrustLoss: 20,
 
+  /** 동맹이 공동 공격 요청을 받아들일 기본 확률(× 신뢰/100) */
+  jointAttackAcceptBase: 0.5,
+  jointAttackAcceptCap: 0.95,
+
   /** 대세력 견제: 전체 세력의 share 이상 + 2위의 ratio 배 이상이면 연합 */
   coalitionShare: 0.3,
   coalitionRatio: 1.5,
@@ -112,6 +117,85 @@ export const PERSONALITY_MODS: Record<Personality, PersonalityMods> = {
   merchant: { gift: 1.5, jointEnemy: 0.75, attacked: 1, reinforce: 0.9 },
   treacherous: { gift: 1, jointEnemy: 1, attacked: 1, reinforce: 0.5 },
 };
+
+/* ── 정책 보정 (policy_052~054) ── */
+
+/**
+ * 외교 정책이 주는 보정. 값이 없으면 보정 없음.
+ * 게임은 반포한 정책으로 `diplomacyPolicyModifiers` 를 만들어 `state.modifiers` 에 넣는다.
+ */
+export interface DiplomacyModifiers {
+  /** 교린 외교: 선물 우호도 +% */
+  giftGainPct?: number;
+  /** 교린 외교: 불가침·동맹 우호도 문턱 이동(음수면 낮아짐) */
+  thresholdShift?: number;
+  /** 교린 외교: 신뢰 자연 회복 배율 */
+  trustRecoveryMul?: number;
+  /** 합종연횡: 최대 동맹 수 +N */
+  extraAllianceSlots?: number;
+  /** 합종연횡: 공동 공격 요청 수락률 +%p */
+  jointAttackAcceptPct?: number;
+  /** 합종연횡: 지원군 출병 확률 +%p */
+  reinforcePct?: number;
+  /** 원교근공: 정당 명분 배신 패널티 추가 감면 % */
+  casusBelliReductionPct?: number;
+  /** 원교근공: 동맹 영토 통과 행군 속도 +% */
+  allyMarchSpeedPct?: number;
+  /** 원교근공(리스크): 무명분 배신 소문이 이만큼 턴 빨리 퍼진다 */
+  rumorAccelerationTurns?: number;
+}
+
+const MOD_KEYS: readonly (keyof DiplomacyModifiers)[] = [
+  'giftGainPct',
+  'thresholdShift',
+  'trustRecoveryMul',
+  'extraAllianceSlots',
+  'jointAttackAcceptPct',
+  'reinforcePct',
+  'casusBelliReductionPct',
+  'allyMarchSpeedPct',
+  'rumorAccelerationTurns',
+];
+
+/** 반포한 정책 id 들의 외교 보정을 합친다(policy-effects.json kind=diplomacy). 배율은 곱, 나머지는 합. */
+export function diplomacyPolicyModifiers(policyIds: readonly string[]): DiplomacyModifiers {
+  const out: DiplomacyModifiers = {};
+  for (const id of [...new Set(policyIds)]) {
+    const effect = policyEffect(id);
+    if (effect?.kind !== 'diplomacy' || !effect.diplomacy) continue;
+    for (const key of MOD_KEYS) {
+      const v = effect.diplomacy[key];
+      if (typeof v !== 'number') continue;
+      if (key === 'trustRecoveryMul') out[key] = (out[key] ?? 1) * v;
+      else out[key] = (out[key] ?? 0) + v;
+    }
+  }
+  return out;
+}
+
+function modsOf(state: DiplomacyState): DiplomacyModifiers {
+  return state.modifiers ?? {};
+}
+
+/** 보정 반영 불가침 문턱 */
+export function nonAggressionThreshold(mods: DiplomacyModifiers = {}): number {
+  return R.nonAggressionAtOrAbove + (mods.thresholdShift ?? 0);
+}
+
+/** 보정 반영 동맹 문턱 */
+export function allianceThreshold(mods: DiplomacyModifiers = {}): number {
+  return R.allianceAtOrAbove + (mods.thresholdShift ?? 0);
+}
+
+/** 플레이어 최대 동맹 수. base 는 예조 레벨 등 호출 측 상한(없으면 기본 3). */
+export function maxPlayerAlliances(mods: DiplomacyModifiers = {}, base: number = R.maxAlliances): number {
+  return base + (mods.extraAllianceSlots ?? 0);
+}
+
+/** 동맹 영토 통과 행군 속도 배율 */
+export function allyMarchSpeedMul(mods: DiplomacyModifiers = {}): number {
+  return 1 + (mods.allyMarchSpeedPct ?? 0) / 100;
+}
 
 /* ── 타입 ── */
 
@@ -175,6 +259,8 @@ export interface DiplomacyState {
   coalition: Coalition | null;
   /** 동맹국만 남은 "천하의 주인은 하나" 상태 */
   finalRivalry: boolean;
+  /** 반포한 외교 정책 보정(없으면 보정 없음) */
+  modifiers?: DiplomacyModifiers;
 }
 
 export type RefuseReason =
@@ -257,23 +343,24 @@ function updateRelation(
 ): DiplomacyState {
   const cur = state.relations[factionId];
   if (!cur) return state;
-  return { ...state, relations: { ...state.relations, [factionId]: normalize(fn(cur)) } };
+  const floor = allianceThreshold(modsOf(state));
+  return { ...state, relations: { ...state.relations, [factionId]: normalize(fn(cur), floor) } };
 }
 
-/** 값 범위 정리 + 우호도가 동맹 임계 아래로 떨어지면 동맹·심화 조약 해제 */
-function normalize(rel: FactionRelation): FactionRelation {
+/** 값 범위 정리 + 우호도가 동맹 문턱 아래로 떨어지면 동맹·심화 조약 해제 */
+function normalize(rel: FactionRelation, allianceFloor: number = R.allianceAtOrAbove): FactionRelation {
   const relation = clampRelation(rel.relation);
   const trust = clampTrust(rel.trust);
-  const allied = rel.allied && relation >= R.allianceAtOrAbove;
+  const allied = rel.allied && relation >= allianceFloor;
   return { ...rel, relation, trust, allied, treaty: allied ? rel.treaty : null };
 }
 
 /* ── 관계 단계 ── */
 
-/** 우호도만으로 본 관계 단계(임계값 판정). */
-export function relationStage(relation: number): RelationStage {
-  if (relation >= R.allianceAtOrAbove) return 'alliance';
-  if (relation >= R.nonAggressionAtOrAbove) return 'non_aggression';
+/** 우호도만으로 본 관계 단계(임계값 판정). mods 의 문턱 이동(교린 외교)을 반영한다. */
+export function relationStage(relation: number, mods: DiplomacyModifiers = {}): RelationStage {
+  if (relation >= allianceThreshold(mods)) return 'alliance';
+  if (relation >= nonAggressionThreshold(mods)) return 'non_aggression';
   if (relation <= R.hostileAtOrBelow) return 'hostile';
   return 'neutral';
 }
@@ -282,8 +369,8 @@ export function relationStage(relation: number): RelationStage {
  * 실제 외교 상태. 'alliance' 는 정식 동맹을 맺었을 때만(상한 3곳),
  * 우호도가 60 이상이어도 동맹을 안 맺었으면 'non_aggression' 으로 본다.
  */
-export function diplomaticStatus(rel: FactionRelation): RelationStage {
-  const stage = relationStage(rel.relation);
+export function diplomaticStatus(rel: FactionRelation, mods: DiplomacyModifiers = {}): RelationStage {
+  const stage = relationStage(rel.relation, mods);
   if (stage === 'alliance' && !rel.allied) return 'non_aggression';
   return stage;
 }
@@ -332,7 +419,9 @@ export function sendGift(
   if (!rel || rel.lastGiftDay === dayKey) {
     return { state, gained: 0, effective: false, resource, cost: R.giftCost };
   }
-  const gain = Math.round(R.giftRelationGain * PERSONALITY_MODS[rel.personality].gift);
+  const gain = Math.round(
+    R.giftRelationGain * PERSONALITY_MODS[rel.personality].gift * (1 + (modsOf(state).giftGainPct ?? 0) / 100),
+  );
   const before = rel.relation;
   const next = updateRelation(state, factionId, (r) => ({
     ...r,
@@ -356,8 +445,10 @@ export function betrayalMultiplier(betrayalCount: number): number {
   return Math.min(R.betrayalCap, 1 + R.betrayalStep * (betrayalCount - 1));
 }
 
-export function casusBelliFactor(casusBelli: boolean): number {
-  return casusBelli ? R.casusBelliJust : R.casusBelliNone;
+/** 명분 배율: 무명분 1.0, 정당 명분 0.3 × (1 - 원교근공 추가 감면%). */
+export function casusBelliFactor(casusBelli: boolean, mods: DiplomacyModifiers = {}): number {
+  if (!casusBelli) return R.casusBelliNone;
+  return R.casusBelliJust * (1 - clamp(mods.casusBelliReductionPct ?? 0, 0, 100) / 100);
 }
 
 export interface AttackContext {
@@ -393,7 +484,7 @@ export function onPlayerAttack(state: DiplomacyState, targetId: string, ctx: Att
 
   let next = state;
   if (treatyBroken && !justified) next = { ...next, betrayalCount: next.betrayalCount + 1 };
-  const penaltyMul = treatyBroken ? betrayalMultiplier(next.betrayalCount) * casusBelliFactor(justified) : 0;
+  const penaltyMul = treatyBroken ? betrayalMultiplier(next.betrayalCount) * casusBelliFactor(justified, modsOf(state)) : 0;
 
   // 우호도: 대상 / 대상의 동맹 / 공동 적
   const targetAllies = new Set(next.aiAlliances[targetId] ?? []);
@@ -418,7 +509,7 @@ export function onPlayerAttack(state: DiplomacyState, targetId: string, ctx: Att
         nonAggressionUntil: 0,
       };
     }
-    relations[rel.factionId] = updated === rel ? rel : normalize(updated);
+    relations[rel.factionId] = updated === rel ? rel : normalize(updated, allianceThreshold(modsOf(next)));
   }
   next = { ...next, relations };
 
@@ -426,13 +517,21 @@ export function onPlayerAttack(state: DiplomacyState, targetId: string, ctx: Att
     next = {
       ...next,
       disgraceTurns: next.disgraceTurns + Math.round(R.betrayalDisgraceTurns * penaltyMul),
-      rumorQueue: [...next.rumorQueue, ...scheduleRumors(next, targetId, ctx, penaltyMul)],
+      rumorQueue: [...next.rumorQueue, ...scheduleRumors(next, targetId, ctx, penaltyMul, justified)],
     };
   }
   return { state: next, treatyBroken, penaltyMul };
 }
 
-function scheduleRumors(state: DiplomacyState, victimId: string, ctx: AttackContext, penaltyMul: number): Rumor[] {
+function scheduleRumors(
+  state: DiplomacyState,
+  victimId: string,
+  ctx: AttackContext,
+  penaltyMul: number,
+  justified: boolean,
+): Rumor[] {
+  // 원교근공 리스크: 무명분 배신이면 소문이 N턴 빨리 퍼진다(0턴 = 같은 턴에 도착)
+  const accel = justified ? 0 : Math.max(0, modsOf(state).rumorAccelerationTurns ?? 0);
   const neighbors = new Set(ctx.neighbors ?? []);
   const allies = new Set([...(state.aiAlliances[victimId] ?? []), ...playerAllies(state)]);
   const trustLoss = R.rumorTrustLoss * penaltyMul;
@@ -445,7 +544,7 @@ function scheduleRumors(state: DiplomacyState, victimId: string, ctx: AttackCont
       : allies.has(id)
         ? R.rumorDelayAlly
         : R.rumorDelayFar;
-    out.push({ factionId: id, victimId, deliverTurn: ctx.turn + delay, trustLoss, relationDrop });
+    out.push({ factionId: id, victimId, deliverTurn: ctx.turn + Math.max(0, delay - accel), trustLoss, relationDrop });
   }
   return out;
 }
@@ -465,20 +564,31 @@ export function processRumors(state: DiplomacyState, turn: number): DiplomacySta
       ...rel,
       trust: rel.trust - r.trustLoss,
       relation: rel.relation - r.relationDrop,
-    });
+    }, allianceThreshold(modsOf(state)));
   }
   return { ...state, relations, rumorQueue: rest };
 }
 
-/** 외교 턴 진행: 소문 도착 → 오명 감소 → (오명 없으면) 신뢰 조금 회복(초기값까지). */
+/**
+ * 턴당 신뢰 회복량(정수). 배율이 소수면 턴마다 나눠 준다(×1.5 → 1,2,1,2…, 누적이 정확히 1.5배).
+ */
+export function trustRecoveryAt(turn: number, mods: DiplomacyModifiers = {}): number {
+  const rate = R.trustRecoverPerTurn * (mods.trustRecoveryMul ?? 1);
+  const t = Math.max(0, Math.floor(turn));
+  return Math.floor(rate * (t + 1) + 1e-9) - Math.floor(rate * t + 1e-9);
+}
+
+/** 외교 턴 진행: 소문 도착 → 오명 감소 → (오명 없으면) 신뢰 조금 회복(초기값까지, 교린 외교 ×1.5). */
 export function tickDiplomacyTurn(state: DiplomacyState, turn: number): DiplomacyState {
   let next = processRumors(state, turn);
   if (next.disgraceTurns > 0) return { ...next, disgraceTurns: next.disgraceTurns - 1 };
+  const gain = trustRecoveryAt(turn, modsOf(next));
+  if (gain <= 0) return next;
   const relations: Record<string, FactionRelation> = {};
   let changed = false;
   for (const [id, rel] of Object.entries(next.relations)) {
     if (rel.trust < R.trustInitial) {
-      relations[id] = { ...rel, trust: Math.min(R.trustInitial, rel.trust + R.trustRecoverPerTurn) };
+      relations[id] = { ...rel, trust: Math.min(R.trustInitial, rel.trust + gain) };
       changed = true;
     } else relations[id] = rel;
   }
@@ -492,26 +602,35 @@ function refuse(state: DiplomacyState, reason: RefuseReason): ProposalResult {
   return { accepted: false, reason, state };
 }
 
-/** 불가침(24시간 상호 공격 금지). 우호도 30 이상, 신뢰 20 이상. */
+/** 불가침(24시간 상호 공격 금지). 우호도 30 이상(교린 외교 20), 신뢰 20 이상. */
 export function proposeNonAggression(state: DiplomacyState, factionId: string, now: number): ProposalResult {
   const rel = state.relations[factionId];
   if (!rel) return refuse(state, 'unknown_faction');
   if (rel.trust < R.trustForNonAggression) return refuse(state, 'trust_too_low');
-  if (rel.relation < R.nonAggressionAtOrAbove) return refuse(state, 'relation_too_low');
+  if (rel.relation < nonAggressionThreshold(modsOf(state))) return refuse(state, 'relation_too_low');
   return {
     accepted: true,
     state: updateRelation(state, factionId, (r) => ({ ...r, nonAggressionUntil: now + R.nonAggressionMinutes })),
   };
 }
 
-/** 동맹. 우호도 60 이상, 신뢰 40 이상, 플레이어 동맹 3곳 미만. */
-export function proposeAlliance(state: DiplomacyState, factionId: string): ProposalResult {
+/**
+ * 동맹. 우호도 60 이상(교린 외교 50), 신뢰 40 이상, 동맹 수 상한 미만.
+ * 상한 = baseSlots(기본 3, 예조 레벨표가 들어올 자리) + 합종연횡 추가 칸.
+ */
+export function proposeAlliance(
+  state: DiplomacyState,
+  factionId: string,
+  baseSlots: number = R.maxAlliances,
+): ProposalResult {
   const rel = state.relations[factionId];
   if (!rel) return refuse(state, 'unknown_faction');
   if (rel.allied) return refuse(state, 'already');
   if (rel.trust < R.trustForAlliance) return refuse(state, 'trust_too_low');
-  if (rel.relation < R.allianceAtOrAbove) return refuse(state, 'relation_too_low');
-  if (playerAllies(state).length >= R.maxAlliances) return refuse(state, 'alliance_limit');
+  if (rel.relation < allianceThreshold(modsOf(state))) return refuse(state, 'relation_too_low');
+  if (playerAllies(state).length >= maxPlayerAlliances(modsOf(state), baseSlots)) {
+    return refuse(state, 'alliance_limit');
+  }
   return { accepted: true, state: updateRelation(state, factionId, (r) => ({ ...r, allied: true })) };
 }
 
@@ -538,6 +657,17 @@ export function proposeTreaty(
 
 /* ── 동맹 혜택 ── */
 
+/** 동맹이 공동 공격 요청을 받아들일 확률(합종연횡 +25%p). 요청 자체가 불가하면 0. */
+export function getJointAttackAcceptChance(
+  ally: FactionRelation,
+  targetId: string,
+  state: DiplomacyState,
+): number {
+  if (!canRequestJointAttack(ally, targetId, state)) return 0;
+  const p = R.jointAttackAcceptBase * (ally.trust / 100) + (modsOf(state).jointAttackAcceptPct ?? 0) / 100;
+  return clamp(p, 0, R.jointAttackAcceptCap);
+}
+
 /** 동맹 영토를 지나 행군할 수 있는가. */
 export function canMarchThrough(ally: FactionRelation): boolean {
   return ally.allied;
@@ -550,16 +680,21 @@ export function canRequestJointAttack(ally: FactionRelation, targetId: string, s
   return !(state.aiAlliances[ally.factionId] ?? []).includes(targetId);
 }
 
-/** 동맹 지원군이 올 확률(0~cap). 굴림은 호출 측 RNG. */
-export function getReinforcementChance(ally: FactionRelation, finalRivalry = false): number {
+/** 동맹 지원군이 올 확률(0~cap). 합종연횡 +20%p 는 신뢰·성격 보정 뒤에 더한다. 굴림은 호출 측 RNG. */
+export function getReinforcementChance(
+  ally: FactionRelation,
+  finalRivalry = false,
+  mods: DiplomacyModifiers = {},
+): number {
   if (!ally.allied) return 0;
-  let p = R.reinforceBase + Math.max(0, ally.relation - R.allianceAtOrAbove) * R.reinforcePerRelationOver60;
+  let p = R.reinforceBase + Math.max(0, ally.relation - allianceThreshold(mods)) * R.reinforcePerRelationOver60;
   if (ally.treaty?.kind === 'marriage') p += R.reinforceMarriageBonus;
   if (ally.treaty?.kind === 'hostage') {
     p += ally.treaty.hostageRank === 'heir' ? R.reinforceHeirBonus : R.reinforceBranchBonus;
   }
   p *= PERSONALITY_MODS[ally.personality].reinforce;
   p *= ally.trust / 100;
+  p += (mods.reinforcePct ?? 0) / 100;
   if (finalRivalry) p *= R.reinforceFinalRivalryMul;
   return clamp(p, 0, R.reinforceCap);
 }

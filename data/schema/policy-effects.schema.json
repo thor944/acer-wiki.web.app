@@ -64,6 +64,7 @@
               "freeHealTokens",
               "productionPctIfAbove",
               "byproductPct",
+              "diplomacy",
               "inert"
             ]
           },
@@ -93,6 +94,39 @@
           },
           "note": {
             "type": "string"
+          },
+          "diplomacy": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "giftGainPct": {
+                "type": "number"
+              },
+              "thresholdShift": {
+                "type": "number"
+              },
+              "trustRecoveryMul": {
+                "type": "number"
+              },
+              "extraAllianceSlots": {
+                "type": "number"
+              },
+              "jointAttackAcceptPct": {
+                "type": "number"
+              },
+              "reinforcePct": {
+                "type": "number"
+              },
+              "casusBelliReductionPct": {
+                "type": "number"
+              },
+              "allyMarchSpeedPct": {
+                "type": "number"
+              },
+              "rumorAccelerationTurns": {
+                "type": "number"
+              }
+            }
           }
         }
       }
