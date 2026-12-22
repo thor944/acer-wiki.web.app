@@ -96,7 +96,13 @@ function logLine(skin: Skin, line: BattleReportLine): HTMLElement {
   return node;
 }
 
-export function buildBattleOverlay(skin: Skin, report: BattleReport, handlers: BattleViewHandlers): HTMLElement {
+/** 전투 보고 탭에서 열 때: 리플레이 첫 탭(전장·통계)과 처음부터 재생할지. */
+export interface BattleViewOptions {
+  replayTab?: 'field' | 'stats';
+  restart?: boolean;
+}
+
+export function buildBattleOverlay(skin: Skin, report: BattleReport, handlers: BattleViewHandlers, options: BattleViewOptions = {}): HTMLElement {
   // defense = AI 침공 방어전(공격=AI, 수비=플레이어). 화면의 승패는 항상 플레이어 기준으로 보여준다.
   const playerWon = report.defense ? !report.won : report.won;
   const title = report.defense
@@ -195,7 +201,11 @@ export function buildBattleOverlay(skin: Skin, report: BattleReport, handlers: B
   if (report.lines.length === 0) log.append(el('p', { className: 'panel-note', textContent: t(skin, 'noLog', '전투 기록이 없습니다') }));
 
   // 리플레이 아레나(명단이 있는 리포트만) — 아래 텍스트 로그는 접기/펼치기 탭으로 남긴다.
-  const replay = buildReplayArena(skin, report, (id, fallback) => unitDisplayName(skin, id, fallback), { onBack: () => handlers.close() });
+  const replay = buildReplayArena(skin, report, (id, fallback) => unitDisplayName(skin, id, fallback), {
+    onBack: () => handlers.close(),
+    ...(options.replayTab ? { initialTab: options.replayTab } : {}),
+    ...(options.restart ? { restart: true } : {}),
+  });
   let logOpen = logOpenPref ?? !replay;
   const tabs = el('div', { className: 'battle-tabs' });
   const logToggle = button('', () => {

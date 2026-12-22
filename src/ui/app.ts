@@ -55,6 +55,7 @@ import {
   difficultyName,
   displayName,
   getSkin,
+  rewardLabels,
   seasonTheme,
   skins,
   stepParticles,
@@ -89,8 +90,15 @@ import { panelFor, type PanelContext, type PanelId } from './panels';
 import { applyRecruitUi, resetRecruitUi } from './recruit-panel';
 import { resourceShortcutTile } from '../core/recruit-view';
 import { buildTilePopup } from './popup';
-import { buildBattleOverlay } from './battle-view';
+import { buildBattleOverlay, type BattleViewOptions } from './battle-view';
 import type { BattleReport } from '../core/types';
+import { buildDispatchModal, type DispatchViewState } from './dispatch-view';
+import { buildProductionPopup } from './production-view';
+import { buildChestPopup } from './troops-panel';
+import { defaultSelection, dispatchArmies, dispatchKind, predictBattle, toggleSelection } from '../core/dispatch';
+import { battleEntry } from '../core/battle-log';
+import { claimOpenedChests, openPendingChests, rewardText } from '../core/treasure';
+import type { ProductionResource } from '../core/production';
 
 const storage = new BrowserStorage();
 const SETTINGS_KEY = 'acres-game.ui';
@@ -115,6 +123,14 @@ export class App {
   private drawFrame: number | null = null;
   /** 마지막 전투 결과(전장 오버레이). 닫으면 null. */
   private report: BattleReport | null = null;
+  /** 전투 보고 탭에서 연 리플레이의 첫 탭·처음부터 재생 */
+  private reportOptions: BattleViewOptions = {};
+  /** 타일 [점령] → `군대 선택` 출정 모달 */
+  private dispatch: DispatchViewState | null = null;
+  /** 보물상자 2단계 팝업(열기 → 수령) */
+  private chestOpen = false;
+  /** 자원바 → `생산량 정보` 팝업(보고 있는 자원 탭) */
+  private production: ProductionResource | null = null;
   private canvas: HTMLCanvasElement | null = null;
   private ctx: CanvasRenderingContext2D | null = null;
   private weatherCanvas: HTMLCanvasElement | null = null;
@@ -413,12 +429,18 @@ export class App {
     if (marchList) stage.append(marchList);
     if (this.report) {
       stage.append(
-        buildBattleOverlay(this.skin, this.report, {
-          close: () => {
-            this.report = null;
-            this.renderGame();
+        buildBattleOverlay(
+          this.skin,
+          this.report,
+          {
+            close: () => {
+              this.report = null;
+              this.reportOptions = {};
+              this.renderGame();
+            },
           },
-        }),
+          this.reportOptions,
+        ),
       );
     }
     if (state.victory.result && !this.resultDismissed) {
@@ -432,10 +454,26 @@ export class App {
         }),
       );
     }
+    if (this.dispatch) stage.append(this.buildDispatchNode());
+    if (this.production) {
+      stage.append(
+        buildProductionPopup(this.skin, state, this.production, {
+          tab: (resource) => {
+            this.production = resource;
+            this.renderGame();
+          },
+          close: () => {
+            this.production = null;
+            this.renderGame();
+          },
+        }),
+      );
+    }
     if (this.toastText) stage.append(el('div', { className: 'toast', textContent: this.toastText }));
 
     wrap.append(stage);
     if (this.panel) wrap.append(this.buildModalNode());
+    if (this.chestOpen) wrap.append(this.buildChestNode());
     // 코어 로그·전장 보고·결과 화면 등에 남은 원작 명칭을 스킨 명칭으로 바꾼다.
     skinDom(this.skin, wrap);
     this.root.append(wrap);
@@ -1064,22 +1102,86 @@ export class App {
       return;
     }
     if (id === 'attack') {
-      // v6: 점령 = 출정. 도착하면 전투가 벌어지고, 이기면 그 칸에 주둔한다(지면 본성으로 돌아온다).
-      const result = startAttackMarch(state, index);
+      // 9만 에이커식: [점령] → `군대 선택` 모달에서 군대를 고르고 [확인]하면 출정한다.
       this.sortieMode = false;
-      if (!result.ok || !result.march) {
-        this.showToast(`출정할 수 없습니다: ${result.reason ?? ''}`);
-        return;
-      }
-      const march = result.march;
-      this.showToast(
-        `출정 · ${march.tiles}칸 · 도착 ${fmtDuration(march.arriveAt - march.departAt)}${march.via !== null ? ` (초소 ×${march.speedMul} 경유, 기본 ${fmtDuration(march.baseSeconds)})` : ''}`,
-      );
-      state.selectedTile = null;
-      void saveGame(state, storage);
+      this.openDispatch(index);
+      return;
+    }
+  }
+
+  // ── 출정 모달(군대 선택)
+
+  private openDispatch(index: number): void {
+    const state = this.state;
+    if (!state) return;
+    const cards = dispatchArmies(state, index);
+    this.dispatch = { index, selected: defaultSelection(cards), prediction: null };
+    state.selectedTile = null;
+    this.renderGame();
+  }
+
+  private buildDispatchNode(): HTMLElement {
+    const state = this.state;
+    const view = this.dispatch;
+    if (!state || !view) return el('div');
+    return buildDispatchModal(this.skin, state, view, {
+      toggle: (armyId) => {
+        if (!this.dispatch) return;
+        this.dispatch.selected = toggleSelection(dispatchArmies(state, view.index), this.dispatch.selected, armyId);
+        this.renderGame();
+      },
+      predict: () => {
+        if (!this.dispatch) return;
+        this.dispatch.prediction = predictBattle(state, view.index);
+        this.renderGame();
+      },
+      closePrediction: () => {
+        if (!this.dispatch) return;
+        this.dispatch.prediction = null;
+        this.renderGame();
+      },
+      close: () => {
+        this.dispatch = null;
+        this.renderGame();
+      },
+      confirm: () => this.confirmDispatch(),
+    });
+  }
+
+  /** [확인]: 고른 군대(지금 규칙상 출전 부대)를 공격·점령 행군으로 보낸다. */
+  private confirmDispatch(): void {
+    const state = this.state;
+    const view = this.dispatch;
+    if (!state || !view) return;
+    if (view.selected.length === 0) {
+      this.showToast('출정할 군대를 고르세요.');
+      return;
+    }
+    this.dispatch = null;
+    const index = view.index;
+    if (dispatchKind(state, index) === 'attack') this.launchAttack(index);
+    else this.launchClaim(index);
+    if (this.viewMode === 'interior' && state.marches.length > 0) this.setView('field');
+  }
+
+  private launchAttack(index: number): void {
+    const state = this.state;
+    if (!state) return;
+    // v6: 점령 = 출정. 도착하면 전투가 벌어지고, 이기면 그 칸에 주둔한다(지면 본성으로 돌아온다).
+    const result = startAttackMarch(state, index);
+    this.sortieMode = false;
+    if (!result.ok || !result.march) {
+      this.showToast(`출정할 수 없습니다: ${result.reason ?? ''}`);
       this.renderGame();
       return;
     }
+    const march = result.march;
+    this.showToast(
+      `출정 · ${march.tiles}칸 · 도착 ${fmtDuration(march.arriveAt - march.departAt)}${march.via !== null ? ` (초소 ×${march.speedMul} 경유, 기본 ${fmtDuration(march.baseSeconds)})` : ''}`,
+    );
+    state.selectedTile = null;
+    void saveGame(state, storage);
+    this.renderGame();
   }
 
   private onClaim(target?: number): void {
@@ -1101,6 +1203,14 @@ export class App {
       this.renderGame();
       return;
     }
+    // 빈 땅 점령도 출전 부대가 행군해 도착해야 이뤄진다 → `군대 선택` 모달에서 [확인].
+    this.sortieMode = false;
+    this.openDispatch(idx);
+  }
+
+  private launchClaim(idx: number): void {
+    const state = this.state;
+    if (!state) return;
     // 빈 땅 점령도 출전 부대가 행군해 도착해야 이뤄진다(거점 4칸 이내는 빠르다).
     const result = startClaimMarch(state, idx);
     this.sortieMode = false;
@@ -1116,10 +1226,44 @@ export class App {
     this.renderGame();
   }
 
+  // ── 보물상자 2단계 팝업
+
+  private buildChestNode(): HTMLElement {
+    const state = this.state;
+    if (!state) return el('div');
+    return skinDom(
+      this.skin,
+      buildChestPopup(this.skin, state, {
+        open: () => {
+          openPendingChests(state);
+          void saveGame(state, storage);
+          this.renderGame();
+        },
+        claim: () => {
+          const result = claimOpenedChests(state);
+          this.chestOpen = false;
+          void saveGame(state, storage);
+          if (result.claimed > 0) this.showToast(`보물상자 ${result.claimed}개 수령 · ${rewardText(result.rewards, rewardLabels(this.skin))}`);
+          this.renderGame();
+        },
+        close: () => {
+          this.chestOpen = false;
+          this.renderGame();
+        },
+      }),
+    );
+  }
+
   // ── HUD 액션
   private onHudAction(action: string): void {
     if (action.startsWith('open:')) {
       this.openPanel(action.slice(5) as PanelId);
+      return;
+    }
+    if (action.startsWith('production:')) {
+      const resource = action.slice('production:'.length) as ProductionResource;
+      this.production = resource === 'wood' || resource === 'stone' ? resource : 'food';
+      this.renderGame();
       return;
     }
     if (action === 'toggle-march') {
@@ -1267,6 +1411,31 @@ export class App {
     // 영지 탭 하단 바로가기: 메인 화면(본성) · 식량/목재/석재(월드맵 자원지)
     if (actionId.startsWith('territory:')) {
       this.onTerritoryShortcut(actionId.slice('territory:'.length));
+      return;
+    }
+    // 군대 창: 필터 칩 · 보물상자 · 전투 보고(통계/다시보기)
+    if (actionId.startsWith('troops-filter:')) {
+      this.panel = { id: 'troops', tab: actionId.endsWith(':local') ? 'armies:local' : 'armies' };
+      this.renderGame();
+      return;
+    }
+    if (actionId === 'chest:popup') {
+      this.chestOpen = true;
+      this.renderGame();
+      return;
+    }
+    if (actionId.startsWith('report:')) {
+      const [, mode, id] = actionId.split(':');
+      const entry = battleEntry(state, Number(id));
+      if (!entry) {
+        this.showToast('전투 기록을 찾을 수 없습니다.');
+        return;
+      }
+      this.report = entry.report;
+      this.reportOptions = mode === 'stats' ? { replayTab: 'stats' } : { replayTab: 'field', restart: true };
+      this.panel = null;
+      this.panelHistory = [];
+      this.renderGame();
       return;
     }
 

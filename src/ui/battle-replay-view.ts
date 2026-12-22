@@ -242,13 +242,15 @@ export function buildReplayArena(
   skin: Skin,
   report: BattleReport,
   nameOf: (id: string, fallback: string) => string,
-  options: { autoplay?: boolean; onBack?: () => void } = {},
+  options: { autoplay?: boolean; onBack?: () => void; initialTab?: 'field' | 'stats'; restart?: boolean } = {},
 ): HTMLElement | null {
   if (!report.roster || report.roster.length === 0) return null;
   const timeline = buildReplayTimeline(report);
   if (timeline.groups.length === 0) return null;
   const actions = buildActions(timeline);
 
+  // 전투 보고 [다시보기]는 처음부터 다시 재생한다.
+  if (options.restart) progressByReport.delete(report);
   const saved = progressByReport.get(report);
   const progress: Progress = saved ?? { time: 0, playing: options.autoplay ?? true };
   progressByReport.set(report, progress);
@@ -668,7 +670,7 @@ export function buildReplayArena(
   }
 
   wrap.append(tabs, arena, statsPane, statusPanel, controls);
-  showTab('field');
+  showTab(options.initialTab ?? 'field');
 
   const finished = () => progress.time >= timeline.duration;
 

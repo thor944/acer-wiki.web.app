@@ -1,3 +1,4 @@
+import { recordBattle } from './battle-log';
 import { invasionProfile, specs } from '../spec';
 import type { MapSpec } from '../spec/types';
 import { makeUnit, simulateBattle, type Unit } from './battle';
@@ -340,6 +341,7 @@ function resolvePlayerInvasion(state: GameState, threat: PendingInvasion): void 
   state.invasion.records.unshift(record);
   state.invasion.records = state.invasion.records.slice(0, 20);
   state.lastReport = report;
+  recordBattle(state, report, tile.index);
 }
 
 /** AI 간 교전: 맞닿은 영토에서 병력 우위로 타일 하나를 가져간다(결정론적). */

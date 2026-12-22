@@ -226,6 +226,8 @@ export interface HudModel {
   inCastle: boolean;
   /** 가장 빨리 끝나는 행군의 남은 시간(`행군` 버튼 아래 배지, 없으면 빈 문자열) */
   marchNext: string;
+  /** 미수령 보물상자 수(`군대` 버튼 배지) */
+  chestCount?: number;
 }
 
 export interface MarchSummaryModel {
@@ -425,6 +427,7 @@ export function buildHudModel(
     marchOpen: false,
     inCastle: viewMode === 'interior',
     marchNext: marchSummary(state).nextLabel,
+    chestCount: (state.chests ?? []).length,
   };
 }
 
