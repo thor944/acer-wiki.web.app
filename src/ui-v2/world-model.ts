@@ -49,14 +49,14 @@ export function garrisonTeams(state: GameState): GarrisonTeam[] {
 export type TileCardKind = 'my-capital' | 'mine' | 'bandit' | 'enemy' | 'neutral';
 
 export interface TileCardButton {
-  id: 'enter' | 'claim' | 'march';
+  id: 'enter' | 'claim' | 'march' | 'diplo';
   label: string;
   /** App 의 타일 액션 id(`enter`·`expand`·`attack`·`sortie`·`return-army`·`station`) 또는 HUD 액션(`open:troops`) */
   action: string;
   disabled: boolean;
   reason?: string;
   detail?: string;
-  tone: 'gold' | 'green' | 'orange';
+  tone: 'gold' | 'green' | 'orange' | 'blue';
 }
 
 /** 짐승·산적 칸 팝업 그림: 스킨 PNG 가 있으면 url, 없으면 자체 도트 svg. */
@@ -142,11 +142,26 @@ function marchButton(skin: Skin, info: TileInfoModel): TileCardButton {
   return { id: 'march', label, action: 'open:troops', disabled: false, tone: 'orange', detail: t(skin, 'troops', '군대') };
 }
 
+/** 다른 세력(AI) 영지면 [외교] — 예조 `외교` 탭에서 그 세력을 고른 채로 연다. */
+export function diploButton(skin: Skin, state: GameState, index: number): TileCardButton | null {
+  const owner = state.tiles[index]?.owner;
+  const faction = owner ? state.factions.find((f) => f.id === owner) : undefined;
+  if (!faction || faction.kind !== 'ai' || faction.eliminatedAt) return null;
+  return { id: 'diplo', label: t(skin, 'v2Diplo', '외교'), action: `diplo:${faction.id}`, disabled: false, tone: 'blue' };
+}
+
+/** 동맹 세력 영지인가(지도 파란 테두리·카드 표시). */
+export function isAllyTile(state: GameState, index: number): boolean {
+  const owner = state.tiles[index]?.owner;
+  return !!owner && state.diplomacy?.relations[owner]?.allied === true;
+}
+
 /**
  * 타일 카드 버튼 분기.
  * - 내 거점·내 영토: [진입] + [행군]
  * - 산적 소굴(야수 칸): [점령]만
- * - 그 밖(무주지·적 영토): [진입] + [점령]
+ * - 무주지: [진입] + [점령]
+ * - 다른 세력 영토: [진입] + [점령] + [외교]
  */
 export function tileCardButtons(skin: Skin, state: GameState, info: TileInfoModel): TileCardButton[] {
   const kind = tileCardKind(state, info.index);
@@ -160,7 +175,8 @@ export function tileCardButtons(skin: Skin, state: GameState, info: TileInfoMode
     : { id: 'claim', label: t(skin, 'v2Claim', '점령'), action: 'expand', disabled: true, tone: 'green' };
   if (kind === 'my-capital' || kind === 'mine') return [enter, marchButton(skin, info)];
   if (kind === 'bandit') return [claim];
-  return [enter, claim];
+  const diplo = diploButton(skin, state, info.index);
+  return diplo ? [enter, claim, diplo] : [enter, claim];
 }
 
 export function tileCardModel(skin: Skin, state: GameState, index: number | null): TileCardModel | null {

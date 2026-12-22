@@ -23,7 +23,7 @@ export interface TileCardAnchor {
   cell: number;
 }
 
-const BUTTON_ICON: Record<TileCardButton['id'], IconId> = { enter: 'enter', claim: 'attack', march: 'march' };
+const BUTTON_ICON: Record<TileCardButton['id'], IconId> = { enter: 'enter', claim: 'attack', march: 'march', diplo: 'alliance' };
 const RES_ICON: Record<string, IconId> = { food: 'food', wood: 'wood', stone: 'stone', iron: 'iron' };
 
 function actionButton(b: TileCardButton, index: number, handlers: TileCardHandlers): HTMLElement {

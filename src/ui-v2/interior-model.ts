@@ -8,6 +8,8 @@
  *
  * 규칙 판단(지을 수 있나, 비용, 시간)은 모두 `src/core` 함수 결과를 그대로 쓰고, 값은 `data/specs` 에서 읽는다.
  */
+import { allianceSlotsForLevel } from '../core/embassy';
+import { dailyTradeLimit, marketFeePct } from '../core/market';
 import { specs } from '../spec';
 import { activeBuilds, armyCap, buildTimeReductionPct, buildingDef, buildingLevel, canBuild, recruitQueueLimit, storageCapFor, territoryCount } from '../core/management';
 import { armyAway, armyGarrisoned, nowSec } from '../core/march';
@@ -171,6 +173,8 @@ export const BUILDING_SECOND_TAB: Record<string, { id: string; label: string; re
   factory: { id: 'recruit', label: '병사 모집', ready: true },
   capital: { id: 'policy', label: '내정', ready: true },
   hospital: { id: 'heal', label: '부상병 치료', ready: true },
+  embassy: { id: 'diplo', label: '외교', ready: true },
+  unionMarket: { id: 'trade', label: '거래', ready: true },
 };
 
 /** 건물 창 탭. 상태를 주면 거점 `내정` 탭에 반포할 빈 칸이 있을 때 NEW 배지를 단다. */
@@ -196,10 +200,10 @@ const BUILDING_DESC: Record<string, string> = {
   research: '정책을 연구하는 곳. 레벨이 높을수록 연구 시간이 줄고 더 높은 단계의 정책을 익힐 수 있다.',
   drill: '병사를 훈련하는 곳. 레벨이 높을수록 병사 모집 시간이 줄어든다.',
   heroHall: '영웅을 모시는 곳. 레벨이 오르면 함께할 수 있는 영웅 수가 늘어난다.',
-  embassy: '다른 세력과 연맹을 맺는 곳. 싱글모드에서는 쓰지 않는다.',
+  embassy: '다른 세력과 선물·불가침·동맹을 주고받는 곳. 레벨이 오르면 맺을 수 있는 동맹 수가 늘고, 10레벨부터 혼인·인질 동맹을 맺을 수 있다.',
   frontier: '국경을 지키는 수비대. 레벨이 높을수록 요새의 내구와 공격이 강해진다.',
   watchtower: '적의 침공을 미리 알리는 봉수대. 레벨이 높을수록 감시탑의 내구와 공격이 강해진다.',
-  unionMarket: '연맹원과 교역하는 시장. 싱글모드에서는 쓰지 않는다.',
+  unionMarket: '동맹과 자원·아이템을 맞바꾸는 시장. 레벨이 높을수록 수수료가 줄고 하루 거래량이 늘어난다.',
   castleWall: '견고한 성벽은 적의 침입을 막아 낸다. 레벨이 높을수록 본성 수비 피해가 줄어든다.',
 };
 
@@ -305,6 +309,16 @@ export function buildingStats(state: GameState, id: string, level: number): { la
       ];
     case 'multiplayer':
       return [{ label: '싱글모드', value: '사용 안 함' }];
+    case 'diplomacy':
+      return [
+        { label: '동맹 수', value: String(allianceSlotsForLevel(level)) },
+        { label: '혼인·인질 동맹', value: level >= specs.diplomacy.embassy.treatyLevel ? '가능' : '불가' },
+      ];
+    case 'market':
+      return [
+        { label: '수수료', value: pct(marketFeePct(level) ?? 0) },
+        { label: '하루 거래량', value: String(dailyTradeLimit(level)) },
+      ];
     case 'hospital':
       return [{ label: '치료 시간 감소', value: pct(hospitalTimeReductionPct(level)) }];
     default:
