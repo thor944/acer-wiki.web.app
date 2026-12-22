@@ -68,7 +68,12 @@ export interface Resources {
   iron: number;
   ingot: number;
   coin: number;
-  rewardPoint: number;
+  /** 경험치 두루마리: 훈련 비용 대신 쓴다(보물상자·목재 자원지) */
+  scroll: number;
+  /** 승급패: 훈련 없이 병종 레벨 +1(보물상자·목재 자원지) */
+  levelUp: number;
+  /** 고정기: 제련 때 철 대신 쓴다(보물상자·석재 자원지) */
+  fixer: number;
 }
 
 /**
@@ -91,6 +96,13 @@ export interface BuildingState {
 }
 
 /** 징집 대기열. 끝나면 reserve 로 들어간다. */
+/** 진행 중인 훈련: 끝나면 해당 병종(부대·예비 모두)의 레벨이 toLevel 이 된다. */
+export interface TrainingOrder {
+  soldierId: string;
+  toLevel: number;
+  endsAt: number;
+}
+
 export interface RecruitOrder {
   id: string;
   soldierId: string;
@@ -218,7 +230,17 @@ export interface BattleRewards {
   stone?: number;
   iron?: number;
   coin?: number;
-  rewardPoint?: number;
+  scroll?: number;
+  levelUp?: number;
+  fixer?: number;
+}
+
+/** 영토 점령 보물상자 1개를 연 결과. */
+export interface ChestResult {
+  grade: 'low' | 'mid' | 'high';
+  name: string;
+  tileLevel: number;
+  rewards: BattleRewards;
 }
 
 export interface BattleSummaryUnit {
@@ -257,6 +279,8 @@ export interface BattleReport {
   capitalCaptured?: boolean;
   /** 적용된 영웅 스킬 발동 요약(전장 오버레이 표시) */
   heroSkills?: string[];
+  /** 점령으로 받은 보물상자 */
+  chest?: ChestResult;
 }
 
 /* ── M5 승리 조건 ── */
@@ -350,7 +374,7 @@ export interface HoldingState {
   garrison: TroopStack[];
 }
 
-export type MarchKind = 'attack' | 'return' | 'transfer' | 'recall';
+export type MarchKind = 'attack' | 'claim' | 'return' | 'transfer' | 'recall';
 
 /** 경로 위 한 칸과 그 칸에 닿는 시각(게임 초). */
 export interface MarchWaypoint {
@@ -414,6 +438,8 @@ export interface GameState {
   reserve: SquadUnit[];
   buildings: BuildingState[];
   recruits: RecruitOrder[];
+  /** 진행 중인 훈련(병종당 1개) */
+  trainings: TrainingOrder[];
   heroes: HeroState[];
   equipment: EquipmentInst[];
   policies: PolicyState[];

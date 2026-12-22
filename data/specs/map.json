@@ -144,9 +144,19 @@
       "premium": false
     },
     {
-      "id": "rewardPoint",
-      "name": "보상 포인트",
-      "premium": false
+      "id": "scroll",
+      "name": "경험치 두루마리",
+      "item": true
+    },
+    {
+      "id": "levelUp",
+      "name": "승급패",
+      "item": true
+    },
+    {
+      "id": "fixer",
+      "name": "고정기",
+      "item": true
     }
   ],
   "buildings": [
@@ -323,10 +333,9 @@
     }
   ],
   "capture": {
-    "rewardPointCostPerTile": 1,
     "protectionMinutesAfterCapture": 30,
     "neutralBeastRespawnHours": 6,
-    "note": "땅을 점령하면 보호 시간이 붙고, 보상 포인트가 소모된다(나무위키 공략 기준 방향). 수치는 설계값."
+    "note": "땅을 점령하면 보호 시간이 붙고 보물상자를 하나 받는다(treasure.json). 보상 포인트(공훈)는 없앴다. 수치는 설계값."
   },
   "economy": {
     "startResources": {
@@ -334,8 +343,7 @@
       "wood": 600,
       "stone": 400,
       "iron": 0,
-      "coin": 300,
-      "rewardPoint": 20
+      "coin": 300
     },
     "tickMinutes": 10,
     "storage": {

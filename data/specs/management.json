@@ -13,14 +13,14 @@
   },
   "build": {
     "slots": 2,
-    "minutesBase": 8,
-    "minutesPerLevel": 4,
+    "minutesBase": 15,
+    "minutesPerLevel": 10,
     "costPerLevelMul": 1.6,
     "note": "건설/업그레이드 시간 = minutesBase + minutesPerLevel × 목표 레벨, 비용 = map.json cost × costPerLevelMul^(목표 레벨-1). 건물 레벨은 거점 레벨을 넘을 수 없다(거점 = 모든 건물 레벨의 상한, map.json capital.effect)."
   },
   "recruit": {
     "batchMax": 10,
-    "minutesPerSoldier": 1,
+    "minutesPerSoldier": 3,
     "queueBase": 3,
     "costPerSoldier": {
       "food": 30,
@@ -28,8 +28,8 @@
       "coin": 4
     },
     "levelCostMul": 1.6,
-    "trainMinutesPerLevel": 3,
-    "note": "Lv.L 병사 1기 비용 = costPerSoldier × levelCostMul^(L-1), 시간 = minutesPerSoldier × 수량(훈련장·정책으로 감소). 훈련은 대기열 없이 즉시 비용을 내고 레벨을 올린다."
+    "trainMinutesPerLevel": 20,
+    "note": "Lv.L 병사 1기 비용 = costPerSoldier × levelCostMul^(L-1), 시간 = minutesPerSoldier × 수량(훈련장·정책으로 감소). 훈련은 비용을 바로 내고 trainMinutesPerLevel × 목표 레벨 분 뒤 레벨이 오른다(병종당 1개, 모집 시간 감소 효과 적용). 승급패는 시간 없이 바로 올린다."
   },
   "buildings": {
     "capital": {
@@ -190,8 +190,7 @@
   "policy": {
     "maxActive": 3,
     "costPerLevel": {
-      "coin": 25,
-      "rewardPoint": 2
+      "coin": 25
     },
     "minutesPerLevel": 10
   },
@@ -231,7 +230,6 @@
   },
   "rewards": {
     "captureCoin": 20,
-    "captureRewardPoint": 1,
     "beastCoin": 10,
     "beastFood": 40,
     "capitalCoin": 120

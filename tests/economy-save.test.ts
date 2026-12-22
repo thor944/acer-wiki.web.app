@@ -10,12 +10,13 @@ function started() {
 }
 
 describe('경제 틱', () => {
-  it('시작 자원은 map 스펙 값 + 난이도 보너스다', () => {
+  it('시작 자원은 map 스펙 값이고 공훈은 없다(보물상자 아이템은 0개로 시작)', () => {
     const state = createGame('easy', 1);
     const base = specs.map.economy.startResources;
     const bonus = specs.difficulty.difficulties[0].playerBonus;
     expect(state.resources.food).toBe(base.food);
-    expect(state.resources.rewardPoint).toBe(base.rewardPoint + bonus.rewardPoint);
+    expect('rewardPoint' in state.resources).toBe(false);
+    expect(state.resources).toMatchObject({ scroll: 0, levelUp: 0, fixer: 0 });
     expect(state.army[0]).toMatchObject({ soldierId: 'long_spear', count: bonus.startSoldiers });
   });
 

@@ -105,6 +105,24 @@ export function resourceName(skin: Skin, id: string, fallback: string): string {
   return skin.strings?.[id] ?? fallback;
 }
 
+const REWARD_FALLBACK: Record<string, string> = {
+  food: '식량',
+  wood: '목재',
+  stone: '석재',
+  iron: '철',
+  coin: '동전',
+  scroll: '경험치 두루마리',
+  levelUp: '승급패',
+  fixer: '고정기',
+};
+
+/** 보상 표시용 자원·아이템 이름(스킨 명칭 우선). */
+export function rewardLabels(skin: Skin): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const [id, fallback] of Object.entries(REWARD_FALLBACK)) out[id] = resourceName(skin, id, fallback);
+  return out;
+}
+
 export function monsterName(skin: Skin, name: string): string {
   return skin.names?.[`monster:${name}`] ?? name;
 }

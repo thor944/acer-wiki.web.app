@@ -400,17 +400,12 @@
       "type": "object",
       "required": [
         "captureCoin",
-        "captureRewardPoint",
         "beastCoin",
         "beastFood",
         "capitalCoin"
       ],
       "properties": {
         "captureCoin": {
-          "type": "number",
-          "minimum": 0
-        },
-        "captureRewardPoint": {
           "type": "number",
           "minimum": 0
         },

@@ -50,7 +50,7 @@ import type { GameState, HeroState } from '../src/core/types';
 function started(seed = 4040): GameState {
   const state = createGame('normal', seed);
   chooseStart(state, state.startCandidates[0]);
-  Object.assign(state.resources, { food: 5000, wood: 5000, stone: 5000, iron: 5000, coin: 50000, rewardPoint: 500 });
+  Object.assign(state.resources, { food: 5000, wood: 5000, stone: 5000, iron: 5000, coin: 50000 });
   return state;
 }
 

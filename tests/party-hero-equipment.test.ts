@@ -36,7 +36,6 @@ function started(seed = 9090): GameState {
   state.resources.iron = 500;
   state.resources.wood = 2000;
   state.resources.stone = 2000;
-  state.resources.rewardPoint = 100;
   return state;
 }
 

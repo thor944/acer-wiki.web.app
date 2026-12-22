@@ -10,14 +10,17 @@ import {
   completeBuilds,
   completePolicies,
   completeRecruits,
+  completeTrainings,
   hourlyProduction,
   storageCapFor,
 } from './management';
 import { completeHoldingBuilds, emptyCastle, startSquare, syncCastleLayout, tileGuards, tileLevel, tileLevelLabel } from './territory';
 import { armyAway, resolveMarches } from './march';
+import { grantCaptureChest } from './treasure';
 import { aiInterval } from './pace';
 import type {
   BattleReport,
+  ChestResult,
   Faction,
   GameState,
   Resources,
@@ -207,7 +210,9 @@ export function createGame(
     iron: mapSpec.economy.startResources.iron ?? 0,
     ingot: mapSpec.economy.startResources.ingot ?? 0,
     coin: mapSpec.economy.startResources.coin ?? 0,
-    rewardPoint: (mapSpec.economy.startResources.rewardPoint ?? 0) + difficulty.playerBonus.rewardPoint,
+    scroll: mapSpec.economy.startResources.scroll ?? 0,
+    levelUp: mapSpec.economy.startResources.levelUp ?? 0,
+    fixer: mapSpec.economy.startResources.fixer ?? 0,
   };
 
   // M5: 대형 세력 = 맹주, 나머지는 가장 가까운 맹주의 연맹원
@@ -231,6 +236,7 @@ export function createGame(
     // 거점은 시작과 함께 Lv.1 로 서 있고, 나머지 건물은 미건설(0)이다.
     buildings: specs.map.buildings.map((b) => ({ id: b.id, level: b.id === 'capital' ? 1 : 0, buildEndsAt: null })),
     recruits: [],
+    trainings: [],
     heroes: [],
     equipment: [],
     policies: [],
@@ -270,22 +276,19 @@ export interface ClaimCheck {
   ok: boolean;
   reason: string | null;
   foodCost: number;
-  rewardCost: number;
 }
 
 /** 영토 확장 가능 여부. 인접·통행 가능·무주(無主) 땅만 점령할 수 있다. */
 export function canClaim(state: GameState, index: number, mapSpec: MapSpec = specs.map): ClaimCheck {
   const tile = state.tiles[index];
   const foodCost = tile ? claimFoodCost(tile, mapSpec) + (tileLevel(state, index) - 1) * specs.territory.tileLevel.claimFoodPerLevel : 0;
-  const rewardCost = mapSpec.capture.rewardPointCostPerTile;
-  if (!tile) return { ok: false, reason: '없는 타일', foodCost, rewardCost };
-  if (!passable(mapSpec, tile)) return { ok: false, reason: '지나갈 수 없는 지형', foodCost, rewardCost };
-  if (tile.owner === state.playerId) return { ok: false, reason: '이미 내 영지', foodCost, rewardCost };
-  if (tile.owner !== null) return { ok: false, reason: '다른 세력의 영지', foodCost, rewardCost };
-  if (!isAdjacentToFaction(state, index)) return { ok: false, reason: '내 영지와 맞닿아 있지 않음', foodCost, rewardCost };
-  if (state.resources.food < foodCost) return { ok: false, reason: '식량 부족', foodCost, rewardCost };
-  if (state.resources.rewardPoint < rewardCost) return { ok: false, reason: '보상 포인트 부족', foodCost, rewardCost };
-  return { ok: true, reason: null, foodCost, rewardCost };
+  if (!tile) return { ok: false, reason: '없는 타일', foodCost };
+  if (!passable(mapSpec, tile)) return { ok: false, reason: '지나갈 수 없는 지형', foodCost };
+  if (tile.owner === state.playerId) return { ok: false, reason: '이미 내 영지', foodCost };
+  if (tile.owner !== null) return { ok: false, reason: '다른 세력의 영지', foodCost };
+  if (!isAdjacentToFaction(state, index)) return { ok: false, reason: '내 영지와 맞닿아 있지 않음', foodCost };
+  if (state.resources.food < foodCost) return { ok: false, reason: '식량 부족', foodCost };
+  return { ok: true, reason: null, foodCost };
 }
 
 export function claimFoodCost(tile: Tile, mapSpec: MapSpec = specs.map): number {
@@ -314,8 +317,16 @@ export function chooseStart(state: GameState, index: number): GameState {
   return state;
 }
 
-/** 인접 타일 점령: 야수가 있으면 오토배틀을 먼저 치른다. */
-export function claimTile(state: GameState, index: number, seed = state.seed): { state: GameState; report: BattleReport | null; claimed: boolean } {
+export interface ClaimResult {
+  state: GameState;
+  report: BattleReport | null;
+  claimed: boolean;
+  /** 점령하면 받는 보물상자 */
+  chest?: ChestResult | null;
+}
+
+/** 인접 타일 점령: 야수·토착 수비군이 있으면 오토배틀을 먼저 치르고, 점령하면 보물상자를 받는다. */
+export function claimTile(state: GameState, index: number, seed = state.seed): ClaimResult {
   const check = canClaim(state, index);
   if (!check.ok) {
     state.log.push({ at: state.clockMinutes, text: `점령 실패: ${check.reason}`, kind: 'error' });
@@ -364,7 +375,6 @@ export function claimTile(state: GameState, index: number, seed = state.seed): {
   }
 
   state.resources.food -= check.foodCost;
-  state.resources.rewardPoint -= check.rewardCost;
   tile.owner = state.playerId;
   tile.protectionUntil = state.clockMinutes + specs.map.capture.protectionMinutesAfterCapture;
   if (report) report.captured = true;
@@ -373,7 +383,9 @@ export function claimTile(state: GameState, index: number, seed = state.seed): {
     text: `${tile.plot ? plotName(tile) : '땅'} 점령 (${tile.x}, ${tile.y})`,
     kind: 'capture',
   });
-  return { state, report, claimed: true };
+  const chest = grantCaptureChest(state, index);
+  if (report && chest) report.chest = chest;
+  return { state, report, claimed: true, chest };
 }
 
 function plotName(tile: Tile): string {
@@ -408,6 +420,7 @@ export { hourlyProduction, armyUpkeepPerHour };
 export function advanceTime(state: GameState, minutes: number, _mapSpec: MapSpec = specs.map): GameState {
   completeBuilds(state);
   completeRecruits(state);
+  completeTrainings(state);
   completePolicies(state);
 
   const rates = hourlyProduction(state);
@@ -424,6 +437,7 @@ export function advanceTime(state: GameState, minutes: number, _mapSpec: MapSpec
   // 시간이 흐르는 동안 끝난 건설·모집·정책도 반영한다(긴 턴에서도 완공이 밀리지 않게).
   completeBuilds(state);
   completeRecruits(state);
+  completeTrainings(state);
   completePolicies(state);
   completeHoldingBuilds(state);
   syncCastleLayout(state);

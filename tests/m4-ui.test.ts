@@ -12,7 +12,7 @@ import type { GameState } from '../src/core/types';
 function preparedState(): GameState {
   const state = createGame('easy', 4242);
   chooseStart(state, state.startCandidates[0]);
-  Object.assign(state.resources, { food: 5000, wood: 5000, stone: 5000, iron: 5000, coin: 50000, rewardPoint: 300 });
+  Object.assign(state.resources, { food: 5000, wood: 5000, stone: 5000, iron: 5000, coin: 50000 });
   for (const [id, level] of [['barracks', 1], ['heroHall', 1], ['smithy', 14]] as const) {
     state.buildings.find((b) => b.id === id)!.level = level;
   }

@@ -250,13 +250,13 @@ python3 tools/build_specs.py     # → data/specs/*.json
 | 지형 | 평지/숲/구릉/물/산, 이동 비용·방어 보정 | map.json `terrain` |
 | 자원지 | 식량·목재·석재·철 4종, 레벨 1~3, 시간당 산출량 | map.json `plots` |
 | 건물 | 14종의 비용·최대 레벨(원작 건물 목록은 확인, 수치는 미공개) | map.json `buildings` |
-| 점령 비용 | 식량 15 + 자원지레벨×10 + 구조물 20, 보상 포인트 1, 보호 30분 | map.json `capture`, `economy.claimCost` |
+| 점령 비용 | 식량 15 + 자원지레벨×10 + 구조물 20, 보호 30분(점령 시 보물상자, treasure.json) | map.json `capture`, `economy.claimCost` |
 | 저장 상한 | 3,000 + 건물레벨×500 | map.json `economy.storage` |
 | 피해 공식 | `max(1, round(공격력 × 스킬계수 × 상성배율))` | battle.json `design.damage` |
 | 턴 순서 | 공격 속도 내림차순 → 아군 우선 → id | battle.json `design.turnOrder` |
 | 상성 | 창병→기병 ×1.4(원작 확인), 기병→궁병 ×1.3, 궁병→창병 ×1.2(설계) | battle.json `design.affinity` |
 | AI 세력 | 소형 2~4칸 · 중형 6~10칸 · 대형 14~24칸, BFS 연결 영토 | difficulty.json `aiLords` |
-| 난이도 | 시작 후보 5/3/2/1, AI 공격성·성장 배율, 시작 병사·보상 포인트 | difficulty.json |
+| 난이도 | 시작 후보 5/3/2/1, AI 공격성·성장 배율, 시작 병사 | difficulty.json |
 | 몹 능력치 | 자원지 레벨·거리 배율로 HP·공격력 생성 | map.json `plotLevelScale`, `levelDistanceScale` |
 
 ---

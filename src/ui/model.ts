@@ -339,7 +339,7 @@ export function buildHudModel(
   const badges: BadgeModel[] = [
     { id: 'iron', label: resourceName(skin, 'iron', t(skin, 'iron', '철')), value: String(Math.round(r.iron)) },
     { id: 'ingot', label: resourceName(skin, 'ingot', t(skin, 'badgeIngot', '위안바오')), value: String(r.ingot) },
-    { id: 'rewardPoint', label: resourceName(skin, 'rewardPoint', t(skin, 'rewardPoint', '보상 포인트')), value: String(r.rewardPoint) },
+    { id: 'scroll', label: resourceName(skin, 'scroll', t(skin, 'scroll', '경험치 두루마리')), value: String(r.scroll ?? 0) },
   ];
   return {
     skin,

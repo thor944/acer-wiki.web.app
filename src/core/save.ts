@@ -116,6 +116,7 @@ function normalize(state: GameState): GameState {
   // 없어진 건물(예: v6 초기 본성 마당의 농장·벌목장·채석장·제철소)은 버린다.
   state.buildings = (state.buildings ?? []).filter((b) => buildingDef(b.id) !== null);
   state.recruits = state.recruits ?? [];
+  state.trainings = Array.isArray(state.trainings) ? state.trainings : [];
   state.heroes = state.heroes ?? [];
   state.equipment = state.equipment ?? [];
   state.policies = state.policies ?? [];
@@ -165,6 +166,10 @@ function normalize(state: GameState): GameState {
   state.victory.winterCheckedYear = state.victory.winterCheckedYear ?? 0;
   state.victory.startedAt = state.victory.startedAt ?? 0;
   if ((state.factions ?? []).some((f) => f.kind === 'ai' && f.leaderId === undefined)) assignAlliances(state.factions, state.tiles);
+  // 공훈(보상 포인트)을 없애고 보물상자 아이템(두루마리·승급패·고정기)을 쓴다. 예전 세이브의 공훈은 버린다.
+  const res = state.resources as unknown as Record<string, number>;
+  delete res.rewardPoint;
+  for (const key of ['scroll', 'levelUp', 'fixer']) res[key] = typeof res[key] === 'number' ? res[key] : 0;
   // v6: 본성 마당·외부 영토·행군
   state.subSeconds = typeof state.subSeconds === 'number' ? state.subSeconds : 0;
   state.holdings = Array.isArray(state.holdings) ? state.holdings : [];

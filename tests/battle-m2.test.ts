@@ -112,7 +112,6 @@ describe('보정이 전투 수치로 반영된다', () => {
     const state = started();
     state.buildings.find((b) => b.id === 'research')!.level = 1;
     state.resources.coin = 500;
-    state.resources.rewardPoint = 100;
     enactPolicy(state, 'policy_028'); // 전체 병사 공격력 +1
     advanceTime(state, 60);
     expect(policyValueByKind(state, 'atkFlatAll')).toBe(1);
@@ -228,7 +227,7 @@ describe('전장 오버레이 (DOM)', () => {
       defenderSquads: [{ id: 'sword_shield', name: '조선 등패병', level: 1, count: 1, heroId: null, heroName: null, equipmentNames: [] }],
     });
     r.captured = true;
-    r.rewards = { coin: 20, rewardPoint: 1 };
+    r.rewards = { coin: 20 };
     return r;
   }
 
@@ -241,7 +240,7 @@ describe('전장 오버레이 (DOM)', () => {
     expect(node.querySelectorAll('.battle-stat')).toHaveLength(4);
     expect(node.querySelectorAll('.battle-squad')).toHaveLength(2);
     expect(node.querySelectorAll('.battle-log-line').length).toBeGreaterThan(0);
-    expect(node.querySelector('.battle-rewards')?.textContent).toContain('coin');
+    expect(node.querySelector('.battle-rewards')?.textContent).toContain('+20');
     expect(node.querySelector('.battle-capture')).toBeTruthy();
     (node.querySelector('.battle-close') as HTMLButtonElement).click();
     expect(closed).toBe(1);

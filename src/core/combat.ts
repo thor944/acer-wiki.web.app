@@ -2,6 +2,7 @@ import { specs, soldierById } from '../spec';
 import type { BattleRewards, BattleReport, BattleSummaryUnit, GameState, Tile } from './types';
 import { makeBeastUnit, makeUnit, simulateBattle, type Unit } from './battle';
 import { mulberry32 } from './rng';
+import { grantCaptureChest } from './treasure';
 import { neighbors } from './mapgen';
 import { isLeader, victoryTick } from './victory';
 import { guardSoldierLevel, holdingAt, palisadeDefense, tileGuards, tileLevel, wallDefense } from './territory';
@@ -253,7 +254,6 @@ function addRewards(state: GameState, rewards: BattleRewards): void {
   state.resources.stone += rewards.stone ?? 0;
   state.resources.iron += rewards.iron ?? 0;
   state.resources.coin += rewards.coin ?? 0;
-  state.resources.rewardPoint += rewards.rewardPoint ?? 0;
 }
 
 export interface AttackResult {
@@ -286,7 +286,6 @@ export function attackTile(state: GameState, index: number, seed = state.seed): 
   const rewards: BattleRewards | null = report.won
     ? {
         coin: Math.round((specs.management.rewards.captureCoin + capitalLoot) * (1 + captureRewardPct(state) / 100)),
-        rewardPoint: specs.management.rewards.captureRewardPoint,
       }
     : null;
   report.rewards = rewards;
@@ -308,6 +307,8 @@ export function attackTile(state: GameState, index: number, seed = state.seed): 
     text: `적 타일 (${tile.x}, ${tile.y})을(를) 점령했습니다${wasCapital ? ' — 적 거점 함락' : ''}.`,
     kind: 'capture',
   });
+  const chest = grantCaptureChest(state, index);
+  if (chest) report.chest = chest;
   if (previousOwner && wasCapital) {
     // 원작 §7.1: 거점을 함락하면 그 세력의 영지 전체를 얻는다.
     const faction = state.factions.find((f) => f.id === previousOwner);

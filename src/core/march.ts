@@ -1,5 +1,7 @@
 import { specs, soldierById } from '../spec';
 import { attackTile } from './combat';
+import { canClaim, claimTile } from './game';
+import { rewardText } from './treasure';
 import { neighbors } from './mapgen';
 import {
   addStack,
@@ -33,14 +35,26 @@ export function nowSec(state: GameState): number {
 
 /** 병종 1칸 이동시간(초). */
 export function soldierSecondsPerTile(soldierId: string): number {
-  let speed = 62;
+  const table = specs.territory.march.tilesPerHourByClass ?? {};
+  let speed = table.spear ?? 62;
   try {
     const soldier = soldierById(soldierId);
-    speed = soldier.stats.marchSpeed || specs.soldiers.classes.find((c) => c.id === soldier.classId)?.marchSpeed || speed;
+    speed = table[soldier.classId] ?? (soldier.stats.marchSpeed || specs.soldiers.classes.find((c) => c.id === soldier.classId)?.marchSpeed || speed);
   } catch {
     // 알 수 없는 병종은 보병 속도
   }
   return Math.round(3600 / speed);
+}
+
+/** 거점 주변 가속 구역(체비쇼프 거리 radius 칸 이내)의 배율. 구역 밖이면 1. */
+export function nearCapitalMul(state: GameState, index: number): number {
+  const near = specs.territory.march.nearCapital;
+  if (!near) return 1;
+  const capital = state.tiles[capitalIndex(state)];
+  const tile = state.tiles[index];
+  if (!capital || !tile) return 1;
+  const d = Math.max(Math.abs(tile.x - capital.x), Math.abs(tile.y - capital.y));
+  return d <= near.radius ? near.speedMul : 1;
 }
 
 /** 여러 병종이 함께 움직일 때(가장 느린 병종) 1칸 이동시간. */
@@ -120,12 +134,16 @@ export interface RoutePlan {
   secondsPerTile: number;
   /** 실제 걸리는 시간(초) */
   seconds: number;
-  /** 초소 가속 없이 곧장 갈 때 걸리는 시간(초) */
+  /** 초소 가속 없이 곧장 갈 때 걸리는 시간(초, 거점 가속 구역은 반영) */
   baseSeconds: number;
+  /** 거점 가속 구역 안의 칸 수 */
+  nearTiles: number;
+  /** 칸마다 걸리는 시간(초), path[1..] 순서 */
+  stepSeconds: number[];
 }
 
 function failPlan(from: number, to: number, spt: number, reason: string): RoutePlan {
-  return { ok: false, reason, from, to, via: null, path: [], tiles: 0, fastTiles: 0, speedMul: 1, secondsPerTile: spt, seconds: 0, baseSeconds: 0 };
+  return { ok: false, reason, from, to, via: null, path: [], tiles: 0, fastTiles: 0, speedMul: 1, secondsPerTile: spt, seconds: 0, baseSeconds: 0, nearTiles: 0, stepSeconds: [] };
 }
 
 /**
@@ -138,9 +156,27 @@ export function planRoute(state: GameState, from: number, to: number, spt: numbe
   if (!passableIndex(state, to)) return failPlan(from, to, spt, '지나갈 수 없는 지형');
   const fromSearch = bfs(state, from);
   if (fromSearch.dist[to] < 0) return failPlan(from, to, spt, '갈 수 있는 길이 없습니다');
+  const capital = capitalIndex(state);
+  const leavingCapital = from === capital;
+
+  /** 경로의 칸별 시간: 초소 가속 구간(본성 쪽 끝 fastTiles 칸)과 거점 가속 구역 중 큰 배율을 쓴다. */
+  const timed = (path: number[], fastTiles: number, outpostMul: number) => {
+    const tiles = path.length - 1;
+    const steps: number[] = [];
+    let near = 0;
+    for (let i = 1; i < path.length; i += 1) {
+      const step = i - 1;
+      const fast = outpostMul > 1 && (leavingCapital ? step < fastTiles : step >= tiles - fastTiles);
+      const nearMul = nearCapitalMul(state, path[i]);
+      if (nearMul > 1) near += 1;
+      steps.push(spt / Math.max(fast ? outpostMul : 1, nearMul));
+    }
+    return { steps, near, seconds: steps.reduce((a, b) => a + b, 0) };
+  };
+
   const directPath = pathFrom(fromSearch, to);
   const directTiles = directPath.length - 1;
-  const baseSeconds = directTiles * spt;
+  const direct = timed(directPath, 0, 1);
   let best: RoutePlan = {
     ok: true,
     reason: null,
@@ -152,40 +188,36 @@ export function planRoute(state: GameState, from: number, to: number, spt: numbe
     fastTiles: 0,
     speedMul: 1,
     secondsPerTile: spt,
-    seconds: baseSeconds,
-    baseSeconds,
+    seconds: direct.seconds,
+    baseSeconds: direct.seconds,
+    nearTiles: direct.near,
+    stepSeconds: direct.steps,
   };
-  const capital = capitalIndex(state);
-  if (from !== capital && to !== capital) return best;
-  const far = from === capital ? to : from;
-  const toSearch = bfs(state, to);
-  for (const post of outposts(state)) {
-    const mul = outpostSpeedMul(post);
-    if (mul <= 1) continue;
-    if (post.index === far) {
-      const seconds = (directTiles * spt) / mul;
-      if (seconds < best.seconds) best = { ...best, via: post.index, fastTiles: directTiles, speedMul: mul, seconds };
-      continue;
-    }
-    const a = fromSearch.dist[post.index];
-    const b = toSearch.dist[post.index];
-    if (a < 0 || b < 0) continue;
-    // 본성에서 나갈 때는 앞 구간(본성 → 초소)이, 본성으로 올 때는 뒤 구간(초소 → 본성)이 빠르다.
-    const fastTiles = from === capital ? a : b;
-    const slowTiles = from === capital ? b : a;
-    const seconds = (fastTiles * spt) / mul + slowTiles * spt;
-    if (seconds < best.seconds) {
-      const first = pathFrom(fromSearch, post.index);
-      const second = pathFrom(toSearch, post.index).reverse();
-      best = {
-        ...best,
-        via: post.index,
-        path: [...first, ...second.slice(1)],
-        tiles: a + b,
-        fastTiles,
-        speedMul: mul,
-        seconds,
-      };
+  if (from === capital || to === capital) {
+    const far = from === capital ? to : from;
+    const toSearch = bfs(state, to);
+    for (const post of outposts(state)) {
+      const mul = outpostSpeedMul(post);
+      if (mul <= 1) continue;
+      let path: number[];
+      let fastTiles: number;
+      if (post.index === far) {
+        path = directPath;
+        fastTiles = directTiles;
+      } else {
+        const a = fromSearch.dist[post.index];
+        const b = toSearch.dist[post.index];
+        if (a < 0 || b < 0) continue;
+        // 본성에서 나갈 때는 앞 구간(본성 → 초소)이, 본성으로 올 때는 뒤 구간(초소 → 본성)이 빠르다.
+        fastTiles = from === capital ? a : b;
+        const first = pathFrom(fromSearch, post.index);
+        const second = pathFrom(toSearch, post.index).reverse();
+        path = [...first, ...second.slice(1)];
+      }
+      const plan = timed(path, fastTiles, mul);
+      if (plan.seconds < best.seconds) {
+        best = { ...best, via: post.index, path, tiles: path.length - 1, fastTiles, speedMul: mul, seconds: plan.seconds, nearTiles: plan.near, stepSeconds: plan.steps };
+      }
     }
   }
   best.seconds = Math.max(1, Math.round(best.seconds));
@@ -193,16 +225,12 @@ export function planRoute(state: GameState, from: number, to: number, spt: numbe
   return best;
 }
 
-/** 경로 칸마다 닿는 시각. 가속 구간은 본성 쪽 끝에 있다. */
-function waypoints(plan: RoutePlan, departAt: number, capital: number): MarchWaypoint[] {
+/** 경로 칸마다 닿는 시각(칸별 시간은 planRoute 가 정한다). */
+function waypoints(plan: RoutePlan, departAt: number): MarchWaypoint[] {
   const out: MarchWaypoint[] = [{ index: plan.path[0], at: departAt }];
-  const fastStep = plan.secondsPerTile / plan.speedMul;
-  const leavingCapital = plan.from === capital;
   let t = departAt;
   for (let i = 1; i < plan.path.length; i += 1) {
-    const step = i - 1;
-    const fast = leavingCapital ? step < plan.fastTiles : step >= plan.tiles - plan.fastTiles;
-    t += fast ? fastStep : plan.secondsPerTile;
+    t += plan.stepSeconds[i - 1] ?? plan.secondsPerTile;
     out.push({ index: plan.path[i], at: Math.round(t) });
   }
   if (out.length > 1) out[out.length - 1].at = departAt + plan.seconds;
@@ -232,7 +260,7 @@ function pushMarch(
     baseSeconds: plan.baseSeconds,
     usesArmy,
     troops: troops.map((s) => ({ ...s })),
-    path: waypoints(plan, departAt, capitalIndex(state)),
+    path: waypoints(plan, departAt),
   };
   state.marchSeq += 1;
   state.marches.push(march);
@@ -278,6 +306,35 @@ export function startAttackMarch(state: GameState, index: number): MarchCheck & 
     at: state.clockMinutes,
     text: `부대가 (${tile.x},${tile.y})로 출정했습니다 — ${check.plan.tiles}칸 · ${fmtDuration(check.plan.seconds)}${check.plan.via !== null ? ' · 초소 경유' : ''}.`,
     kind: 'battle',
+  });
+  return { ...check, march };
+}
+
+/** 빈 땅으로 출전 부대를 보낼 수 있는가(도착하면 점령: 수비군·야수가 있으면 전투). */
+export function canMarchClaim(state: GameState, index: number): MarchCheck {
+  const tile = state.tiles[index];
+  const capital = capitalIndex(state);
+  if (!tile) return { ok: false, reason: '없는 타일', plan: null };
+  if (state.phase !== 'playing') return { ok: false, reason: '대전 중이 아닙니다', plan: null };
+  if (capital < 0) return { ok: false, reason: '거점이 없습니다', plan: null };
+  const claim = canClaim(state, index);
+  if (!claim.ok) return { ok: false, reason: claim.reason, plan: null };
+  if (state.army.every((s) => s.count <= 0)) return { ok: false, reason: '출전 부대 없음', plan: null };
+  if (armyAway(state)) return { ok: false, reason: '부대가 행군 중', plan: null };
+  const plan = planRoute(state, capital, index, armySecondsPerTile(state));
+  if (!plan.ok) return { ok: false, reason: plan.reason, plan };
+  return { ok: true, reason: null, plan };
+}
+
+export function startClaimMarch(state: GameState, index: number): MarchCheck & { march: MarchState | null } {
+  const check = canMarchClaim(state, index);
+  if (!check.ok || !check.plan) return { ...check, march: null };
+  const march = pushMarch(state, 'claim', check.plan, nowSec(state), true, []);
+  const tile = state.tiles[index];
+  state.log.push({
+    at: state.clockMinutes,
+    text: `부대가 (${tile.x},${tile.y}) 점령에 나섰습니다 — ${check.plan.tiles}칸 · ${fmtDuration(check.plan.seconds)}.`,
+    kind: 'capture',
   });
   return { ...check, march };
 }
@@ -386,6 +443,19 @@ export function resolveMarches(state: GameState): MarchArrival[] {
         record(state, due, `${where} ${result.captured ? '점령' : '공격 실패'}`, { won: !!report?.won, captured: result.captured });
       }
       if (state.army.some((s) => s.count > 0) && state.phase === 'playing') sendBack(state, due, 'return', true, []);
+    } else if (due.kind === 'claim') {
+      const check = canClaim(state, due.to);
+      if (!check.ok) {
+        record(state, due, `${where} 도착 — 점령 취소: ${check.reason ?? ''}`);
+        state.log.push({ at: state.clockMinutes, text: `${where}에 도착했지만 점령하지 못했습니다: ${check.reason ?? ''}`, kind: 'capture' });
+      } else {
+        const result = claimTile(state, due.to);
+        report = result.report;
+        if (report) state.lastReport = report;
+        const chest = result.chest ? ` · ${result.chest.name}: ${rewardText(result.chest.rewards)}` : '';
+        record(state, due, `${where} ${result.claimed ? `점령${chest}` : '점령 실패'}`, { won: report ? report.won : result.claimed, captured: result.claimed });
+      }
+      if (state.army.some((s) => s.count > 0) && state.phase === 'playing') sendBack(state, due, 'return', true, []);
     } else if (due.kind === 'return') {
       record(state, due, '부대가 본성으로 돌아왔습니다');
       state.log.push({ at: state.clockMinutes, text: '출정 부대가 본성으로 돌아왔습니다.', kind: 'info' });
@@ -449,6 +519,7 @@ export function marchPosition(state: GameState, march: MarchState): { x: number;
 
 export const MARCH_KIND_LABEL: Record<MarchKind, string> = {
   attack: '출정',
+  claim: '점령 출정',
   return: '귀환',
   transfer: '주둔 이동',
   recall: '소환',

@@ -1,6 +1,7 @@
 import { specs } from '../spec';
 import { button, el, span } from './dom';
-import { monsterName, soldierName, t, type Skin } from '../skins';
+import { monsterName, rewardLabels, soldierName, t, type Skin } from '../skins';
+import { rewardText } from '../core/treasure';
 import { unitThumb, unitSpriteScaleFor, unitSpriteUrlFor } from './sprites';
 import type { BattleReport, BattleReportLine } from '../core/types';
 
@@ -167,10 +168,13 @@ export function buildBattleOverlay(skin: Skin, report: BattleReport, handlers: B
     resultRows.append(el('p', { className: 'battle-capture', textContent: t(skin, 'capitalTaken', '적 거점을 함락해 그 세력의 영지 전체를 얻었습니다.') }));
   }
   if (report.rewards) {
-    const parts = Object.entries(report.rewards)
-      .filter(([, v]) => typeof v === 'number' && v !== 0)
-      .map(([k, v]) => `${k} +${v}`);
-    if (parts.length > 0) resultRows.append(el('p', { className: 'battle-rewards', textContent: `${t(skin, 'rewards', '보상')}: ${parts.join(' · ')}` }));
+    const hasAny = Object.values(report.rewards).some((v) => typeof v === 'number' && v !== 0);
+    if (hasAny) resultRows.append(el('p', { className: 'battle-rewards', textContent: `${t(skin, 'rewards', '보상')}: ${rewardText(report.rewards, rewardLabels(skin))}` }));
+  }
+  if (report.chest) {
+    const chest = el('p', { className: `battle-chest chest-${report.chest.grade}`, textContent: `${report.chest.name}: ${rewardText(report.chest.rewards, rewardLabels(skin))}` });
+    chest.dataset.grade = report.chest.grade;
+    resultRows.append(chest);
   }
   if (!playerWon) {
     resultRows.append(

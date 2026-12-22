@@ -10,6 +10,9 @@ import { getSkin } from '../src/skins';
 import { specs } from '../src/spec';
 import type { GameState } from '../src/core/types';
 import { corridor } from './support-territory';
+import { useLegacyMarchSpeeds } from './support-legacy-march';
+
+useLegacyMarchSpeeds();
 
 /**
  * v6 영토 진입 화면(본성 마당·외부 영토 배치)과 행군(출정·주둔 이동·실시간 카운트다운·배속).
