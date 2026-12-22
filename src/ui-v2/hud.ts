@@ -61,7 +61,9 @@ export function buildTopHud(model: WorldHudModel, handlers: V2HudHandlers, menuO
     pill.dataset.res = r.id;
     pill.dataset.action = r.action;
     pill.setAttribute('aria-label', `${r.label} ${r.amount} 시간당 ${r.perHour}`);
-    pill.append(icon(RES_ICON[r.id], 'v2-icon'), span(compactNumber(r.amount), 'v2-num'), span(`+${compactNumber(r.perHour)}`, 'v2-rate'));
+    const bar = el('i', { className: 'v2-bar' }, [el('b')]);
+    (bar.firstChild as HTMLElement).style.width = `${Math.round(r.fraction * 100)}%`;
+    pill.append(icon(RES_ICON[r.id], 'v2-icon'), el('span', { className: 'v2-res-text' }, [span(compactNumber(r.amount), 'v2-num'), span(`+${compactNumber(r.perHour)}`, 'v2-rate')]), bar);
     pill.addEventListener('click', () => handlers.action(r.action));
     res.append(pill);
   }
@@ -130,6 +132,8 @@ export function patchHud(root: ParentNode, model: WorldHudModel): void {
     pill.classList.toggle('is-full', r.full);
     const num = pill.querySelector('.v2-num');
     const rate = pill.querySelector('.v2-rate');
+    const fill = pill.querySelector<HTMLElement>('.v2-bar b');
+    if (fill) fill.style.width = `${Math.round(r.fraction * 100)}%`;
     if (num) num.textContent = compactNumber(r.amount);
     if (rate) rate.textContent = `+${compactNumber(r.perHour)}`;
   }

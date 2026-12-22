@@ -177,7 +177,7 @@ export interface HudItem {
 }
 
 export interface WorldHudModel {
-  resources: { id: 'food' | 'wood' | 'stone'; label: string; amount: number; perHour: number; full: boolean; action: string }[];
+  resources: { id: 'food' | 'wood' | 'stone'; label: string; amount: number; perHour: number; full: boolean; fraction: number; action: string }[];
   /** 우측 2개: 엽전(금화) · 선물(보물상자) */
   extras: { id: 'coin' | 'gift'; label: string; value: number; action: string | null }[];
   /** 2×2 메뉴 드롭다운 */
@@ -204,6 +204,7 @@ export function worldHudModel(skin: Skin, state: GameState, hud: HudModel): Worl
       amount: r.amount,
       perHour: r.perHour,
       full: r.cap > 0 && r.amount >= r.cap,
+      fraction: r.fraction,
       action: `production:${r.id}`,
     })),
     extras: [
@@ -221,7 +222,7 @@ export function worldHudModel(skin: Skin, state: GameState, hud: HudModel): Worl
     profile: { id: 'profile', label: t(skin, 'alliance', '연맹·세력'), action: 'open:alliance', count: null },
     queue: [
       { id: 'build', label: t(skin, 'v2QueueBuild', '건설'), action: 'open:interior', count: hud.buildCount },
-      { id: 'recruit', label: t(skin, 'v2QueueRecruit', '모집'), action: 'open:troops', count: recruits },
+      { id: 'recruit', label: t(skin, 'v2QueueRecruit', '모집'), action: 'v2:recruit', count: recruits },
       { id: 'reward', label: t(skin, 'v2QueueReward', '보상'), action: 'chest:popup', count: chests },
     ],
     bottomLeft: [{ id: 'home', label: t(skin, 'v2Home', '영지로'), action: 'toggle-view', count: null }],

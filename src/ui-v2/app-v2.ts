@@ -22,6 +22,7 @@ import { skinDom, skinText } from '../ui/naming';
 import { buildProductionPopup } from '../ui/production-view';
 import { buildResultOverlay } from '../ui/result-view';
 import { buildBottomHud, buildQueueRail, buildTopHud, patchHud } from './hud';
+import { buildRecruitWindow } from './recruit-window';
 import { buildTileCard } from './tile-card';
 import { garrisonTeams, tileCardModel, worldHudModel, type TileCardButton, type WorldHudModel } from './world-model';
 import { renderMarches, renderWorld, type MarchLine } from './world-renderer';
@@ -309,7 +310,31 @@ export class AppV2 extends App {
     top.replaceWith(skinDom(this.skin, buildTopHud(this.v2HudModel(state), this.hudHandlers(), open)));
   }
 
+  /** `병사 모집` 탭은 v2 창으로, 그 밖의 모달은 기존 화면으로. */
+  protected override buildModalNode(): HTMLElement {
+    const panel = this.panel;
+    if (panel?.id === 'building' && panel.tab === 'recruit' && this.state) {
+      return skinDom(
+        this.skin,
+        buildRecruitWindow(this.panelContext(), {
+          act: (action) => this.onModalAction(action),
+          tab: (id) => {
+            this.panel = { id: 'building', tab: id };
+            this.renderGame();
+          },
+          close: () => this.closePanel(),
+        }),
+      );
+    }
+    return super.buildModalNode();
+  }
+
   protected override onHudAction(action: string): void {
+    if (action === 'v2:recruit') {
+      if (this.menuOpen) this.menuOpen = false;
+      this.openPanel('building', 'recruit');
+      return;
+    }
     if (!this.isField()) {
       super.onHudAction(action);
       return;
