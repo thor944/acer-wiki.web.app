@@ -16,7 +16,7 @@ import {
 } from './management';
 import { completeHoldingBuilds, emptyCastle, startSquare, syncCastleLayout, tileGuards, tileLevel, tileLevelLabel } from './territory';
 import { armyAway, resolveMarches } from './march';
-import { grantCaptureChest } from './treasure';
+import { grantCaptureChest, harvestChests } from './treasure';
 import { aiInterval } from './pace';
 import type {
   BattleReport,
@@ -432,6 +432,8 @@ export function advanceTime(state: GameState, minutes: number, _mapSpec: MapSpec
   state.resources.stone = Math.min(cap('stone'), state.resources.stone + rates.stone * hours);
   state.resources.iron = Math.min(cap('iron'), state.resources.iron + rates.iron * hours);
   if (state.resources.food < 0) state.resources.food = 0;
+  // 자원지 정기 수확: 매 수확 시각마다 확률로 보물상자(저장 상한 적용)
+  if (state.phase === 'playing') harvestChests(state, state.clockMinutes, state.clockMinutes + minutes, cap);
   state.clockMinutes += minutes;
 
   // 시간이 흐르는 동안 끝난 건설·모집·정책도 반영한다(긴 턴에서도 완공이 밀리지 않게).

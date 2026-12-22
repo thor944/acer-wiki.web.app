@@ -769,9 +769,14 @@ function squadLine(ctx: PanelContext, squad: SquadUnit): HTMLElement {
     actionRow(
       actButton(ctx, `${t(skin, 'recall', '회수')} 5`, `recall:${squad.soldierId}:5`),
       actButton(ctx, `${t(skin, 'train', '훈련')} Lv.${squad.level + 1} · ${train.minutes}${t(skin, 'minutes', '분')}`, `train:${squad.soldierId}`, !train.ok, train.reason ?? ''),
-      state.resources.scroll > 0
-        ? actButton(ctx, `${resourceName(skin, 'scroll', '경험치 두루마리')} ${scrollCheck.cost.scroll ?? ''}`, `trainScroll:${squad.soldierId}`, !scrollCheck.ok, scrollCheck.reason ?? '')
-        : null,
+      // 두루마리 훈련: 항상 보이고, 모자라면 비활성(필요 수/보유 수 표시)
+      actButton(
+        ctx,
+        `${resourceName(skin, 'scroll', '경험치 두루마리')} ${scrollCheck.cost.scroll ?? '-'}/${state.resources.scroll ?? 0}`,
+        `trainScroll:${squad.soldierId}`,
+        !scrollCheck.ok,
+        scrollCheck.reason ?? '',
+      ),
       state.resources.levelUp > 0
         ? actButton(ctx, `${resourceName(skin, 'levelUp', '승급패')} ×${state.resources.levelUp}`, `promote:${squad.soldierId}`, !promoteCheck.ok, promoteCheck.reason ?? '')
         : null,

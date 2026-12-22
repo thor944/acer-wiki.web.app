@@ -12,6 +12,7 @@ import { policyValueByKind } from './management';
  * - 기본 자원은 등급 범위 × (1 + 영토 레벨 보정)이고, 점령한 자원지의 자원은 더 준다. 정책 '특급 보상'이 곱해진다.
  * - 특수 보상은 자원지 종류에 묶인다: 석재 자원지 → 철·고정기(중급부터), 목재 자원지 → 경험치 두루마리·승급패(상급만).
  *   확률은 영토 레벨이 높을수록 오른다.
+ * - 정기 수확: harvestIntervalMinutes 마다 내 자원지 하나하나가 harvestChestChance 확률로 그 칸의 보물상자를 하나 더 준다.
  */
 const TR = () => specs.treasure;
 
@@ -105,6 +106,45 @@ export function grantCaptureChest(state: GameState, index: number): ChestResult 
     last = chest;
   }
   return last;
+}
+
+/** 수확 시각 slot 한 번에 보물상자를 받는 내 자원지 칸들(결정론). */
+export function harvestChestTiles(state: GameState, slot: number): number[] {
+  const out: number[] = [];
+  for (const tile of state.tiles) {
+    if (tile.owner !== state.playerId || !tile.plot) continue;
+    const rng = mulberry32(hashSeed(`harvest:${state.seed}:${tile.index}:${slot}`));
+    if (rng() < TR().harvestChestChance) out.push(tile.index);
+  }
+  return out;
+}
+
+/**
+ * fromMinutes → toMinutes 사이에 지난 수확 시각마다 자원지 보물상자를 준다.
+ * 식량·목재·석재·철은 생산처럼 저장 상한을 넘지 않는다. 연 상자 목록을 돌려준다.
+ */
+export function harvestChests(state: GameState, fromMinutes: number, toMinutes: number, cap?: (resource: string) => number): ChestResult[] {
+  const interval = Math.max(1, TR().harvestIntervalMinutes);
+  const opened: ChestResult[] = [];
+  const res = state.resources as unknown as Record<string, number>;
+  for (let slot = Math.floor(fromMinutes / interval) + 1; slot * interval <= toMinutes; slot += 1) {
+    for (const index of harvestChestTiles(state, slot)) {
+      const chest = rollChest(state, index, mulberry32(hashSeed(`harvest-chest:${state.seed}:${index}:${slot}`)));
+      for (const [key, value] of Object.entries(chest.rewards)) {
+        const limit = cap && ['food', 'wood', 'stone', 'iron'].includes(key) ? cap(key) : Infinity;
+        res[key] = Math.max(res[key] ?? 0, Math.min(limit, (res[key] ?? 0) + (value as number)));
+      }
+      opened.push(chest);
+    }
+  }
+  if (opened.length > 0) {
+    const total: BattleRewards = {};
+    for (const chest of opened) {
+      for (const [k, v] of Object.entries(chest.rewards)) (total as Record<string, number>)[k] = ((total as Record<string, number>)[k] ?? 0) + (v as number);
+    }
+    state.log.push({ at: toMinutes, text: `자원지 수확 보물상자 ${opened.length}개: ${rewardText(total)}`, kind: 'info' });
+  }
+  return opened;
 }
 
 const REWARD_LABELS: Record<string, string> = {

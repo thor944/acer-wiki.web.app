@@ -3,7 +3,7 @@
   "$id": "https://github.com/thor944/acer-wiki.web.app/data/schema/treasure.schema.json",
   "title": "treasure.json — 영토 점령 보물상자 (설계값)",
   "type": "object",
-  "required": ["specVersion", "provenance", "source", "chestsPerCapture", "grades", "gradeWeightsByTier", "resources", "resourcePerLevelPct", "plotResourceMul", "specialDrops", "specialChancePerLevelPct", "specialChanceMax", "items", "scrollsPerLevel", "fixerPerRefine"],
+  "required": ["specVersion", "provenance", "source", "chestsPerCapture", "grades", "gradeWeightsByTier", "resources", "resourcePerLevelPct", "plotResourceMul", "specialDrops", "specialChancePerLevelPct", "specialChanceMax", "items", "harvestIntervalMinutes", "harvestChestChance"],
   "definitions": {
     "range": { "type": "array", "items": { "type": "number", "minimum": 0 }, "minItems": 2, "maxItems": 2 },
     "drop": {
@@ -49,7 +49,7 @@
     "specialChancePerLevelPct": { "type": "number", "minimum": 0 },
     "specialChanceMax": { "type": "number", "minimum": 0, "maximum": 1 },
     "items": { "type": "object", "required": ["scroll", "levelUp", "fixer"] },
-    "scrollsPerLevel": { "type": "integer", "minimum": 1 },
-    "fixerPerRefine": { "type": "integer", "minimum": 1 }
+    "harvestIntervalMinutes": { "type": "integer", "minimum": 1 },
+    "harvestChestChance": { "type": "number", "minimum": 0, "maximum": 1 }
   }
 }

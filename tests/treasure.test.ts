@@ -14,7 +14,7 @@ import {
   trainMinutes,
   trainSquadWithScroll,
 } from '../src/core/management';
-import { chestGradeChances, rollChest, specialDropChance, specialDropsFor } from '../src/core/treasure';
+import { chestGradeChances, harvestChestTiles, harvestChests, rollChest, specialDropChance, specialDropsFor } from '../src/core/treasure';
 import { mulberry32 } from '../src/core/rng';
 import { migrate } from '../src/core/save';
 import type { GameState } from '../src/core/types';
@@ -180,5 +180,42 @@ describe('보물상자 아이템 사용', () => {
     const back = migrate(legacy as unknown as GameState)!;
     expect('rewardPoint' in back.resources).toBe(false);
     expect(back.resources).toMatchObject({ scroll: 0, levelUp: 0, fixer: 0 });
+  });
+});
+
+describe('자원지 정기 수확 보물상자', () => {
+  it('수확 시각마다 내 자원지가 확률로 상자를 주고, 같은 시각이면 같은 칸이다', () => {
+    const state = started();
+    expect(harvestChestTiles(state, 7)).toEqual(harvestChestTiles(state, 7));
+    // 자원지가 아닌 칸이나 남의 칸은 상자를 주지 않는다.
+    for (const idx of harvestChestTiles(state, 7)) {
+      expect(state.tiles[idx].owner).toBe(state.playerId);
+      expect(state.tiles[idx].plot).not.toBeNull();
+    }
+  });
+
+  it('확률 1이면 수확 시각 수 × 내 자원지 수만큼 상자를 열고, 시각을 안 넘기면 없다', () => {
+    const state = started();
+    const idx = state.tiles.findIndex((t) => t.owner === null);
+    state.tiles[idx].owner = state.playerId;
+    state.tiles[idx].plot = { kind: 'wood', level: 3 };
+    const spec = specs.treasure;
+    const interval = spec.harvestIntervalMinutes;
+    const start = Math.ceil((state.clockMinutes + 1) / interval) * interval;
+    expect(harvestChests(state, start, start + interval - 1)).toEqual([]);
+    const saved = spec.harvestChestChance;
+    spec.harvestChestChance = 1;
+    try {
+      const plots = state.tiles.filter((t) => t.owner === state.playerId && t.plot).length;
+      const opened = harvestChests(state, start, start + interval * 2);
+      expect(opened).toHaveLength(plots * 2);
+      expect(state.log.some((l) => l.text.includes('수확 보물상자'))).toBe(true);
+    } finally {
+      spec.harvestChestChance = saved;
+    }
+  });
+
+  it('두루마리 훈련 비용은 management.json scrollTraining 을 따른다', () => {
+    expect(scrollTrainCost(6)).toBe(specs.management.scrollTraining.scrollsPerLevel * 5);
   });
 });

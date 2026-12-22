@@ -452,8 +452,8 @@ export function resolveMarches(state: GameState): MarchArrival[] {
         const result = claimTile(state, due.to);
         report = result.report;
         if (report) state.lastReport = report;
-        const chest = result.chest ? ` · ${result.chest.name}: ${rewardText(result.chest.rewards)}` : '';
-        record(state, due, `${where} ${result.claimed ? `점령${chest}` : '점령 실패'}`, { won: report ? report.won : result.claimed, captured: result.claimed });
+        const bonus = result.chest ? ` · ${result.chest.name}: ${rewardText(result.chest.rewards)}` : '';
+        record(state, due, `${where} ${result.claimed ? `점령${bonus}` : '점령 실패'}`, { won: report ? report.won : result.claimed, captured: result.claimed });
       }
       if (state.army.some((s) => s.count > 0) && state.phase === 'playing') sendBack(state, due, 'return', true, []);
     } else if (due.kind === 'return') {

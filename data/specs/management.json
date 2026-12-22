@@ -177,6 +177,7 @@
     "maxLevel": 5,
     "ironPerLevel": 8,
     "coinPerLevel": 12,
+    "fixerPerRefine": 1,
     "atkMulPerLevel": 0.08,
     "hpMulPerLevel": 0.08
   },
@@ -341,5 +342,9 @@
       "5·3·1급·운명 달성 시 속성 강화 — statPctPerEnhance(영웅 HP·공격력 +%)는 설계값.",
       "싱글모드에는 잔편이 없어 coinPerFragment(코인 환산)로 지불한다. 단계별 재능 칸 수(slotsPerTier)는 설계값이며, 같은 재능이 여러 칸에 뽑히면 maxStack 까지 중첩된다."
     ]
+  },
+  "scrollTraining": {
+    "scrollsPerLevel": 3,
+    "note": "경험치 두루마리 훈련: 목표 레벨 L 에 scrollsPerLevel × (L-1) 개(Lv.6 = 15개). 자원 훈련 비용은 1.6^(L-1) 배로 커지므로 후반(5→6)일수록 두루마리가 유리하다. 훈련 시간은 자원 훈련과 같고, 군영·마구간 상한을 넘지 못한다."
   }
 }

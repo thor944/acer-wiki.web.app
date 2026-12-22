@@ -270,7 +270,7 @@ export interface ManagementSpec {
     note?: string;
   };
   talent: TalentRules;
-  refine: { maxLevel: number; ironPerLevel: number; coinPerLevel: number; atkMulPerLevel: number; hpMulPerLevel: number };
+  refine: { maxLevel: number; ironPerLevel: number; coinPerLevel: number; fixerPerRefine: number; atkMulPerLevel: number; hpMulPerLevel: number };
   hero: { cost: Record<string, number>; maxStacks: number; note?: string };
   policy: { maxActive: number; costPerLevel: Record<string, number>; minutesPerLevel: number };
   party: { maxSquads: number; soldiersPerSquad: number; reserveMax: number };
@@ -290,6 +290,7 @@ export interface ManagementSpec {
     };
     note?: string;
   };
+  scrollTraining: { scrollsPerLevel: number; note?: string };
   rewards: { captureCoin: number; beastCoin: number; beastFood: number; capitalCoin: number };
 }
 
@@ -736,6 +737,7 @@ export interface TreasureSpec {
   specialChancePerLevelPct: number;
   specialChanceMax: number;
   items: Record<'scroll' | 'levelUp' | 'fixer', { name: string; use: string }>;
-  scrollsPerLevel: number;
-  fixerPerRefine: number;
+  /** 정기 수확: 이 주기(분)마다 내 자원지마다 harvestChestChance 확률로 보물상자 1개 */
+  harvestIntervalMinutes: number;
+  harvestChestChance: number;
 }
