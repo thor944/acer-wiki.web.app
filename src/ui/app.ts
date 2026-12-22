@@ -110,69 +110,69 @@ const SETTINGS_KEY = 'acres-game.ui';
  * - 세로 9:16 무대 위에 캔버스 → 날씨 레이어 → HUD → 팝업 → 모달 순으로 겹친다.
  */
 export class App {
-  private root: HTMLElement;
-  private skin: Skin = getSkin(DEFAULT_SKIN_ID);
-  private skinId = DEFAULT_SKIN_ID;
-  private state: GameState | null = null;
-  private camera: Camera = { x: 24, y: 24, zoom: 1 };
+  protected root: HTMLElement;
+  protected skin: Skin = getSkin(DEFAULT_SKIN_ID);
+  protected skinId = DEFAULT_SKIN_ID;
+  protected state: GameState | null = null;
+  protected camera: Camera = { x: 24, y: 24, zoom: 1 };
   /** 선택한 칸을 안전 영역으로 데려오는 카메라 패닝(requestAnimationFrame id). 드래그·핀치·휠이 시작되면 취소한다. */
-  private panFrame: number | null = null;
+  protected panFrame: number | null = null;
   /** 주둔지에서 출정할 칸 고르기 중(맞닿은 출정 가능 칸을 점선으로 띄운다) */
-  private sortieMode = false;
+  protected sortieMode = false;
   /** requestDraw 로 예약한 그리기(requestAnimationFrame id). 바로 그리면 취소한다. */
-  private drawFrame: number | null = null;
+  protected drawFrame: number | null = null;
   /** 마지막 전투 결과(전장 오버레이). 닫으면 null. */
-  private report: BattleReport | null = null;
+  protected report: BattleReport | null = null;
   /** 전투 보고 탭에서 연 리플레이의 첫 탭·처음부터 재생 */
-  private reportOptions: BattleViewOptions = {};
+  protected reportOptions: BattleViewOptions = {};
   /** 타일 [점령] → `군대 선택` 출정 모달 */
-  private dispatch: DispatchViewState | null = null;
+  protected dispatch: DispatchViewState | null = null;
   /** 보물상자 2단계 팝업(열기 → 수령) */
-  private chestOpen = false;
+  protected chestOpen = false;
   /** 자원바 → `생산량 정보` 팝업(보고 있는 자원 탭) */
-  private production: ProductionResource | null = null;
-  private canvas: HTMLCanvasElement | null = null;
-  private ctx: CanvasRenderingContext2D | null = null;
-  private weatherCanvas: HTMLCanvasElement | null = null;
+  protected production: ProductionResource | null = null;
+  protected canvas: HTMLCanvasElement | null = null;
+  protected ctx: CanvasRenderingContext2D | null = null;
+  protected weatherCanvas: HTMLCanvasElement | null = null;
   /** 행군만 그리는 겹친 캔버스(지도 위·날씨 아래). 행군이 움직일 때 지도 본체는 다시 그리지 않는다. */
-  private marchCanvas: HTMLCanvasElement | null = null;
-  private marchCtx: CanvasRenderingContext2D | null = null;
+  protected marchCanvas: HTMLCanvasElement | null = null;
+  protected marchCtx: CanvasRenderingContext2D | null = null;
   /** 행군 애니메이션 루프(requestAnimationFrame id). 행군이 있을 때만 돈다. */
-  private marchFrame: number | null = null;
+  protected marchFrame: number | null = null;
   /** 마지막 게임 틱 시각(performance.now) — 틱 사이 위치를 메우는 기준 */
-  private lastTickAt = 0;
-  private marchSprites: ManifestSprites | null = null;
-  private weatherCtx: CanvasRenderingContext2D | null = null;
-  private toastText = '';
-  private toastTimer: number | null = null;
+  protected lastTickAt = 0;
+  protected marchSprites: ManifestSprites | null = null;
+  protected weatherCtx: CanvasRenderingContext2D | null = null;
+  protected toastText = '';
+  protected toastTimer: number | null = null;
   /** 결과 화면을 `지도 보기`로 닫았는지(새 대전/불러오기 때 초기화) */
-  private resultDismissed = false;
-  private dragging: { x: number; y: number; camX: number; camY: number; moved: number } | null = null;
-  private settings: UiSettings = DEFAULT_UI_SETTINGS;
-  private viewMode: 'field' | 'interior' = 'field';
+  protected resultDismissed = false;
+  protected dragging: { x: number; y: number; camX: number; camY: number; moved: number } | null = null;
+  protected settings: UiSettings = DEFAULT_UI_SETTINGS;
+  protected viewMode: 'field' | 'interior' = 'field';
   /** 월드맵 행군 드로어 펼침 여부(기본 접힘, `행군` 버튼으로 토글) */
-  private marchOpen = false;
+  protected marchOpen = false;
   /** 진입한 영토(본성이면 거점 타일) */
-  private territoryIndex: number | null = null;
-  private yardSel: YardSelection = null;
-  private transferDraft: { soldierId: string | null; count: number } = { soldierId: null, count: 0 };
+  protected territoryIndex: number | null = null;
+  protected yardSel: YardSelection = null;
+  protected transferDraft: { soldierId: string | null; count: number } = { soldierId: null, count: 0 };
   /** 행군 실시간 진행 타이머 */
-  private ticker: ReturnType<typeof setInterval> | null = null;
-  private panel: { id: PanelId; tab?: string } | null = null;
-  private panelHistory: { id: PanelId; tab?: string }[] = [];
-  private readonly loader = new SpriteLoader({
+  protected ticker: ReturnType<typeof setInterval> | null = null;
+  protected panel: { id: PanelId; tab?: string } | null = null;
+  protected panelHistory: { id: PanelId; tab?: string }[] = [];
+  protected readonly loader = new SpriteLoader({
     onReady: () => {
       // 새 그림이 들어왔으니 저장해 둔 지형 레이어를 버리고 다시 그린다.
       invalidateTerrainLayer();
       this.draw();
     },
   });
-  private particles: Particle[] = [];
-  private preset: ParticlePreset | null = null;
-  private particleKey = '';
-  private frameId: number | null = null;
-  private lastFrameTime = 0;
-  private stage: HTMLElement | null = null;
+  protected particles: Particle[] = [];
+  protected preset: ParticlePreset | null = null;
+  protected particleKey = '';
+  protected frameId: number | null = null;
+  protected lastFrameTime = 0;
+  protected stage: HTMLElement | null = null;
 
   constructor(root: HTMLElement) {
     this.root = root;
@@ -190,7 +190,7 @@ export class App {
   }
 
   // ── 설정 저장(UI 전용, 세이브와 분리)
-  private readSettings(): UiSettings {
+  protected readSettings(): UiSettings {
     try {
       const raw = globalThis.localStorage?.getItem(SETTINGS_KEY);
       return normalizeSettings(raw ? JSON.parse(raw) : null);
@@ -199,7 +199,7 @@ export class App {
     }
   }
 
-  private writeSettings(): void {
+  protected writeSettings(): void {
     try {
       globalThis.localStorage?.setItem(SETTINGS_KEY, JSON.stringify(this.settings));
     } catch {
@@ -207,13 +207,13 @@ export class App {
     }
   }
 
-  private updateSettings(patch: Partial<UiSettings>): void {
+  protected updateSettings(patch: Partial<UiSettings>): void {
     this.settings = { ...this.settings, ...patch };
     this.writeSettings();
     this.renderGame();
   }
 
-  private selectSkin(id: string): void {
+  protected selectSkin(id: string): void {
     this.skin = getSkin(id);
     this.skinId = this.skin.id;
     this.loader.clear();
@@ -221,7 +221,7 @@ export class App {
   }
 
   // ── 제목 화면 (한지 양피지 톤)
-  private renderTitle(hasSaved: boolean): void {
+  protected renderTitle(hasSaved: boolean): void {
     this.root.replaceChildren();
     // 정식 타이틀은 스킨 문자열이 정한다(브라우저 탭·앱 이름도 같은 값으로 맞춘다).
     if (typeof document !== 'undefined') document.title = t(this.skin, 'title', '아사달 연대기');
@@ -287,12 +287,12 @@ export class App {
     this.root.append(screen);
   }
 
-  private restartView(hasSaved: boolean): void {
+  protected restartView(hasSaved: boolean): void {
     if (this.state) this.renderGame();
     else this.renderTitle(hasSaved);
   }
 
-  private newGame(difficultyId: string): void {
+  protected newGame(difficultyId: string): void {
     const seed = (Date.now() ^ Math.floor(Math.random() * 0x7fffffff)) >>> 0;
     this.state = createGame(difficultyId, seed);
     const cap = this.state.startCandidates[0];
@@ -305,7 +305,7 @@ export class App {
     this.renderGame();
   }
 
-  private async continueGame(): Promise<void> {
+  protected async continueGame(): Promise<void> {
     const loaded = await loadGame(storage);
     if (!loaded) {
       this.showToast('저장된 게임을 읽을 수 없습니다.');
@@ -320,7 +320,7 @@ export class App {
     this.renderGame();
   }
 
-  private backToTitle(): void {
+  protected backToTitle(): void {
     this.state = null;
     this.syncTicker();
     this.panel = null;
@@ -329,7 +329,7 @@ export class App {
   }
 
   // ── 게임 화면
-  private renderGame(): void {
+  protected renderGame(): void {
     const state = this.state;
     if (!state) return;
     this.stopWeather();
@@ -490,7 +490,7 @@ export class App {
 
   // ── 영토 진입 화면(본성 마당 · 외부 영토 배치)
 
-  private buildTerritory(): HTMLElement {
+  protected buildTerritory(): HTMLElement {
     const state = this.state;
     if (!state) return el('div');
     const capital = capitalIndex(state);
@@ -554,7 +554,7 @@ export class App {
   }
 
   /** 본성: 건설 팝업·건물 시트에서 짓기/올리기. 건물은 스펙에 정해진 자기 자리에 선다. */
-  private onYardBuild(id: string): void {
+  protected onYardBuild(id: string): void {
     const state = this.state;
     if (!state) return;
     const result = startConstruction(state, id);
@@ -570,7 +570,7 @@ export class App {
   }
 
   /** 영토 화면으로 들어간다(본성이면 마당, 외부 영토면 배치 칸). */
-  private enterTerritory(index: number): void {
+  protected enterTerritory(index: number): void {
     this.territoryIndex = index;
     this.yardSel = null;
     this.transferDraft = { soldierId: null, count: 0 };
@@ -579,7 +579,7 @@ export class App {
 
   // ── 행군 목록 · 실시간 진행
 
-  private buildMarchList(): HTMLElement | null {
+  protected buildMarchList(): HTMLElement | null {
     const state = this.state;
     if (!state || state.marches.length === 0) return null;
     const box = el('div', { className: 'march-list' });
@@ -628,7 +628,7 @@ export class App {
     return box;
   }
 
-  private hudModel(state: GameState, view: ReturnType<typeof weatherView>): ReturnType<typeof buildHudModel> {
+  protected hudModel(state: GameState, view: ReturnType<typeof weatherView>): ReturnType<typeof buildHudModel> {
     const model = buildHudModel(this.skin, state, view, this.viewMode);
     model.marchOpen = this.viewMode === 'field' && this.marchOpen;
     model.inCastle = this.viewMode === 'interior' && (this.territoryIndex === null || this.territoryIndex === capitalIndex(state));
@@ -636,7 +636,7 @@ export class App {
   }
 
   /** 행군 드로어 상태를 바꾸고, 다시 그리지 않고 드로어·버튼 표시만 고친다. */
-  private applyMarchDrawer(event: MarchDrawerEvent): void {
+  protected applyMarchDrawer(event: MarchDrawerEvent): void {
     const next = nextMarchDrawer(this.marchOpen, event);
     if (next === this.marchOpen) return;
     this.marchOpen = next;
@@ -654,7 +654,7 @@ export class App {
   }
 
   /** 카운트다운·진행 막대만 고친다(1초마다). */
-  private updateMarchList(root: ParentNode | null = this.stage): void {
+  protected updateMarchList(root: ParentNode | null = this.stage): void {
     const state = this.state;
     if (!state || !root) return;
     const now = nowSec(state);
@@ -676,7 +676,7 @@ export class App {
     }
   }
 
-  private cycleMarchSpeed(): void {
+  protected cycleMarchSpeed(): void {
     const options = marchSpeedOptions();
     const next = options[(options.indexOf(this.settings.marchSpeed) + 1) % options.length] ?? 1;
     this.updateSettings({ marchSpeed: next });
@@ -684,7 +684,7 @@ export class App {
   }
 
   /** 행군이 있으면 1초마다 게임 시간을 배속만큼 흘린다. */
-  private syncTicker(): void {
+  protected syncTicker(): void {
     const state = this.state;
     const active = !!state && state.phase === 'playing' && !state.victory.result && state.marches.length > 0;
     if (active && this.ticker === null) {
@@ -697,14 +697,14 @@ export class App {
     }
   }
 
-  private marchMark(): string {
+  protected marchMark(): string {
     const state = this.state;
     const top = state?.marchLog[0];
     return `${state?.marchLog.length ?? 0}:${top ? `${top.id}:${top.kind}` : ''}:${state?.invasion.records.length ?? 0}`;
   }
 
   /** 행군 도착을 알린다. 공격 도착이면 전장 보고를 띄운다. 알릴 것이 있었으면 true. */
-  private noteArrivals(before: string): boolean {
+  protected noteArrivals(before: string): boolean {
     const state = this.state;
     if (!state || this.marchMark() === before) return false;
     const record = state.marchLog[0];
@@ -743,7 +743,7 @@ export class App {
     this.syncTicker();
   }
 
-  private setView(mode: 'field' | 'interior'): void {
+  protected setView(mode: 'field' | 'interior'): void {
     this.viewMode = mode;
     this.marchOpen = nextMarchDrawer(this.marchOpen, { type: 'view', mode });
     if (this.state) this.state.selectedTile = null;
@@ -752,7 +752,7 @@ export class App {
 
   // ── 캔버스 상호작용
   /** 현재 대전 지도의 격자 크기(v4 세이브는 48×48, 새 대전은 300×300). */
-  private grid(): { w: number; h: number; tilePx: number } {
+  protected grid(): { w: number; h: number; tilePx: number } {
     const g = this.state?.mapSpec.grid ?? specs.map.grid;
     return { w: g.mvpWidth, h: g.mvpHeight, tilePx: specs.map.grid.tilePx };
   }
@@ -761,7 +761,7 @@ export class App {
    * 카메라를 옮긴다. `coalesce` 면 바로 그리지 않고 다음 화면 갱신 때 한 번만 그린다
    * (끌기·핀치 중 pointermove 가 한 프레임에 여러 번 와도 지도는 한 번만 그리게).
    */
-  private setCamera(next: Camera, canvas: HTMLElement, coalesce = false): void {
+  protected setCamera(next: Camera, canvas: HTMLElement, coalesce = false): void {
     const g = this.grid();
     this.camera = clampCamera(next, this.viewport(canvas), g.w, g.h, g.tilePx);
     this.stage?.querySelector('.popup')?.remove();
@@ -770,7 +770,7 @@ export class App {
   }
 
   /** 다음 화면 갱신 때 한 번 그린다. requestAnimationFrame 이 없으면 바로 그린다. */
-  private requestDraw(): void {
+  protected requestDraw(): void {
     if (typeof window === 'undefined' || typeof window.requestAnimationFrame !== 'function') {
       this.draw();
       return;
@@ -783,7 +783,7 @@ export class App {
   }
 
   /** 지정한 지점(휠 커서, 없으면 화면 가운데)을 기준으로 확대/축소한다. 줌은 두 손가락 핀치와 휠로만 한다. */
-  private zoomBy(factor: number, anchor?: ScreenPoint): void {
+  protected zoomBy(factor: number, anchor?: ScreenPoint): void {
     const canvas = this.canvas;
     if (!canvas || !this.state) return;
     this.cancelPan();
@@ -793,7 +793,7 @@ export class App {
     if (this.state.selectedTile !== null) this.drawPopup();
   }
 
-  private attachCanvasEvents(canvas: HTMLCanvasElement): void {
+  protected attachCanvasEvents(canvas: HTMLCanvasElement): void {
     // 활성 포인터(손가락/마우스)들의 화면 좌표. 두 개가 되면 핀치 줌.
     const pointers = new Map<number, ScreenPoint>();
     let pinch: PinchStart | null = null;
@@ -902,7 +902,7 @@ export class App {
     }
   }
 
-  private selectTile(index: number): void {
+  protected selectTile(index: number): void {
     if (!this.state) return;
     // 출정 칸 고르기 중 다른 곳(출정 가능한 칸 밖)을 누르면 고르기를 끝낸다.
     if (this.sortieMode && !sortieTargets(this.state).includes(index)) this.sortieMode = false;
@@ -916,7 +916,7 @@ export class App {
    * 고른 칸이 화면 가장자리(HUD·하단 바·우측 아이콘 바 근처)에 걸리면
    * 안전 영역 안쪽으로 들어올 만큼만 카메라를 ease-out 으로 옮긴다. 팝업은 매 프레임 칸에 붙어 따라온다.
    */
-  private revealTile(index: number): void {
+  protected revealTile(index: number): void {
     const canvas = this.canvas;
     const state = this.state;
     const tile = state?.tiles[index];
@@ -969,7 +969,7 @@ export class App {
    * 팝업이 피해야 할 지도 위 HUD 띠(캔버스 기준 px): 위쪽 자원·시계 줄의 아래끝, 아래쪽 퀘스트·로그·버튼 줄의 위끝.
    * 좌우는 화면 끝에서 8px. HUD 를 못 찾으면 사방 8px.
    */
-  private hudBounds(canvas: HTMLElement): { left: number; right: number; top: number; bottom: number } {
+  protected hudBounds(canvas: HTMLElement): { left: number; right: number; top: number; bottom: number } {
     const box = canvas.getBoundingClientRect();
     const bounds = { left: 8, right: 8, top: 8, bottom: 8 };
     const stage = this.stage;
@@ -986,7 +986,7 @@ export class App {
   }
 
   /** 지금 떠 있는 팝업이 칸 가운데(팝업 기준점)에서 상하좌우로 뻗은 거리(px). 팝업이 없으면 0. */
-  private popupReach(): Reach {
+  protected popupReach(): Reach {
     const popup = this.stage?.querySelector<HTMLElement>('.popup');
     if (!popup) return { left: 0, right: 0, top: 0, bottom: 0 };
     const anchor = popup.getBoundingClientRect();
@@ -1002,19 +1002,19 @@ export class App {
     return reach;
   }
 
-  private cancelPan(): void {
+  protected cancelPan(): void {
     if (this.panFrame !== null && typeof window !== 'undefined') window.cancelAnimationFrame?.(this.panFrame);
     this.panFrame = null;
   }
 
-  private closePopup(): void {
+  protected closePopup(): void {
     if (this.state) this.state.selectedTile = null;
     this.stage?.querySelector('.popup')?.remove();
     this.draw();
   }
 
   /** 선택 타일 팝업만 다시 그린다(지도·HUD 는 그대로 둔다). */
-  private drawPopup(): void {
+  protected drawPopup(): void {
     const stage = this.stage;
     const state = this.state;
     if (!stage || !state) return;
@@ -1040,7 +1040,7 @@ export class App {
     stage.append(skinDom(this.skin, popup));
   }
 
-  private onTileAction(id: string, index: number): void {
+  protected onTileAction(id: string, index: number): void {
     const state = this.state;
     if (!state) return;
     if (id === 'expand') {
@@ -1111,7 +1111,7 @@ export class App {
 
   // ── 출정 모달(군대 선택)
 
-  private openDispatch(index: number): void {
+  protected openDispatch(index: number): void {
     const state = this.state;
     if (!state) return;
     const cards = dispatchArmies(state, index);
@@ -1120,7 +1120,7 @@ export class App {
     this.renderGame();
   }
 
-  private buildDispatchNode(): HTMLElement {
+  protected buildDispatchNode(): HTMLElement {
     const state = this.state;
     const view = this.dispatch;
     if (!state || !view) return el('div');
@@ -1149,7 +1149,7 @@ export class App {
   }
 
   /** [확인]: 고른 군대(지금 규칙상 출전 부대)를 공격·점령 행군으로 보낸다. */
-  private confirmDispatch(): void {
+  protected confirmDispatch(): void {
     const state = this.state;
     const view = this.dispatch;
     if (!state || !view) return;
@@ -1164,7 +1164,7 @@ export class App {
     if (this.viewMode === 'interior' && state.marches.length > 0) this.setView('field');
   }
 
-  private launchAttack(index: number): void {
+  protected launchAttack(index: number): void {
     const state = this.state;
     if (!state) return;
     // v6: 점령 = 출정. 도착하면 전투가 벌어지고, 이기면 그 칸에 주둔한다(지면 본성으로 돌아온다).
@@ -1184,7 +1184,7 @@ export class App {
     this.renderGame();
   }
 
-  private onClaim(target?: number): void {
+  protected onClaim(target?: number): void {
     const state = this.state;
     if (!state) return;
     if (state.phase === 'choose-start') {
@@ -1208,7 +1208,7 @@ export class App {
     this.openDispatch(idx);
   }
 
-  private launchClaim(idx: number): void {
+  protected launchClaim(idx: number): void {
     const state = this.state;
     if (!state) return;
     // 빈 땅 점령도 출전 부대가 행군해 도착해야 이뤄진다(거점 4칸 이내는 빠르다).
@@ -1228,7 +1228,7 @@ export class App {
 
   // ── 보물상자 2단계 팝업
 
-  private buildChestNode(): HTMLElement {
+  protected buildChestNode(): HTMLElement {
     const state = this.state;
     if (!state) return el('div');
     return skinDom(
@@ -1255,7 +1255,7 @@ export class App {
   }
 
   // ── HUD 액션
-  private onHudAction(action: string): void {
+  protected onHudAction(action: string): void {
     if (action.startsWith('open:')) {
       this.openPanel(action.slice(5) as PanelId);
       return;
@@ -1298,7 +1298,7 @@ export class App {
   }
 
   // ── 모달
-  private panelContext(): PanelContext {
+  protected panelContext(): PanelContext {
     const state = this.state;
     if (!state) throw new Error('no state');
     return {
@@ -1313,7 +1313,7 @@ export class App {
     };
   }
 
-  private focusTile(index: number): void {
+  protected focusTile(index: number): void {
     const state = this.state;
     if (!state) return;
     const tile = state.tiles[index];
@@ -1324,20 +1324,20 @@ export class App {
     this.renderGame();
   }
 
-  private openPanel(id: PanelId, tab?: string): void {
+  protected openPanel(id: PanelId, tab?: string): void {
     if (this.panel) this.panelHistory.push({ ...this.panel });
     this.panel = tab ? { id, tab } : { id };
     this.renderGame();
   }
 
-  private closePanel(): void {
+  protected closePanel(): void {
     this.panel = null;
     resetRecruitUi();
     this.renderGame();
   }
 
   /** 영지 탭 바로가기: 메인 화면 = 본성 화면, 식량·목재·석재 = 월드맵에서 그 자원지로 카메라 이동. */
-  private onTerritoryShortcut(target: string): void {
+  protected onTerritoryShortcut(target: string): void {
     const state = this.state;
     if (!state) return;
     this.panelHistory = [];
@@ -1357,7 +1357,7 @@ export class App {
   }
 
 
-  private buildModalNode(): HTMLElement {
+  protected buildModalNode(): HTMLElement {
     const panel = this.panel;
     if (!panel) return el('div');
     const result = panelFor(panel.id, this.panelContext(), panel.tab);
@@ -1384,7 +1384,7 @@ export class App {
     return buildModal(model, handlers);
   }
 
-  private onModalAction(actionId: string): void {
+  protected onModalAction(actionId: string): void {
     const state = this.state;
     if (!state) return;
     if (actionId === 'undo') {
@@ -1511,7 +1511,7 @@ export class App {
     this.renderGame();
   }
 
-  private actionLabel(verb: string): string {
+  protected actionLabel(verb: string): string {
     const labels: Record<string, string> = {
       build: t(this.skin, 'buildStarted', '건설을 시작했습니다.'),
       recruit: t(this.skin, 'recruitStarted', '모집을 시작했습니다.'),
@@ -1536,32 +1536,32 @@ export class App {
   }
 
   // ── 렌더
-  private eventPoint(canvas: HTMLCanvasElement, e: PointerEvent | WheelEvent): { x: number; y: number } {
+  protected eventPoint(canvas: HTMLCanvasElement, e: PointerEvent | WheelEvent): { x: number; y: number } {
     const rect = canvas.getBoundingClientRect();
     return { x: e.clientX - rect.left, y: e.clientY - rect.top };
   }
 
-  private viewport(canvas: HTMLElement): Viewport {
+  protected viewport(canvas: HTMLElement): Viewport {
     const rect = canvas.getBoundingClientRect();
     return { width: Math.max(1, rect.width), height: Math.max(1, rect.height) };
   }
 
-  private tileIndex(x: number, y: number): number | null {
+  protected tileIndex(x: number, y: number): number | null {
     const { w, h } = this.grid();
     if (x < 0 || y < 0 || x >= w || y >= h) return null;
     return y * w + x;
   }
 
-  private season(): SeasonId {
+  protected season(): SeasonId {
     if (!this.state) return 'spring';
     return weatherView(this.skin, this.state, this.settings).season.id;
   }
 
   /** 창 크기 변경·화면 회전·주소창 접힘 등으로 무대 크기가 바뀌면 캔버스 해상도를 다시 맞춘다. */
-  private stageObserver: ResizeObserver | null = null;
-  private stageSize = '';
+  protected stageObserver: ResizeObserver | null = null;
+  protected stageSize = '';
 
-  private observeStageSize(stage: HTMLElement): void {
+  protected observeStageSize(stage: HTMLElement): void {
     this.stageObserver?.disconnect();
     this.stageObserver = null;
     const rect = stage.getBoundingClientRect();
@@ -1583,7 +1583,7 @@ export class App {
     this.stageObserver = observer;
   }
 
-  private resize(): void {
+  protected resize(): void {
     const canvas = this.canvas;
     if (!canvas) return;
     const dpr = window.devicePixelRatio || 1;
@@ -1604,7 +1604,7 @@ export class App {
     this.syncWeather(true);
   }
 
-  private draw(): void {
+  protected draw(): void {
     if (this.drawFrame !== null) {
       if (typeof window !== 'undefined') window.cancelAnimationFrame?.(this.drawFrame);
       this.drawFrame = null;
@@ -1662,7 +1662,7 @@ export class App {
    * 선택한 영토 네 모서리에 흰 코너 브래킷을 띄우고 계속 깜빡이게 한다(CSS 애니메이션 — 지도는 다시 그리지 않는다).
    * 카메라가 움직이거나 줌이 바뀔 때마다 draw() 끝에서 자리를 맞춘다.
    */
-  private positionHighlight(): void {
+  protected positionHighlight(): void {
     const stage = this.stage;
     const canvas = this.canvas;
     const state = this.state;
@@ -1696,7 +1696,7 @@ export class App {
   }
 
   /** 날씨 레이어: 날씨/계절/설정이 바뀔 때만 파티클을 다시 만들고, 프레임마다 진행시킨다. */
-  private syncWeather(force = false): void {
+  protected syncWeather(force = false): void {
     const canvas = this.weatherCanvas;
     const ctx = this.weatherCtx;
     const state = this.state;
@@ -1720,7 +1720,7 @@ export class App {
     }
   }
 
-  private drawWeather(): void {
+  protected drawWeather(): void {
     const ctx = this.weatherCtx;
     const canvas = this.weatherCanvas;
     if (!ctx || !canvas) return;
@@ -1736,7 +1736,7 @@ export class App {
     });
   }
 
-  private startWeather(): void {
+  protected startWeather(): void {
     if (typeof window === 'undefined' || typeof window.requestAnimationFrame !== 'function') return;
     if (typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     this.lastFrameTime = 0;
@@ -1754,7 +1754,7 @@ export class App {
   }
 
   /** 지금 게임 상태의 행군을 지도 겹침용 데이터로 바꾼다(경로 칸 좌표 + 칸별 도착 시각). */
-  private marchOverlays(state: GameState): MarchOverlay[] {
+  protected marchOverlays(state: GameState): MarchOverlay[] {
     const now = nowSec(state);
     const capital = capitalIndex(state);
     return state.marches.map((m) => {
@@ -1782,7 +1782,7 @@ export class App {
   }
 
   /** 행군 겹침 캔버스만 다시 그린다(지도 본체·지형 레이어 캐시는 건드리지 않는다). */
-  private drawMarches(timeMs = clockMs()): void {
+  protected drawMarches(timeMs = clockMs()): void {
     const canvas = this.marchCanvas;
     const ctx = this.marchCtx;
     const state = this.state;
@@ -1804,7 +1804,7 @@ export class App {
   }
 
   /** 행군이 보일 때만 애니메이션 루프를 돌리고, 없으면 멈춘다(동작 줄이기면 돌리지 않는다). */
-  private syncMarchAnim(): void {
+  protected syncMarchAnim(): void {
     const state = this.state;
     const want =
       !!state &&
@@ -1827,19 +1827,19 @@ export class App {
     this.marchFrame = window.requestAnimationFrame(frame);
   }
 
-  private stopMarchAnim(): void {
+  protected stopMarchAnim(): void {
     if (this.marchFrame !== null && typeof window !== 'undefined') window.cancelAnimationFrame?.(this.marchFrame);
     this.marchFrame = null;
   }
 
-  private stopWeather(): void {
+  protected stopWeather(): void {
     if (this.frameId !== null && typeof window !== 'undefined') {
       window.cancelAnimationFrame?.(this.frameId);
     }
     this.frameId = null;
   }
 
-  private showToast(text: string, keep = false): void {
+  protected showToast(text: string, keep = false): void {
     this.toastText = text;
     const stage = this.stage;
     if (!stage) return;

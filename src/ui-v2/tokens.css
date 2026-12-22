@@ -1,0 +1,21 @@
+/* 《아사달 연대기》 v2 UI 디자인 토큰 — 값은 tokens.ts 의 V2_TOKENS 와 같아야 한다. */
+:root {
+  --v2-paper: #F4ECD8;
+  --v2-card: #EFE4C6;
+  --v2-ink: #6E5037;
+  --v2-tab-idle: #8A6546;
+  --v2-dash: #C7B694;
+  --v2-gold: #F5CA5C;
+  --v2-gold-shade: #D4A238;
+  --v2-green: #6AB04C;
+  --v2-red: #D64541;
+  --v2-orange: #F2A65A;
+  --v2-sand-light: #EAD99E;
+  --v2-sand-dark: #DFCC8E;
+
+  --v2-radius: 10px;
+  --v2-radius-chip: 8px;
+  --v2-border: 2px solid var(--v2-ink);
+  --v2-frame-max: 480px;
+  --v2-font: 'Noto Sans KR', 'Apple SD Gothic Neo', 'Malgun Gothic', system-ui, sans-serif;
+}
