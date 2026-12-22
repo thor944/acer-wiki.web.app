@@ -335,10 +335,26 @@ function drawPattern(ctx: CanvasRenderingContext2D, p: Pattern, cx: number, bott
   }
 }
 
-/** 벼 한 포기: 초록 줄기 위에 고개 숙인 금빛 이삭. */
+/** 벼 한 포기: 가는 잎 다발 위로 금빛 이삭이 고개를 숙인다(오른쪽으로 휨, 왼쪽에 작은 이삭). */
 const RICE: Pattern = {
-  rows: ['.y...y.', 'yYy.yYy', '.yYgYy.', '..gyg..', '.gGgGg.', '..gGg..', '..gGg..', '...G...'],
-  colors: { y: '#F2C94C', Y: '#D9A520', g: '#7BA64A', G: '#4F7F34' },
+  rows: [
+    '....yy.......',
+    '...yYYy......',
+    '..g.yYYy.....',
+    '..g..yYYy....',
+    '.g.g...YYy...',
+    '.g.g....Yy...',
+    'g..g.g...y...',
+    '...g.g.......',
+    '.y.ggg.g.....',
+    'yYgggg.g..g..',
+    'Y..gGg.g.g...',
+    '..gggGggg....',
+    '.g.gGGGg.....',
+    '...gGGGg.....',
+    '....GGG......',
+  ],
+  colors: { y: '#F4CE5A', Y: '#CD9628', g: '#7EAA4E', G: '#4E7E34' },
 };
 /** 작은 돌산(약 1칸) · 큰 돌산(약 1.6칸): 회색 바위 봉우리. */
 const STONE_HILL_S = buildMountain(
@@ -390,7 +406,7 @@ export function plotLayout(kind: string, level: number): PlotPiece[] {
   ];
   if (kind === 'crop') {
     const count = [1, 2, 3, 5, 6][lv - 1];
-    const size = 0.4 + lv * 0.06;
+    const size = 0.46 + lv * 0.06;
     const out: PlotPiece[] = lv >= 3 ? [{ art: 'paddy', dx: 0, dy: 0.96, scale: 0.62 + lv * 0.06 }] : [];
     const order = [5, 1, 2, 0, 3, 4];
     for (let i = 0; i < count; i += 1) {
@@ -752,7 +768,7 @@ export function renderWorld(ctx: CanvasRenderingContext2D, state: GameState, opt
               continue;
             }
             const art = PLOT_ART[piece.art];
-            push(art, px, bottom, (s * piece.scale) / art.rows[0].length);
+            push(art, px, bottom, (s * piece.scale) / art.rows[0].length, piece.art === 'rice' && piece.dx < 0);
           }
           continue;
         }
