@@ -42,6 +42,11 @@ const ICON_ROWS = {
   attack: ['k.......k', 'kwk...kwk', '.kwk.kwk.', '..kwkwk..', '...kwk...', '..kwkwk..', '.NkN.NkN.', 'NN.....NN'],
   ruin: ['k.k.k.k.k', 'kkkkkkkkk', '.kskssk..', '.kskssk..', '.kskssk..', '.kskssk..', 'kkkkkkkkk', 'ksssssssk', 'kkkkkkkkk'],
   hourglass: ['kkkkkkk', 'kwwwwwk', '.kyyyk.', '..kyk..', '.kwywk.', 'kwyyywk', 'kkkkkkk'],
+  // 전장 상태창 효과 아이콘
+  lifesteal: ['....k....', '...krk...', '...krk...', '..krrrk..', '.krrwrrk.', '.krwrrRk.', '.krrrrRk.', '..kRRRk..', '...kkk...'],
+  drained: ['.kk...kk.', 'kRRk.kRRk', 'kRRRkRRRk', 'kRRRRkRRk', '.kRRkRRk.', '..kRkRk..', '...kRk...', '....r....', '....r....'],
+  stun: ['y...y...y', '.y..y..y.', '..yyyyy..', 'yyyYYYyyy', '..yyyyy..', '.y..y..y.', 'y...y...y'],
+  debuff: ['...kkk...', '...krk...', '...krk...', '...krk...', 'kkkkrkkkk', '.krrrrrk.', '..krrrk..', '...krk...', '....k....'],
   scroll: ['.kkkkkkkk.', 'knwwwwwwnk', '.kwkkkkwk.', '.kwwwwwwk.', '.kwkkkkwk.', '.kwwwwwwk.', 'knwwwwwwnk', '.kkkkkkkk.'],
 } as const;
 

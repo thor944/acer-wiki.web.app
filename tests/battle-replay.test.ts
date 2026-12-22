@@ -11,6 +11,7 @@ import {
   projectileFor,
   replayStateAt,
   sideAlive,
+  groupStatusAt,
   MAX_ADVANCE,
   REPORT_LINE_CAP,
 } from '../src/core/battle-replay';
@@ -18,6 +19,7 @@ import { resolveBattle } from '../src/core/combat';
 import { chooseStart, createGame } from '../src/core/game';
 import { buildBattleOverlay } from '../src/ui/battle-view';
 import { replayControllerOf } from '../src/ui/battle-replay-view';
+import { heroEffectEntry } from '../src/spec';
 import { getSkin } from '../src/skins';
 import type { BattleReport, BattleReportLine, BattleRosterUnit } from '../src/core/types';
 
@@ -246,6 +248,63 @@ describe('리플레이 타임라인 (순수 함수)', () => {
   });
 });
 
+describe('유닛 상태창 데이터 (효과 구간)', () => {
+  function statusRoster(): BattleRosterUnit[] {
+    return [
+      { id: 'long_spear#0-0', side: 'attacker', hp: 100, pos: 0, attackRange: 1, classId: 'spear', name: '장창', atk: 30, lifestealPct: 15, heroId: 'hero_016', heroName: '손상향' },
+      { id: 'long_spear#0-1', side: 'attacker', hp: 100, pos: 0, attackRange: 1, classId: 'spear', name: '장창', atk: 30, lifestealPct: 15 },
+      { id: 'longbow#1-0', side: 'attacker', hp: 80, pos: 1, attackRange: 4, classId: 'bow', name: '장궁', atk: 40, heroId: 'hero_012', heroName: '백기' },
+      { id: 'beast:멧돼지#12', side: 'defender', hp: 300, pos: 0, attackRange: 1, classId: 'monster', name: '멧돼지', atk: 50, shield: 50 },
+    ];
+  }
+
+  it('명단에 상태창 능력치(공격력·흡혈·보호막·영웅)가 기록된다', () => {
+    const { report, attackers } = realBattle();
+    const r = report.roster![0];
+    expect(r).toMatchObject({ name: attackers[0].name, level: 3, atk: attackers[0].atk, attackSpeed: attackers[0].attackSpeed, moveRange: attackers[0].moveRange, shield: attackers[0].shield });
+    expect(r.lifestealPct).toBe(Math.round(attackers[0].mods.lifesteal * 1000) / 10);
+  });
+
+  it('기절·약화는 영웅 스펙의 지속 라운드만큼, 흡혈당함은 맞은 합과 다음 합까지 표시된다', () => {
+    const stunDur = heroEffectEntry('hero_016')!.effects.find((e) => e.kind === 'stunEvery')!.durationRounds!;
+    const debuff = heroEffectEntry('hero_012')!.effects.find((e) => e.kind === 'debuffEnemyAtkEvery')!;
+    const lines = [
+      line({ round: 2, attacker: 'long_spear#0-0', action: 'stun', target: 'beast:멧돼지#12' }),
+      line({ round: 3, attacker: 'longbow#1-0', action: 'debuff', target: 'beast:멧돼지#12' }),
+      line({ round: 4, attacker: 'long_spear#0-0', action: 'attack', target: 'beast:멧돼지#12', damage: 30 }),
+      line({ round: 5, attacker: 'long_spear#0-1', action: 'attack', target: 'beast:멧돼지#12', damage: 30 }),
+    ];
+    const tl = buildReplayTimeline(synthetic(lines, { roster: statusRoster(), defenderLosses: 0, defenderSurvivors: 1, won: false }));
+    const beast = 'defender:beast:멧돼지#12';
+    const kinds = (round: number) => groupStatusAt(tl, beast, round).map((s) => s.kind);
+    expect(kinds(1)).toEqual(['shield']);
+    expect(kinds(2)).toContain('stun');
+    expect(groupStatusAt(tl, beast, 2).find((s) => s.kind === 'stun')).toMatchObject({ until: 2 + stunDur - 1, sources: ['손상향'] });
+    expect(kinds(2 + stunDur)).not.toContain('stun');
+    expect(groupStatusAt(tl, beast, 3).find((s) => s.kind === 'debuff')).toMatchObject({ value: debuff.value, until: 3 + debuff.durationRounds!, sources: ['백기'] });
+    // 흡혈당함: 4합 피격 → 4~5합, 5합 피격(다른 출처) → 5~6합. 7합에는 없다.
+    expect(groupStatusAt(tl, beast, 4).find((s) => s.kind === 'drained')).toMatchObject({ value: 15, sources: ['손상향'] });
+    expect(groupStatusAt(tl, beast, 6).find((s) => s.kind === 'drained')).toMatchObject({ until: 6, sources: ['장창'] });
+    expect(kinds(7)).not.toContain('drained');
+    // 보호막 50 은 4합 30 + 5합 30 피해로 5합에 다 깎인다.
+    expect(kinds(5)).toContain('shield');
+    expect(kinds(6)).not.toContain('shield');
+    // 상시 흡혈(15%)은 공격 부대에 끝까지 붙어 있다.
+    expect(groupStatusAt(tl, 'attacker:long_spear#0', 5).find((s) => s.kind === 'lifesteal')).toMatchObject({ units: 2, value: 15 });
+  });
+
+  it('쓰러진 유닛의 효과는 그 합부터 보이지 않는다', () => {
+    const lines = [
+      line({ round: 1, attacker: 'long_spear#0-0', action: 'attack', target: 'beast:멧돼지#12', damage: 40 }),
+      line({ round: 2, attacker: 'long_spear#0-0', action: 'attack', target: 'beast:멧돼지#12', damage: 400, killed: true }),
+    ];
+    const tl = buildReplayTimeline(synthetic(lines, { roster: statusRoster() }));
+    expect(tl.deaths['beast:멧돼지#12']).toBe(2);
+    expect(groupStatusAt(tl, 'defender:beast:멧돼지#12', 1).map((s) => s.kind)).toContain('drained');
+    expect(groupStatusAt(tl, 'defender:beast:멧돼지#12', 2)).toEqual([]);
+  });
+});
+
 describe('전장 아레나 (DOM)', () => {
   it('아레나·부대·HP바·컨트롤을 그리고, 재생하면 리포트 결과로 끝난다', () => {
     const skin = getSkin('korea');
@@ -307,6 +366,59 @@ describe('전장 아레나 (DOM)', () => {
     expect(replayControllerOf(again)!.finished).toBe(true);
     node.remove();
     tab.click();
+  });
+
+  it('어떤 부대든 누르면 상태창(그림·이름·HP·공격력·효과 아이콘)이 열린다', () => {
+    const skin = getSkin('korea');
+    const { report } = realBattle(13);
+    const node = buildBattleOverlay(skin, report, { close: () => undefined });
+    document.body.append(node);
+    const ctl = replayControllerOf(node)!;
+    ctl.pause();
+    const panel = node.querySelector('.replay-status') as HTMLElement;
+    expect(panel.hidden).toBe(true);
+    const units = [...node.querySelectorAll<HTMLElement>('.replay-unit')];
+    for (const unit of units) {
+      unit.click();
+      expect(panel.hidden).toBe(false);
+      expect(panel.dataset.group).toBe(unit.dataset.group);
+      expect(unit.classList.contains('selected')).toBe(true);
+      expect(panel.querySelector('.status-title strong')?.textContent).toBeTruthy();
+      expect(panel.querySelector('[data-stat="hp"] .stat-value')?.textContent).toMatch(/^\d+\/\d+$/);
+      const group = ctl.timeline.groups.find((g) => g.key === unit.dataset.group)!;
+      expect(panel.querySelector('[data-stat="atk"] .stat-value')?.textContent).toBe(String(ctl.timeline.roster[group.unitId].atk));
+    }
+    // 상태창은 재생에 맞춰 갱신되고, 같은 부대를 다시 누르거나 ✕ 로 닫는다.
+    const first = units[0];
+    first.click();
+    ctl.skip();
+    const key = first.dataset.group!;
+    expect(panel.querySelector('[data-stat="troops"] .stat-value')?.textContent).toBe(`${ctl.timeline.final[key].alive}/${ctl.timeline.groups.find((g) => g.key === key)!.count}`);
+    first.click();
+    expect(panel.hidden).toBe(true);
+    units[1].click();
+    (panel.querySelector('[data-action="close-unit-status"]') as HTMLButtonElement).click();
+    expect(panel.hidden).toBe(true);
+    node.remove();
+  });
+
+  it('효과가 걸린 부대는 상태창에 효과 아이콘이 보인다', () => {
+    const skin = getSkin('korea');
+    const lines = [line({ round: 2, attacker: 'long_spear#0-0', action: 'stun', target: 'beast:멧돼지#12' })];
+    const roster: BattleRosterUnit[] = [
+      { id: 'long_spear#0-0', side: 'attacker', hp: 100, pos: 0, attackRange: 1, classId: 'spear', atk: 30, lifestealPct: 12, heroId: 'hero_016', heroName: '손상향' },
+      { id: 'beast:멧돼지#12', side: 'defender', hp: 300, pos: 0, attackRange: 1, classId: 'monster', atk: 50 },
+    ];
+    const report = synthetic(lines, { roster, attackerUnits: 1, attackerSurvivors: 1, defenderLosses: 0, defenderSurvivors: 1, won: false });
+    const node = buildBattleOverlay(skin, report, { close: () => undefined });
+    const ctl = replayControllerOf(node)!;
+    ctl.skip();
+    ctl.select('defender:beast:멧돼지#12');
+    const stun = node.querySelector('.replay-status [data-status="stun"]');
+    expect(stun?.querySelector('svg')).toBeTruthy();
+    expect(stun?.textContent).toContain('기절');
+    ctl.select('attacker:long_spear#0');
+    expect(node.querySelector('.replay-status [data-status="lifesteal"]')?.textContent).toContain('12%');
   });
 
   it('명단 없는 리포트는 아레나 없이 기존 로그만 보여 준다', () => {
