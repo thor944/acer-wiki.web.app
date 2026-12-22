@@ -21,6 +21,7 @@ import { el, span } from '../ui/dom';
 import { icon, type IconId } from '../ui/icons';
 import { unitThumb } from '../ui/sprites';
 import { buildingPicture } from './building-window';
+import { INNER_PALACE_URL } from './building-images';
 import { CASTLE, LOT_ART, SCAFFOLD_ART, TAG_ART, castleArt } from './castle-art';
 import type { CastleSceneModel, InteriorHudModel } from './interior-model';
 import type { HudItem } from './world-model';
@@ -39,6 +40,17 @@ function pixel(art: PixelArt, className: string): HTMLElement {
   node.setAttribute('aria-hidden', 'true');
   node.innerHTML = pixelArtSvg(art, 'v2-px');
   return node;
+}
+
+/** 영지 안 본전 그림. 불러오지 못하면 기존 도트 궁궐로 대신한다. */
+function innerPalace(): HTMLElement {
+  const fallback = pixel(SCENE_SPRITES.palace, 'v2-keep-art');
+  const box = el('span', { className: 'v2-keep-art is-image' });
+  box.setAttribute('aria-hidden', 'true');
+  const img = el('img', { className: 'v2-keep-img', src: INNER_PALACE_URL, alt: '', draggable: false });
+  img.addEventListener('error', () => box.replaceWith(fallback));
+  box.append(img);
+  return box;
 }
 
 /** 마당 격자 한 칸의 성 안 좌표(px, 445 폭 기준). */
@@ -127,7 +139,7 @@ export function buildCastleScene(skin: Skin, m: CastleSceneModel, handlers: Inte
   const keep = el('button', { className: 'v2-keep', type: 'button' });
   keep.dataset.building = 'capital';
   keep.setAttribute('aria-label', `${m.keep.name} Lv.${m.keep.level}`);
-  keep.append(pixel(SCENE_SPRITES.palace, 'v2-keep-art'));
+  keep.append(innerPalace());
   keep.addEventListener('click', () => handlers.building('capital'));
   castle.append(place(keep, { left: kb.left, top: kb.top, width: keepW, height: kb.height }));
   castle.append(place(m.keep.timer ? timerText(m.keep.timer) : levelTag(m.keep.level, 'is-keep'), { left: kb.left + keepW / 2, top: kb.top + kb.height - 54 }));

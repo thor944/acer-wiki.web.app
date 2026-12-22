@@ -165,6 +165,24 @@
   transform: translateX(-50%);
 }
 
+/* 본전 PNG(256×256, 그림 폭 ≈ 95% · 높이 ≈ 71%): 도트 궁궐(64×52)과 같은 폭·바닥선에 앉힌다. */
+.v2-keep-art.is-image {
+  width: calc(var(--u) * 68);
+  height: calc(var(--u) * 68);
+  bottom: calc(var(--u) * -1);
+}
+
+.v2-keep-img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  object-position: 50% 100%;
+  image-rendering: pixelated;
+  pointer-events: none;
+  user-select: none;
+}
+
 .v2-keep-tree {
   width: calc(var(--u) * 22);
   height: calc(var(--u) * 34);
