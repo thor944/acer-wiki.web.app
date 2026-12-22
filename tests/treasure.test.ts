@@ -3,7 +3,6 @@ import { specs } from '../src/spec';
 import { advanceTime, chooseStart, claimTile, createGame, isAdjacentToFaction } from '../src/core/game';
 import { tileGuards, tileLevel } from '../src/core/territory';
 import {
-  canEnact,
   canPromote,
   canRefineWithFixer,
   canTrainWithScroll,
@@ -205,11 +204,6 @@ describe('보물상자 아이템 사용', () => {
     expect(inst.refine).toBe(1);
     expect(state.resources.fixer).toBe(0);
     expect(state.resources.iron).toBe(0);
-  });
-
-  it('정책 레벨업 비용에 공훈이 없다', () => {
-    const state = started();
-    expect(Object.keys(canEnact(state, 'policy_001').cost)).toEqual(['coin']);
   });
 
   it('예전 세이브의 공훈은 버리고 아이템은 0개로 채운다', () => {

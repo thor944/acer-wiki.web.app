@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { specs } from '../src/spec';
 import { corridor } from './support-territory';
-import { advanceSeconds, advanceTime, chooseStart, claimTile, createGame, passable, STATE_VERSION } from '../src/core/game';
+import { advanceSeconds, advanceTime, chooseStart, claimTile, createGame, passable } from '../src/core/game';
 import {
   armyAway,
   canMarchAttack,
@@ -323,25 +323,11 @@ describe('본성 마당', () => {
   });
 });
 
-describe('세이브 v5 → v6 호환', () => {
-  it('v5 세이브를 불러오면 마당·외부 영토·행군 필드가 생기고, 지은 건물이 마당에 놓인다', () => {
-    const state = started();
-    buildingOf(state, 'barn').level = 2;
-    buildingOf(state, 'barracks').level = 1;
-    const legacy = JSON.parse(JSON.stringify(state)) as Record<string, unknown>;
-    for (const key of ['subSeconds', 'castle', 'holdings', 'marches', 'marchLog', 'marchSeq']) delete legacy[key];
+describe('세이브 호환', () => {
+  it('예전(v5) 세이브는 이어받지 않는다', () => {
+    const legacy = JSON.parse(JSON.stringify(started())) as Record<string, unknown>;
     legacy.version = 5;
-    const migrated = migrate(legacy as unknown as GameState)!;
-    expect(migrated.version).toBe(STATE_VERSION);
-    expect(STATE_VERSION).toBe(6);
-    expect(migrated.holdings).toEqual([]);
-    expect(migrated.marches).toEqual([]);
-    expect(migrated.marchSeq).toBe(1);
-    expect(migrated.subSeconds).toBe(0);
-    expect(Object.keys(migrated.castle.cells).sort()).toEqual(['barn', 'barracks']);
-    // 영토 모양은 그대로 둔다(예전 1칸 시작 세이브도 그대로).
-    expect(migrated.tiles.filter((t) => t.owner === migrated.playerId).length).toBe(state.tiles.filter((t) => t.owner === state.playerId).length);
-    advanceTime(migrated, 10);
+    expect(migrate(legacy as unknown as GameState)).toBeNull();
   });
 
   it('진행 중인 행군·주둔·초소가 저장·불러오기 후에도 그대로 이어진다', async () => {

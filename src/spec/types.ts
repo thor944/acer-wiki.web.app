@@ -357,7 +357,6 @@ export interface ManagementSpec {
   hero: { cost: Record<string, number>; maxStacks: number; note?: string };
   /** 전용 무기 랜덤 옵션(리롤·고정기 잠금) */
   exclusiveOptions: ExclusiveOptionRules;
-  policy: { maxActive: number; costPerLevel: Record<string, number>; minutesPerLevel: number };
   party: { maxSquads: number; soldiersPerSquad: number; reserveMax: number };
   /** 부대 편성 랜덤 모집(3지선다·무료 다시 뽑기) */
   draft: DraftRules;

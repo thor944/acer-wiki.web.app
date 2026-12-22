@@ -1,19 +1,18 @@
+import { givePolicy } from './support-policy';
 import { describe, expect, it } from 'vitest';
 import { specs, heroById } from '../src/spec';
-import { advanceTime, chooseStart, createGame } from '../src/core/game';
+import { chooseStart, createGame } from '../src/core/game';
 import {
   acquireHero,
   availableHeroes,
   canAcquireHero,
   canCraft,
   canEmbody,
-  canEnact,
   canEquip,
   canRefine,
   craftEquipment,
   craftableEquipment,
   embodyHero,
-  enactPolicy,
   equipItem,
   equipmentFor,
   equipmentStats,
@@ -161,10 +160,7 @@ describe('장비', () => {
 describe('정책 전투 보정', () => {
   it('병과 정통 정책은 해당 병과에만 붙는다', () => {
     const state = started();
-    state.buildings.find((b) => b.id === 'research')!.level = 8;
-    expect(canEnact(state, 'policy_051').ok).toBe(true);
-    enactPolicy(state, 'policy_051');
-    advanceTimePolicy(state);
+    givePolicy(state, 'policy_051');
 
     state.army.push({ soldierId: 'cavalry_spear', level: 1, count: 2, heroId: null, equipmentIds: [] });
     const cavalry = state.army.find((s) => s.soldierId === 'cavalry_spear')!;
@@ -178,16 +174,10 @@ describe('정책 전투 보정', () => {
 
   it('수비 전문가는 수비일 때만 HP 를 올린다', () => {
     const state = started();
-    state.buildings.find((b) => b.id === 'research')!.level = 1;
-    enactPolicy(state, 'policy_025');
-    advanceTimePolicy(state);
+    givePolicy(state, 'policy_025');
     const squad = state.army.find((s) => s.soldierId === 'long_spear')!;
     expect(squadBattleMods(state, squad, 'defender').hpMul).toBeCloseTo(1.15);
     expect(squadBattleMods(state, squad, 'attacker').hpMul).toBeCloseTo(1);
   });
 });
 
-function advanceTimePolicy(state: GameState): void {
-  // 정책 연구는 시간이 지나야 완료된다.
-  advanceTime(state, 240);
-}

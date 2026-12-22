@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { specs } from '../src/spec';
 import { advanceTime, chooseStart, createGame } from '../src/core/game';
 import { applyAttackerLosses } from '../src/core/combat';
-import { canRecruit, enactPolicy, policyValue, policyValueByKind, recruitQueueLimit, recruitSoldiers } from '../src/core/management';
+import { givePolicy } from './support-policy';
+import { canRecruit, policyValue, policyValueByKind, recruitQueueLimit, recruitSoldiers } from '../src/core/management';
 import {
   admitWounded,
   canHeal,
@@ -76,9 +77,7 @@ describe('모집 대기열 6칸', () => {
 
   it('몸집 키우기(정책 008)는 6칸 위에 더한다', () => {
     const state = started();
-    setLevel(state, 'research', 1);
-    expect(enactPolicy(state, 'policy_008').ok).toBe(true);
-    advanceTime(state, 60);
+    givePolicy(state, 'policy_008');
     expect(recruitQueueLimit(state)).toBe(6 + 3);
   });
 });
@@ -210,19 +209,15 @@ describe('병원 — 치료', () => {
     setLevel(state, 'hospital', 2);
     expect(healTimeReductionPct(state)).toBe(4);
     expect(healMinutes(state, 10)).toBe(Math.round(HOSPITAL.minutesPerSoldier * 10 * 0.96));
-    setLevel(state, 'research', 1);
-    enactPolicy(state, 'policy_034');
-    enactPolicy(state, 'policy_022');
-    advanceTime(state, 60);
+    givePolicy(state, 'policy_034');
+    givePolicy(state, 'policy_022');
     expect(healTimeReductionPct(state)).toBe(4 + 10);
     expect(healQueueLimit(state)).toBe(HOSPITAL.queueBase + 3);
   });
 
   it('뛰어난 의술: 무료 치료권으로 비용 없이 치료한다', () => {
     const state = withWounded();
-    setLevel(state, 'research', 1);
-    enactPolicy(state, 'policy_035');
-    advanceTime(state, 60);
+    givePolicy(state, 'policy_035');
     expect(state.freebies.heal).toBe(3);
     const check = canHeal(state, 'long_spear', 1, 2);
     expect(check.free).toBe(true);
@@ -342,19 +337,15 @@ describe('거점 내정 — 정책 칸', () => {
     expect(policyValueByKind(state, 'productionFlat', 'food')).toBe(100);
   });
 
-  it('무료 사용권 정책은 내정·연구소로 겹쳐 반포해도 늘어난 만큼만 준다', () => {
+  it('무료 사용권 정책은 반포할 때 한 번만 준다(같은 정책은 두 칸에 못 넣는다)', () => {
     const state = started();
-    setLevel(state, 'capital', 3);
+    setLevel(state, 'capital', 5);
     state.governance!.choices = ['policy_037', 'policy_001', 'policy_002'];
     expect(proclaimPolicy(state, 'policy_037').ok).toBe(true);
     expect(state.freebies.recruit).toBe(10);
-    setLevel(state, 'research', 3);
-    enactPolicy(state, 'policy_037'); // 연구소 Lv.1 — 이미 내정으로 1레벨이라 추가 없음
-    advanceTime(state, 60);
+    state.governance!.choices = ['policy_037', 'policy_001', 'policy_002'];
+    expect(proclaimPolicy(state, 'policy_037').ok).toBe(false);
     expect(state.freebies.recruit).toBe(10);
-    enactPolicy(state, 'policy_037'); // 연구소 Lv.2 — 1→2레벨 차이만
-    advanceTime(state, 120);
-    expect(state.freebies.recruit).toBe(20);
   });
 
   it('후보 문구는 반포 레벨 수치로 바뀐다(캡처 문구)', () => {

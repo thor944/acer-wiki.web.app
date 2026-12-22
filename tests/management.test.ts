@@ -1,3 +1,4 @@
+import { givePolicy } from './support-policy';
 import { describe, expect, it } from 'vitest';
 import { specs } from '../src/spec';
 import { advanceTime, chooseStart, createGame } from '../src/core/game';
@@ -7,11 +8,9 @@ import {
   buildCost,
   buildingLevel,
   canBuild,
-  canEnact,
   canRecruit,
   canTrain,
   deploySquad,
-  enactPolicy,
   hourlyProduction,
   policyValue,
   recallSquad,
@@ -195,41 +194,20 @@ describe('징집·배치', () => {
   });
 });
 
-describe('정책 반포', () => {
-  it('연구소가 없으면 반포할 수 없다', () => {
-    const state = started();
-    const check = canEnact(state, 'policy_001');
-    expect(check.ok).toBe(false);
-    expect(check.reason).toContain('연구소');
+describe('정책(내정 반포만)', () => {
+  it('연구소·정책 연구가 없다', () => {
+    expect(specs.map.buildings.some((b) => ['research', 'stable', 'factory'].includes(b.id))).toBe(false);
+    expect('policy' in specs.management).toBe(false);
   });
 
-  it('반포가 끝나면 생산·저장 수치가 실제로 오른다', () => {
+  it('내정 칸에 든 정책만 생산·저장 수치를 올린다', () => {
     const state = started();
-    state.buildings.find((b) => b.id === 'research')!.level = 1;
-    state.resources.coin = 500;
     const foodBefore = hourlyProduction(state).food;
-    expect(enactPolicy(state, 'policy_001').ok).toBe(true);
-    expect(policyValue(state, 'policy_001')).toBe(0); // 연구 중
-    advanceTime(state, 60);
+    expect(policyValue(state, 'policy_001')).toBe(0);
+    givePolicy(state, 'policy_001');
     expect(policyValue(state, 'policy_001')).toBe(100);
     expect(hourlyProduction(state).food).toBe(foodBefore + 100);
-
-    expect(enactPolicy(state, 'policy_006').ok).toBe(true);
-    advanceTime(state, 60);
-    const base = storageCapFor(state, 'food');
-    expect(base).toBeGreaterThanOrEqual(specs.map.economy.storage.baseCap + 500);
-  });
-
-  it('동시 반포는 3개까지이고 연구소 레벨이 정책 레벨 상한을 정한다', () => {
-    const state = started();
-    state.buildings.find((b) => b.id === 'research')!.level = 1;
-    state.resources.coin = 5000;
-    for (const id of ['policy_001', 'policy_002', 'policy_003']) expect(enactPolicy(state, id).ok).toBe(true);
-    advanceTime(state, 120);
-    expect(canEnact(state, 'policy_004').reason).toContain('동시 반포');
-    // 연구소 Lv.1 → 정책 Lv.1 까지
-    expect(canEnact(state, 'policy_001').ok).toBe(false);
-    state.buildings.find((b) => b.id === 'research')!.level = 3;
-    expect(canEnact(state, 'policy_001').ok).toBe(true);
+    givePolicy(state, 'policy_006');
+    expect(storageCapFor(state, 'food')).toBeGreaterThanOrEqual(specs.map.economy.storage.baseCap + 500);
   });
 });

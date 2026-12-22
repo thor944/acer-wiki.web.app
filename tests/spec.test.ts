@@ -102,7 +102,6 @@ describe('스펙 데이터 (data/specs/*.json)', () => {
     expect(specs.management.build.slots).toBe(2);
     expect(specs.management.build.minutesBase).toBeGreaterThan(0);
     expect(specs.management.recruit.costPerSoldier.food).toBeGreaterThan(0);
-    expect(specs.management.policy.maxActive).toBeGreaterThan(0);
     expect(specs.management.battle.skillCooldownRounds).toBeGreaterThan(0);
     for (const [id, rule] of Object.entries(specs.management.buildings)) {
       expect(rule.kind, id).toBeTruthy();

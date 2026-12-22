@@ -13,7 +13,6 @@ import type {
   EquipmentInst,
   GameState,
   HeroState,
-  PolicyState,
   Resources,
   SquadUnit,
   TrainingOrder,
@@ -281,12 +280,11 @@ export function hourlyProduction(state: GameState): ProductionRates {
     rates[resource] *= 1 + policyValueByKind(state, 'productionPct', resource) / 100;
   }
   // M4 대체 효과: 넘치는 자원(보유량 임계 초과 시 +%), 농사·채석 달인(자원지 부산물 기댓값)
-  for (const own of state.policies) {
-    if (own.level < 1) continue;
-    const effect = policyEffect(own.id);
+  for (const id of activePolicyIds(state)) {
+    const effect = policyEffect(id);
     const key = effect?.resource as keyof ProductionRates | undefined;
     if (!effect || !key || !(key in rates)) continue;
-    const value = policyValue(state, own.id);
+    const value = policyValue(state, id);
     if (effect.kind === 'productionPctIfAbove' && resourceOf(state, key) > (effect.threshold ?? 0)) {
       rates[key] *= 1 + value / 100;
     }
@@ -325,8 +323,21 @@ export function recruitBuildingFor(state: GameState, soldierId: string): Buildin
   return null;
 }
 
-/** 군영/마구간/공방 레벨표에서 병사 최대 레벨을 읽는다. */
+/** 모집 건물의 병종 해금표(soldierUnlock)에서 그 병종이 열리는 건물 레벨. 표에 없으면 null(제한 없음). */
+export function soldierUnlockLevelOf(buildingId: string, soldierId: string): number | null {
+  const table = buildingRule(buildingId)?.soldierUnlock ?? {};
+  for (const [level, ids] of Object.entries(table)) if (ids.includes(soldierId)) return Number(level);
+  return null;
+}
+
+/** 레벨이 있는 병종인가. 병기(isSiege)는 레벨업이 없다(늘 Lv.1, 훈련·두루마리·승급패 대상 아님). */
+export function soldierHasLevels(soldierId: string): boolean {
+  return !specs.soldiers.soldiers.find((s) => s.id === soldierId)?.isSiege;
+}
+
+/** 군영 레벨표에서 병사 최대 레벨을 읽는다(모든 병종을 군영에서 모집한다). 병기는 늘 1. */
 export function soldierLevelCap(state: GameState, soldierId: string): number {
+  if (!soldierHasLevels(soldierId)) return 1;
   const classId = soldierClassOf(soldierId);
   let best = 1;
   for (const [id, rule] of Object.entries(MGMT.buildings)) {
@@ -390,7 +401,8 @@ export function canRecruit(state: GameState, soldierId: string, count: number): 
   if (!soldier) return { ...base, reason: '알 수 없는 병종' };
   if (!building) return { ...base, reason: '모집할 수 있는 건물이 없습니다' };
   if (building.level < 1) return { ...base, reason: `${buildingDef(building.id)?.name ?? building.id}을(를) 먼저 건설하세요` };
-  if (soldier.isSiege && building.level < 1) return { ...base, reason: '공방이 필요합니다' };
+  const unlockAt = soldierUnlockLevelOf(building.id, soldierId);
+  if (unlockAt !== null && building.level < unlockAt) return { ...base, reason: `${buildingDef(building.id)?.name ?? building.id} Lv.${unlockAt} 달성 시 해제` };
   if (!Number.isFinite(count) || count < 1) return { ...base, reason: '수량이 올바르지 않습니다' };
   if (count > MGMT.recruit.batchMax) return { ...base, reason: `한 번에 최대 ${MGMT.recruit.batchMax}기까지 모집합니다` };
   if (state.recruits.length >= base.queueLimit) return { ...base, reason: `모집 대기열이 가득 찼습니다 (${base.queueLimit})` };
@@ -489,13 +501,16 @@ export function trainingOf(state: GameState, soldierId: string): TrainingOrder |
 }
 
 /** 훈련: 비용을 내면 훈련 시간 뒤 부대/예비 병력의 레벨이 1 오른다(군영·마구간 레벨표까지). */
+const NO_LEVEL_REASON = '병기는 레벨이 없습니다';
+
 export function canTrain(state: GameState, soldierId: string): { ok: boolean; reason: string | null; cost: Cost; level: number; cap: number; free?: boolean; minutes: number } {
   const squad = squadOf(state, soldierId) ?? state.reserve.find((s) => s.soldierId === soldierId);
   const cap = soldierLevelCap(state, soldierId);
   const minutes = trainMinutes(state, (squad?.level ?? 1) + 1);
   if (!squad) return { ok: false, reason: '해당 병종이 없습니다', cost: {}, level: 1, cap, minutes };
+  if (!soldierHasLevels(soldierId)) return { ok: false, reason: NO_LEVEL_REASON, cost: {}, level: 1, cap, minutes };
   if (trainingOf(state, soldierId)) return { ok: false, reason: '훈련 중입니다', cost: {}, level: squad.level, cap, minutes };
-  if (squad.level >= cap) return { ok: false, reason: `훈련 상한 Lv.${cap} (군영/마구간 레벨 필요)`, cost: {}, level: squad.level, cap, minutes };
+  if (squad.level >= cap) return { ok: false, reason: `훈련 상한 Lv.${cap} (군영 레벨 필요)`, cost: {}, level: squad.level, cap, minutes };
   if (state.freebies.train > 0) return { ok: true, reason: null, cost: {}, level: squad.level, cap, free: true, minutes };
   const cost = recruitCost(soldierId, squad.count, squad.level + 1);
   const lack = missingCost(state, cost);
@@ -548,8 +563,9 @@ function itemLevelBase(state: GameState, soldierId: string): ItemLevelCheck | { 
   const squad = squadOf(state, soldierId) ?? state.reserve.find((s) => s.soldierId === soldierId);
   const cap = soldierLevelCap(state, soldierId);
   if (!squad) return { ok: false, reason: '해당 병종이 없습니다', cost: {}, level: 1, cap };
+  if (!soldierHasLevels(soldierId)) return { ok: false, reason: NO_LEVEL_REASON, cost: {}, level: 1, cap };
   if (trainingOf(state, soldierId)) return { ok: false, reason: '훈련 중입니다', cost: {}, level: squad.level, cap };
-  if (squad.level >= cap) return { ok: false, reason: `훈련 상한 Lv.${cap} (군영/마구간 레벨 필요)`, cost: {}, level: squad.level, cap };
+  if (squad.level >= cap) return { ok: false, reason: `훈련 상한 Lv.${cap} (군영 레벨 필요)`, cost: {}, level: squad.level, cap };
   return { squad, cap };
 }
 
@@ -1084,35 +1100,19 @@ export function policyDef(policyId: string): Policy | null {
   return specs.policies.policies.find((p) => p.id === policyId) ?? null;
 }
 
-export function policyState(state: GameState, policyId: string): PolicyState | undefined {
-  return state.policies.find((p) => p.id === policyId);
-}
-
-export function policyLevelCap(state: GameState): number {
-  const rule = buildingRule('research');
-  let cap = 0;
-  for (const [unlockLevel, level] of Object.entries(rule?.policyLevelUnlock ?? { '1': 1 })) {
-    if (buildingLevel(state, 'research') >= Number(unlockLevel)) cap = Math.max(cap, level);
-  }
-  return cap;
-}
-
 /** 거점 내정으로 반포한 정책의 효과 레벨(반포하지 않았으면 0). */
 export function governancePolicyLevel(state: GameState, policyId: string): number {
   return state.governance?.slots.includes(policyId) ? MGMT.governance.policyLevel : 0;
 }
 
-/** 정책의 실제 효과 레벨: 연구소 반포 레벨과 내정 반포 레벨 중 높은 쪽. */
+/** 정책의 실제 효과 레벨. 정책은 거점 내정으로만 얻는다(연구소·정책 연구는 없앴다). */
 export function effectivePolicyLevel(state: GameState, policyId: string): number {
-  return Math.max(policyState(state, policyId)?.level ?? 0, governancePolicyLevel(state, policyId));
+  return governancePolicyLevel(state, policyId);
 }
 
-/** 효과가 켜진 정책 id(연구소·내정, 중복 없음). */
+/** 효과가 켜진 정책 id(내정 정책 칸, 중복 없음). */
 export function activePolicyIds(state: GameState): string[] {
-  const ids = new Set<string>();
-  for (const own of state.policies) if (own.level > 0) ids.add(own.id);
-  for (const id of state.governance?.slots ?? []) if (id) ids.add(id);
-  return [...ids];
+  return [...new Set((state.governance?.slots ?? []).filter((id): id is string => !!id))];
 }
 
 export function policyValue(state: GameState, policyId: string): number {
@@ -1122,7 +1122,7 @@ export function policyValue(state: GameState, policyId: string): number {
   return def ? policyLevelValue(def, level) : 0;
 }
 
-/** 같은 종류의 정책 효과 합계(생산 +N 등). 연구소·내정 반포를 모두 센다. */
+/** 같은 종류의 정책 효과 합계(생산 +N 등). */
 export function policyValueByKind(state: GameState, kind: string, resource?: string): number {
   let total = 0;
   for (const id of activePolicyIds(state)) {
@@ -1134,86 +1134,6 @@ export function policyValueByKind(state: GameState, kind: string, resource?: str
   return total;
 }
 
-export function policyResearchMinutes(state: GameState, level: number): number {
-  const rule = buildingRule('research');
-  const raw = MGMT.policy.minutesPerLevel * level;
-  const mul = Math.max(rule?.minTimeMul ?? 0.4, 1 - (rule?.timeMulPerLevel ?? 0) * buildingLevel(state, 'research'));
-  return Math.max(1, Math.round(raw * mul));
-}
-
-export interface PolicyCheck {
-  ok: boolean;
-  reason: string | null;
-  level: number;
-  cost: Cost;
-  minutes: number;
-  cap: number;
-  effectKind: string;
-}
-
-export function canEnact(state: GameState, policyId: string): PolicyCheck {
-  const def = policyDef(policyId);
-  const cap = policyLevelCap(state);
-  const own = policyState(state, policyId);
-  const effect = policyEffect(policyId);
-  const nextLevel = (own?.level ?? 0) + 1;
-  const cost: Cost = {};
-  for (const [key, value] of Object.entries(MGMT.policy.costPerLevel)) cost[key] = value * nextLevel;
-  const base: PolicyCheck = {
-    ok: false,
-    reason: null,
-    level: own?.level ?? 0,
-    cost,
-    minutes: policyResearchMinutes(state, nextLevel),
-    cap,
-    effectKind: effect?.kind ?? 'inert',
-  };
-  if (!def) return { ...base, reason: '알 수 없는 정책' };
-  if (cap < 1) return { ...base, reason: '연구소 Lv.1 필요' };
-  if (nextLevel > cap) return { ...base, reason: `연구소 레벨로 정책 Lv.${cap}까지 반포할 수 있습니다` };
-  if (nextLevel > 3) return { ...base, reason: '정책 최대 Lv.3' };
-  if (own?.researchingUntil) return { ...base, reason: '이미 연구 중입니다' };
-  if (!own || own.level === 0) {
-    const active = state.policies.filter((p) => p.level > 0).length;
-    if (active >= MGMT.policy.maxActive) return { ...base, reason: `동시 반포 ${MGMT.policy.maxActive}개까지` };
-  }
-  const lack = missingCost(state, cost);
-  if (Object.keys(lack).length > 0) return { ...base, reason: `자원 부족: ${Object.keys(lack).join('·')}` };
-  return { ...base, ok: true };
-}
-
-export function enactPolicy(state: GameState, policyId: string): ActionResult {
-  const check = canEnact(state, policyId);
-  if (!check.ok) return { ok: false, reason: check.reason };
-  pay(state, check.cost);
-  const own = policyState(state, policyId);
-  if (own) own.researchingUntil = state.clockMinutes + check.minutes;
-  else state.policies.push({ id: policyId, level: 0, researchingUntil: state.clockMinutes + check.minutes });
-  state.log.push({
-    at: state.clockMinutes,
-    text: `${policyDef(policyId)?.name ?? policyId} 반포를 시작했습니다 (${check.minutes}분).`,
-    kind: 'info',
-  });
-  return { ok: true, reason: null };
-}
-
-export function completePolicies(state: GameState): void {
-  for (const own of state.policies) {
-    if (own.researchingUntil !== null && own.researchingUntil <= state.clockMinutes) {
-      const before = effectivePolicyLevel(state, own.id);
-      own.level += 1;
-      own.researchingUntil = null;
-      grantPolicyTokens(state, own.id, before, effectivePolicyLevel(state, own.id));
-      state.log.push({
-        at: state.clockMinutes,
-        text: `${policyDef(own.id)?.name ?? own.id} Lv.${own.level} 반포 완료.`,
-        kind: 'info',
-      });
-    }
-  }
-  state.policies = state.policies.filter((p) => p.level > 0 || p.researchingUntil !== null);
-}
-
 const TOKEN_KINDS: Record<string, keyof GameState['freebies']> = {
   freeCraftTokens: 'craft',
   freeRecruitTokens: 'recruit',
@@ -1223,7 +1143,7 @@ const TOKEN_KINDS: Record<string, keyof GameState['freebies']> = {
 
 /**
  * 무료 사용권 정책(천추백련·전쟁 준비·군웅 집결·뛰어난 의술): 효과 레벨이 fromLevel → toLevel 로
- * 오를 때 늘어난 만큼 지급한다(연구소·내정으로 같은 정책을 반포해도 두 번 받지 않는다).
+ * 오를 때 늘어난 만큼 지급한다.
  */
 export function grantPolicyTokens(state: GameState, policyId: string, fromLevel: number, toLevel: number): void {
   const kind = policyEffect(policyId)?.kind;
@@ -1241,14 +1161,12 @@ export interface PolicyView {
   level: number;
   value: number;
   active: boolean;
-  researchingUntil: number | null;
   inert: boolean;
   reason: string | null;
 }
 
 export function policyViews(state: GameState): PolicyView[] {
   return specs.policies.policies.map((policy) => {
-    const own = policyState(state, policy.id);
     const effect = policyEffect(policy.id);
     const level = effectivePolicyLevel(state, policy.id);
     return {
@@ -1256,7 +1174,6 @@ export function policyViews(state: GameState): PolicyView[] {
       level,
       value: policyValue(state, policy.id),
       active: level > 0,
-      researchingUntil: own?.researchingUntil ?? null,
       inert: effect?.kind === 'inert',
       reason: effect?.reason ?? null,
     };
@@ -1290,11 +1207,10 @@ export function squadBattleMods(state: GameState, squad: SquadUnit, side: 'attac
 
   // 정책: 전투에 직접 닿는 것만
   const classId = soldierClassOf(squad.soldierId);
-  for (const own of state.policies) {
-    if (own.level < 1) continue;
-    const effect = policyEffect(own.id);
+  for (const id of activePolicyIds(state)) {
+    const effect = policyEffect(id);
     if (!effect) continue;
-    const value = policyValue(state, own.id);
+    const value = policyValue(state, id);
     switch (effect.kind) {
       case 'defenderHpPct':
         if (side === 'defender') parts.push({ hpMul: 1 + value / 100 });

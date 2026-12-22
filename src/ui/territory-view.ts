@@ -52,15 +52,13 @@ export const BUILDING_GLYPHS: Record<string, string> = {
   barn: '倉',
   warehouse: '庫',
   barracks: '軍',
-  stable: '馬',
   smithy: '鍛',
-  research: '館',
   drill: '練',
   heroHall: '廟',
   embassy: '使',
   frontier: '關',
+  hospital: '醫',
   watchtower: '烽',
-  factory: '工',
   unionMarket: '市',
   castleWall: '壁',
   farm: '農',
@@ -373,9 +371,9 @@ function castleSheet(skin: Skin, state: GameState, sel: YardSelection, handlers:
 // ── 본성 건설 팝업 ─────────────────────────────────────────────────────────
 
 export const BUILD_TABS: Array<{ id: BuildTab; label: string; ids: string[] }> = [
-  { id: 'military', label: '군사', ids: ['barracks', 'stable', 'drill', 'smithy', 'factory', 'watchtower', 'frontier'] },
+  { id: 'military', label: '군사', ids: ['barracks', 'drill', 'smithy', 'hospital', 'watchtower', 'frontier'] },
   { id: 'economy', label: '경제', ids: ['barn', 'warehouse', 'unionMarket'] },
-  { id: 'culture', label: '문화', ids: ['research', 'heroHall', 'embassy'] },
+  { id: 'culture', label: '문화', ids: ['heroHall', 'embassy'] },
 ];
 
 /** 탭에 든 마당 건물(스펙에 없는 id 는 빼고, 어느 탭에도 없는 마당 건물은 경제 탭 끝에 붙인다). */
