@@ -616,7 +616,8 @@ def build_map():
             {"id": "frontier", "name": "국경 수비대", "maxLevel": 20, "cost": {"wood": 90, "stone": 90}, "effect": "요새 내구·공격 강화"},
             {"id": "watchtower", "name": "봉수대", "maxLevel": 20, "cost": {"wood": 80, "stone": 100}, "effect": "감시탑 내구·공격 강화"},
             {"id": "factory", "name": "공방", "maxLevel": 20, "cost": {"wood": 140, "stone": 120, "iron": 40}, "effect": "병기 생산"},
-            {"id": "unionMarket", "name": "연맹 시장", "maxLevel": 20, "cost": {"wood": 100, "stone": 100}, "effect": "연맹원 교역"}
+            {"id": "unionMarket", "name": "연맹 시장", "maxLevel": 20, "cost": {"wood": 100, "stone": 100}, "effect": "연맹원 교역"},
+            {"id": "hospital", "name": "병원", "maxLevel": 20, "cost": {"wood": 145, "stone": 115}, "effect": "병사가 전패한 후 일정 확률로 병원에 돌아오며, 치료를 마친 후 다시 전장에 나갈 수 있다. 병원 레벨이 높을수록 치료 시간이 단축된다."}
         ],
         "structures": [
             {"id": "ruin", "name": "유적", "maxLevel": 20, "victoryLevel": 20, "levelsForWin": 3, "levelsForWinAt": 12, "captureDecay": 3},

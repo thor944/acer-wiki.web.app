@@ -15,6 +15,8 @@ import {
   squadCap,
 } from './management';
 import { buildRuin, canBuildRuin, rankings, ruinsOf } from './victory';
+import { canHeal, hospitalLevel, hospitalOf, startHeal } from './hospital';
+import { ensureGovernanceOffer, proclaimPolicy } from './governance';
 import type { GameState, MatchResult } from './types';
 
 /**
@@ -112,6 +114,17 @@ function strengthenArmy(state: GameState): void {
   for (const id of ['capital', 'warehouse', 'barn']) {
     if (canBuild(state, id).ok && state.resources.wood > 900) startConstruction(state, id);
   }
+  // 병원: 군영 다음으로 짓고, 부상병은 식량이 넉넉할 때 치료한다.
+  if (hospitalLevel(state) < 1 && (barracks?.level ?? 0) >= 1 && canBuild(state, 'hospital').ok && state.resources.wood > 900) {
+    startConstruction(state, 'hospital');
+  }
+  for (const stack of [...hospitalOf(state).wounded]) {
+    const count = Math.min(specs.management.hospital.batchMax, stack.count);
+    if (state.resources.food > 400 && canHeal(state, stack.soldierId, stack.level, count).ok) startHeal(state, stack.soldierId, stack.level, count);
+  }
+  // 내정: 열린 정책 칸이 있으면 첫 후보를 반포한다.
+  const offer = ensureGovernanceOffer(state);
+  if (offer.length > 0) proclaimPolicy(state, offer[0]);
 }
 
 export function autoplayStep(state: GameState, skill: number): void {

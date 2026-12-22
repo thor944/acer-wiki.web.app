@@ -9,7 +9,8 @@ import { buildingLevel, soldierNameOf, territoryCount } from './management';
 import { neighbors } from './mapgen';
 import { aiElapsed, aiInterval } from './pace';
 import { mulberry32 } from './rng';
-import type { BattleReport, DefenseRecord, Faction, GameState, InvasionState, PendingInvasion, Tile } from './types';
+import type { BattleReport, DefenseRecord, Faction, GameState, InvasionState, PendingInvasion, Tile, TroopStack } from './types';
+import { admitWounded } from './hospital';
 
 /**
  * AI 세력 성장·확장·침공·방어(M3).
@@ -250,7 +251,7 @@ function aiSquadSummary(faction: Faction, troops: number) {
 }
 
 /** 수비 측(플레이어) 손실을 출전 부대에 반영한다. */
-function applyDefenderLosses(state: GameState, losses: number): number {
+function applyDefenderLosses(state: GameState, losses: number, lost: TroopStack[]): number {
   let remaining = losses;
   let applied = 0;
   for (const squad of state.army) {
@@ -259,6 +260,7 @@ function applyDefenderLosses(state: GameState, losses: number): number {
     squad.count -= take;
     remaining -= take;
     applied += take;
+    if (take > 0) lost.push({ soldierId: squad.soldierId, level: squad.level, count: take });
   }
   state.army = state.army.filter((squad) => squad.count > 0);
   return applied;
@@ -298,8 +300,11 @@ function resolvePlayerInvasion(state: GameState, threat: PendingInvasion): void 
   report.defense = true;
   // 리플레이용 출전 명단(기록 전용 — 전투 결과·난수 순서와 무관)
   attachRoster(report, attackUnits, defender.units);
-  const garrisonLosses = applyGarrisonLosses(holdingAt(state, tile.index), report.defenderLosses);
-  const playerLosses = garrisonLosses + (away ? 0 : applyDefenderLosses(state, report.defenderLosses - garrisonLosses));
+  const lost: TroopStack[] = [];
+  const garrisonLosses = applyGarrisonLosses(holdingAt(state, tile.index), report.defenderLosses, lost);
+  const playerLosses = garrisonLosses + (away ? 0 : applyDefenderLosses(state, report.defenderLosses - garrisonLosses, lost));
+  // 병원: 잃은 수비 병력 일부가 부상병으로 돌아온다.
+  admitWounded(state, lost);
   faction.troops = Math.max(0, faction.troops - report.attackerLosses);
   const capital = state.factions.find((f) => f.id === state.playerId)?.capital;
 

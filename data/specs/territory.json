@@ -27,7 +27,8 @@
       "watchtower": 11,
       "barn": 12,
       "warehouse": 13,
-      "frontier": 17
+      "frontier": 17,
+      "hospital": 14
     },
     "wall": {
       "id": "castleWall",

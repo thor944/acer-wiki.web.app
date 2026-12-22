@@ -170,6 +170,37 @@ export interface Freebies {
   craft: number;
   recruit: number;
   train: number;
+  /** 무료 부상병 치료권(정책 뛰어난 의술). 예전 세이브에는 없다(save.ts normalize 가 0으로 채운다). */
+  heal: number;
+}
+
+/** 병원 치료 1건. 끝나면 같은 레벨로 예비 병력에 돌아온다. */
+export interface HealOrder {
+  id: string;
+  soldierId: string;
+  level: number;
+  count: number;
+  endsAt: number;
+}
+
+/** 병원 상태: 치료를 기다리는 부상병과 치료 대기열. */
+export interface HospitalState {
+  wounded: TroopStack[];
+  heals: HealOrder[];
+  /** 부상 판정 횟수(결정적 난수 시드) */
+  rolls: number;
+  /** 다음 치료 id */
+  seq: number;
+}
+
+/** 거점 내정 상태(management.json governance). */
+export interface GovernanceState {
+  /** 칸별 반포한 정책 id(빈 칸 null). 길이 = 정책 칸 수 */
+  slots: (string | null)[];
+  /** 지금 열린 칸의 후보(없으면 빈 배열) */
+  choices: string[];
+  /** 지금 칸에서 쓴 초기화 횟수 */
+  resets: number;
 }
 
 /** 반포했거나 연구 중인 정책. */
@@ -526,6 +557,10 @@ export interface GameState {
   heroes: HeroState[];
   equipment: EquipmentInst[];
   policies: PolicyState[];
+  /** 병원(부상병·치료). 예전 세이브에는 없다(save.ts normalize 가 채운다). */
+  hospital?: HospitalState;
+  /** 거점 내정(정책 칸·반포). 예전 세이브에는 없다(save.ts normalize 가 채운다). */
+  governance?: GovernanceState;
   selectedTile: number | null;
   log: LogEntry[];
   lastReport: BattleReport | null;
