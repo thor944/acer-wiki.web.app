@@ -193,6 +193,7 @@ export class AppV2 extends App {
       candidates: state.phase === 'choose-start' ? state.startCandidates : [],
       sortieTargets: this.sortieMode ? sortieTargets(state) : [],
       teams: garrisonTeams(state),
+      onArtReady: () => this.draw(),
     });
     this.drawMarches();
     this.syncMarchAnim();

@@ -19,6 +19,8 @@ export interface WorldRenderOptions {
   candidates: number[];
   sortieTargets: number[];
   teams: { index: number; label: string }[];
+  /** 성 그림이 늦게 불러와지면 다시 그리도록 부르는 함수 */
+  onArtReady?: () => void;
 }
 
 /** 이 칸 크기(px)보다 작으면 세부 도트(나무·산·건물)를 생략한다. */
@@ -466,6 +468,84 @@ export function drawBubble(ctx: CanvasRenderingContext2D, text: string, cx: numb
   ctx.fillText(text, cx, y + h / 2 + 0.5);
 }
 
+// ── 거점 성 그림(사용자 제공 그림을 도트 격자로 다듬은 PNG, 크기별) ──
+const CAPITAL_SIZES = [40, 56, 72, 96] as const;
+const capitalImages = new Map<number, HTMLImageElement | null>();
+let artReady: (() => void) | null = null;
+
+function capitalImage(size: number): HTMLImageElement | null {
+  if (capitalImages.has(size)) {
+    const img = capitalImages.get(size) ?? null;
+    return img && img.complete && img.naturalWidth > 0 ? img : null;
+  }
+  if (typeof Image === 'undefined') {
+    capitalImages.set(size, null);
+    return null;
+  }
+  const img = new Image();
+  img.decoding = 'async';
+  img.addEventListener('load', () => artReady?.());
+  img.addEventListener('error', () => capitalImages.set(size, null));
+  img.src = `sprites/v2/capital-${size}.png`;
+  capitalImages.set(size, img);
+  return null;
+}
+
+/**
+ * 화면 폭 targetCss(px)에 가장 가까운, 기기 픽셀 기준 정수 배율로 찍을 수 있는 그림을 고른다
+ * (줄여도 도트가 뭉개지지 않게 한 도트 = 정확히 k 기기 픽셀).
+ */
+export function pickIntegerScale(targetDevice: number, widths: readonly number[]): { index: number; k: number } | null {
+  let best: { index: number; k: number; err: number } | null = null;
+  widths.forEach((w, index) => {
+    for (let k = 1; k <= 8; k += 1) {
+      const err = Math.abs(w * k - targetDevice);
+      if (!best || err < best.err) best = { index, k, err };
+    }
+  });
+  return best ? { index: (best as { index: number }).index, k: (best as { k: number }).k } : null;
+}
+
+function capitalFit(targetCss: number, dpr: number): { img: HTMLImageElement; w: number; h: number } | null {
+  const loaded = CAPITAL_SIZES.map((size) => capitalImage(size));
+  const ready = loaded.map((img, i) => (img ? i : -1)).filter((i) => i >= 0);
+  if (ready.length === 0) return null;
+  const pick = pickIntegerScale(
+    targetCss * dpr,
+    ready.map((i) => loaded[i]!.naturalWidth),
+  );
+  if (!pick) return null;
+  const img = loaded[ready[pick.index]]!;
+  return { img, w: (img.naturalWidth * pick.k) / dpr, h: (img.naturalHeight * pick.k) / dpr };
+}
+
+/** 거점이 모서리인 2×2 같은 세력 땅을 찾는다(없으면 거점 칸 하나). */
+export function capitalSquare(state: GameState, tile: Tile, owner: string, mapW: number, mapH: number): { x: number; y: number; size: 1 | 2 } {
+  const own = (x: number, y: number) => x >= 0 && y >= 0 && x < mapW && y < mapH && state.tiles[y * mapW + x]?.owner === owner;
+  for (const [dx, dy] of [
+    [0, 0],
+    [-1, 0],
+    [0, -1],
+    [-1, -1],
+  ]) {
+    const x = tile.x + dx;
+    const y = tile.y + dy;
+    if (own(x, y) && own(x + 1, y) && own(x, y + 1) && own(x + 1, y + 1)) return { x, y, size: 2 };
+  }
+  return { x: tile.x, y: tile.y, size: 1 };
+}
+
+/** 성 오른쪽 위 세력 깃발. */
+function drawFlag(ctx: CanvasRenderingContext2D, x: number, top: number, s: number, color: string): void {
+  const h = Math.max(10, s * 0.55);
+  const fw = Math.max(7, s * 0.32);
+  ctx.fillStyle = OUTLINE;
+  ctx.fillRect(Math.round(x), Math.round(top - h * 0.5), 2, Math.round(h));
+  ctx.fillRect(Math.round(x + 1), Math.round(top - h * 0.5) - 1, Math.round(fw) + 2, Math.round(fw * 0.7) + 2);
+  ctx.fillStyle = color;
+  ctx.fillRect(Math.round(x + 2), Math.round(top - h * 0.5), Math.round(fw), Math.round(fw * 0.7));
+}
+
 type Sprite = { bottom: number; draw: () => void };
 
 export function renderWorld(ctx: CanvasRenderingContext2D, state: GameState, opts: WorldRenderOptions): void {
@@ -671,25 +751,42 @@ export function renderWorld(ctx: CanvasRenderingContext2D, state: GameState, opt
       const unit = (s * 1.15) / 32;
       push(DEN, cx, top + s * 0.98, unit);
     }
-  // 거점 성(약 2칸 폭, 칸 아래쪽에 맞춤) + 이름표
+  // 거점 성: 시작 2×2 영지가 있으면 그 네 칸 가운데에 앉히고, 없으면 거점 칸에 맞춘다. 이름표·깃발로 세력 구분.
+  if (opts.onArtReady) artReady = opts.onArtReady;
+  const dpr = typeof ctx.getTransform === 'function' ? ctx.getTransform().a || 1 : 1;
   for (const [index, capital] of capitals) {
     const tile = state.tiles[index];
-    if (!tile || tile.x < x0 || tile.x > x1 || tile.y < y0 || tile.y > y1) continue;
-    const { cx, top } = corner(tile.x, tile.y);
-    const unit = (s * 2.4) / 34;
-    const bottom = top + s * 1.02;
+    if (!tile || tile.x < x0 - 1 || tile.x > x1 + 1 || tile.y < y0 - 1 || tile.y > y1 + 1) continue;
+    const sq = capitalSquare(state, tile, capital.id, mapW, mapH);
+    const c = corner(sq.x + (sq.size - 1) / 2, sq.y + (sq.size - 1) / 2);
+    const cx = c.cx;
+    const bottom = c.cy + (s * sq.size) / 2 - s * 0.04;
+    const fit = capitalFit(s * (sq.size === 2 ? 1.95 : 1.3), dpr);
     const mine = capital.id === state.playerId;
-    const art = { rows: PALACE.rows, colors: { ...PALACE.colors, F: capital.color } };
     sprites.push({
       bottom,
       draw: () => {
-        if (detail) {
-          drawPattern(ctx, art, cx, bottom, unit);
-          drawPlate(ctx, capital.name, cx, bottom - 38 * unit + 8, 'home', mine ? '#C0392B' : '#6F9AAA');
-        } else {
+        if (!detail) {
           ctx.fillStyle = capital.color;
           ctx.fillRect(cx - s * 0.3, bottom - s * 0.8, s * 0.6, s * 0.6);
+          return;
         }
+        let artTop: number;
+        if (fit) {
+          const left = Math.round((cx - fit.w / 2) * dpr) / dpr;
+          artTop = Math.round((bottom - fit.h) * dpr) / dpr;
+          ctx.save();
+          ctx.imageSmoothingEnabled = false;
+          ctx.drawImage(fit.img, left, artTop, fit.w, fit.h);
+          ctx.restore();
+        } else {
+          const unit = (s * 1.82) / 34;
+          drawPattern(ctx, { rows: PALACE.rows, colors: { ...PALACE.colors, F: capital.color } }, cx, bottom, unit);
+          artTop = bottom - 38 * unit;
+        }
+        const w = fit ? fit.w : s * 1.82;
+        drawFlag(ctx, cx + w * 0.36, artTop + w * 0.02, s, capital.color);
+        drawPlate(ctx, capital.name, cx, artTop + 4, 'home', mine ? '#C0392B' : capital.color);
       },
     });
   }
@@ -736,8 +833,17 @@ export function renderWorld(ctx: CanvasRenderingContext2D, state: GameState, opt
     // 한 칸에 여러 팀이면 아래로 엇갈려 쌓는다(거점은 이름표 아래부터).
     const k = stacked.get(team.index) ?? 0;
     stacked.set(team.index, k + 1);
-    const base = capitals.has(team.index) ? p.y - s * 0.6 : p.y - s / 2;
-    drawBubble(ctx, team.label, p.x + (k % 2 === 0 ? 0 : s * 0.3), base + k * 18);
+    const cap = capitals.get(team.index);
+    let cx = p.x;
+    let base = p.y - s / 2;
+    if (cap) {
+      // 거점은 성 그림 가운데, 이름표 바로 아래부터 쌓는다.
+      const sq = capitalSquare(state, tile, cap.id, mapW, mapH);
+      const c = tileToScreen(sq.x + (sq.size - 1) / 2, sq.y + (sq.size - 1) / 2, camera, viewport, tilePx);
+      cx = c.x;
+      base = c.y - (s * sq.size) / 2 + s * 0.95;
+    }
+    drawBubble(ctx, team.label, cx + (k % 2 === 0 ? 0 : s * 0.3), base + k * 18);
   }
 }
 
