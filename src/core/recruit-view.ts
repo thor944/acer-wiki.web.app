@@ -297,6 +297,15 @@ export interface TerritoryTierRow {
   fromLevel: number;
   toLevel: number;
   count: number;
+  /** 이 단계 토지 1곳의 영지 점수(1단계 +2 … 5단계 +10) */
+  pointsPerLand: number;
+  /** count × pointsPerLand */
+  points: number;
+}
+
+/** 단계(0부터) → 토지 1곳 영지 점수. 쓰는 자원(공훈)이 아니라 표시·보상 단계용 점수다. */
+export function territoryPointsPerLand(tierIndex: number): number {
+  return 2 * (tierIndex + 1);
 }
 
 export interface TerritorySummary {
@@ -309,9 +318,11 @@ export interface TerritorySummary {
   /** 플레이어와 휴전 중인 AI 세력 수 */
   truceFactions: number;
   tiers: TerritoryTierRow[];
+  /** 영지 점수 합계 */
+  score: number;
 }
 
-/** `영지` 탭: 영지 수량 · 휴전 상태 · 단계(쉬움~지옥, 각 5레벨)별 보유 수량. 본성은 단계 집계에서 뺀다. */
+/** `영지` 탭: 영지 수량 · 휴전 상태 · 단계(쉬움~지옥, 각 5레벨)별 보유 수량·영지 점수. 본성은 단계 집계에서 뺀다. */
 export function territorySummary(state: GameState): TerritorySummary {
   const L = specs.territory.tileLevel;
   const capital = capitalIndex(state);
@@ -330,20 +341,24 @@ export function territorySummary(state: GameState): TerritorySummary {
     counts[tileLevelTier(tileLevel(state, tile.index)).tierIndex] += 1;
   }
   const truceFactions = state.factions.filter((f) => f.id !== state.playerId && f.truceUntil > state.clockMinutes).length;
+  const tiers: TerritoryTierRow[] = L.tiers.map((tier, i) => ({
+    tierIndex: i,
+    tierId: tier.id,
+    name: tier.name,
+    color: tier.color,
+    fromLevel: i * L.subLevels + 1,
+    toLevel: (i + 1) * L.subLevels,
+    count: counts[i],
+    pointsPerLand: territoryPointsPerLand(i),
+    points: counts[i] * territoryPointsPerLand(i),
+  }));
   return {
     total,
     protectedTiles,
     protectedSecondsLeft: protectedTiles > 0 ? Math.max(0, protectedUntil * 60 - nowSeconds(state)) : 0,
     truceFactions,
-    tiers: L.tiers.map((tier, i) => ({
-      tierIndex: i,
-      tierId: tier.id,
-      name: tier.name,
-      color: tier.color,
-      fromLevel: i * L.subLevels + 1,
-      toLevel: (i + 1) * L.subLevels,
-      count: counts[i],
-    })),
+    tiers,
+    score: tiers.reduce((n, r) => n + r.points, 0),
   };
 }
 

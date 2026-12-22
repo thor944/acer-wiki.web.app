@@ -208,6 +208,8 @@ describe('표시용 계산(core/recruit-view)', () => {
     const owned = state.tiles.filter((t) => t.owner === state.playerId).length;
     expect(sum.total).toBe(owned);
     expect(sum.tiers.reduce((n, r) => n + r.count, 0)).toBe(owned - 1);
+    expect(sum.tiers.map((r) => r.pointsPerLand)).toEqual([2, 4, 6, 8, 10]);
+    expect(sum.score).toBe(sum.tiers.reduce((n, r) => n + r.count * r.pointsPerLand, 0));
 
     for (const t of state.tiles) if (t.owner === state.playerId) t.protectionUntil = 0;
     expect(territorySummary(state).protectedTiles).toBe(0);
@@ -403,7 +405,7 @@ describe('건물 목록 팝업', () => {
 
 describe('영지 탭', () => {
   for (const skinId of SKINS) {
-    it(`${skinId}: 영지 수량 · 휴전 안내 · 5단계 표 · 하단 바로가기 4개`, () => {
+    it(`${skinId}: 영지 수량·점수 · 휴전 안내 · 5단계 표(+2~+10) · 하단 바로가기 4개`, () => {
       const state = started();
       const acts: string[] = [];
       const root = mount(territoryTabBody(ctxOf(state, skinId, acts)));
@@ -412,7 +414,8 @@ describe('영지 탭', () => {
       const rows = root.querySelectorAll('.tt-table tbody tr');
       expect(rows).toHaveLength(specs.territory.tileLevel.tiers.length);
       expect(rows[0].querySelector('.tt-range')?.textContent).toBe('Lv.1~5');
-      expect(root.querySelector('.tt-table')?.textContent).not.toContain('포인트');
+      expect([...root.querySelectorAll('.tt-points')].map((n) => n.textContent)).toEqual(['+2', '+4', '+6', '+8', '+10']);
+      expect(root.querySelector('.tt-score .tt-value')?.textContent).toBe(String(territorySummary(state).score));
       const shortcuts = root.querySelectorAll<HTMLButtonElement>('.tt-shortcut');
       expect([...shortcuts].map((b) => b.textContent)).toEqual(['메인 화면', '식량', '목재', '석재']);
       shortcuts.forEach((b) => b.click());

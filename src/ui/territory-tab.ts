@@ -12,7 +12,7 @@ import type { PanelContext } from './panels';
  *   하단 바로가기 [메인 화면][식량][목재][석재]
  *
  * 바로가기는 `ctx.act('territory:<대상>')` 로 알린다(app.ts 가 본성 화면·월드맵 자원지로 연결).
- * 공훈(보상 포인트) 제도는 없앴으므로 포인트 열은 두지 않는다.
+ * 영지 점수(1단계 +2 … 5단계 +10)는 쓰는 자원(공훈)이 아니라 보유 토지로 정해지는 점수다.
  */
 export const TERRITORY_SHORTCUTS = [
   { id: 'main', label: '메인 화면', icon: 'capital' },
@@ -28,6 +28,7 @@ export function territoryTabBody(ctx: PanelContext): HTMLElement {
 
   const head = el('div', { className: 'tt-head' }, [
     el('div', { className: 'tt-count' }, [span(t(skin, 'territoryCount', '영지 수량'), 'tt-label'), span(String(sum.total), 'tt-value')]),
+    el('div', { className: 'tt-count tt-score' }, [span(t(skin, 'territoryScore', '영지 점수'), 'tt-label'), span(String(sum.score), 'tt-value')]),
   ]);
   const truce = el('div', { className: `tt-truce${sum.protectedTiles > 0 || sum.truceFactions > 0 ? ' active' : ''}` });
   if (sum.protectedTiles > 0) {
@@ -41,14 +42,14 @@ export function territoryTabBody(ctx: PanelContext): HTMLElement {
 
   const table = el('table', { className: 'tt-table' });
   const thead = el('thead');
-  thead.append(el('tr', {}, [el('th', { textContent: t(skin, 'landTier', '토지 단계') }), el('th', { textContent: t(skin, 'landLevels', '레벨') }), el('th', { textContent: t(skin, 'landCount', '수량') })]));
+  thead.append(el('tr', {}, [el('th', { textContent: t(skin, 'landTier', '토지 단계') }), el('th', { textContent: t(skin, 'landLevels', '레벨') }), el('th', { textContent: t(skin, 'landCount', '수량') }), el('th', { textContent: t(skin, 'landPoints', '점수') })]));
   const tbody = el('tbody');
   for (const row of sum.tiers) {
     const tr = el('tr', { className: row.count > 0 ? 'owned' : '' });
     tr.dataset.tier = row.tierId;
     const name = el('td', { className: 'tt-tier' }, [span('', 'tt-dot'), span(`${row.tierIndex + 1}${t(skin, 'tierShort', '단계')} ${row.name}`)]);
     (name.firstChild as HTMLElement).style.background = row.color;
-    tr.append(name, el('td', { className: 'tt-range', textContent: `Lv.${row.fromLevel}~${row.toLevel}` }), el('td', { className: 'tt-num', textContent: String(row.count) }));
+    tr.append(name, el('td', { className: 'tt-range', textContent: `Lv.${row.fromLevel}~${row.toLevel}` }), el('td', { className: 'tt-num', textContent: String(row.count) }), el('td', { className: 'tt-num tt-points', textContent: `+${row.pointsPerLand}` }));
     tbody.append(tr);
   }
   table.append(thead, tbody);
