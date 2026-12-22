@@ -11,7 +11,7 @@ import { buildGovernanceWindow, governanceWindowModel, resetGovernanceUi } from 
 import { policyIcon } from '../src/ui-v2/policy-art';
 
 /**
- * 정책 아이콘 51종(128×128 RGBA PNG) 배선 테스트.
+ * 정책 아이콘 54종(위키 51 + 외교 설계 3)(128×128 RGBA PNG) 배선 테스트.
  *  - `data/specs/policies.json` 의 정책 id 와 korea 매니페스트 `policy.<id>` 가 1:1 이고, 파일이 실제로 있다.
  *  - PNG 가 없는 스킨(default·steppe)은 자체 도트 아이콘을 그대로 쓴다.
  *  - 로드에 실패하면 자체 도트로 되돌아간다.
@@ -30,8 +30,8 @@ function pngHeader(path: string): { width: number; height: number; colorType: nu
 }
 
 describe('정책 아이콘 매니페스트', () => {
-  it('스펙 정책 51종이 모두 korea 매니페스트에 1:1 로 있다', () => {
-    expect(ids).toHaveLength(51);
+  it('스펙 정책 54종이 모두 korea 매니페스트에 1:1 로 있다', () => {
+    expect(ids).toHaveLength(54);
     ids.forEach((id, i) => expect(id).toBe(`policy_${String(i + 1).padStart(3, '0')}`));
     const keys = Object.keys(manifest.sprites).filter((k) => k.startsWith('policy.'));
     expect(keys.sort()).toEqual(ids.map(policySpriteKey).sort());
@@ -40,7 +40,7 @@ describe('정책 아이콘 매니페스트', () => {
     }
   });
 
-  it('51개 파일이 public/sprites/korea/policies 에 128×128 RGBA 로 있다', () => {
+  it('54개 파일이 public/sprites/korea/policies 에 128×128 RGBA 로 있다', () => {
     const missing: string[] = [];
     for (const id of ids) {
       const path = join(root, 'public', 'sprites', 'korea', 'policies', `${id}.png`);

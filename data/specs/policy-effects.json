@@ -195,6 +195,33 @@
         "hp",
         "atk"
       ]
+    },
+    "policy_052": {
+      "kind": "diplomacy",
+      "diplomacy": {
+        "giftGainPct": 50,
+        "thresholdShift": -10,
+        "trustRecoveryMul": 1.5
+      },
+      "note": "교린 외교(설계값)"
+    },
+    "policy_053": {
+      "kind": "diplomacy",
+      "diplomacy": {
+        "extraAllianceSlots": 1,
+        "jointAttackAcceptPct": 25,
+        "reinforcePct": 20
+      },
+      "note": "합종연횡(설계값). 동맹 수는 예조 레벨표 상한에 +1곳."
+    },
+    "policy_054": {
+      "kind": "diplomacy",
+      "diplomacy": {
+        "casusBelliReductionPct": 50,
+        "allyMarchSpeedPct": 20,
+        "rumorAccelerationTurns": 1
+      },
+      "note": "원교근공(설계값). 리스크: 무명분 배신 소문 1턴 가속."
     }
   },
   "byproductUnit": 10

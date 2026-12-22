@@ -51,11 +51,11 @@ describe('스펙 데이터 (data/specs/*.json)', () => {
     expect(soldierLevelStats(s, 9)).toEqual({ hp: 396, atk: 30 });
   });
 
-  it('영웅 59명, 장비 42+24종, 정책 51종이 모두 채워져 있고 id 가 유일하다', () => {
+  it('영웅 59명, 장비 42+24종, 정책 54종(위키 51 + 외교 설계 3)이 모두 채워져 있고 id 가 유일하다', () => {
     expect(specs.heroes.heroes).toHaveLength(59);
     expect(specs.equipment.counts).toEqual({ general: 42, exclusive: 24 });
     expect(specs.equipment.equipment).toHaveLength(66);
-    expect(specs.policies.policies).toHaveLength(51);
+    expect(specs.policies.policies).toHaveLength(54);
     for (const list of [specs.heroes.heroes, specs.equipment.equipment, specs.policies.policies]) {
       const ids = list.map((x) => x.id);
       expect(new Set(ids).size).toBe(ids.length);
@@ -108,9 +108,9 @@ describe('스펙 데이터 (data/specs/*.json)', () => {
     }
   });
 
-  it('정책 효과 해석표가 정책 51종을 모두 덮고, 수치는 policies.json 에서 온다', () => {
+  it('정책 효과 해석표가 정책 54종을 모두 덮고, 수치는 policies.json 에서 온다', () => {
     const effectIds = Object.keys(specs.policyEffects.effects);
-    expect(effectIds).toHaveLength(51);
+    expect(effectIds).toHaveLength(54);
     expect(effectIds.sort()).toEqual(specs.policies.policies.map((p) => p.id).sort());
     const inert = Object.values(specs.policyEffects.effects).filter((e) => e.kind === 'inert');
     expect(inert.length).toBeGreaterThan(0);

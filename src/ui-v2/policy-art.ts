@@ -136,6 +136,8 @@ const KIND_ART: Record<string, string> = {
   freeCraftTokens: 'ingot',
   freeRecruitTokens: 'helmet',
   freeTrainTokens: 'levelUp',
+  // 외교 정책(052~054): PNG 가 없는 스킨(default·steppe)의 자체 도트 바탕
+  diplomacy: 'flag',
 };
 
 const cache = new Map<string, PixelArt>();

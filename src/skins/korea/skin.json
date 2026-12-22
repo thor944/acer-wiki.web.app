@@ -571,6 +571,15 @@
       },
       "policy.policy_051": {
         "src": "policies/policy_051.png"
+      },
+      "policy.policy_052": {
+        "src": "policies/policy_052.png"
+      },
+      "policy.policy_053": {
+        "src": "policies/policy_053.png"
+      },
+      "policy.policy_054": {
+        "src": "policies/policy_054.png"
       }
     }
   },
