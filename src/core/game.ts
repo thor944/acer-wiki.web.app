@@ -55,7 +55,7 @@ export function pickStartCandidates(
   const width = spec.grid.mvpWidth;
   // v6: 시작 영지(2×2 정사각형)를 놓을 수 있는 칸을 우선한다.
   const free = tiles.filter((t) => passable(spec, t) && !t.structure && !t.beast);
-  const squareOk = free.filter((t) => startSquare(spec, tiles, t.index) !== null);
+  const squareOk = free.filter((t) => startSquare(spec, tiles, t.index, undefined, true) !== null);
   const usable = squareOk.length >= difficulty.startCandidates ? squareOk : free;
   const plotsFirst = usable.filter((t) => t.plot !== null);
   const pool = shuffle(rng, plotsFirst.length >= difficulty.startCandidates * 3 ? plotsFirst : usable);
@@ -107,35 +107,56 @@ export function growTerritory(
   return owned;
 }
 
+/** 정사각형 영지의 테두리 상자 */
+interface Box {
+  x0: number;
+  y0: number;
+  x1: number;
+  y1: number;
+}
+
+export function boxOf(tiles: Tile[], indices: number[]): Box {
+  const xs = indices.map((i) => tiles[i].x);
+  const ys = indices.map((i) => tiles[i].y);
+  return { x0: Math.min(...xs), y0: Math.min(...ys), x1: Math.max(...xs), y1: Math.max(...ys) };
+}
+
+/** 두 상자 사이 체비쇼프 거리(맞닿으면 1, 겹치면 0). */
+export function boxGap(a: Box, b: Box): number {
+  const dx = Math.max(0, a.x0 - b.x1, b.x0 - a.x1);
+  const dy = Math.max(0, a.y0 - b.y1, b.y0 - a.y1);
+  return Math.max(dx, dy);
+}
+
 /**
- * AI 세력의 시작 거점과 2×2 정사각형 영지를 고른다.
- * 1순위: 정사각형 전체가 다른 영지·시작 후보와 맞닿지 않는 자리(맨해튼 거리 2 이상).
- * 2순위: 맞닿아도 겹치지만 않는 자리. 정사각형을 놓을 데가 없으면 거점에서 BFS 로 4칸을 키운다.
+ * AI 세력의 시작 거점과 2×2 정사각형 영지를 고른다. 플레이어와 같은 규칙:
+ * 정사각형 둘레에 큰 그림(산·소굴·구조물)이 없고, 다른 세력(`placed`: 시작 후보 포함)과
+ * `start.minFactionGap` 칸 이상 떨어진 자리. 자리가 모자라면 간격을 줄여 가며 찾고,
+ * 그래도 없으면 둘레 조건을 푼다. 4칸보다 작게 잡지는 않는다.
  */
 export function placeAiStart(
   spec: MapSpec,
   tiles: Tile[],
   pool: number[],
-  forbidden: Set<number>,
+  placed: Box[],
 ): { capital: number; territory: number[] } | null {
   const size = specs.territory.start.squareSize;
-  const blocked = [...forbidden];
-  const clear = (idx: number) => !forbidden.has(idx) && blocked.every((f) => distance(tiles, f, idx) >= 2);
-  const usable = (sq: number[] | null): sq is number[] => !!sq && sq.every((idx) => !forbidden.has(idx));
-  for (const candidate of pool) {
-    if (!clear(candidate)) continue;
-    const square = startSquare(spec, tiles, candidate, size);
-    if (usable(square) && square.every(clear)) return { capital: candidate, territory: square };
-  }
-  for (const candidate of pool) {
-    if (forbidden.has(candidate)) continue;
-    const square = startSquare(spec, tiles, candidate, size);
-    if (usable(square)) return { capital: candidate, territory: square };
-  }
-  for (const candidate of pool) {
-    if (!clear(candidate)) continue;
-    const territory = growTerritory(spec, tiles, candidate, size * size, forbidden);
-    if (territory.length > 0) return { capital: candidate, territory };
+  const want = specs.territory.start.minFactionGap ?? 2;
+  const gaps = [...new Set([want, Math.ceil(want / 2), 2])].filter((g) => g <= want);
+  for (const strict of [true, false]) {
+    for (const gap of gaps) {
+      for (const candidate of pool) {
+        const tile = tiles[candidate];
+        // 거점 칸만으로 먼저 거른다(정사각형은 거점에서 size-1 칸 안).
+        const near = { x0: tile.x, y0: tile.y, x1: tile.x, y1: tile.y };
+        if (placed.some((b) => boxGap(near, b) < gap)) continue;
+        const square = startSquare(spec, tiles, candidate, size, strict);
+        if (!square || square.length !== size * size) continue;
+        const box = boxOf(tiles, square);
+        if (placed.some((b) => boxGap(box, b) < gap)) continue;
+        return { capital: candidate, territory: square };
+      }
+    }
   }
   return null;
 }
@@ -158,9 +179,6 @@ export function createGame(
 
   const startCandidates = pickStartCandidates(mapSpec, tiles, difficulty, rng);
 
-  // 시작 후보와 그 정사각형 영지는 AI 영지가 차지하지 않는다.
-  const forbidden = new Set<number>(startCandidates);
-  for (const candidate of startCandidates) for (const idx of startSquare(mapSpec, tiles, candidate) ?? []) forbidden.add(idx);
   const pool = shuffle(
     rng,
     tiles.filter((t) => passable(mapSpec, t) && !t.structure && !t.beast && t.plot === null).map((t) => t.index),
@@ -192,19 +210,18 @@ export function createGame(
     },
   ];
   const tilesCopy = tiles.map((t) => ({ ...t }));
+  // 플레이어 시작 후보의 정사각형도 다른 세력이 떨어져야 하는 자리다.
+  const placedBoxes = startCandidates.map((c) => boxOf(tiles, startSquare(mapSpec, tiles, c) ?? [c]));
   let lordNo = 1;
   for (const plan of plans) {
     const range = specs.difficulty.aiLords[plan.size];
     // 다른 세력도 플레이어처럼 거점을 한 모서리로 하는 2×2(4칸) 정사각형 영지로 시작한다.
-    const placed = placeAiStart(mapSpec, tilesCopy, pool, forbidden);
-    if (!placed) continue;
-    const { capital, territory } = placed;
+    const site = placeAiStart(mapSpec, tilesCopy, pool, placedBoxes);
+    if (!site) continue;
+    const { capital, territory } = site;
+    placedBoxes.push(boxOf(tilesCopy, territory));
     const id = `ai:${lordNo}`;
-    for (const idx of territory) {
-      tilesCopy[idx].owner = id;
-      forbidden.add(idx);
-    }
-    forbidden.add(capital);
+    for (const idx of territory) tilesCopy[idx].owner = id;
     factions.push({
       id,
       name: `세력 ${lordNo}`,

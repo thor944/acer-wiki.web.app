@@ -688,7 +688,14 @@ export interface TerritorySpec {
   specVersion: string;
   provenance: string;
   source: { rules: string; note?: string };
-  start: { squareSize: number; note?: string };
+  start: {
+    squareSize: number;
+    /** 시작 정사각형 둘레에 큰 그림(산·소굴·구조물)이 없어야 하는 칸 수 */
+    clearRing?: number;
+    /** 서로 다른 세력의 시작 정사각형 사이 최소 간격(체비쇼프 거리, 칸) */
+    minFactionGap?: number;
+    note?: string;
+  };
   castle: {
     cols: number;
     rows: number;

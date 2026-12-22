@@ -25,7 +25,11 @@
     "start": {
       "type": "object",
       "required": ["squareSize"],
-      "properties": { "squareSize": { "type": "integer", "minimum": 1, "maximum": 4 } }
+      "properties": {
+        "squareSize": { "type": "integer", "minimum": 1, "maximum": 4 },
+        "clearRing": { "type": "integer", "minimum": 0, "maximum": 3 },
+        "minFactionGap": { "type": "integer", "minimum": 1 }
+      }
     },
     "castle": {
       "type": "object",

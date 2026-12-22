@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { specs } from '../src/spec';
-import { createGame, growTerritory } from '../src/core/game';
-import { startSquare } from '../src/core/territory';
+import { boxGap, boxOf, createGame, growTerritory } from '../src/core/game';
+import { bigArtTile, startSquare } from '../src/core/territory';
 import { passable } from '../src/core/game';
 import { neighbors } from '../src/core/mapgen';
 
@@ -53,17 +53,28 @@ describe('AI 적군 영지 생성', () => {
     }
   });
 
-  it('여유가 있으면 AI 시작 영지는 다른 세력·시작 후보 영지와 맞닿지 않는다', () => {
-    const state = createGame('brutal', 2024);
+  it('여러 시드·난이도에서 모든 세력이 4칸으로 시작하고, 서로 15칸 이상 떨어지며, 둘레 1칸에 산·소굴·구조물이 없다', () => {
     const w = specs.map.grid.mvpWidth;
-    const h = specs.map.grid.mvpHeight;
-    const reserved = new Set<number>();
-    for (const c of state.startCandidates) for (const idx of startSquare(specs.map, state.tiles, c) ?? [c]) reserved.add(idx);
-    for (const t of state.tiles.filter((x) => x.owner?.startsWith('ai:'))) {
-      for (const nb of neighbors(t.index, w, h)) {
-        const o = state.tiles[nb].owner;
-        expect(o === null || o === t.owner, `${t.owner} ↔ ${o}`).toBe(true);
-        expect(reserved.has(nb), `${t.owner} 이 시작 후보 영지에 붙음`).toBe(false);
+    const gap = specs.territory.start.minFactionGap ?? 2;
+    for (const d of specs.difficulty.difficulties) {
+      for (const seed of [1, 7, 42, 2024, 99991]) {
+        const state = createGame(d.id, seed);
+        const boxes = state.startCandidates.map((c) => boxOf(state.tiles, startSquare(specs.map, state.tiles, c)!));
+        for (const c of state.startCandidates) expect(startSquare(specs.map, state.tiles, c, undefined, true), `${d.id}/${seed} 후보`).toHaveLength(4);
+        const ai = state.factions.filter((f) => f.kind === 'ai');
+        expect(ai.length, `${d.id}/${seed}`).toBe(d.aiLordCount.small + d.aiLordCount.medium + d.aiLordCount.large);
+        for (const f of ai) {
+          const owned = state.tiles.filter((t) => t.owner === f.id).map((t) => t.index);
+          expect(owned, `${d.id}/${seed} ${f.id}`).toHaveLength(4);
+          const box = boxOf(state.tiles, owned);
+          for (const b of boxes) expect(boxGap(box, b), `${d.id}/${seed} ${f.id}`).toBeGreaterThanOrEqual(gap);
+          boxes.push(box);
+          for (let y = box.y0 - 1; y <= box.y1 + 1; y += 1)
+            for (let x = box.x0 - 1; x <= box.x1 + 1; x += 1) {
+              const t = state.tiles[y * w + x];
+              if (t) expect(bigArtTile(t), `${d.id}/${seed} ${f.id} 둘레 ${x},${y}`).toBe(false);
+            }
+        }
       }
     }
   });
