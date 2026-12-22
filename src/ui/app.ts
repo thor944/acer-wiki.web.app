@@ -290,6 +290,8 @@ export class App {
 
     const wrap = el('div', { className: 'game' });
     wrap.setAttribute('style', paletteVars(uiTheme(this.skin)));
+    // 화면 맞춤(설정): fill = PC 창·모바일 기기 화면을 꽉 채움, portrait = 세로 9:16 고정
+    wrap.dataset.fit = this.settings.screenFit;
     const stage = el('div', { className: 'stage' });
     stage.dataset.season = view.season.id;
     stage.dataset.weather = view.weather.id;
@@ -393,7 +395,7 @@ export class App {
 
     this.attachCanvasEvents(canvas);
     this.resize();
-    window.addEventListener('resize', () => this.resize(), { once: true });
+    this.observeStageSize(stage);
     this.draw();
     this.drawPopup();
     this.syncWeather(true);
@@ -1177,6 +1179,32 @@ export class App {
   private season(): SeasonId {
     if (!this.state) return 'spring';
     return weatherView(this.skin, this.state, this.settings).season.id;
+  }
+
+  /** 창 크기 변경·화면 회전·주소창 접힘 등으로 무대 크기가 바뀌면 캔버스 해상도를 다시 맞춘다. */
+  private stageObserver: ResizeObserver | null = null;
+  private stageSize = '';
+
+  private observeStageSize(stage: HTMLElement): void {
+    this.stageObserver?.disconnect();
+    this.stageObserver = null;
+    const rect = stage.getBoundingClientRect();
+    this.stageSize = `${Math.round(rect.width)}x${Math.round(rect.height)}`;
+    if (typeof ResizeObserver === 'undefined') {
+      window.addEventListener('resize', () => this.resize(), { once: true });
+      return;
+    }
+    const observer = new ResizeObserver((entries) => {
+      const box = entries[entries.length - 1]?.contentRect;
+      if (!box || this.stage !== stage || !stage.isConnected) return;
+      const size = `${Math.round(box.width)}x${Math.round(box.height)}`;
+      if (size === this.stageSize) return;
+      this.stageSize = size;
+      this.resize();
+      this.drawPopup();
+    });
+    observer.observe(stage);
+    this.stageObserver = observer;
   }
 
   private resize(): void {

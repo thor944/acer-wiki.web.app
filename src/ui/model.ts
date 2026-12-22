@@ -48,9 +48,21 @@ export interface UiSettings {
   marchSpeed: number;
   /** 지도 난이도 보기(영토 레벨 단계 색) */
   levelOverlay: boolean;
+  /** 화면 맞춤: fill = 기기·창 화면을 꽉 채움(PC 는 창 전체, 모바일은 기기 화면), portrait = 세로 9:16 고정 */
+  screenFit: ScreenFit;
 }
 
-export const DEFAULT_UI_SETTINGS: UiSettings = { weather: true, seasonPreview: 'auto', weatherPreview: 'auto', marchSpeed: 1, levelOverlay: false };
+export type ScreenFit = 'fill' | 'portrait';
+export const SCREEN_FIT_OPTIONS: readonly ScreenFit[] = ['fill', 'portrait'];
+
+export const DEFAULT_UI_SETTINGS: UiSettings = {
+  weather: true,
+  seasonPreview: 'auto',
+  weatherPreview: 'auto',
+  marchSpeed: 1,
+  levelOverlay: false,
+  screenFit: 'fill',
+};
 
 export function normalizeSettings(raw: unknown): UiSettings {
   const src = (raw ?? {}) as Partial<UiSettings>;
@@ -64,6 +76,7 @@ export function normalizeSettings(raw: unknown): UiSettings {
       : 'auto',
     marchSpeed: marchSpeedOptions().includes(Number(src.marchSpeed)) ? Number(src.marchSpeed) : 1,
     levelOverlay: src.levelOverlay === true,
+    screenFit: SCREEN_FIT_OPTIONS.includes(src.screenFit as ScreenFit) ? (src.screenFit as ScreenFit) : 'fill',
   };
 }
 
