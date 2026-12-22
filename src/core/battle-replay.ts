@@ -1,4 +1,6 @@
 import type { BattleAction, BattleReport, BattleReportLine, BattleRosterUnit } from './types';
+import { kv, type Unit } from './battle';
+import { heroEffectEntry } from '../spec';
 
 /**
  * 전장 리플레이 — 기존 `BattleReport` 를 시각 재생용 타임라인으로 바꾸는 순수 함수 모음.
@@ -63,6 +65,21 @@ export interface ReplayEvent {
   after: ReplayState;
 }
 
+export type ReplayStatusKind = 'lifesteal' | 'drained' | 'stun' | 'debuff' | 'shield';
+
+/** 유닛 1명에게 걸린 효과 구간(라운드, 양끝 포함). */
+export interface ReplayStatus {
+  unitId: string;
+  group: string;
+  kind: ReplayStatusKind;
+  from: number;
+  to: number;
+  /** 흡혈률·약화율(%)·남은 보호막 등 */
+  value: number;
+  /** 효과를 건 쪽(영웅·유닛 이름) */
+  source: string | null;
+}
+
 export interface ReplayTimeline {
   /** 플레이어 편(화면 왼쪽) */
   leftSide: ReplaySide;
@@ -73,6 +90,14 @@ export interface ReplayTimeline {
   duration: number;
   /** 로그 앞부분이 잘렸는가(400줄 제한) */
   truncated: boolean;
+  /** 효과 구간(상태창 아이콘) */
+  statuses: ReplayStatus[];
+  /** 유닛이 쓰러진 라운드(끝까지 살아남으면 없음) */
+  deaths: Record<string, number>;
+  /** 로그의 마지막 라운드 */
+  lastRound: number;
+  /** 유닛 id → 명단 */
+  roster: Record<string, BattleRosterUnit>;
 }
 
 export interface ReplayTiming {
@@ -133,15 +158,32 @@ export function projectileFor(soldierId: string, classId: string, attackRange: n
 }
 
 /** 출전 유닛 → 리플레이 명단(전투 계산 전 상태를 그대로 옮긴다). */
-export function battleRoster(units: readonly { id: string; side: ReplaySide; hpMax: number; pos: number; attackRange: number; classId: string }[]): BattleRosterUnit[] {
-  return units.map((u) => ({ id: u.id, side: u.side, hp: u.hpMax, pos: u.pos, attackRange: u.attackRange, classId: u.classId }));
+export function battleRoster(units: readonly Unit[]): BattleRosterUnit[] {
+  return units.map((u) => ({
+    id: u.id,
+    side: u.side,
+    hp: u.hpMax,
+    pos: u.pos,
+    attackRange: u.attackRange,
+    classId: u.classId,
+    name: u.name,
+    level: u.level,
+    atk: u.atk,
+    attackSpeed: u.attackSpeed,
+    moveRange: u.moveRange,
+    lifestealPct: Math.round(u.mods.lifesteal * 1000) / 10,
+    skillLifestealPct: kv(u.kit, 'skillLifestealPct'),
+    shield: u.shield,
+    heroId: u.heroRig?.heroId ?? null,
+    heroName: u.heroRig?.heroName ?? null,
+  }));
 }
 
 /** 리포트에 리플레이 명단을 붙인다(값은 바꾸지 않는다). */
 export function attachRoster(
   report: BattleReport,
-  attackers: Parameters<typeof battleRoster>[0],
-  defenders: Parameters<typeof battleRoster>[0],
+  attackers: readonly Unit[],
+  defenders: readonly Unit[],
 ): BattleReport {
   report.roster = [...battleRoster(attackers), ...battleRoster(defenders)];
   return report;
@@ -232,6 +274,7 @@ interface UnitTrack {
   hpMax: number;
   hp: number;
   dead: boolean;
+  shield: number;
 }
 
 /**
@@ -246,7 +289,7 @@ export function buildReplayTimeline(report: BattleReport, timing: ReplayTiming =
 
   for (const r of roster) {
     const key = groupKeyOf(r.side, r.id);
-    units.set(r.id, { id: r.id, side: r.side, group: key, hpMax: Math.max(1, r.hp), hp: Math.max(1, r.hp), dead: false });
+    units.set(r.id, { id: r.id, side: r.side, group: key, hpMax: Math.max(1, r.hp), hp: Math.max(1, r.hp), dead: false, shield: Math.max(0, r.shield ?? 0) });
     const soldierId = soldierIdOf(r.id);
     let group = groupMap.get(key);
     if (!group) {
@@ -296,6 +339,10 @@ export function buildReplayTimeline(report: BattleReport, timing: ReplayTiming =
     return out;
   };
 
+  const deaths: Record<string, number> = {};
+  const statuses: ReplayStatus[] = [];
+  const rosterById: Record<string, BattleRosterUnit> = {};
+  for (const r of roster) rosterById[r.id] = r;
   const lines = report.lines.filter((l) => units.has(l.attacker) || units.has(l.target));
   const truncated = report.lines.length >= REPORT_LINE_CAP || (lines.length > 0 && lines[0].round > 1);
 
@@ -320,6 +367,7 @@ export function buildReplayTimeline(report: BattleReport, timing: ReplayTiming =
         if (u.dead || killedInLog.has(u.id)) continue;
         u.dead = true;
         u.hp = 0;
+        deaths[u.id] = 0;
         missing -= 1;
       }
     }
@@ -332,6 +380,48 @@ export function buildReplayTimeline(report: BattleReport, timing: ReplayTiming =
 
   const groupOf = (unitId: string): string | null => units.get(unitId)?.group ?? null;
 
+  const shieldGone: Record<string, number> = {};
+  const pushStatus = (st: ReplayStatus) => {
+    // 같은 출처의 이어지는 구간은 하나로 잇는다.
+    const prev = statuses.find((p) => p.unitId === st.unitId && p.kind === st.kind && p.source === st.source && p.to >= st.from - 1);
+    if (prev) {
+      prev.to = Math.max(prev.to, st.to);
+      prev.value = st.value;
+      return;
+    }
+    statuses.push(st);
+  };
+  /** 흡혈: 흡혈률이 있는 공격자에게 피해를 받으면 그 라운드와 다음 라운드까지 '흡혈당함'. */
+  const addDrain = (l: BattleReportLine) => {
+    const src = rosterById[l.attacker];
+    const tgt = units.get(l.target);
+    if (!src || !tgt) return;
+    const pct = (src.lifestealPct ?? 0) + (l.action === 'skill' ? (src.skillLifestealPct ?? 0) : 0);
+    if (pct <= 0) return;
+    pushStatus({ unitId: tgt.id, group: tgt.group, kind: 'drained', from: l.round, to: l.round + 1, value: pct, source: src.heroName || src.name || l.attackerName });
+  };
+  /** 영웅 주기 효과의 기절·공격력 약화(지속 라운드는 hero-effects 스펙). */
+  const addControlStatus = (l: BattleReportLine) => {
+    const src = rosterById[l.attacker];
+    const entry = src?.heroId ? heroEffectEntry(src.heroId) : null;
+    const kind = l.action === 'stun' ? 'stunEvery' : 'debuffEnemyAtkEvery';
+    const effect = entry?.effects.find((e) => e.kind === kind);
+    const duration = Math.max(1, effect?.durationRounds ?? 1);
+    const source = src?.heroName ?? l.attackerName;
+    if (l.action === 'stun') {
+      const tgt = units.get(l.target);
+      if (tgt) pushStatus({ unitId: tgt.id, group: tgt.group, kind: 'stun', from: l.round, to: l.round + duration - 1, value: 0, source });
+      return;
+    }
+    // 약화는 로그에 첫 대상만 남는다 — 같은 규칙(살아 있는 적 앞에서부터 N명)으로 대상을 되살린다.
+    const side = src?.side === 'attacker' ? 'defender' : 'attacker';
+    const foes = roster.filter((r) => r.side === side && !units.get(r.id)?.dead).slice(0, Math.max(1, effect?.targets ?? 1));
+    for (const foe of foes) {
+      const tgt = units.get(foe.id);
+      if (tgt) pushStatus({ unitId: tgt.id, group: tgt.group, kind: 'debuff', from: l.round, to: l.round + duration, value: effect?.value ?? 0, source });
+    }
+  };
+
   const applyLine = (l: BattleReportLine) => {
     const target = units.get(l.target);
     if (l.action === 'move') return;
@@ -340,10 +430,22 @@ export function buildReplayTimeline(report: BattleReport, timing: ReplayTiming =
       target.hp = Math.min(target.hpMax, target.hp + Math.abs(l.damage));
       return;
     }
+    if (l.action === 'stun' || l.action === 'debuff') {
+      addControlStatus(l);
+      return;
+    }
     if (l.action === 'attack' || l.action === 'skill') {
+      if (l.damage > 0) {
+        addDrain(l);
+        if (target.shield > 0) {
+          target.shield = Math.max(0, target.shield - l.damage);
+          if (target.shield === 0) shieldGone[target.id] = l.round;
+        }
+      }
       if (l.killed) {
         target.hp = 0;
         target.dead = true;
+        deaths[target.id] = l.round;
       } else {
         // 보호막에 막힌 몫도 로그 피해에 들어 있다 — 살아 있는 유닛은 최소 1 로 남긴다.
         target.hp = Math.max(1, target.hp - Math.max(0, l.damage));
@@ -421,6 +523,7 @@ export function buildReplayTimeline(report: BattleReport, timing: ReplayTiming =
         if (alive <= want) break;
         u.dead = true;
         u.hp = 0;
+        deaths[u.id] = lastRound;
         alive -= 1;
         settleTouched.add(u.group);
       }
@@ -430,6 +533,7 @@ export function buildReplayTimeline(report: BattleReport, timing: ReplayTiming =
         if (alive >= want) break;
         u.dead = false;
         u.hp = 1;
+        delete deaths[u.id];
         alive += 1;
         settleTouched.add(u.group);
       }
@@ -454,6 +558,22 @@ export function buildReplayTimeline(report: BattleReport, timing: ReplayTiming =
     clock += duration;
   }
 
+  // 상시 효과(흡혈·시작 보호막)는 1합부터 쓰러질 때(또는 끝)까지.
+  const endRound = Math.max(lastRound, 1);
+  for (const r of roster) {
+    const u = units.get(r.id);
+    if (!u) continue;
+    const until = deaths[r.id] ?? endRound;
+    if ((r.lifestealPct ?? 0) > 0) statuses.push({ unitId: r.id, group: u.group, kind: 'lifesteal', from: 1, to: until, value: r.lifestealPct ?? 0, source: r.heroName ?? null });
+    if ((r.shield ?? 0) > 0) {
+      statuses.push({ unitId: r.id, group: u.group, kind: 'shield', from: 1, to: Math.min(until, shieldGone[r.id] ?? endRound), value: r.shield ?? 0, source: null });
+    }
+  }
+  for (const st of statuses) {
+    const died = deaths[st.unitId];
+    if (died !== undefined) st.to = Math.min(st.to, died);
+  }
+
   return {
     leftSide,
     groups,
@@ -462,6 +582,10 @@ export function buildReplayTimeline(report: BattleReport, timing: ReplayTiming =
     final: stateOf(groupMap.keys()),
     duration: clock,
     truncated,
+    statuses: statuses.filter((st) => st.to >= st.from),
+    deaths,
+    lastRound: endRound,
+    roster: rosterById,
   };
 }
 
@@ -479,4 +603,40 @@ export function replayStateAt(timeline: ReplayTimeline, t: number): ReplayState 
 /** 한 편의 생존 유닛 합계. */
 export function sideAlive(timeline: ReplayTimeline, state: ReplayState, side: ReplaySide): number {
   return timeline.groups.filter((g) => g.side === side).reduce((sum, g) => sum + (state[g.key]?.alive ?? 0), 0);
+}
+
+export interface GroupStatus {
+  kind: ReplayStatusKind;
+  /** 이 효과가 걸린 살아 있는 유닛 수 */
+  units: number;
+  /** 가장 큰 수치(흡혈률·약화율·보호막) */
+  value: number;
+  /** 가장 늦게 끝나는 라운드 */
+  until: number;
+  sources: string[];
+}
+
+const STATUS_ORDER: ReplayStatusKind[] = ['stun', 'debuff', 'drained', 'lifesteal', 'shield'];
+
+/** round 시점에 부대(살아 있는 유닛)에게 걸린 효과 요약. */
+export function groupStatusAt(timeline: ReplayTimeline, groupKey: string, round: number): GroupStatus[] {
+  const byKind = new Map<ReplayStatusKind, { units: Set<string>; value: number; until: number; sources: Set<string> }>();
+  for (const st of timeline.statuses) {
+    if (st.group !== groupKey || st.from > round || st.to < round) continue;
+    const died = timeline.deaths[st.unitId];
+    if (died !== undefined && died <= round) continue;
+    let agg = byKind.get(st.kind);
+    if (!agg) {
+      agg = { units: new Set(), value: 0, until: 0, sources: new Set() };
+      byKind.set(st.kind, agg);
+    }
+    agg.units.add(st.unitId);
+    agg.value = Math.max(agg.value, st.value);
+    agg.until = Math.max(agg.until, st.to);
+    if (st.source) agg.sources.add(st.source);
+  }
+  return STATUS_ORDER.filter((k) => byKind.has(k)).map((kind) => {
+    const agg = byKind.get(kind)!;
+    return { kind, units: agg.units.size, value: agg.value, until: agg.until, sources: [...agg.sources] };
+  });
 }
