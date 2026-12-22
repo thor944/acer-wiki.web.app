@@ -1,6 +1,6 @@
 /**
  * v2 월드맵 캔버스 렌더러.
- * 따뜻한 황토/모래 체커 바탕 위에 강·산·숲·황야(구릉)·거점·자원지·산적 소굴을 도트 패턴으로 그린다.
+ * 따뜻한 주황 황토 바탕(몇 칸 단위로 밝기가 바뀌는 얼룩) 위에 강·호수·산·가을 숲·돌무더기·건초·거점·자원지·산적 소굴을 도트로 그린다.
  * 스킨 스프라이트·계절 팔레트에 기대지 않으므로 default·korea·steppe 어느 스킨에서도 같은 모습이다.
  * 게임 규칙은 계산하지 않는다(상태를 읽기만 한다).
  */
@@ -22,10 +22,8 @@ export interface WorldRenderOptions {
 
 /** 이 칸 크기(px)보다 작으면 세부 도트(나무·산·건물)를 생략한다. */
 export const DETAIL_MIN_PX = 14;
-/** 이 칸 크기(px)보다 작으면 칸 격자선을 생략한다. */
-export const GRID_MIN_PX = 10;
-/** 굵은 블록 격자 간격(칸) — 11×11 칸마다 한 번. */
-export const BLOCK_TILES = 11;
+/** 바탕 얼룩 색(어두운 → 밝은). 몇 칸 크기의 부드러운 잡음으로 고른다. */
+export const GROUND = ['#CEA263', '#D6A26B', '#D6AE63', '#DEBA7B'] as const;
 
 function hash(x: number, y: number, seed: number): number {
   let h = (Math.imul(x + 1, 374761393) + Math.imul(y + 1, 668265263) + seed) | 0;
@@ -33,9 +31,29 @@ function hash(x: number, y: number, seed: number): number {
   return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
 }
 
-/** 체커 바탕색: (x+y) 짝수 = 밝은 황토, 홀수 = 어두운 황토. */
-export function sandColor(x: number, y: number): string {
-  return (x + y) % 2 === 0 ? V2_TOKENS.sandLight : V2_TOKENS.sandDark;
+function smooth(x: number, y: number, seed: number, scale: number): number {
+  const fx = x / scale;
+  const fy = y / scale;
+  const x0 = Math.floor(fx);
+  const y0 = Math.floor(fy);
+  const tx = fx - x0;
+  const ty = fy - y0;
+  const sx = tx * tx * (3 - 2 * tx);
+  const sy = ty * ty * (3 - 2 * ty);
+  const a = hash(x0, y0, seed);
+  const b = hash(x0 + 1, y0, seed);
+  const c = hash(x0, y0 + 1, seed);
+  const d = hash(x0 + 1, y0 + 1, seed);
+  return a + (b - a) * sx + (c - a) * sy + (a - b - c + d) * sx * sy;
+}
+
+/** 칸 바탕색: 3칸 크기 잡음 + 칸별 잡음을 섞어 GROUND 4색 중 하나(시드 고정). */
+export function groundColor(x: number, y: number, seed = 0): string {
+  const v = smooth(x, y, seed, 4) * 0.85 + hash(x, y, seed + 11) * 0.15;
+  if (v < 0.42) return GROUND[0];
+  if (v < 0.58) return GROUND[1];
+  if (v < 0.72) return GROUND[2];
+  return GROUND[3];
 }
 
 /**
@@ -68,15 +86,19 @@ type Pattern = { rows: string[]; colors: Record<string, string> };
 
 const TREE: Pattern = {
   rows: ['..gg..', '.gGggd', 'gGgggd', 'ggggdd', '.gddd.', '..tt..'],
-  colors: { g: V2_MAP.tree, G: '#8CC46A', d: V2_MAP.treeDark, t: V2_MAP.trunk },
+  colors: { g: '#D98A3A', G: '#F0B060', d: '#A85E2A', t: '#6E4628' },
 };
+const TREE_OLIVE: Pattern = { rows: TREE.rows, colors: { g: '#A3A23E', G: '#C9C25A', d: '#6F7430', t: '#6E4628' } };
+const PEBBLE: Pattern = { rows: ['.ww..', 'wwWl.', '.lll.', '...ww', '..wll'], colors: { w: '#EEE8DC', W: '#FFFFFF', l: '#B5AFA3' } };
+const TUFT: Pattern = { rows: ['g.g.g', '.ggg.', 'GGGGG'], colors: { g: '#B9A642', G: '#8C8A36' } };
+const HAY: Pattern = { rows: ['yyyyyy', 'YyyyyY', 'yyyyyy', 'YyyyyY', 'dddddd'], colors: { y: '#EFD27A', Y: '#D9B254', d: '#B58A3E' } };
 const MOUNTAIN: Pattern = {
   rows: ['....ss....', '...sSms...', '..mmmMmm..', '.mmMmmmMd.', 'mmmmmMmddd', 'mmMmmmmddd'],
-  colors: { s: V2_MAP.snow, S: '#FFFFFF', m: V2_MAP.mountain, M: '#B09878', d: V2_MAP.mountainShade },
+  colors: { s: '#E9CFA4', S: '#F6E4C4', m: '#B88A5A', M: '#D2A878', d: '#8A6040' },
 };
 const HILL: Pattern = {
   rows: ['...hhh....', '.hhHhhhh..', 'hhhhhhhdd.'],
-  colors: { h: V2_MAP.hill, H: '#E8D29A', d: V2_MAP.hillShade },
+  colors: { h: '#C6BEB5', H: '#EEE8DC', d: '#8E8579' },
 };
 const CASTLE: Pattern = {
   rows: ['f.........', 'ff........', 'k.w.w.w.w.', 'kwwwwwwwww', 'kwWwwwwWww', '.wwwddwwww', '.wwwddwwww', '.iiiiiiiii'],
@@ -153,29 +175,39 @@ function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: numbe
   ctx.closePath();
 }
 
-/** 말풍선(`팀 1`): 칸 위 가운데, 꼬리가 칸을 가리킨다. */
-export function drawBubble(ctx: CanvasRenderingContext2D, text: string, cx: number, tipY: number, fill: string = V2_TOKENS.paper): void {
-  ctx.font = "700 11px 'Noto Sans KR', system-ui, sans-serif";
-  const w = Math.ceil((ctx.measureText?.(text).width ?? text.length * 7) + 14);
-  const h = 20;
+/** 거점 이름표: 칸 위 어두운 알약(작은 깃발 + 이름). */
+function drawPlate(ctx: CanvasRenderingContext2D, name: string, cx: number, bottom: number): void {
+  ctx.font = "700 10px 'Noto Sans KR', system-ui, sans-serif";
+  const text = name.length > 8 ? `${name.slice(0, 8)}…` : name;
+  const w = Math.ceil((ctx.measureText?.(text).width ?? text.length * 7) + 24);
+  const h = 15;
   const x = Math.round(cx - w / 2);
-  const y = Math.round(tipY - h - 6);
+  const y = Math.round(bottom - h);
+  ctx.fillStyle = 'rgba(58, 44, 36, 0.88)';
+  roundRect(ctx, x, y, w, h, 3);
+  ctx.fill();
+  ctx.fillStyle = '#FFFFF7';
+  ctx.fillRect(x + 2, y + 2, 11, 11);
+  ctx.fillStyle = '#C0392B';
+  ctx.fillRect(x + 4, y + 3, 7, 3);
+  ctx.fillStyle = '#FFFFF7';
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(text, x + 17, y + h / 2 + 0.5);
+}
+
+/** 말풍선(`팀 1`): 칸 위 가운데, 꼬리가 칸을 가리킨다. */
+export function drawBubble(ctx: CanvasRenderingContext2D, text: string, cx: number, tipY: number, fill: string = V2_MAP.popFill): void {
+  ctx.font = "700 10px 'Noto Sans KR', system-ui, sans-serif";
+  const w = Math.ceil((ctx.measureText?.(text).width ?? text.length * 7) + 16);
+  const h = 16;
+  const x = Math.round(cx - w / 2);
+  const y = Math.round(tipY - h - 2);
   ctx.fillStyle = fill;
-  ctx.strokeStyle = V2_TOKENS.ink;
-  ctx.lineWidth = 2;
-  roundRect(ctx, x, y, w, h, 6);
+  ctx.strokeStyle = V2_MAP.popLine;
+  ctx.lineWidth = 1.5;
+  roundRect(ctx, x, y, w, h, 4);
   ctx.fill();
-  ctx.stroke();
-  ctx.beginPath();
-  ctx.moveTo(cx - 5, y + h - 1);
-  ctx.lineTo(cx, y + h + 6);
-  ctx.lineTo(cx + 5, y + h - 1);
-  ctx.closePath();
-  ctx.fill();
-  ctx.beginPath();
-  ctx.moveTo(cx - 5, y + h);
-  ctx.lineTo(cx, y + h + 6);
-  ctx.lineTo(cx + 5, y + h);
   ctx.stroke();
   ctx.fillStyle = V2_TOKENS.ink;
   ctx.textAlign = 'center';
@@ -186,7 +218,7 @@ export function drawBubble(ctx: CanvasRenderingContext2D, text: string, cx: numb
 export function renderWorld(ctx: CanvasRenderingContext2D, state: GameState, opts: WorldRenderOptions): void {
   const { camera, viewport, tilePx, mapW, mapH } = opts;
   const s = tilePx * camera.zoom;
-  ctx.fillStyle = V2_TOKENS.sandDark;
+  ctx.fillStyle = GROUND[0];
   ctx.fillRect(0, 0, viewport.width, viewport.height);
   const range = visibleTileRange(camera, viewport, tilePx, mapW, mapH);
   const owner = (x: number, y: number): string | null =>
@@ -196,8 +228,9 @@ export function renderWorld(ctx: CanvasRenderingContext2D, state: GameState, opt
   const detail = s >= DETAIL_MIN_PX;
   const unit = s / 12;
   const seed = state.seed | 0;
+  const isWater = (x: number, y: number) => x < 0 || y < 0 || x >= mapW || y >= mapH || state.tiles[y * mapW + x]?.terrain === 'water';
 
-  // 1) 바탕: 체커 황토 · 강 · 구릉 톤
+  // 1) 바탕: 주황 황토 얼룩 · 강/호수
   for (let y = range.y0; y <= range.y1; y += 1) {
     for (let x = range.x0; x <= range.x1; x += 1) {
       const tile = state.tiles[y * mapW + x];
@@ -210,74 +243,70 @@ export function renderWorld(ctx: CanvasRenderingContext2D, state: GameState, opt
         ctx.fillStyle = V2_MAP.waterDeep;
         ctx.fillRect(left, top, size, size);
         if (detail) {
-          ctx.fillStyle = V2_MAP.waterLight;
           const r = hash(x, y, seed);
+          ctx.fillStyle = V2_MAP.waterLight;
           ctx.fillRect(left + Math.floor(s * (0.15 + r * 0.4)), top + Math.floor(s * 0.3), Math.ceil(unit * 3), Math.ceil(unit));
           ctx.fillRect(left + Math.floor(s * (0.45 - r * 0.25)), top + Math.floor(s * 0.68), Math.ceil(unit * 2), Math.ceil(unit));
-          // 강둑: 이웃이 물이 아니면 그 변에 모래 둑
-          ctx.fillStyle = V2_MAP.bank;
-          const bank = Math.max(1, Math.ceil(unit * 0.8));
-          const isWater = (dx: number, dy: number) => state.tiles[(y + dy) * mapW + (x + dx)]?.terrain === 'water' || x + dx < 0 || y + dy < 0 || x + dx >= mapW || y + dy >= mapH;
-          if (!isWater(0, -1)) ctx.fillRect(left, top, size, bank);
-          if (!isWater(0, 1)) ctx.fillRect(left, top + size - bank - 1, size, bank);
-          if (!isWater(-1, 0)) ctx.fillRect(left, top, bank, size);
-          if (!isWater(1, 0)) ctx.fillRect(left + size - bank - 1, top, bank, size);
+          // 물가: 이웃이 땅이면 그 변에 짙은 물가선 + 얕은 물
+          const edge = Math.max(1, Math.round(unit * 0.7));
+          const shallow = Math.max(1, Math.round(unit * 1.4));
+          const sides: [boolean, number, number, number, number][] = [
+            [!isWater(x, y - 1), left, top, size, 0],
+            [!isWater(x, y + 1), left, top + size - 1, size, 0],
+            [!isWater(x - 1, y), left, top, 0, size],
+            [!isWater(x + 1, y), left + size - 1, top, 0, size],
+          ];
+          for (const [land, sx, sy, w, h] of sides) {
+            if (!land) continue;
+            const horizontal = h === 0;
+            const back = horizontal ? (sy === top ? 0 : -shallow - edge + 1) : sx === left ? 0 : -shallow - edge + 1;
+            ctx.fillStyle = V2_MAP.edge;
+            if (horizontal) ctx.fillRect(sx, sy + (sy === top ? 0 : -edge + 1), w, edge);
+            else ctx.fillRect(sx + (sx === left ? 0 : -edge + 1), sy, edge, h);
+            ctx.fillStyle = V2_MAP.shallow;
+            if (horizontal) ctx.fillRect(sx, sy + (sy === top ? edge : back), w, shallow);
+            else ctx.fillRect(sx + (sx === left ? edge : back), sy, shallow, h);
+          }
         }
         continue;
       }
-      ctx.fillStyle = sandColor(x, y);
+      ctx.fillStyle = groundColor(x, y, seed);
       ctx.fillRect(left, top, size, size);
-      if (detail && tile.terrain === 'plain') {
-        // 도트 질감: 칸마다 시드 고정 모래알 두 점
-        const r = hash(x, y, seed + 7);
-        ctx.fillStyle = 'rgba(110, 80, 55, 0.12)';
-        ctx.fillRect(left + Math.floor(s * (0.2 + r * 0.5)), top + Math.floor(s * (0.25 + r * 0.3)), Math.ceil(unit), Math.ceil(unit));
-        ctx.fillRect(left + Math.floor(s * (0.7 - r * 0.4)), top + Math.floor(s * (0.75 - r * 0.2)), Math.ceil(unit), Math.ceil(unit));
-      }
     }
   }
 
-  // 2) 격자: 칸 격자(옅게) + 11×11 블록 격자(진하게)
-  if (s >= GRID_MIN_PX) {
-    for (let x = range.x0; x <= range.x1 + 1; x += 1) {
-      const sx = Math.round(tileToScreen(x - 0.5, 0, camera, viewport, tilePx).x);
-      ctx.fillStyle = x % BLOCK_TILES === 0 ? V2_MAP.block : V2_MAP.grid;
-      ctx.fillRect(sx, 0, 1, viewport.height);
-    }
-    for (let y = range.y0; y <= range.y1 + 1; y += 1) {
-      const sy = Math.round(tileToScreen(0, y - 0.5, camera, viewport, tilePx).y);
-      ctx.fillStyle = y % BLOCK_TILES === 0 ? V2_MAP.block : V2_MAP.grid;
-      ctx.fillRect(0, sy, viewport.width, 1);
-    }
-  }
-
-  // 3) 영토 색·경계, 지형·구조물 도트
+  // 2) 영토: 내 땅은 밝은 황토로 칠하고 바깥 경계에 세력색 선(내 땅 초록)
   for (let y = range.y0; y <= range.y1; y += 1) {
     for (let x = range.x0; x <= range.x1; x += 1) {
       const tile = state.tiles[y * mapW + x];
-      if (!tile) continue;
+      if (!tile?.owner) continue;
       const p = tileToScreen(x, y, camera, viewport, tilePx);
       const left = p.x - s / 2;
       const top = p.y - s / 2;
-      const color = tile.owner ? factionColor.get(tile.owner) : undefined;
-      if (color) {
-        ctx.globalAlpha = 0.24;
-        ctx.fillStyle = color;
-        ctx.fillRect(left, top, s, s);
-        ctx.globalAlpha = 1;
-        const bw = Math.max(2, Math.round(s * 0.07));
-        ctx.fillStyle = color;
-        if (owner(x, y - 1) !== tile.owner) ctx.fillRect(left, top, s, bw);
-        if (owner(x, y + 1) !== tile.owner) ctx.fillRect(left, top + s - bw, s, bw);
-        if (owner(x - 1, y) !== tile.owner) ctx.fillRect(left, top, bw, s);
-        if (owner(x + 1, y) !== tile.owner) ctx.fillRect(left + s - bw, top, bw, s);
-      }
-      const capital = capitals.get(tile.index);
-      if (capital) {
-        const flag = { ...CASTLE, colors: { ...CASTLE.colors, f: capital.color } };
-        drawPattern(ctx, flag, p.x, top + s * 0.9, Math.max(unit, s / 11));
-        continue;
-      }
+      const mine = tile.owner === state.playerId;
+      const color = mine ? V2_MAP.mineLine : (factionColor.get(tile.owner) ?? V2_TOKENS.red);
+      ctx.fillStyle = mine ? V2_MAP.mineFill : color;
+      ctx.globalAlpha = mine ? 1 : 0.16;
+      ctx.fillRect(left, top, s, s);
+      ctx.globalAlpha = 1;
+      const bw = Math.max(1.5, s * 0.05);
+      ctx.fillStyle = color;
+      if (owner(x, y - 1) !== tile.owner) ctx.fillRect(left, top, s, bw);
+      if (owner(x, y + 1) !== tile.owner) ctx.fillRect(left, top + s - bw, s, bw);
+      if (owner(x - 1, y) !== tile.owner) ctx.fillRect(left, top, bw, s);
+      if (owner(x + 1, y) !== tile.owner) ctx.fillRect(left + s - bw, top, bw, s);
+    }
+  }
+
+  // 3) 지형·장식·구조물 도트
+  for (let y = range.y0; y <= range.y1; y += 1) {
+    for (let x = range.x0; x <= range.x1; x += 1) {
+      const tile = state.tiles[y * mapW + x];
+      if (!tile || tile.terrain === 'water') continue;
+      const p = tileToScreen(x, y, camera, viewport, tilePx);
+      const left = p.x - s / 2;
+      const top = p.y - s / 2;
+      if (capitals.has(tile.index)) continue;
       if (!detail) {
         if (tile.beast) {
           ctx.fillStyle = V2_TOKENS.red;
@@ -285,13 +314,19 @@ export function renderWorld(ctx: CanvasRenderingContext2D, state: GameState, opt
         }
         continue;
       }
+      const r = hash(x, y, seed + 3);
       if (tile.terrain === 'forest') {
-        drawPattern(ctx, TREE, left + s * 0.32, top + s * 0.62, unit);
-        drawPattern(ctx, TREE, left + s * 0.68, top + s * 0.9, unit);
+        drawPattern(ctx, r < 0.5 ? TREE : TREE_OLIVE, left + s * 0.32, top + s * 0.62, unit);
+        drawPattern(ctx, r < 0.25 || r > 0.75 ? TREE_OLIVE : TREE, left + s * 0.68, top + s * 0.92, unit);
       } else if (tile.terrain === 'mountain') {
-        drawPattern(ctx, MOUNTAIN, p.x, top + s * 0.88, unit);
+        drawPattern(ctx, MOUNTAIN, p.x, top + s * 0.92, unit * 1.15);
       } else if (tile.terrain === 'hill') {
         drawPattern(ctx, HILL, p.x, top + s * 0.82, unit);
+      } else if (!tile.beast && !tile.structure && !tile.plot) {
+        // 평지 장식: 조약돌 · 풀 · 건초
+        if (r < 0.06) drawPattern(ctx, PEBBLE, left + s * (0.3 + r * 3), top + s * (0.5 + r * 3), unit);
+        else if (r < 0.16) drawPattern(ctx, TUFT, left + s * (0.2 + (r - 0.06) * 4), top + s * 0.7, unit);
+        else if (r < 0.19) drawPattern(ctx, HAY, p.x, top + s * 0.8, unit * 1.3);
       }
       if (tile.beast) {
         drawPattern(ctx, TENT, p.x, top + s * 0.9, unit * 1.05);
@@ -302,6 +337,18 @@ export function renderWorld(ctx: CanvasRenderingContext2D, state: GameState, opt
         if (plot) drawPattern(ctx, plot, p.x, top + s * 0.86, unit * 1.1);
       }
     }
+  }
+
+  // 3b) 거점(칸보다 커서 이웃 칸 장식 위에 그린다)
+  for (const [index, capital] of capitals) {
+    const tile = state.tiles[index];
+    if (!tile || tile.x < range.x0 - 1 || tile.x > range.x1 + 1 || tile.y < range.y0 - 1 || tile.y > range.y1 + 1) continue;
+    const p = tileToScreen(tile.x, tile.y, camera, viewport, tilePx);
+    const top = p.y - s / 2;
+    const flag = { ...CASTLE, colors: { ...CASTLE.colors, f: capital.color } };
+    const cu = (s * 1.7) / 10;
+    drawPattern(ctx, flag, p.x, top + s * 0.98, cu);
+    if (detail) drawPlate(ctx, capital.name, p.x, top + s * 0.98 - cu * 8 - 2);
   }
 
   // 4) 시작 후보 · 출정 가능 칸
@@ -323,6 +370,10 @@ export function renderWorld(ctx: CanvasRenderingContext2D, state: GameState, opt
   const sel = opts.selected !== null ? state.tiles[opts.selected] : undefined;
   if (sel) {
     const p = tileToScreen(sel.x, sel.y, camera, viewport, tilePx);
+    const lw = Math.max(2, Math.round(s * 0.09));
+    ctx.strokeStyle = V2_MAP.select;
+    ctx.lineWidth = lw;
+    ctx.strokeRect(p.x - s / 2 + lw / 2 + 1, p.y - s / 2 + lw / 2 + 1, s - lw - 2, s - lw - 2);
     const rects = cornerBrackets(p.x - s / 2, p.y - s / 2, s);
     ctx.fillStyle = V2_TOKENS.ink;
     for (const [x, y, w, h] of rects) ctx.fillRect(x - 1, y - 1, w + 2, h + 2);
@@ -331,12 +382,17 @@ export function renderWorld(ctx: CanvasRenderingContext2D, state: GameState, opt
   }
 
   // 6) 주둔 팀 말풍선
+  const stacked = new Map<number, number>();
   for (const team of opts.teams) {
     const tile = state.tiles[team.index];
     if (!tile) continue;
     const p = tileToScreen(tile.x, tile.y, camera, viewport, tilePx);
     if (p.x < -40 || p.y < -40 || p.x > viewport.width + 40 || p.y > viewport.height + 40) continue;
-    drawBubble(ctx, team.label, p.x, p.y - s / 2);
+    // 한 칸에 여러 팀이면 아래로 엇갈려 쌓는다(거점은 이름표 아래부터).
+    const k = stacked.get(team.index) ?? 0;
+    stacked.set(team.index, k + 1);
+    const base = capitals.has(team.index) ? p.y - s * 0.05 : p.y - s / 2;
+    drawBubble(ctx, team.label, p.x + (k % 2 === 0 ? 0 : s * 0.3), base + k * 18);
   }
 }
 

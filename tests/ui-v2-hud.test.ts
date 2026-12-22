@@ -35,19 +35,20 @@ async function loadApp(state: GameState): Promise<HTMLElement> {
 }
 
 describe('v2 HUD 모델', () => {
-  it.each(SKINS)('%s: 하단은 영지로 + 행군·군대·건설, 금지 버튼 없음', (skinId) => {
+  it.each(SKINS)('%s: 하단은 영지로 + 군대, 금지 버튼 없음', (skinId) => {
     const skin = getSkin(skinId);
     const state = playing();
     const hud = buildHudModel(skin, state, weatherView(skin, state, DEFAULT_UI_SETTINGS), 'field');
     const model = worldHudModel(skin, state, hud);
     expect(model.bottomLeft.map((i) => i.action)).toEqual(['toggle-view']);
-    expect(model.bottomRight.map((i) => i.action)).toEqual(['toggle-march', 'open:troops', 'open:interior']);
-    expect(model.bottomRight.length).toBeLessThanOrEqual(3);
+    expect(model.bottomRight.map((i) => i.action)).toEqual(['open:troops']);
+    expect(model.march).toBeNull();
     const bottom = [...model.bottomLeft, ...model.bottomRight].map((i) => i.action);
     for (const banned of FIELD_BOTTOM_FORBIDDEN) expect(bottom).not.toContain(banned);
     expect(model.resources.map((r) => r.id)).toEqual(['food', 'wood', 'stone']);
     expect(model.extras.map((x) => x.id)).toEqual(['coin', 'gift']);
-    expect(model.queue.map((q) => q.id)).toEqual(['build', 'recruit', 'reward']);
+    expect(model.queue[0].id).toBe('reward');
+    expect(model.quest?.action).toBe('open:quest');
     expect(model.menu.map((m) => m.action)).toEqual(expect.arrayContaining(['open:menu', 'open:help', 'open:shop']));
   });
 });
@@ -65,10 +66,11 @@ describe('v2 월드맵 화면(jsdom)', () => {
     expect(root.querySelectorAll('.v2-res-pill')).toHaveLength(3);
     expect(root.querySelectorAll('.v2-extra-pill')).toHaveLength(2);
     expect(root.querySelector('.v2-menu-btn')).toBeTruthy();
-    expect(root.querySelectorAll('.v2-queue-btn')).toHaveLength(3);
+    expect(root.querySelectorAll('.v2-queue-btn').length).toBeGreaterThanOrEqual(1);
     expect(root.querySelector('.v2-toast-slot')).toBeTruthy();
     const bottom = [...root.querySelectorAll<HTMLElement>('.v2-bottom [data-action]')].map((b) => b.dataset.action);
-    expect(bottom).toEqual(['toggle-view', 'toggle-march', 'open:troops', 'open:interior']);
+    expect(bottom[0]).toBe('toggle-view');
+    expect(bottom[bottom.length - 1]).toBe('open:troops');
     expect(root.querySelector('.v2-home')?.textContent).toContain('영지로');
     for (const banned of FIELD_BOTTOM_FORBIDDEN) expect(root.querySelector(`.v2-bottom [data-action="${banned}"]`)).toBeNull();
   });

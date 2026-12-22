@@ -245,11 +245,14 @@ export class AppV2 extends App {
     const stage = this.stage;
     const state = this.state;
     if (!stage || !state) return;
-    stage.querySelector('.v2-tile-card')?.remove();
+    stage.querySelector('.popup')?.remove();
     if (state.phase !== 'playing') return;
     const model = tileCardModel(this.skin, state, state.selectedTile);
     if (!model) return;
-    const card = buildTileCard(model, {
+    const tile = state.tiles[model.index];
+    const g = this.grid();
+    const p = tileToScreen(tile.x, tile.y, this.camera, this.viewport(stage), g.tilePx);
+    const card = buildTileCard(model, { x: p.x, y: p.y, cell: g.tilePx * this.camera.zoom }, {
       action: (button, index) => this.onCardAction(button, index),
       close: () => this.closePopup(),
     });
@@ -270,17 +273,11 @@ export class AppV2 extends App {
       return;
     }
     if (this.state) this.state.selectedTile = null;
-    this.stage?.querySelector('.v2-tile-card')?.remove();
+    this.stage?.querySelector('.popup')?.remove();
     this.draw();
   }
 
-  /** 카드는 화면에 고정되므로 칸에서 뻗는 팝업 거리는 없다. */
-  protected override popupReach(): { left: number; right: number; top: number; bottom: number } {
-    if (!this.isField()) return super.popupReach();
-    return { left: 0, right: 0, top: 0, bottom: 0 };
-  }
-
-  /** 고른 칸이 상단 HUD·하단 HUD·타일 카드·우측 큐에 가리지 않게 할 안전 영역. */
+  /** 고른 칸과 팝업이 상단 자원 바·하단 버튼에 가리지 않게 할 안전 영역. */
   protected override hudBounds(canvas: HTMLElement): { left: number; right: number; top: number; bottom: number } {
     if (!this.isField()) return super.hudBounds(canvas);
     const box = canvas.getBoundingClientRect();
@@ -291,12 +288,10 @@ export class AppV2 extends App {
       const r = node.getBoundingClientRect();
       if (r.height > 0) bounds.top = Math.max(bounds.top, r.bottom - box.top + 8);
     }
-    for (const node of Array.from(stage.querySelectorAll<HTMLElement>('.v2-bottom, .v2-tile-card'))) {
+    for (const node of Array.from(stage.querySelectorAll<HTMLElement>('.v2-bottom-dock, .v2-home'))) {
       const r = node.getBoundingClientRect();
       if (r.height > 0) bounds.bottom = Math.max(bounds.bottom, box.bottom - r.top + 8);
     }
-    const rail = stage.querySelector<HTMLElement>('.v2-queue')?.getBoundingClientRect();
-    if (rail && rail.width > 0) bounds.right = Math.max(bounds.right, box.right - rail.left + 4);
     return bounds;
   }
 

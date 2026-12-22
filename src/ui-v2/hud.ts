@@ -24,6 +24,7 @@ const ITEM_ICON: Record<string, IconId> = {
   build: 'hammer',
   recruit: 'helmet',
   reward: 'event',
+  quest: 'scroll',
   home: 'capital',
   march: 'march',
   army: 'army',
@@ -119,7 +120,19 @@ export function buildBottomHud(model: WorldHudModel, handlers: V2HudHandlers): H
   toast.setAttribute('role', 'status');
   toast.setAttribute('aria-live', 'polite');
   const right = el('div', { className: 'v2-bottom-right' });
-  for (const item of model.bottomRight) right.append(iconButton(item, handlers, 'v2-dock-btn'));
+  // 행군 중 표시(아이콘 + 남은 시간)
+  if (model.march) right.append(iconButton(model.march, handlers, 'v2-march-ind'));
+  if (model.quest) {
+    const quest = el('button', { className: 'v2-quest', type: 'button' });
+    quest.dataset.action = model.quest.action;
+    quest.append(span(model.quest.label, 'v2-quest-text'), icon('scroll', 'v2-icon v2-quest-icon'));
+    const action = model.quest.action;
+    quest.addEventListener('click', () => handlers.action(action));
+    right.append(quest);
+  }
+  const dock = el('div', { className: 'v2-bottom-dock' });
+  for (const item of model.bottomRight) dock.append(iconButton(item, handlers, 'v2-dock-btn'));
+  right.append(dock);
   bottom.append(left, toast, right);
   return bottom;
 }
@@ -141,7 +154,7 @@ export function patchHud(root: ParentNode, model: WorldHudModel): void {
     const num = root.querySelector(`.v2-extra-pill[data-extra="${x.id}"] .v2-num`);
     if (num) num.textContent = compactNumber(x.value);
   }
-  for (const item of [...model.queue, ...model.bottomRight]) {
+  for (const item of [...model.queue, ...model.bottomRight, ...(model.march ? [model.march] : [])]) {
     for (const btn of root.querySelectorAll<HTMLElement>(`[data-item="${item.id}"]`)) {
       const badge = btn.querySelector<HTMLElement>('.v2-badge');
       if (badge) {

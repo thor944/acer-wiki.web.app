@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { V2_FRAME_MAX_WIDTH, V2_RADIUS, V2_TOKENS, tokenVar, type V2TokenId } from '../src/ui-v2/tokens';
-import { BLOCK_TILES, cornerBrackets, sandColor } from '../src/ui-v2/world-renderer';
+import { GROUND, cornerBrackets, groundColor } from '../src/ui-v2/world-renderer';
 
 /** v2 디자인 토큰: TS(캔버스) ↔ CSS(DOM) 값이 같고, 1단계 지정 팔레트를 지킨다. */
 describe('v2 디자인 토큰', () => {
@@ -44,11 +44,16 @@ describe('v2 디자인 토큰', () => {
     expect(css).toContain(`--v2-frame-max: ${V2_FRAME_MAX_WIDTH}px`);
   });
 
-  it('월드맵 바탕은 황토 체커 + 11칸 블록 격자', () => {
-    expect(sandColor(0, 0)).toBe(V2_TOKENS.sandLight);
-    expect(sandColor(1, 0)).toBe(V2_TOKENS.sandDark);
-    expect(sandColor(3, 5)).toBe(V2_TOKENS.sandLight);
-    expect(BLOCK_TILES).toBe(11);
+  it('월드맵 바탕은 주황 황토 4색 얼룩(시드 고정)', () => {
+    const seen = new Set<string>();
+    for (let y = 0; y < 40; y += 1) for (let x = 0; x < 40; x += 1) seen.add(groundColor(x, y, 7));
+    expect([...seen].every((c) => (GROUND as readonly string[]).includes(c))).toBe(true);
+    expect(seen.size).toBeGreaterThanOrEqual(3);
+    expect(groundColor(5, 9, 7)).toBe(groundColor(5, 9, 7));
+    // 이웃 칸은 대개 같은 색(몇 칸 크기 얼룩)
+    let same = 0;
+    for (let x = 0; x < 100; x += 1) if (groundColor(x, 3, 7) === groundColor(x + 1, 3, 7)) same += 1;
+    expect(same).toBeGreaterThan(50);
   });
 
   it('선택 칸 코너 브래킷은 칸 네 모서리 바깥에 8획', () => {

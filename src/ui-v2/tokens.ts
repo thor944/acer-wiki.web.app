@@ -42,19 +42,16 @@ export const V2_RADIUS = { panel: 10, chip: 8 } as const;
 /** 모바일 세로 프레임 최대 폭(px). */
 export const V2_FRAME_MAX_WIDTH = 480;
 
-/** 월드맵 지형 보조 색(토큰 팔레트에 맞춘 도트 톤). */
+/** 월드맵 보조 색(주황 황토 바탕에 맞춘 도트 톤). */
 export const V2_MAP = {
-  waterDeep: '#6FB7C9',
-  waterLight: '#9AD3DD',
-  bank: '#CDB778',
-  hill: '#D9BF80',
-  hillShade: '#C2A466',
-  mountain: '#9C8466',
-  mountainShade: '#7A6450',
-  snow: '#F6F0E0',
-  tree: '#5E9A48',
-  treeDark: '#3F7536',
-  trunk: '#7A5638',
-  grid: 'rgba(110, 80, 55, 0.10)',
-  block: 'rgba(110, 80, 55, 0.22)',
+  waterDeep: '#5AAEA5',
+  waterLight: '#94CFD6',
+  shallow: '#6BB6AD',
+  edge: '#294D52',
+  mineFill: '#E2C27A',
+  mineLine: '#3C8C3C',
+  select: '#EFC35A',
+  /** 팝업·말풍선 바탕/테두리 */
+  popFill: '#FFFFF7',
+  popLine: '#5A3831',
 } as const;

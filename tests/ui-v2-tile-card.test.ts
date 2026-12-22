@@ -86,22 +86,25 @@ describe('v2 타일 정보 카드 버튼 분기', () => {
     expect(other.difficulty?.label).toMatch(/^(쉬움|입문|일반|어려움|지옥) [1-5]$/);
   });
 
-  it('DOM: 버튼 수·잠금 사유·클릭 콜백', () => {
+  it('DOM: 칸에 붙는 팝업(이름·좌표·정보 상자·버튼)', () => {
     const state = playing();
     const den = near(state, (i) => !!state.tiles[i].beast);
     const model = tileCardModel(getSkin('default'), state, den)!;
     const clicked: string[] = [];
-    const card = buildTileCard(model, { action: (b) => clicked.push(b.action), close: () => clicked.push('close') });
+    const card = buildTileCard(model, { x: 100, y: 200, cell: 34 }, { action: (b) => clicked.push(b.action), close: () => clicked.push('close') });
     const buttons = [...card.querySelectorAll<HTMLButtonElement>('.v2-act')];
     expect(buttons).toHaveLength(1);
-    expect(card.querySelector('.v2-card-title')?.textContent).toBe(model.heading);
+    expect(card.classList.contains('popup')).toBe(true);
+    expect(card.style.left).toBe('100px');
+    expect(card.querySelector('.v2-sr')?.textContent).toBe(model.heading);
+    expect(card.querySelector('.v2-pop-name')?.textContent).toBe(model.name);
+    expect(card.querySelector('.v2-pop-coords')?.textContent).toBe(model.coords);
+    expect(card.querySelector('.v2-pop-info .v2-pop-hp')).toBeTruthy();
     if (!buttons[0].disabled) {
       buttons[0].click();
       expect(['expand', 'attack']).toContain(clicked[0]);
     } else {
       expect(card.querySelector('.v2-act-reason')).toBeTruthy();
     }
-    card.querySelector<HTMLButtonElement>('.v2-card-close')?.click();
-    expect(clicked).toContain('close');
   });
 });

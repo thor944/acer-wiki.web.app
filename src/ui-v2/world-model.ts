@@ -2,6 +2,8 @@
  * v2 월드맵 화면 모델(순수 함수). DOM·캔버스 없이 게임 상태에서 HUD·타일 카드에 보일 값만 뽑는다.
  * 게임 규칙 판단(점령 가능 여부 등)은 `src/core` 와 기존 `tileInfo` 결과를 그대로 따른다.
  */
+import { canClaim } from '../core/game';
+import { specs } from '../spec';
 import { armyAway, armyGarrisoned, nowSec, fmtDuration } from '../core/march';
 import { capitalIndex, tileLevel, tileLevelTier } from '../core/territory';
 import type { GameState } from '../core/types';
@@ -64,8 +66,12 @@ export interface TileCardModel {
   /** 내구도(없으면 null) */
   hp: string | null;
   difficulty: { label: string; tier: string; sub: number; color: string } | null;
-  /** `+120/시간` (자원지가 아니면 null) */
-  yieldText: string | null;
+  /** `+120/시간` (자원지가 아니면 `+0/시간`) */
+  yieldText: string;
+  /** 생산 자원(아이콘용) */
+  yieldRes: string;
+  /** 점령에 드는 식량(`-N`, 점령할 수 없는 칸이면 null) */
+  claimCost: number | null;
   teams: string[];
   buttons: TileCardButton[];
   /** 유적 건설처럼 두 버튼 밖의 보조 동작(있을 때만) */
@@ -144,9 +150,10 @@ export function tileCardModel(skin: Skin, state: GameState, index: number | null
   const levelNum = state.phase === 'playing' && kind !== 'my-capital' ? tileLevel(state, info.index) : 0;
   const tier = levelNum > 0 ? tileLevelTier(levelNum) : null;
   const perHour = tilePerHour(tile);
+  const plotRes = tile.plot ? specs.map.plots.find((p) => p.id === tile.plot?.kind)?.resource : undefined;
   const teams = garrisonTeams(state)
     .filter((team) => team.index === info.index)
-    .map((team) => `${team.label} · ${team.troops}기`);
+    .map((team) => team.label);
   const ruin = info.actions.find((a) => a.id === 'build-ruin' && a.detail);
   const name = info.title;
   return {
@@ -157,7 +164,9 @@ export function tileCardModel(skin: Skin, state: GameState, index: number | null
     heading: `${name} ${info.coords}`,
     hp: hpRow === '—' ? null : hpRow,
     difficulty: tier ? { label: `${tier.tier.name} ${tier.sub}`, tier: tier.tier.name, sub: tier.sub, color: tier.tier.color } : null,
-    yieldText: perHour > 0 ? `+${perHour}/${t(skin, 'hourShort', '시간')}` : null,
+    yieldText: `+${perHour}/${t(skin, 'hourShort', '시간')}`,
+    yieldRes: plotRes ?? 'food',
+    claimCost: kind === 'neutral' || kind === 'bandit' ? canClaim(state, info.index).foodCost : null,
     teams,
     buttons: tileCardButtons(skin, state, info),
     extra: ruin ? fromAction('march', ruin.detail ?? ruin.label, ruin, 'gold') : null,
@@ -183,11 +192,15 @@ export interface WorldHudModel {
   /** 2×2 메뉴 드롭다운 */
   menu: HudItem[];
   profile: HudItem;
-  /** 우측 중간 세로 큐(건설·모집·보상) */
+  /** 우측 세로 알림: 보상(보물상자)·모집·건설 — 진행 중인 것만 */
   queue: HudItem[];
+  /** 행군 중이면 행군 아이콘 + 가장 짧은 남은 시간(없으면 null) */
+  march: HudItem | null;
+  /** 하단 오른쪽 위 퀘스트 한 줄(없으면 null) */
+  quest: HudItem | null;
   /** 좌하단: 영지로 */
   bottomLeft: HudItem[];
-  /** 우하단: 행군·군대·건설 */
+  /** 우하단: 군대 */
   bottomRight: HudItem[];
 }
 
@@ -197,6 +210,10 @@ export const FIELD_BOTTOM_FORBIDDEN = ['open:heroes', 'open:shop', 'open:army'] 
 export function worldHudModel(skin: Skin, state: GameState, hud: HudModel): WorldHudModel {
   const chests = (state.chests ?? []).length;
   const recruits = (state.recruits ?? []).length + (state.trainings ?? []).length;
+  const quest = hud.quests.find((q) => !q.done) ?? null;
+  const queue: HudItem[] = [{ id: 'reward', label: t(skin, 'v2QueueReward', '보상'), action: 'chest:popup', count: chests }];
+  if (recruits > 0) queue.push({ id: 'recruit', label: t(skin, 'v2QueueRecruit', '모집'), action: 'v2:recruit', count: recruits });
+  if (hud.buildCount > 0) queue.push({ id: 'build', label: t(skin, 'v2QueueBuild', '건설'), action: 'open:interior', count: hud.buildCount });
   return {
     resources: hud.resources.map((r) => ({
       id: r.id,
@@ -215,22 +232,20 @@ export function worldHudModel(skin: Skin, state: GameState, hud: HudModel): Worl
       { id: 'settings', label: t(skin, 'settings', '설정'), action: 'open:menu', count: null },
       { id: 'help', label: t(skin, 'v2Guide', '안내'), action: 'open:help', count: null },
       { id: 'shop', label: t(skin, 'shop', '상점'), action: 'open:shop', count: null },
+      { id: 'recruit', label: t(skin, 'recruitTab', '병사 모집'), action: 'v2:recruit', count: null },
       { id: 'time', label: t(skin, 'endTurn', '시간 보내기'), action: 'v2:advance', count: null },
       { id: 'save', label: t(skin, 'save', '저장'), action: 'v2:save', count: null },
       { id: 'title', label: t(skin, 'newGame', '새 게임'), action: 'v2:title', count: null },
     ],
     profile: { id: 'profile', label: t(skin, 'alliance', '연맹·세력'), action: 'open:alliance', count: null },
-    queue: [
-      { id: 'build', label: t(skin, 'v2QueueBuild', '건설'), action: 'open:interior', count: hud.buildCount },
-      { id: 'recruit', label: t(skin, 'v2QueueRecruit', '모집'), action: 'v2:recruit', count: recruits },
-      { id: 'reward', label: t(skin, 'v2QueueReward', '보상'), action: 'chest:popup', count: chests },
-    ],
+    queue,
+    march:
+      state.marches.length > 0
+        ? { id: 'march', label: t(skin, 'marching', '행군'), action: 'toggle-march', count: state.marches.length, sub: hud.marchNext }
+        : null,
+    quest: quest ? { id: 'quest', label: quest.text, action: 'open:quest', count: null } : null,
     bottomLeft: [{ id: 'home', label: t(skin, 'v2Home', '영지로'), action: 'toggle-view', count: null }],
-    bottomRight: [
-      { id: 'march', label: t(skin, 'marching', '행군'), action: 'toggle-march', count: state.marches.length, sub: hud.marchNext },
-      { id: 'army', label: t(skin, 'troops', '군대'), action: 'open:troops', count: null },
-      { id: 'build', label: t(skin, 'v2QueueBuild', '건설'), action: 'open:interior', count: hud.buildCount },
-    ],
+    bottomRight: [{ id: 'army', label: t(skin, 'troops', '군대'), action: 'open:troops', count: null }],
   };
 }
 
