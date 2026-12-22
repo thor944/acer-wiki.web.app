@@ -160,6 +160,8 @@ describe('내성(영지) 배치도', () => {
 describe('부대·영웅·장비 패널', () => {
   it('부대 편성에서 모집을 누르면 모집 대기열이 생긴다', async () => {
     const { root } = await loadApp();
+    // 영웅·상점·부대 편성 버튼은 영지(내성) 안에서만 보인다
+    (root.querySelector('[data-action="toggle-view"]') as HTMLButtonElement).click();
     (root.querySelector('[data-action="open:army"]') as HTMLButtonElement).click();
     const modal = root.querySelector('[data-panel="army"]') as HTMLElement;
     expect(modal).toBeTruthy();
@@ -176,6 +178,8 @@ describe('부대·영웅·장비 패널', () => {
 
   it('영웅 패널에서 공봉·빙의 버튼이 실제 상태를 바꾼다', async () => {
     const { root } = await loadApp();
+    // 영웅·상점·부대 편성 버튼은 영지(내성) 안에서만 보인다
+    (root.querySelector('[data-action="toggle-view"]') as HTMLButtonElement).click();
     (root.querySelector('[data-action="open:heroes"]') as HTMLButtonElement).click();
     const modal = root.querySelector('[data-panel="heroes"]') as HTMLElement;
     const candidate = modal.querySelector('[data-candidate]') as HTMLElement;

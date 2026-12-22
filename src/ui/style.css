@@ -625,6 +625,55 @@ button:disabled {
   pointer-events: auto;
 }
 
+/* 독 버튼 개수 배지(진행 중 행군·건설) */
+.dock-btn {
+  position: relative;
+}
+
+.dock-btn.on {
+  border-color: var(--ui-cta, #e0a63a);
+  background: #fff1cf;
+}
+
+.dock-badge {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  border: 2px solid #fff;
+  border-radius: 9px;
+  background: var(--ui-alert, #d9473a);
+  color: #fff;
+  font-size: 10px;
+  font-weight: 900;
+  line-height: 14px;
+  text-align: center;
+  box-sizing: border-box;
+}
+
+.dock-badge[hidden] {
+  display: none;
+}
+
+/* 영지 안: 영웅·상점·부대 편성 독을 영지 화면(z 30) 위, 뒤로가기 아래 왼쪽 세로로 띄운다 */
+.stage[data-view='interior'] .castle-dock {
+  z-index: 31;
+  top: 62px;
+  left: 8px;
+  right: auto;
+  bottom: auto;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.stage[data-view='interior'] .castle-dock .square-btn {
+  width: 44px;
+  height: 44px;
+  padding: 6px;
+}
+
 .square-btn {
   width: 50px;
   height: 50px;
@@ -2374,11 +2423,18 @@ button:disabled {
 }
 
 .territory-back .back-label {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
+  margin-left: 4px;
+  font-size: 12px;
+  font-weight: 800;
+  color: #3e3229;
+  white-space: nowrap;
+}
+
+/* 월드맵 복귀 버튼은 글자와 함께 보이도록 폭을 늘린다 */
+.territory-back {
+  width: auto;
+  min-width: 44px;
+  padding: 0 10px 0 8px;
 }
 
 .territory-title {
@@ -3029,6 +3085,45 @@ button:disabled {
   border: 2px solid var(--ui-ink, #5a4636);
   border-radius: 10px;
   box-shadow: 0 3px 0 rgba(59, 42, 30, 0.3);
+}
+
+/* 월드맵: `행군` 버튼으로 펼치는 드로어(우하단 독 위). 접혀 있으면 숨긴다. */
+.march-list[hidden] {
+  display: none;
+}
+
+.stage[data-view='field'] .march-list {
+  top: auto;
+  left: auto;
+  right: 6px;
+  bottom: 74px;
+  transform: none;
+  width: min(280px, calc(100% - 12px));
+  max-height: min(52%, 420px);
+  overflow-y: auto;
+  z-index: 33;
+  animation: march-drawer-in 0.14s ease-out;
+}
+
+@keyframes march-drawer-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+.march-close {
+  width: 22px;
+  height: 22px;
+  margin-left: 4px;
+  padding: 0;
+  font-size: 14px;
+  font-weight: 900;
+  line-height: 1;
+  color: #fff;
+  background: #d9473a;
+  border: 2px solid #6e2a20;
+  border-radius: 6px;
 }
 
 /* 영토 화면에서는 우상단에 남은 시간만 작게 */

@@ -1,6 +1,7 @@
 import { button, el, span } from './dom';
 import { hasIcon, icon, weatherIcon, type IconId } from './icons';
 import type { HudModel, HudIconModel } from './model';
+import { badgeText, dockActions, type DockAction } from './hud-layout';
 import { SEASON_ORDER } from '../skins';
 import type { SkinUiTheme } from '../skins';
 
@@ -14,8 +15,10 @@ import type { SkinUiTheme } from '../skins';
  * - 우상단: 어두운 세로 알약 아이콘 바(전체 메뉴·연맹/세력·도움말·알림·랭킹) + 이벤트·보관함
  * - 우하단: 건설·제작 타이머(망치 + 남은 시간) + 퀘스트 한 줄 + 두루마리 퀘스트 버튼
  * 아이콘은 `icons.ts` 의 자체 픽셀 아트이며, 버튼 이름은 `.sr` 텍스트와 aria-label 로 남긴다.
- * - 좌하단: 세로 사각 버튼 3개(거점 점프·로그/메시지·내성↔필드)
- * - 최하단: 가로 사각 버튼 4개(영웅·상점/내정·지도·부대 편성)
+ * - 좌하단: 세로 사각 버튼(거점 점프·지도[월드맵만]·로그/메시지·내성↔필드)
+ * - 우하단 독(화면 모드별, `hud-layout.ts`):
+ *   월드맵 = `행군`(드로어 토글, 진행 중 행군 배지) · `건설중인 내역`(진행 중 건설 배지)
+ *   영지 안 = `영웅` · `상점` · `부대 편성` (영지 화면 위에 떠 있다)
  * HUD 는 무대 위에 겹쳐 놓는 오버레이라 버튼만 입력을 받는다(CSS `.hud{pointer-events:none}`).
  */
 export interface HudHandlers {
@@ -60,6 +63,47 @@ function iconButton(item: HudIconModel, handlers: HudHandlers, className: string
     class: className,
     dataset: { action: `open:${item.id}`, label: item.label, glyph: item.glyph },
   });
+}
+
+/** 독 버튼 하나: 아이콘 + (있으면) 개수 배지. */
+function dockButton(model: HudModel, action: DockAction, handlers: HudHandlers): HTMLButtonElement {
+  const strings = model.skin.strings;
+  const spec: Record<DockAction, [string, IconId, number | null]> = {
+    'toggle-march': [strings.marching ?? '행군', 'flag', model.marchCount],
+    'open:interior': [strings.buildQueue ?? '건설중인 내역', 'hammer', model.buildCount],
+    'open:heroes': [strings.heroes ?? '영웅', 'heroes', null],
+    'open:shop': [strings.shop ?? '상점', 'shop', null],
+    'open:army': [strings.armyEdit ?? '부대 편성', 'army', null],
+  };
+  const [label, iconId, count] = spec[action];
+  const isMarch = action === 'toggle-march';
+  const aria: Record<string, string> = {};
+  if (count !== null) aria['aria-label'] = `${label} ${count}`;
+  if (isMarch) {
+    aria['aria-expanded'] = model.marchOpen ? 'true' : 'false';
+    aria['aria-controls'] = 'march-drawer';
+  }
+  const btn = pixelButton(label, iconId, () => handlers.action(action), {
+    class: `square-btn dock-btn${isMarch && model.marchOpen ? ' on' : ''}`,
+    dataset: { action, dock: action },
+    aria,
+  });
+  if (count !== null) {
+    const text = badgeText(count);
+    const badge = span(text, 'dock-badge');
+    badge.setAttribute('aria-hidden', 'true');
+    if (!text) badge.hidden = true;
+    btn.append(badge);
+  }
+  return btn;
+}
+
+/** 우하단 독(`.hud-right`). 월드맵이면 `world-dock`, 영지 안이면 `castle-dock`. */
+export function buildDock(model: HudModel, handlers: HudHandlers): HTMLElement {
+  const dock = el('div', { className: `hud-right ${model.viewMode === 'field' ? 'world-dock' : 'castle-dock'}` });
+  dock.dataset.mode = model.viewMode;
+  for (const action of dockActions(model.viewMode, model.inCastle)) dock.append(dockButton(model, action, handlers));
+  return dock;
 }
 
 const RES_ICON: Record<string, IconId> = { food: 'food', wood: 'wood', stone: 'stone' };
@@ -198,7 +242,7 @@ export function buildHud(model: HudModel, palette: SkinUiTheme, handlers: HudHan
   );
   questBlock.append(slots, questBar);
 
-  // ── 좌하단 3버튼 / 최하단 4버튼 (아이콘 사각 버튼)
+  // ── 좌하단 세로 버튼(거점 점프·[월드맵이면 지도]·로그·내성↔필드)
   const left = el('div', { className: 'hud-left' });
   const modeLabel = model.viewMode === 'field' ? (skin.strings.interiorMode ?? '내성') : (skin.strings.fieldMode ?? '필드');
   left.append(
@@ -206,6 +250,16 @@ export function buildHud(model: HudModel, palette: SkinUiTheme, handlers: HudHan
       class: 'square-btn',
       dataset: { action: 'jump-capital' },
     }),
+  );
+  if (model.viewMode === 'field') {
+    left.append(
+      pixelButton(skin.strings.minimap ?? '지도', 'minimap', () => handlers.action('open:minimap'), {
+        class: 'square-btn',
+        dataset: { action: 'open:minimap' },
+      }),
+    );
+  }
+  left.append(
     pixelButton(skin.strings.log ?? '로그·메시지', 'chat', () => handlers.action('open:alert'), {
       class: 'square-btn',
       dataset: { action: 'open:alert' },
@@ -213,22 +267,15 @@ export function buildHud(model: HudModel, palette: SkinUiTheme, handlers: HudHan
     pixelButton(modeLabel, model.viewMode === 'field' ? 'interior' : 'field', () => handlers.action('toggle-view'), {
       class: 'square-btn mode-btn',
       dataset: { action: 'toggle-view', mode: model.viewMode },
-      aria: { 'aria-label': model.viewMode === 'field' ? '내성 보기' : '필드 보기' },
+      aria: { 'aria-label': model.viewMode === 'field' ? '내성 보기' : '월드맵으로 돌아가기' },
     }),
   );
 
-  const right = el('div', { className: 'hud-right' });
-  const bottom: [string, IconId, string][] = [
-    [skin.strings.heroes ?? '영웅', 'heroes', 'open:heroes'],
-    [skin.strings.shop ?? '상점', 'shop', 'open:shop'],
-    [skin.strings.minimap ?? '지도', 'minimap', 'open:minimap'],
-    [skin.strings.armyEdit ?? '부대 편성', 'army', 'open:army'],
-  ];
-  for (const [label, iconId, action] of bottom) {
-    right.append(pixelButton(label, iconId, () => handlers.action(action), { class: 'square-btn', dataset: { action } }));
-  }
+  // ── 우하단 독: 화면 모드별 버튼(hud-layout.ts)
+  //    월드맵 = 행군(드로어 토글)·건설중인 내역 / 영지 안 = 영웅·상점·부대 편성
+  const right = buildDock(model, handlers);
 
-  hud.append(resPanel, topRight);
+  hud.append(resPanel, topRight);  hud.append(resPanel, topRight);
 
   // ── 상단 침공 경보(봉수대가 포착한 침공) — 누르면 세력·전황 패널
   if (model.invasion) {

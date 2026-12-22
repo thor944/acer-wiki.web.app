@@ -94,7 +94,7 @@ describe('HUD 모델', () => {
 });
 
 describe('HUD DOM', () => {
-  it('자원 3종·배지 3개·골드·시각·세로 아이콘 5+2·건설 슬롯 2·퀘스트·버튼 3+4 를 그린다', () => {
+  it('자원 3종·배지 3개·골드·시각·세로 아이콘 5+2·건설 슬롯 2·퀘스트·좌하단 4·월드맵 독 2 를 그린다', () => {
     const state = playingState();
     const model = buildHudModel(skin, state, weatherView(skin, state, DEFAULT_UI_SETTINGS), 'field');
     const hud = buildHud(model, uiTheme(skin), { action: () => {} });
@@ -116,13 +116,12 @@ describe('HUD DOM', () => {
     expect(hud.querySelectorAll('.build-slot')).toHaveLength(2);
     expect(hud.querySelectorAll('.quest-line').length).toBe(model.quests.length);
 
-    expect(hud.querySelectorAll('.hud-left .square-btn')).toHaveLength(3);
-    expect(hud.querySelectorAll('.hud-right .square-btn')).toHaveLength(4);
-    expect([...hud.querySelectorAll('.hud-right .square-btn')].map((b) => b.textContent)).toEqual([
-      '영웅',
-      '상점',
-      '지도',
-      '부대 편성',
+    expect(hud.querySelectorAll('.hud-left .square-btn')).toHaveLength(4);
+    expect(hud.querySelector('.hud-left [data-action="open:minimap"]')).toBeTruthy();
+    // 월드맵 독: 행군·건설중인 내역만
+    expect([...hud.querySelectorAll('.hud-right .square-btn')].map((b) => b.querySelector('.sr')?.textContent)).toEqual([
+      '행군',
+      '건설중인 내역',
     ]);
   });
 
@@ -133,11 +132,11 @@ describe('HUD DOM', () => {
     const hud = buildHud(model, uiTheme(skin), { action: (id) => seen.push(id) });
     document.body.append(hud);
 
-    (hud.querySelector('[data-action="open:heroes"]') as HTMLButtonElement).click();
+    (hud.querySelector('[data-action="toggle-march"]') as HTMLButtonElement).click();
     (hud.querySelector('[data-action="open:menu"]') as HTMLButtonElement).click();
     (hud.querySelector('[data-action="jump-capital"]') as HTMLButtonElement).click();
     (hud.querySelector('[data-action="toggle-view"]') as HTMLButtonElement).click();
-    expect(seen).toEqual(['open:heroes', 'open:menu', 'jump-capital', 'toggle-view']);
+    expect(seen).toEqual(['toggle-march', 'open:menu', 'jump-capital', 'toggle-view']);
   });
 
   it('내성 모드에서는 전환 버튼 라벨이 필드가 된다', () => {
