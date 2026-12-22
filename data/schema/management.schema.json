@@ -250,6 +250,79 @@
         }
       }
     },
+    "exclusiveOptions": {
+      "type": "object",
+      "required": [
+        "slots",
+        "maxLocked",
+        "rerollCost",
+        "lockFixerCost",
+        "pool"
+      ],
+      "properties": {
+        "slots": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "maxLocked": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "rerollCost": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "number",
+            "minimum": 0
+          }
+        },
+        "lockFixerCost": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "pool": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": [
+              "id",
+              "name",
+              "kind",
+              "range"
+            ],
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "kind": {
+                "type": "string"
+              },
+              "range": {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                },
+                "minItems": 2,
+                "maxItems": 2
+              },
+              "weight": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              }
+            }
+          }
+        },
+        "rules": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
     "policy": {
       "type": "object",
       "required": [

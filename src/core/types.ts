@@ -146,6 +146,17 @@ export interface EquipmentInst {
   recrafts: number;
   /** M4: 재제작 성장치 %(명광 갑옷·백참도: management.craft.growthStats 순서) */
   growth: number[];
+  /** 전용 무기 랜덤 옵션 슬롯(management.exclusiveOptions). 일반 장비는 없다. */
+  options?: ExclusiveOption[];
+  /** 전용 무기 옵션 리롤 횟수(난수 시드) */
+  optionRerolls?: number;
+}
+
+/** 전용 무기 랜덤 옵션 1칸: 옵션 풀 id + 굴린 수치 + 고정기 잠금 여부. */
+export interface ExclusiveOption {
+  id: string;
+  value: number;
+  locked: boolean;
 }
 
 /** 장비에 붙은 효과 1개: equipment-effects.json 의 항목 id + 0~1 굴림값. */

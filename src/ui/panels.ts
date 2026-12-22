@@ -72,7 +72,7 @@ import {
 import { button, el, span } from './dom';
 import { unitThumb } from './sprites';
 import { skinDom } from './naming';
-import { buildQuests, fmtClock, fmtDuration, SCREEN_FIT_OPTIONS, tileInfo, type ScreenFit, type UiSettings } from './model';
+import { buildQuests, exclusiveOptionsModel, fmtClock, fmtDuration, SCREEN_FIT_OPTIONS, tileInfo, type ScreenFit, type UiSettings } from './model';
 import { nextMilestone, rankings, ruinsOf, stateCalendar, VICTORY_REASON_TEXT } from '../core/victory';
 import type { ModalCtaModel, ModalTabModel } from './modal';
 
@@ -134,6 +134,36 @@ export function costText(skin: Skin, cost: Cost): string {
   return Object.entries(cost)
     .map(([key, value]) => `${resourceName(skin, key, key)} ${Math.ceil(value)}`)
     .join(' · ');
+}
+
+/** 전용 무기 랜덤 옵션: 옵션 목록 + 칸마다 🔒 고정 토글(고정기) + 리롤 버튼. */
+function exclusiveOptionsPanel(ctx: PanelContext, instId: string): HTMLElement | null {
+  const { skin, state } = ctx;
+  const model = exclusiveOptionsModel(skin, state, instId);
+  if (!model) return null;
+  const box = el('div', { className: 'exclusive-options' });
+  box.dataset.instance = instId;
+  const fixerName = resourceName(skin, 'fixer', '고정기');
+  box.append(
+    span(
+      `${t(skin, 'exclusiveOptions', '전용 무기 옵션')} · 🔒 ${model.lockedCount}/${model.maxLocked} · ${fixerName} ${model.fixer}${t(skin, 'countUnit', '개')}`,
+      'exclusive-options-title',
+    ),
+  );
+  for (const r of model.rows) {
+    const line = el('div', { className: `exclusive-option${r.locked ? ' locked' : ''}` });
+    line.dataset.slot = String(r.slot);
+    const lockLabel = r.locked ? `🔒 ${t(skin, 'optionLocked', '고정됨')}` : `🔓 ${t(skin, 'optionLock', '고정')} (${model.lockCostText})`;
+    line.append(span(r.label, 'exclusive-option-label'), actButton(ctx, lockLabel, r.action, r.disabledReason !== null, r.disabledReason ?? ''));
+    box.append(line);
+  }
+  box.append(
+    actionRow(
+      actButton(ctx, t(skin, 'optionReroll', '옵션 리롤'), model.rerollAction, model.rerollDisabledReason !== null, model.rerollDisabledReason ?? ''),
+      span(model.rerollCostText, 'action-hint'),
+    ),
+  );
+  return box;
 }
 
 function sectionTitle(text: string, sub?: string): HTMLElement {
@@ -680,6 +710,8 @@ function buildingBody(ctx: PanelContext, tab: string): HTMLElement {
         span(equipmentEffectSummary(inst, squadLevel).join(' · '), 'equipment-effect-numbers'),
         span(inst.equippedSoldierId ? `${t(skin, 'equipped', '장착')}: ${soldierLabel(ctx, inst.equippedSoldierId)}` : t(skin, 'unequipped', '미장착'), 'equipment-state'),
       );
+      const optionBox = exclusiveOptionsPanel(ctx, inst.id);
+      if (optionBox) item.append(optionBox);
       const buttons: HTMLElement[] = [actButton(ctx, t(skin, 'refine', '제련'), `refine:${inst.id}`, !refineCheck.ok, refineCheck.reason ?? '')];
       if (state.resources.fixer > 0) {
         const fixerCheck = canRefineWithFixer(state, inst.id);

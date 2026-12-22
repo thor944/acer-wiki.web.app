@@ -3,6 +3,7 @@ import { buildRuin } from '../core/victory';
 import { buildResultOverlay } from './result-view';
 import { skinDom, skinText } from './naming';
 import { advanceSeconds, advanceTime, canClaim, chooseStart, createGame, factionTerritoryCount, passable } from '../core/game';
+import { rerollOptions, toggleOptionLock } from '../core/exclusive';
 import { acquireHero, embodyHero, enactPolicy, craftEquipment, deploySquad, equipItem, promoteSquad, recallSquad, recraftEquipment, recruitSoldiers, redrawHero, refineEquipment, refineEquipmentWithFixer, startConstruction, trainSquad, trainSquadWithScroll } from '../core/management';
 import { MARCH_KIND_LABEL, fmtDuration, marchPosition, marchSpeedOptions, nowSec, startAttackMarch, startClaimMarch, startRecall, startTransfer } from '../core/march';
 import { capitalIndex, outposts, startHoldingBuild, syncCastleLayout, tileLevel, tileLevelTier } from '../core/territory';
@@ -1126,6 +1127,12 @@ export class App {
       case 'recraft':
         result = recraftEquipment(state, a);
         break;
+      case 'optReroll':
+        result = rerollOptions(state, a);
+        break;
+      case 'optLock':
+        result = toggleOptionLock(state, a, Number(b ?? 0));
+        break;
       case 'redraw':
         result = redrawHero(state, a);
         break;
@@ -1161,6 +1168,8 @@ export class App {
       embody: t(this.skin, 'embodyDone', '영웅이 빙의했습니다.'),
       craft: t(this.skin, 'craftDone', '장비를 제작했습니다.'),
       recraft: t(this.skin, 'recraftDone', '장비를 재제작했습니다.'),
+      optReroll: t(this.skin, 'optionRerollDone', '옵션을 다시 뽑았습니다.'),
+      optLock: t(this.skin, 'optionLockDone', '옵션 고정을 바꿨습니다.'),
       redraw: t(this.skin, 'redrawDone', '초상화를 다시 그렸습니다.'),
       refine: t(this.skin, 'refineDone', '제련했습니다.'),
       equip: t(this.skin, 'equipDone', '장비를 장착했습니다.'),
@@ -1423,8 +1432,8 @@ export function parseAction(actionId: string): [string, string, string | undefin
   if (sep < 0) return [actionId, '', undefined];
   const verb = actionId.slice(0, sep);
   const rest = actionId.slice(sep + 1);
-  if (verb === 'refine' || verb === 'refineFixer' || verb === 'recraft') return [verb, rest, undefined];
-  if (verb === 'equip') {
+  if (verb === 'refine' || verb === 'refineFixer' || verb === 'recraft' || verb === 'optReroll') return [verb, rest, undefined];
+  if (verb === 'equip' || verb === 'optLock') {
     const last = rest.lastIndexOf(':');
     return last < 0 ? [verb, rest, undefined] : [verb, rest.slice(0, last), rest.slice(last + 1)];
   }
