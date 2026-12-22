@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { specs } from '../src/spec';
-import { boxGap, boxOf, createGame, growTerritory } from '../src/core/game';
+import { aiColor, boxGap, boxOf, createGame, growTerritory } from '../src/core/game';
 import { bigArtTile, startSquare } from '../src/core/territory';
 import { passable } from '../src/core/game';
 import { neighbors } from '../src/core/mapgen';
@@ -71,6 +71,7 @@ describe('AI 적군 영지 생성', () => {
           boxes.push(box);
           for (let y = box.y0 - 1; y <= box.y1 + 1; y += 1)
             for (let x = box.x0 - 1; x <= box.x1 + 1; x += 1) {
+              if (x < 0 || y < 0 || x >= w || y >= specs.map.grid.mvpHeight) continue;
               const t = state.tiles[y * w + x];
               if (t) expect(bigArtTile(t), `${d.id}/${seed} ${f.id} 둘레 ${x},${y}`).toBe(false);
             }
@@ -115,6 +116,14 @@ describe('AI 적군 영지 생성', () => {
     const blob = growTerritory(specs.map, state.tiles, start, 6, new Set<number>());
     expect(blob).toHaveLength(6);
     expect(blob[0]).toBe(start);
+  });
+
+  it('세력이 96개여도 이름·색이 겹치지 않고 플레이어 파랑과 구분된다', () => {
+    const state = createGame('brutal', 31);
+    expect(state.factions.length).toBe(97);
+    expect(new Set(state.factions.map((f) => f.name)).size).toBe(97);
+    expect(new Set(state.factions.map((f) => f.color)).size).toBe(97);
+    for (let n = 1; n <= 200; n += 1) expect(aiColor(n)).toMatch(/^#[0-9a-f]{6}$/);
   });
 
   it('어려울수록 AI 가 많다', () => {

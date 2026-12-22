@@ -36,6 +36,31 @@ const AI_COLORS = [
   '#8a9a2e', '#c07a2e', '#2e8ab0', '#7a4a2e', '#b03a5a', '#4e7a4e',
 ];
 
+function hslHex(h: number, sat: number, light: number): string {
+  const a = sat * Math.min(light, 1 - light);
+  const f = (n: number) => {
+    const k = (n + h / 30) % 12;
+    const c = light - a * Math.max(-1, Math.min(k - 3, 9 - k, 1));
+    return Math.round(c * 255).toString(16).padStart(2, '0');
+  };
+  return `#${f(0)}${f(8)}${f(4)}`;
+}
+
+/**
+ * n 번째(1부터) AI 세력 색. 앞 12개는 고정 팔레트, 그 뒤는 황금각으로 색상을 돌리며
+ * 채도·밝기를 단계별로 바꿔 서로 다른 색을 만든다. 플레이어 파랑(색상 190~225°)은 피한다.
+ */
+export function aiColor(n: number): string {
+  if (n <= AI_COLORS.length) return AI_COLORS[n - 1];
+  const k = n - AI_COLORS.length - 1;
+  let hue = (k * 137.508 + 17) % 360;
+  if (hue >= 190 && hue <= 225) hue = (hue + 40) % 360;
+  const band = k % 3;
+  const sat = [0.5, 0.42, 0.58][band];
+  const light = [0.46, 0.36, 0.56][Math.floor(k / 3) % 3];
+  return hslHex(hue, sat, light);
+}
+
 export function passable(spec: MapSpec, tile: Tile): boolean {
   const t = spec.terrain.find((x) => x.id === tile.terrain);
   return !!t && t.passable;
@@ -232,7 +257,7 @@ export function createGame(
       growthPerHour: difficulty.aiGrowthPerHour,
       hpMul: range.hpMul,
       atkMul: range.atkMul,
-      color: AI_COLORS[(lordNo - 1) % AI_COLORS.length],
+      color: aiColor(lordNo),
       // M3: 자기 영지 규모만큼 병력을 들고 시작하고, 난이도별 첫 침공 시각을 잡는다.
       troops: Math.round(territory.length * specs.invasion.growth.troopCapPerTile * 0.4),
       food: specs.invasion.growth.expansionFoodCost * 2,
