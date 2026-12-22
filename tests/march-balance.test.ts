@@ -70,10 +70,10 @@ describe('빈 땅 점령 행군', () => {
     advanceSeconds(state, seconds);
     expect(state.tiles[target].owner).toBe(state.playerId);
     expect(state.marchLog.some((m) => m.kind === 'claim')).toBe(true);
-    // 부대는 본성으로 돌아온다.
-    expect(state.marches.map((m) => m.kind)).toEqual(['return']);
-    advanceSeconds(state, seconds + 1);
+    // 부대는 본성으로 돌아가지 않고 점령한 칸에 주둔한다.
+    expect(state.marches).toHaveLength(0);
     expect(armyAway(state)).toBe(false);
+    expect(state.armyAt).toBe(target);
   });
 
   it('출전 부대가 없으면 점령할 수 없다', () => {

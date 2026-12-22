@@ -5,7 +5,21 @@ import { skinDom, skinText } from './naming';
 import { advanceSeconds, advanceTime, canClaim, chooseStart, createGame, factionTerritoryCount, passable } from '../core/game';
 import { rerollOptions, toggleOptionLock } from '../core/exclusive';
 import { acquireHero, embodyHero, enactPolicy, craftEquipment, deploySquad, equipItem, promoteSquad, recallSquad, recraftEquipment, recruitSoldiers, redrawHero, refineEquipment, refineEquipmentWithFixer, startConstruction, trainSquad, trainSquadWithScroll } from '../core/management';
-import { MARCH_KIND_LABEL, fmtDuration, marchPosition, marchSpeedOptions, nowSec, startAttackMarch, startClaimMarch, startRecall, startTransfer } from '../core/march';
+import {
+  MARCH_KIND_LABEL,
+  armyGarrisoned,
+  fmtDuration,
+  marchPosition,
+  marchSpeedOptions,
+  nowSec,
+  sortieTargets,
+  startAttackMarch,
+  startClaimMarch,
+  startRecall,
+  startReturnArmy,
+  startStationMarch,
+  startTransfer,
+} from '../core/march';
 import { capitalIndex, outposts, startHoldingBuild, syncCastleLayout, tileLevel, tileLevelTier } from '../core/territory';
 import { buildCastleView, buildScoutView, buildHoldingView, type YardSelection } from './territory-view';
 import {
@@ -90,6 +104,8 @@ export class App {
   private camera: Camera = { x: 24, y: 24, zoom: 1 };
   /** 선택한 칸을 안전 영역으로 데려오는 카메라 패닝(requestAnimationFrame id). 드래그·핀치·휠이 시작되면 취소한다. */
   private panFrame: number | null = null;
+  /** 주둔지에서 출정할 칸 고르기 중(맞닿은 출정 가능 칸을 점선으로 띄운다) */
+  private sortieMode = false;
   /** requestDraw 로 예약한 그리기(requestAnimationFrame id). 바로 그리면 취소한다. */
   private drawFrame: number | null = null;
   /** 마지막 전투 결과(전장 오버레이). 닫으면 null. */
@@ -784,6 +800,8 @@ export class App {
 
   private selectTile(index: number): void {
     if (!this.state) return;
+    // 출정 칸 고르기 중 다른 곳(출정 가능한 칸 밖)을 누르면 고르기를 끝낸다.
+    if (this.sortieMode && !sortieTargets(this.state).includes(index)) this.sortieMode = false;
     this.state.selectedTile = index;
     this.draw();
     this.drawPopup();
@@ -940,9 +958,49 @@ export class App {
       this.renderGame();
       return;
     }
+    if (id === 'sortie') {
+      // 주둔지에서 출정: 맞닿은 칸 중 공격·점령할 수 있는 곳을 점선으로 띄우고, 그 칸을 눌러 출정한다.
+      const targets = sortieTargets(state);
+      if (targets.length === 0) {
+        this.showToast(t(this.skin, 'noSortieTarget', '주둔지와 맞닿은 칸 중 출정할 곳이 없습니다'));
+        return;
+      }
+      this.sortieMode = true;
+      state.selectedTile = null;
+      this.showToast(`${t(this.skin, 'sortiePick', '점선 칸을 눌러 출정하세요')} · ${targets.length}곳`);
+      this.renderGame();
+      return;
+    }
+    if (id === 'return-army') {
+      const result = startReturnArmy(state);
+      if (!result.ok || !result.march) {
+        this.showToast(`귀환할 수 없습니다: ${result.reason ?? ''}`);
+        return;
+      }
+      this.sortieMode = false;
+      this.showToast(`${t(this.skin, 'returnArmy', '본성 귀환')} · 도착 ${fmtDuration(result.march.arriveAt - result.march.departAt)}`);
+      state.selectedTile = null;
+      void saveGame(state, storage);
+      this.renderGame();
+      return;
+    }
+    if (id === 'station') {
+      const result = startStationMarch(state, index);
+      if (!result.ok || !result.march) {
+        this.showToast(`부대를 옮길 수 없습니다: ${result.reason ?? ''}`);
+        return;
+      }
+      this.sortieMode = false;
+      this.showToast(`${t(this.skin, 'stationArmy', '부대 이동')} · ${result.march.tiles}칸 · 도착 ${fmtDuration(result.march.arriveAt - result.march.departAt)}`);
+      state.selectedTile = null;
+      void saveGame(state, storage);
+      this.renderGame();
+      return;
+    }
     if (id === 'attack') {
-      // v6: 점령 = 출정. 도착하면 전투가 벌어지고 부대는 본성으로 돌아온다.
+      // v6: 점령 = 출정. 도착하면 전투가 벌어지고, 이기면 그 칸에 주둔한다(지면 본성으로 돌아온다).
       const result = startAttackMarch(state, index);
+      this.sortieMode = false;
       if (!result.ok || !result.march) {
         this.showToast(`출정할 수 없습니다: ${result.reason ?? ''}`);
         return;
@@ -979,6 +1037,7 @@ export class App {
     }
     // 빈 땅 점령도 출전 부대가 행군해 도착해야 이뤄진다(거점 4칸 이내는 빠르다).
     const result = startClaimMarch(state, idx);
+    this.sortieMode = false;
     if (!result.ok || !result.march) {
       this.showToast(`점령할 수 없습니다: ${result.reason ?? ''}`);
       this.renderGame();
@@ -1296,6 +1355,15 @@ export class App {
       season,
       sprites,
       outposts: outposts(state).map((h) => h.index),
+      stationed:
+        state.phase === 'playing' && armyGarrisoned(state) && state.armyAt !== null && state.armyAt !== undefined
+          ? {
+              index: state.armyAt,
+              troops: state.army.reduce((n, q) => n + q.count, 0),
+              color: state.factions.find((f) => f.id === state.playerId)?.color,
+            }
+          : null,
+      sortieTargets: this.sortieMode ? sortieTargets(state) : [],
       tierOverlay:
         this.settings.levelOverlay && state.phase === 'playing'
           ? (index) => {
@@ -1421,7 +1489,7 @@ export class App {
       return {
         id: m.id,
         // 지도 렌더러는 점령 출정을 출정과 같은 모양으로 그린다.
-        kind: m.kind === 'claim' ? ('attack' as const) : m.kind,
+        kind: m.kind === 'claim' ? ('attack' as const) : m.kind === 'station' ? ('transfer' as const) : m.kind,
         points: m.path.map((wp) => ({ x: state.tiles[wp.index].x, y: state.tiles[wp.index].y })),
         times: m.path.map((wp) => wp.at),
         pos: { x: pos.x, y: pos.y },

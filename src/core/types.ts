@@ -417,7 +417,7 @@ export interface HoldingState {
   garrison: TroopStack[];
 }
 
-export type MarchKind = 'attack' | 'claim' | 'return' | 'transfer' | 'recall';
+export type MarchKind = 'attack' | 'claim' | 'return' | 'transfer' | 'recall' | 'station';
 
 /** 경로 위 한 칸과 그 칸에 닿는 시각(게임 초). */
 export interface MarchWaypoint {
@@ -477,6 +477,11 @@ export interface GameState {
   startCandidates: number[];
   /** 출전 부대 */
   army: SquadUnit[];
+  /**
+   * 출전 부대가 주둔 중인 칸(점령 뒤 그 칸에 머문다). null·없음 = 본성.
+   * 행군 중에는 null 이고, 도착하면 그 칸으로 정해진다.
+   */
+  armyAt?: number | null;
   /** 징집 후 대기 중인 병력 */
   reserve: SquadUnit[];
   buildings: BuildingState[];

@@ -253,6 +253,7 @@ export function createGame(
     marches: [],
     marchLog: [],
     marchSeq: 1,
+    armyAt: null,
   };
 }
 
