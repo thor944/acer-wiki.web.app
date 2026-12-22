@@ -2,5 +2,6 @@
 import './tokens.css';
 import './layout.css';
 import './recruit.css';
+import './interior.css';
 
 export { AppV2 } from './app-v2';
