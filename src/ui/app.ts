@@ -71,6 +71,7 @@ import { interpolatedNow, representativeSoldier } from '../skins/default/march-m
 import { invalidateTerrainLayer } from '../skins/default/terrain-layer';
 import type { GameState } from '../core/types';
 import { buildHud, paletteVars } from './hud';
+import { nextMarchDrawer, type MarchDrawerEvent } from './hud-layout';
 import { buildModal, type ModalHandlers, type ModalModel } from './modal';
 import { button, el, span } from './dom';
 import {
@@ -129,6 +130,8 @@ export class App {
   private dragging: { x: number; y: number; camX: number; camY: number; moved: number } | null = null;
   private settings: UiSettings = DEFAULT_UI_SETTINGS;
   private viewMode: 'field' | 'interior' = 'field';
+  /** 월드맵 행군 드로어 펼침 여부(기본 접힘, `행군` 버튼으로 토글) */
+  private marchOpen = false;
   /** 진입한 영토(본성이면 거점 타일) */
   private territoryIndex: number | null = null;
   private yardSel: YardSelection = null;
@@ -314,7 +317,8 @@ export class App {
     this.root.replaceChildren();
 
     const view = weatherView(this.skin, state, this.settings);
-    const model = buildHudModel(this.skin, state, view, this.viewMode);
+    this.marchOpen = nextMarchDrawer(this.marchOpen, { type: 'marches', count: state.marches.length });
+    const model = this.hudModel(state, view);
 
     const wrap = el('div', { className: 'game' });
     wrap.setAttribute('style', paletteVars(uiTheme(this.skin)));
@@ -325,6 +329,13 @@ export class App {
     stage.dataset.weather = view.weather.id;
     stage.dataset.view = this.viewMode;
     this.stage = stage;
+    // 행군 드로어: 드로어·행군 버튼 바깥을 누르면 접는다.
+    stage.addEventListener('pointerdown', (event) => {
+      if (!this.marchOpen) return;
+      const target = event.target as Element | null;
+      const inside = !!target?.closest?.('.march-list, [data-action="toggle-march"]');
+      this.applyMarchDrawer({ type: 'pointer', inside });
+    });
 
     const canvas = el('canvas', { className: 'map-canvas' });
     const weatherCanvas = el('canvas', { className: 'weather-canvas' });
@@ -530,6 +541,14 @@ export class App {
     const state = this.state;
     if (!state || state.marches.length === 0) return null;
     const box = el('div', { className: 'march-list' });
+    box.id = 'march-drawer';
+    // 월드맵에서는 `행군` 버튼으로 펼치는 드로어, 영지 화면에서는 우상단 작은 남은 시간 표시.
+    if (this.viewMode === 'field') {
+      box.dataset.open = this.marchOpen ? 'true' : 'false';
+      box.setAttribute('role', 'region');
+      box.setAttribute('aria-label', t(this.skin, 'marching', '행군'));
+      box.hidden = !this.marchOpen;
+    }
     const head = el('div', { className: 'march-head' }, [span(`${t(this.skin, 'marching', '행군')} ${state.marches.length}`, 'march-title')]);
     const speed = button(`×${this.settings.marchSpeed}`, () => this.cycleMarchSpeed(), {
       class: 'march-speed',
@@ -537,6 +556,16 @@ export class App {
       aria: { 'aria-label': `행군 배속 ×${this.settings.marchSpeed}` },
     });
     head.append(speed);
+    if (this.viewMode === 'field') {
+      head.append(
+        button('×', () => this.applyMarchDrawer({ type: 'close' }), {
+          class: 'march-close',
+          title: '닫기',
+          dataset: { action: 'close-march' },
+          aria: { 'aria-label': '행군 목록 닫기' },
+        }),
+      );
+    }
     box.append(head);
     for (const march of [...state.marches].sort((a, b) => a.arriveAt - b.arriveAt)) {
       const from = state.tiles[march.from];
@@ -555,6 +584,31 @@ export class App {
     }
     this.updateMarchList(box);
     return box;
+  }
+
+  private hudModel(state: GameState, view: ReturnType<typeof weatherView>): ReturnType<typeof buildHudModel> {
+    const model = buildHudModel(this.skin, state, view, this.viewMode);
+    model.marchOpen = this.viewMode === 'field' && this.marchOpen;
+    model.inCastle = this.viewMode === 'interior' && (this.territoryIndex === null || this.territoryIndex === capitalIndex(state));
+    return model;
+  }
+
+  /** 행군 드로어 상태를 바꾸고, 다시 그리지 않고 드로어·버튼 표시만 고친다. */
+  private applyMarchDrawer(event: MarchDrawerEvent): void {
+    const next = nextMarchDrawer(this.marchOpen, event);
+    if (next === this.marchOpen) return;
+    this.marchOpen = next;
+    const stage = this.stage;
+    if (!stage) return;
+    const drawer = stage.querySelector<HTMLElement>('.march-list');
+    if (drawer && this.viewMode === 'field') {
+      drawer.dataset.open = next ? 'true' : 'false';
+      drawer.hidden = !next;
+    }
+    for (const btn of stage.querySelectorAll<HTMLElement>('[data-action="toggle-march"]')) {
+      btn.setAttribute('aria-expanded', next ? 'true' : 'false');
+      btn.classList.toggle('on', next);
+    }
   }
 
   /** 카운트다운·진행 막대만 고친다(1초마다). */
@@ -631,7 +685,7 @@ export class App {
       // 분이 바뀌면 HUD(시계·자원)만 새로 그린다.
       const hud = this.stage?.querySelector('.hud');
       if (hud) {
-        const model = buildHudModel(this.skin, state, weatherView(this.skin, state, this.settings), this.viewMode);
+        const model = this.hudModel(state, weatherView(this.skin, state, this.settings));
         hud.replaceWith(skinDom(this.skin, buildHud(model, uiTheme(this.skin), { action: (id) => this.onHudAction(id) })));
       }
     }
@@ -642,6 +696,7 @@ export class App {
 
   private setView(mode: 'field' | 'interior'): void {
     this.viewMode = mode;
+    this.marchOpen = nextMarchDrawer(this.marchOpen, { type: 'view', mode });
     if (this.state) this.state.selectedTile = null;
     this.renderGame();
   }
@@ -1054,6 +1109,14 @@ export class App {
   private onHudAction(action: string): void {
     if (action.startsWith('open:')) {
       this.openPanel(action.slice(5) as PanelId);
+      return;
+    }
+    if (action === 'toggle-march') {
+      if (!this.marchOpen && (this.state?.marches.length ?? 0) === 0) {
+        this.showToast(t(this.skin, 'noMarch', '진행 중인 행군이 없습니다.'));
+        return;
+      }
+      this.applyMarchDrawer({ type: 'toggle' });
       return;
     }
     if (action === 'toggle-view') {

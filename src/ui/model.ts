@@ -215,6 +215,14 @@ export interface HudModel {
   invasion: InvasionAlertModel | null;
   /** M5: 다음 이정표(겨울 진입·결산)와 내 유적 */
   match: MatchStatusModel;
+  /** 진행 중 행군 수(월드맵 `행군` 버튼 배지) */
+  marchCount: number;
+  /** 진행 중 건설 수: 본성 + 외부 영토(월드맵 `건설중인 내역` 버튼 배지) */
+  buildCount: number;
+  /** 행군 드로어가 펼쳐져 있는지(앱이 채운다, 기본 접힘) */
+  marchOpen: boolean;
+  /** 영지 화면이 본성인지(앱이 채운다). 영지 독(영웅·상점·부대 편성)은 본성에서만 보인다. */
+  inCastle: boolean;
 }
 
 export interface MatchStatusModel {
@@ -286,6 +294,13 @@ export function buildSlotModels(skin: Skin, state: GameState): BuildSlotModel[] 
     });
   }
   return out;
+}
+
+/** 진행 중 건설 수(본성 건설 슬롯 + 외부 영토 건물). */
+export function constructingCount(state: GameState): number {
+  let n = activeBuilds(state).length;
+  for (const holding of state.holdings ?? []) n += holding.buildings.filter((b) => b.buildEndsAt !== null).length;
+  return n;
 }
 
 /** 실제 상태에서 계산되는 목표(영지·자원지·건물·부대). */
@@ -383,6 +398,10 @@ export function buildHudModel(
     viewMode,
     invasion: invasionAlert(state),
     match: matchStatus(state),
+    marchCount: state.marches.length,
+    buildCount: constructingCount(state),
+    marchOpen: false,
+    inCastle: viewMode === 'interior',
   };
 }
 

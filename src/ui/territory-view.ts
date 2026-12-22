@@ -101,8 +101,14 @@ function minutesLeft(state: GameState, endsAt: number | null): number {
 }
 
 function header(skin: Skin, title: string, sub: string, handlers: TerritoryHandlers): HTMLElement {
-  const back = button('', () => handlers.back(), { class: 'territory-back', aria: { 'aria-label': '필드로 돌아가기' }, dataset: { action: 'territory-back' } });
-  back.append(span('◀', 'back-arrow'), span(t(skin, 'fieldMode', '필드'), 'back-label'));
+  const label = t(skin, 'backToWorld', '월드맵으로');
+  const back = button('', () => handlers.back(), {
+    class: 'territory-back',
+    title: '월드맵으로 돌아가기',
+    aria: { 'aria-label': '월드맵으로 돌아가기' },
+    dataset: { action: 'territory-back' },
+  });
+  back.append(span('◀', 'back-arrow'), span(label, 'back-label'));
   return el('header', { className: 'territory-head' }, [back, el('div', { className: 'territory-title' }, [el('h3', { textContent: title }), span(sub, 'territory-sub')])]);
 }
 

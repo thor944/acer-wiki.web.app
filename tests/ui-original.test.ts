@@ -49,8 +49,9 @@ describe('게임 화면 구성', () => {
     expect(root.querySelector('.weather-canvas')).toBeTruthy();
     expect(root.querySelector('.hud')).toBeTruthy();
     expect(root.querySelector('.log')?.textContent).toContain('거점');
-    expect([...root.querySelectorAll('.hud-right .square-btn')]).toHaveLength(4);
-    expect([...root.querySelectorAll('.hud-left .square-btn')]).toHaveLength(3);
+    // 월드맵: 우하단 독은 행군·건설중인 내역 2개, 좌하단은 거점·지도·로그·내성 4개
+    expect([...root.querySelectorAll('.hud-right .square-btn')]).toHaveLength(2);
+    expect([...root.querySelectorAll('.hud-left .square-btn')]).toHaveLength(4);
   });
 
   it('타일을 누르면 말풍선 팝업이 뜨고 닫을 수 있다', async () => {
