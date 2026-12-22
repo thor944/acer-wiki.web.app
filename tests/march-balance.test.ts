@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { specs } from '../src/spec';
-import { advanceTime, chooseStart, createGame, isAdjacentToFaction } from '../src/core/game';
+import { advanceSeconds, advanceTime, chooseStart, createGame, isAdjacentToFaction } from '../src/core/game';
 import { armyAway, canMarchClaim, nearCapitalMul, planRoute, soldierSecondsPerTile, startClaimMarch } from '../src/core/march';
 import { capitalIndex, tileGuards } from '../src/core/territory';
 import { buildMinutes, canTrain, recruitMinutes, trainMinutes, trainSquad } from '../src/core/management';
@@ -66,13 +66,13 @@ describe('빈 땅 점령 행군', () => {
     expect(armyAway(state)).toBe(true);
     const other = state.tiles.findIndex((t) => t.index !== target && t.owner === null && isAdjacentToFaction(state, t.index) && specs.map.terrain.find((x) => x.id === t.terrain)?.passable);
     expect(canMarchClaim(state, other).reason).toBe('부대가 행군 중');
-    const minutes = Math.ceil((r.march!.arriveAt - r.march!.departAt) / 60);
-    advanceTime(state, minutes);
+    const seconds = r.march!.arriveAt - r.march!.departAt;
+    advanceSeconds(state, seconds);
     expect(state.tiles[target].owner).toBe(state.playerId);
     expect(state.marchLog.some((m) => m.kind === 'claim')).toBe(true);
     // 부대는 본성으로 돌아온다.
     expect(state.marches.map((m) => m.kind)).toEqual(['return']);
-    advanceTime(state, minutes + 1);
+    advanceSeconds(state, seconds + 1);
     expect(armyAway(state)).toBe(false);
   });
 
