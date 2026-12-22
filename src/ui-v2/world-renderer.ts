@@ -10,6 +10,8 @@ import type { GameState, Tile } from '../core/types';
 import { V2_MAP, V2_TOKENS } from './tokens';
 import { Grid, OUTLINE, type Pattern } from './pixel-grid';
 import { isBandit, monsterPattern } from './monster-art';
+import { LORD_CASTLE_ROWS, OUTPOST_COLORS, OUTPOST_ROWS } from './outpost-art';
+import { specs } from '../spec';
 
 export interface WorldRenderOptions {
   camera: Camera;
@@ -138,6 +140,21 @@ const TOWER: Pattern = {
   rows: ['.kkk.', '.www.', '.wWw.', '.www.', 'kkkkk'],
   colors: { k: V2_TOKENS.ink, w: '#E9DDBF', W: '#A9967A' },
 };
+
+/** 초소·성주성(내 외부 영토) — outpost-art.ts 와 같은 도트. */
+const OUTPOST_P: Pattern = { rows: [...OUTPOST_ROWS], colors: OUTPOST_COLORS };
+const LORD_CASTLE_P: Pattern = { rows: [...LORD_CASTLE_ROWS], colors: OUTPOST_COLORS };
+
+/** 내 초소 칸 → 초소 레벨(짓는 중인 Lv.0 은 빼고). */
+export function outpostLevels(state: GameState): Map<number, number> {
+  const out = new Map<number, number>();
+  for (const h of state.holdings ?? []) {
+    if (state.tiles[h.index]?.owner !== state.playerId) continue;
+    const level = h.buildings.find((b) => b.id === 'outpost')?.level ?? 0;
+    if (level > 0) out.set(h.index, level);
+  }
+  return out;
+}
 
 const MOUNTAIN_COLORS = { L: '#E6CDA2', D: '#C7A77D', m: '#CDB089', n: '#A98B66', r: '#F3E2C2', k: '#8A6C4E' };
 const STONE_COLORS = { L: '#D4D0C8', D: '#A8A39A', m: '#BDB8AE', n: '#8C877E', r: '#F2EFE8', k: '#6E6A62' };
@@ -747,6 +764,8 @@ export function renderWorld(ctx: CanvasRenderingContext2D, state: GameState, opt
   const y0 = Math.max(0, range.y0 - pad);
   const y1 = Math.min(mapH - 1, range.y1 + pad + 1);
   const small = s / 16;
+  const posts = outpostLevels(state);
+  const castleAt = specs.territory.outpost.lordCastle.level;
   if (detail) {
     for (let y = y0; y <= y1; y += 1) {
       for (let x = x0; x <= x1; x += 1) {
@@ -755,6 +774,13 @@ export function renderWorld(ctx: CanvasRenderingContext2D, state: GameState, opt
         const { cx, left, top } = corner(x, y);
         const r = hash(x, y, seed + 3);
         const r2 = hash(x, y, seed + 4);
+        const post = posts.get(tile.index);
+        if (post !== undefined) {
+          // 초소는 작은 나무 망루, 성주성(Lv.5)은 칸을 꽉 채우는 돌 성
+          if (post >= castleAt) push(LORD_CASTLE_P, cx, top + s * 0.96, (s * 1.08) / LORD_CASTLE_P.rows[0].length);
+          else push(OUTPOST_P, cx, top + s * 0.92, (s * 0.78) / OUTPOST_P.rows[0].length);
+          continue;
+        }
         if (tile.structure) {
           push(TOWER, cx, top + s * 0.85, s / 10);
           continue;

@@ -10,7 +10,7 @@ import { neighbors } from './mapgen';
 import { onPlayerAttackFaction } from './embassy';
 import { activeJointOn, jointCapturedByAlly, limitDefenders, notePlayerJointBattle } from './joint-attack';
 import { isLeader, victoryTick } from './victory';
-import { guardSoldierLevel, holdingAt, holdingLevel, palisadeDefense, tileGuards, tileLevel, wallDefense } from './territory';
+import { guardSoldierLevel, holdingAt, holdingLevel, outpostDefense, tileGuards, tileLevel, wallDefense } from './territory';
 import {
   buildingLevel,
   policyValueByKind,
@@ -202,7 +202,7 @@ function isPlayerCapital(state: GameState, tile: Tile): boolean {
 function defenseTargetMatches(state: GameState, tile: Tile, target: string): boolean {
   if (target === 'capital') return isPlayerCapital(state, tile);
   if (tile.owner !== state.playerId) return false;
-  // 'outpost' = 초소를 세운 내 외부 영토.
+  // 'outpost' = 초소(성주성 포함)를 세운 내 외부 영토.
   if (target === 'outpost') return holdingLevel(holdingAt(state, tile.index), 'outpost') > 0;
   if (!tile.structure) return false;
   // 지도 칸의 보루는 'watchtower', 스펙 구조물 id 는 'watchtowerStructure'.
@@ -225,10 +225,10 @@ export function buildingDefenseLayers(state: GameState, tile: Tile): { id: strin
   return out;
 }
 
-/** v6: 외부 영토는 목책 레벨만큼 수비가 오른다(본성은 성벽 — 따로 곱하는 층). */
+/** 외부 영토는 초소 레벨(성주성 보너스 포함)만큼 수비가 오른다(본성은 성벽 — 따로 곱하는 층). */
 export function territoryDefense(state: GameState, tile: Tile): number {
   if (isPlayerCapital(state, tile)) return 0;
-  return palisadeDefense(holdingAt(state, tile.index));
+  return outpostDefense(holdingAt(state, tile.index));
 }
 
 /** 수비 층: 기본(지형+구조물+목책) · 성벽(내성) · 수비 건물. 층마다 layerCap. */

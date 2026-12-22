@@ -798,7 +798,14 @@ export interface TerritorySpec {
     resourceYieldPerTileLevel: number;
   };
   tileLevel: TileLevelSpec;
-  outpost: { speedMulByLevel: number[]; limitBase: number; limitPerCapitalLevels: number; limitMax: number; note?: string };
+  outpost: {
+    speedMulByLevel: number[];
+    /** 초소 수 상한(성주성 포함, 거점 레벨과 무관) */
+    limit: number;
+    /** 초소가 이 레벨에 이르면 성주성: 수비 피해 감소·주둔 상한 추가 */
+    lordCastle: { level: number; name: string; defenseBonus: number; garrisonBonus: number };
+    note?: string;
+  };
   march: {
     speedOptions: number[];
     /** 병과별 행군 속도(칸/시간, 설계값). 없으면 soldiers.json marchSpeed */

@@ -1,0 +1,75 @@
+/* v2 외부 영토(초소·성주성) 안 화면 — 영지 안(interior.css) 그림을 그대로 쓰고 --u 를 줄여 작게 보인다. */
+.v2-holding-scene {
+  --u: calc(min(100vw, var(--v2-frame-max, 480px)) / 445 * 0.86);
+}
+
+.v2-holding-scene .v2-castle {
+  top: max(calc(var(--u) * 210), calc(50% - var(--u) * 120));
+}
+
+/* 가운데 초소·성주성: 다른 칸보다 크게 */
+.v2-holding-core .v2-bld-art {
+  width: calc(var(--u) * 46);
+  height: calc(var(--u) * 46);
+}
+
+.v2-holding-core.is-castle .v2-bld-art {
+  width: calc(var(--u) * 62);
+  height: calc(var(--u) * 51);
+}
+
+/* 위 안내판: 이름 · 좌표 · 수비/주둔/가속/초소 수 */
+.v2-holding-plate {
+  position: absolute;
+  left: 50%;
+  top: calc(var(--u) * 128);
+  width: calc(var(--u) * 360);
+  padding: calc(var(--u) * 7) calc(var(--u) * 12) calc(var(--u) * 8);
+  border: calc(var(--u) * 2) solid #523c39;
+  border-radius: calc(var(--u) * 8);
+  background: #fbf3df;
+  box-shadow: 0 calc(var(--u) * 3) 0 #ceba9c;
+  color: #3d3a36;
+  transform: translateX(-50%);
+}
+
+.v2-holding-title {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: calc(var(--u) * 6);
+  margin: 0;
+  font-size: calc(var(--u) * 17);
+  font-weight: 900;
+}
+
+.v2-holding-scene[data-core='castle'] .v2-holding-name {
+  color: #a3601e;
+}
+
+.v2-holding-xy {
+  color: #8a7d6d;
+  font-size: calc(var(--u) * 12);
+  font-weight: 700;
+}
+
+.v2-holding-info {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: calc(var(--u) * 4) calc(var(--u) * 12);
+  margin: calc(var(--u) * 5) 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: calc(var(--u) * 12.5);
+}
+
+.v2-holding-k {
+  margin-right: calc(var(--u) * 4);
+  color: #8a7d6d;
+  font-weight: 700;
+}
+
+.v2-holding-v {
+  font-weight: 900;
+}

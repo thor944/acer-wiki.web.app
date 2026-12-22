@@ -50,14 +50,13 @@
     "costPerLevelMul": 1.6,
     "note": "외부 영토 진입 화면: 3×3 배치 칸. 가운데는 영토 표식(수비 부대). 건물마다 자리가 정해져 있고(layout) 건설 팝업에서 짓는다. 영토마다 한 번에 하나씩 짓는다. 자원 건물은 농장·벌목장·채석장 3종이고, 종류마다 모든 외부 영토를 통틀어 resourceLimitPerType 개까지이며, 생산량은 영토 레벨마다 resourceYieldPerTileLevel 만큼 늘어난다.",
     "buildings": [
-      { "id": "outpost", "name": "초소", "maxLevel": 3, "cost": { "wood": 160, "stone": 200 }, "effect": "본성 ↔ 초소 행군 가속(Lv.1 ×4 · Lv.2 ×5 · Lv.3 ×6)", "unique": true },
-      { "id": "palisade", "name": "목책", "maxLevel": 5, "cost": { "wood": 120, "stone": 40 }, "effect": "이 영토 수비 피해 감소 +5%/레벨", "defensePerLevel": 0.05 },
+      { "id": "outpost", "name": "초소", "maxLevel": 5, "cost": { "wood": 160, "stone": 200 }, "effect": "이 영토 수비 피해 감소 +5%/레벨, 본성 ↔ 초소 행군 가속(Lv.1 ×4 ~ Lv.5 ×8). Lv.5 에서 성주성으로 바뀐다", "unique": true, "defensePerLevel": 0.05 },
       { "id": "depot", "name": "보급소", "maxLevel": 5, "cost": { "wood": 80, "stone": 80 }, "effect": "주둔 상한 +20/레벨", "garrisonPerLevel": 20 },
       { "id": "farm", "name": "농장", "maxLevel": 10, "cost": { "wood": 60, "stone": 30 }, "costPerLevelMul": 1.35, "effect": "식량 생산 +24/시간/레벨 (영토 레벨당 +10%)", "resource": "food", "yieldPerLevel": 24 },
       { "id": "lumberMill", "name": "벌목장", "maxLevel": 10, "cost": { "wood": 30, "stone": 60 }, "costPerLevelMul": 1.35, "effect": "목재 생산 +18/시간/레벨 (영토 레벨당 +10%)", "resource": "wood", "yieldPerLevel": 18 },
       { "id": "quarry", "name": "채석장", "maxLevel": 10, "cost": { "wood": 60, "stone": 30 }, "costPerLevelMul": 1.35, "effect": "석재 생산 +18/시간/레벨 (영토 레벨당 +10%)", "resource": "stone", "yieldPerLevel": 18 }
     ],
-    "layout": { "outpost": 0, "palisade": 1, "depot": 2, "farm": 6, "lumberMill": 7, "quarry": 8 },
+    "layout": { "outpost": 0, "depot": 2, "farm": 6, "lumberMill": 7, "quarry": 8 },
     "resourceLimitPerType": 5,
     "resourceYieldPerTileLevel": 0.04
   },
@@ -129,11 +128,10 @@
     "note": "영토 레벨 1~25 = 5단계(tiers: 쉬움·입문·일반·어려움·지옥) × 세부 subLevels 단계: 쉬움1~5(1~5) · 입문1~5(6~10) · 일반1~5(11~15) · 어려움1~5(16~20) · 지옥1~5(21~25). 칸마다 시드 고정 무작위로 뽑는다. 단계 몫은 tierWeights(쉬움·입문·일반·어려움·지옥 순 비중)를 따르고, 세부 단계 1~5 는 고르게 나온다. 거점에서 safeRadius 칸(체비쇼프) 안은 쉬움만, 그 밖은 near → far 비중으로 farDistance 칸까지 서서히 바뀐다(멀수록 높은 단계가 늘어난다). far 비중이 입문·일반 최다이고 어려움·지옥도 넉넉하며 쉬움이 가장 적어, 지도 대부분이 이 비율을 따른다. 자원지 +plotBonus·구조물 +structureBonus 레벨. 무주지는 fromLevel(입문1) 이상이면 토착 수비군이 지킨다(쉬움 땅은 식량만 내면 얻는다): 병사 수 = round((레벨-1) × soldiersPerLevel)(최대 maxSoldiers), 병사 레벨 = 1 + floor((레벨-1)/levelStep)(최대 6), 병종은 레벨 구간별. 확장 식량 = 기존 + (레벨-1) × claimFoodPerLevel. 적 세력 영지 수비대는 레벨마다 enemyDefenderPerLevel 만큼 늘고 병사 레벨도 같은 식으로 오른다."
   },
   "outpost": {
-    "speedMulByLevel": [4, 5, 6],
-    "limitBase": 1,
-    "limitPerCapitalLevels": 5,
-    "limitMax": 5,
-    "note": "초소 수 상한 = limitBase + floor(거점 레벨 / limitPerCapitalLevels), 최대 limitMax. 본성과 초소 사이(양방향) 구간은 초소 레벨 배율만큼 빨라진다. 공격 행군은 '본성 → 초소(가속) → 목표' 경로가 더 빠르면 자동으로 초소를 경유한다."
+    "speedMulByLevel": [4, 5, 6, 7, 8],
+    "limit": 20,
+    "lordCastle": { "level": 5, "name": "성주성", "defenseBonus": 0.15, "garrisonBonus": 60 },
+    "note": "초소는 거점 레벨과 상관없이 limit 곳까지(성주성 포함, 짓는 중 포함). 외부 영토에 진입해 초소를 Lv.1~5 로 올린다(비용·시간은 holding 공통: 비용 × costPerLevelMul^(레벨−1), 시간 buildMinutesBase + buildMinutesPerLevel × 레벨). 초소 레벨마다 그 영토 수비 피해 감소 +defensePerLevel(예전 목책을 초소 레벨로 합쳤다). lordCastle.level 에 이르면 성주성이 되어 수비 피해 감소 +defenseBonus, 주둔 상한 +garrisonBonus. 봉수대(management.json buildings.watchtower defenseOn 'outpost')는 초소·성주성 모두에 붙는다. 영토를 빼앗기면 초소·성주성과 주둔 병력은 사라진다(빈 자리는 다시 지을 수 있다). 본성과 초소 사이(양방향) 구간은 초소 레벨 배율만큼 빨라지고, 공격 행군은 '본성 → 초소(가속) → 목표' 경로가 더 빠르면 자동으로 초소를 경유한다. 수치는 설계값."
   },
   "march": {
     "speedOptions": [1, 2, 4, 8],

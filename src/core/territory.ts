@@ -4,7 +4,6 @@ import type { CastleState, GameState, HoldingBuilding, HoldingState, Tile, Troop
 import {
   addReserve,
   buildingLevel,
-  capitalLevel,
   missingCost,
   pay,
   scaleCost,
@@ -359,8 +358,24 @@ export function resourceBuildingIds(): string[] {
   return T().holding.buildings.filter((d) => !!d.resource).map((d) => d.id);
 }
 
+/**
+ * 예전 세이브: 목책(없앤 건물)은 초소 레벨로 합친다 — 초소 레벨 = max(초소, 목책), 초소가 없으면 목책 레벨의 초소.
+ * 짓는 중이던 목책은 버린다. 초소 레벨은 최대 레벨을 넘지 않는다.
+ */
+export function mergePalisadeIntoOutpost(holding: HoldingState): void {
+  const palisade = holding.buildings.find((b) => b.id === 'palisade');
+  if (!palisade) return;
+  holding.buildings = holding.buildings.filter((b) => b !== palisade);
+  if (palisade.level <= 0) return;
+  const max = holdingBuildingDef('outpost')?.maxLevel ?? palisade.level;
+  const outpost = holding.buildings.find((b) => b.id === 'outpost');
+  if (outpost) outpost.level = Math.min(max, Math.max(outpost.level, palisade.level));
+  else holding.buildings.push({ id: 'outpost', cell: holdingCellOf('outpost') ?? 0, level: Math.min(max, palisade.level), buildEndsAt: null });
+}
+
 /** 예전 세이브: 외부 영토 건물을 고정 자리로 옮기고, 모르는 건물은 뺀다. */
 export function syncHoldingLayout(state: GameState): void {
+  for (const h of state.holdings) mergePalisadeIntoOutpost(h);
   for (const h of state.holdings) {
     h.buildings = h.buildings.filter((b) => holdingCellOf(b.id) !== null);
     for (const b of h.buildings) b.cell = holdingCellOf(b.id)!;
@@ -376,10 +391,24 @@ export function outposts(state: GameState): HoldingState[] {
   return state.holdings.filter((h) => state.tiles[h.index]?.owner === state.playerId && holdingLevel(h, 'outpost') > 0);
 }
 
-/** 초소 수 상한 = 기본 + 거점 레벨 / N, 최대 M. */
-export function outpostLimit(state: GameState): number {
-  const o = T().outpost;
-  return Math.min(o.limitMax, o.limitBase + Math.floor(capitalLevel(state) / o.limitPerCapitalLevels));
+/** 초소 수 상한(성주성 포함). 거점 레벨과 상관없다. */
+export function outpostLimit(_state?: GameState): number {
+  return T().outpost.limit;
+}
+
+/** 초소가 성주성이 되는 레벨. */
+export function lordCastleLevel(): number {
+  return T().outpost.lordCastle.level;
+}
+
+/** 이 외부 영토가 성주성인가(초소 Lv.5). */
+export function isLordCastle(holding: HoldingState | undefined): boolean {
+  return holdingLevel(holding, 'outpost') >= lordCastleLevel();
+}
+
+/** 성주성 수(완공된 것). */
+export function lordCastleCount(state: GameState): number {
+  return outposts(state).filter((h) => isLordCastle(h)).length;
 }
 
 /** 초소(지었거나 짓는 중) 수 */
@@ -397,7 +426,8 @@ export function outpostSpeedMul(holding: HoldingState | undefined): number {
 
 export function garrisonCap(holding: HoldingState | undefined): number {
   const depot = holdingBuildingDef('depot');
-  return T().holding.baseGarrisonCap + (depot?.garrisonPerLevel ?? 0) * holdingLevel(holding, 'depot');
+  const castle = isLordCastle(holding) ? T().outpost.lordCastle.garrisonBonus : 0;
+  return T().holding.baseGarrisonCap + (depot?.garrisonPerLevel ?? 0) * holdingLevel(holding, 'depot') + castle;
 }
 
 export function garrisonCount(holding: HoldingState | undefined): number {
@@ -409,8 +439,12 @@ export function incomingTroops(state: GameState, index: number): number {
   return state.marches.filter((m) => m.kind === 'transfer' && m.to === index).reduce((n, m) => n + m.troops.reduce((k, s) => k + s.count, 0), 0);
 }
 
-export function palisadeDefense(holding: HoldingState | undefined): number {
-  return (holdingBuildingDef('palisade')?.defensePerLevel ?? 0) * holdingLevel(holding, 'palisade');
+/** 초소·성주성의 영토 수비 피해 감소: 초소 레벨 × defensePerLevel(+ 성주성 보너스). 예전 목책을 합쳤다. */
+export function outpostDefense(holding: HoldingState | undefined): number {
+  const level = holdingLevel(holding, 'outpost');
+  if (level <= 0) return 0;
+  const per = holdingBuildingDef('outpost')?.defensePerLevel ?? 0;
+  return per * level + (isLordCastle(holding) ? T().outpost.lordCastle.defenseBonus : 0);
 }
 
 export function holdingBuildCost(id: string, targetLevel: number): Cost {
@@ -455,7 +489,7 @@ export function canBuildHolding(state: GameState, index: number, id: string): Ho
   if (existing && existing.level >= def.maxLevel) return { ...base, reason: '최대 레벨입니다' };
   if (!existing) {
     if (id === 'outpost' && outpostCount(state) >= outpostLimit(state)) {
-      return { ...base, reason: `초소는 ${outpostLimit(state)}곳까지(거점 레벨로 늘어남)` };
+      return { ...base, reason: `초소는 ${outpostLimit(state)}곳까지(성주성 포함)` };
     }
     if (def.resource && resourceBuildingCount(state, id) >= resourceBuildingLimit()) {
       return { ...base, reason: `${def.name}은(는) ${resourceBuildingLimit()}개까지` };
@@ -503,9 +537,12 @@ export function completeHoldingBuilds(state: GameState): void {
       building.level += 1;
       building.buildEndsAt = null;
       const tile = state.tiles[holding.index];
+      const castle = building.id === 'outpost' && building.level === lordCastleLevel();
       state.log.push({
         at: state.clockMinutes,
-        text: `(${tile.x},${tile.y}) ${holdingBuildingDef(building.id)?.name ?? building.id} Lv.${building.level} 완공.`,
+        text: castle
+          ? `(${tile.x},${tile.y}) 초소 Lv.${building.level} 완공 — ${T().outpost.lordCastle.name}으로 승격했습니다.`
+          : `(${tile.x},${tile.y}) ${holdingBuildingDef(building.id)?.name ?? building.id} Lv.${building.level} 완공.`,
         kind: 'info',
       });
     }
