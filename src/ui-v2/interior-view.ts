@@ -20,8 +20,7 @@ import { soldierSpriteKey, soldierSpriteUrl, spriteScale, t, type Skin } from '.
 import { el, span } from '../ui/dom';
 import { icon, type IconId } from '../ui/icons';
 import { unitThumb } from '../ui/sprites';
-import { buildingArt } from '../ui/territory-scene';
-import { v2BuildingArt } from './building-art';
+import { buildingPicture } from './building-window';
 import { CASTLE, LOT_ART, SCAFFOLD_ART, TAG_ART, castleArt } from './castle-art';
 import type { CastleSceneModel, InteriorHudModel } from './interior-model';
 import type { HudItem } from './world-model';
@@ -152,7 +151,7 @@ export function buildCastleScene(skin: Skin, m: CastleSceneModel, handlers: Inte
     node.dataset.building = id;
     node.dataset.cell = String(c.cell);
     node.setAttribute('aria-label', `${c.name} ${c.timer ? `${t(skin, 'buildingNow', '건설 중')} ${c.timer}` : `Lv.${c.level}`}`);
-    node.append(pixel(c.timer && c.level === 0 ? SCAFFOLD_ART : (v2BuildingArt(id) ?? buildingArt(id)), `v2-bld-art${c.timer && c.level === 0 ? ' is-scaffold' : ''}`));
+    node.append(c.timer && c.level === 0 ? pixel(SCAFFOLD_ART, 'v2-bld-art is-scaffold') : buildingPicture(id, 'v2-bld-art'));
     node.addEventListener('click', () => handlers.building(id));
     castle.append(place(node, box));
     const top = { left: box.left + box.width / 2, top: box.top + box.height - (c.timer && c.level === 0 ? 32 : 36) };
