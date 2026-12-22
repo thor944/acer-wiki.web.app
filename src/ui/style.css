@@ -3820,6 +3820,8 @@ button:disabled {
   max-height: 46%;
   overflow-y: auto;
   pointer-events: auto;
+  /* 로그 줄보다 위(행군 목록 .march-list 와 같은 층) */
+  z-index: 32;
 }
 
 .stage[data-view='field'] .march-list.march-drawer {
@@ -3869,7 +3871,8 @@ button:disabled {
   border: 2px solid var(--ui-ink, #5a4636);
   border-radius: 10px;
   box-shadow: 0 3px 0 rgba(59, 42, 30, 0.3);
-  color: var(--ui-ink, #4a3a2c);
+  /* 밝은 양피지 바탕 위라 스킨 잉크색(초원 스킨은 밝은 색)과 무관하게 진한 글자색을 쓴다 */
+  color: #4a3a2c;
 }
 
 .drawer-head {
