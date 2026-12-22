@@ -343,23 +343,6 @@
       "싱글모드에는 잔편이 없어 coinPerFragment(코인 환산)로 지불한다. 단계별 재능 칸 수(slotsPerTier)는 설계값이며, 같은 재능이 여러 칸에 뽑히면 maxStack 까지 중첩된다."
     ]
   },
-  "plotRewards": {
-    "provenance": "wiki+design",
-    "harvestIntervalMinutes": 60,
-    "byRewardItem": {
-      "food": [
-        { "item": "food", "minLevel": 1, "capturePerLevel": 40, "harvestChance": 1, "harvestPerLevel": 10 }
-      ],
-      "scroll": [
-        { "item": "scroll", "minLevel": 1, "capturePerLevel": 1, "harvestChance": 0.05, "harvestPerLevel": 1 }
-      ],
-      "iron": [
-        { "item": "iron", "minLevel": 3, "capturePerLevel": 4, "harvestChance": 0.25, "harvestPerLevel": 2 },
-        { "item": "fixer", "minLevel": 5, "capturePerLevel": 1, "harvestChance": 0.05, "harvestPerLevel": 1 }
-      ]
-    },
-    "note": "원작(나무위키 §2.2): 목재 자원지는 두루마리, 석재 자원지는 고정기, 식량 자원지는 식량이 나온다. 키 = map.json plots[].rewardItem(crop=food, wood=scroll, stone·iron=iron). 항목마다 자원지 레벨(plot.level)이 minLevel 이상이면 점령 성공 시 capturePerLevel × 레벨, harvestIntervalMinutes 마다 harvestChance 확률로 harvestPerLevel × 레벨을 준다. item 은 Resources 키(food·wood·stone·iron·coin·scroll·levelUp·fixer). 석재 고정기 등은 배열에 항목을 더해 확장한다. 정책 '특급 보상'(captureRewardPct)은 점령 보상에 곱해진다. 수치는 설계값."
-  },
   "scrollTraining": {
     "scrollsPerLevel": 3,
     "note": "경험치 두루마리 훈련: 목표 레벨 L 에 scrollsPerLevel × (L-1) 개(Lv.6 = 15개). 자원 훈련 비용은 1.6^(L-1) 배로 커지므로 후반(5→6)일수록 두루마리가 유리하다. 훈련 시간은 자원 훈련과 같고, 군영·마구간 상한을 넘지 못한다."

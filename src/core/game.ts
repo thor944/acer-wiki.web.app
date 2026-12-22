@@ -16,11 +16,11 @@ import {
 } from './management';
 import { completeHoldingBuilds, emptyCastle, startSquare, syncCastleLayout, tileGuards, tileLevel, tileLevelLabel } from './territory';
 import { armyAway, resolveMarches } from './march';
-import { grantPlotCaptureReward, harvestPlotRewards } from './plot-rewards';
+import { grantCaptureChest, harvestChests } from './treasure';
 import { aiInterval } from './pace';
 import type {
   BattleReport,
-  BattleRewards,
+  ChestResult,
   Faction,
   GameState,
   Resources,
@@ -321,11 +321,11 @@ export interface ClaimResult {
   state: GameState;
   report: BattleReport | null;
   claimed: boolean;
-  /** 자원지를 점령해 받은 보상(자원지가 아니면 null) */
-  plotReward?: BattleRewards | null;
+  /** 점령하면 받는 보물상자 */
+  chest?: ChestResult | null;
 }
 
-/** 인접 타일 점령: 야수·토착 수비군이 있으면 오토배틀을 먼저 치르고, 자원지면 등급별 보상을 받는다. */
+/** 인접 타일 점령: 야수·토착 수비군이 있으면 오토배틀을 먼저 치르고, 점령하면 보물상자를 받는다. */
 export function claimTile(state: GameState, index: number, seed = state.seed): ClaimResult {
   const check = canClaim(state, index);
   if (!check.ok) {
@@ -383,9 +383,9 @@ export function claimTile(state: GameState, index: number, seed = state.seed): C
     text: `${tile.plot ? plotName(tile) : '땅'} 점령 (${tile.x}, ${tile.y})`,
     kind: 'capture',
   });
-  const plotReward = grantPlotCaptureReward(state, index);
-  if (report && plotReward) report.plotReward = plotReward;
-  return { state, report, claimed: true, plotReward };
+  const chest = grantCaptureChest(state, index);
+  if (report && chest) report.chest = chest;
+  return { state, report, claimed: true, chest };
 }
 
 function plotName(tile: Tile): string {
@@ -432,8 +432,8 @@ export function advanceTime(state: GameState, minutes: number, _mapSpec: MapSpec
   state.resources.stone = Math.min(cap('stone'), state.resources.stone + rates.stone * hours);
   state.resources.iron = Math.min(cap('iron'), state.resources.iron + rates.iron * hours);
   if (state.resources.food < 0) state.resources.food = 0;
-  // 자원지 정기 수확 보상(매 수확 시각마다, 저장 상한 적용)
-  if (state.phase === 'playing') harvestPlotRewards(state, state.clockMinutes, state.clockMinutes + minutes, cap);
+  // 자원지 정기 수확: 매 수확 시각마다 확률로 보물상자(저장 상한 적용)
+  if (state.phase === 'playing') harvestChests(state, state.clockMinutes, state.clockMinutes + minutes, cap);
   state.clockMinutes += minutes;
 
   // 시간이 흐르는 동안 끝난 건설·모집·정책도 반영한다(긴 턴에서도 완공이 밀리지 않게).
