@@ -60,16 +60,18 @@ describe('병사 상태 창 모델', () => {
 });
 
 describe('병사 상태 창 DOM', () => {
-  it('확인 창: `…을(를) 사용해 Lv.1에서 Lv.2까지 업그레이드 하시겠습니까?` + 취소/확인', () => {
+  it('레벨업은 경험치 두루마리 하나뿐: `📜3을(를) 사용해 Lv.1에서 Lv.2까지 업그레이드 하시겠습니까?` + 취소/확인', () => {
     const state = playing();
-    state.freebies.train = 1;
+    state.resources.scroll = 10;
     const m = soldierCardModel(skin, state, 'long_spear')!;
+    const card = buildSoldierWindow(skin, m, null, [], { close: noop, popup: noop, confirm: noop, equip: noop, unequip: noop, formation: noop, soon: noop });
+    expect([...card.querySelectorAll<HTMLElement>('.sw-foot button')].map((b) => b.dataset.action)).toEqual(['soldier-scroll-ask']);
     const confirm = vi.fn();
     const popup = vi.fn();
-    const node = buildSoldierWindow(skin, m, 'train', [], { close: noop, popup, confirm, equip: noop, unequip: noop, formation: noop, soon: noop });
-    expect(node.querySelector('.sw-confirm-text')!.textContent).toContain('Lv.1에서 Lv.2까지 업그레이드 하시겠습니까?');
-    node.querySelector<HTMLElement>('[data-action="soldier-train"]')!.click();
-    expect(confirm).toHaveBeenCalledWith('train');
+    const node = buildSoldierWindow(skin, m, 'scroll', [], { close: noop, popup, confirm, equip: noop, unequip: noop, formation: noop, soon: noop });
+    expect(node.querySelector('.sw-confirm-text')!.textContent).toBe(`${m.scroll.costText}을(를) 사용해 Lv.1에서 Lv.2까지 업그레이드 하시겠습니까?`);
+    node.querySelector<HTMLElement>('[data-action="soldier-scroll"]')!.click();
+    expect(confirm).toHaveBeenCalled();
     node.querySelector<HTMLElement>('[data-action="soldier-cancel"]')!.click();
     expect(popup).toHaveBeenCalledWith(null);
   });
@@ -162,6 +164,17 @@ describe('AppV2 연결', () => {
     expect((root.querySelector('.sw-card') as HTMLElement).dataset.soldier).toBe(unit!.dataset.soldier);
     root.querySelector<HTMLElement>('[data-action="soldier-team"]')!.click();
     expect(root.querySelector('.sw-teams')).toBeTruthy();
+
+    // 경험치 두루마리 → 확인 → 바로 레벨업(훈련 대기 없음)
+    const live = (app as unknown as { state: GameState }).state;
+    const id = unit!.dataset.soldier!;
+    const squad = live.army.find((s) => s.soldierId === id)!;
+    live.resources.scroll = 99;
+    const before = squad.level;
+    (app as unknown as { openSheet(s: unknown): void }).openSheet({ kind: 'soldier', id, popup: 'scroll' });
+    root.querySelector<HTMLElement>('[data-action="soldier-scroll"]')!.click();
+    expect(squad.level).toBe(before + 1);
+    expect(live.trainings ?? []).toHaveLength(0);
 
     api.openPanel('building', 'recruit');
     api.onModalAction('rui:squad:new');

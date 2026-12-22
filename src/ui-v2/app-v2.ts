@@ -35,7 +35,7 @@ import { allArmiesModel, chestCardModel, dispatchWindowModel, localArmyModel, pr
 import { buildChestCard, buildDispatchWindow, buildLocalArmyWindow, buildProductionWindow, buildTroopsWindow, type TroopsTabId } from './army-window';
 import { captureGainModel, soldierCardModel, teamOptions } from './soldier-model';
 import { buildCaptureSuccess, buildSoldierWindow, type SoldierPopup } from './soldier-window';
-import { equipItem, trainSquad, trainSquadWithScroll, unequipItem } from '../core/management';
+import { equipItem, trainSquadWithScroll, unequipItem } from '../core/management';
 import { buildBottomHud, buildQueueRail, buildTopHud, patchHud } from './hud';
 import { buildBuildListWindow, buildBuildingInfoWindow } from './building-window';
 import { buildGovernanceWindow, governanceUi, governanceWindowModel, resetGovernanceUi } from './governance-window';
@@ -276,8 +276,7 @@ export class AppV2 extends App {
     return buildSoldierWindow(this.skin, m, sheet.popup ?? null, teamOptions(this.skin, state, sheet.id), {
       close: () => this.openSheet(null),
       popup: (popup) => this.openSheet({ kind: 'soldier', id: sheet.id, popup }),
-      confirm: (kind) =>
-        done(kind === 'train' ? trainSquad(state, sheet.id) : trainSquadWithScroll(state, sheet.id), `${m.name} ${t(this.skin, 'trainStarted', '훈련을 시작했습니다.')}`),
+      confirm: () => done(trainSquadWithScroll(state, sheet.id), `${m.name} Lv.${m.scroll.to}`),
       equip: (inst) => done(equipItem(state, inst, sheet.id), t(this.skin, 'swEquipped', '장착했습니다.')),
       unequip: (inst) => {
         unequipItem(state, inst);

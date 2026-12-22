@@ -106,12 +106,13 @@ function skillRow(skills: SkillChip[]): HTMLElement {
 
 // ── 병사 상태 창 ──
 
-export type SoldierPopup = 'train' | 'scroll' | 'equip' | 'team' | null;
+export type SoldierPopup = 'scroll' | 'equip' | 'team' | null;
 
 export interface SoldierWindowHandlers {
   close(): void;
   popup(kind: SoldierPopup): void;
-  confirm(kind: 'train' | 'scroll'): void;
+  /** 경험치 두루마리로 바로 레벨업 */
+  confirm(): void;
   equip(instId: string): void;
   unequip(instId: string): void;
   /** 팀 바꾸기는 편성 화면에서 */
@@ -125,20 +126,20 @@ export interface TeamOption {
   current: boolean;
 }
 
-function confirmDialog(skin: Skin, m: SoldierCardModel, kind: 'train' | 'scroll', h: SoldierWindowHandlers): HTMLElement {
-  const b = kind === 'train' ? m.train : m.scroll;
+function confirmDialog(skin: Skin, m: SoldierCardModel, h: SoldierWindowHandlers): HTMLElement {
+  const b = m.scroll;
   const box = el('div', { className: 'sw-confirm' });
   box.setAttribute('role', 'alertdialog');
   box.addEventListener('click', (e) => e.stopPropagation());
   box.append(
     span(t(skin, 'noticeTitle', '알림'), 'sw-confirm-tab'),
     el('p', { className: 'sw-confirm-text' }, [
-      art(kind === 'train' ? 'bun' : 'exp', 'sw-confirm-ico'),
+      art('exp', 'sw-confirm-ico'),
       span(b.ok ? `${b.costText}을(를) 사용해 Lv.${b.from}에서 Lv.${b.to}까지 ${t(skin, 'upgradeAsk', '업그레이드 하시겠습니까?')}` : (b.reason ?? '')),
     ]),
     el('div', { className: 'sw-confirm-btns' }, [
       btn(t(skin, 'cancel', '취소'), 'is-orange', () => h.popup(null), 'soldier-cancel'),
-      btn(t(skin, 'confirm', '확인'), 'is-gold', b.ok ? () => h.confirm(kind) : null, `soldier-${kind}`),
+      btn(t(skin, 'confirm', '확인'), 'is-gold', b.ok ? () => h.confirm() : null, 'soldier-scroll'),
     ]),
   );
   return box;
@@ -234,16 +235,14 @@ export function buildSoldierWindow(skin: Skin, m: SoldierCardModel, popup: Soldi
   card.append(el('div', { className: 'sw-info' }, [el('div', { className: 'sw-row' }, [span(`${t(skin, 'belongArmy', '소속 군대')}:`), teamBtn])]));
   if (m.training) card.append(span(m.training, 'sw-training'));
 
+  // 레벨업은 연병장 훈련이 아니라 경험치 두루마리로 바로 올린다.
   const foot = el('div', { className: 'sw-foot' });
-  const train = btn('', 'is-icon is-pale', () => h.popup('train'), 'soldier-train-ask');
-  train.prepend(art('bun', 'sw-foot-ico'));
-  train.title = m.train.ok ? `${t(skin, 'train', '훈련')} (${m.train.costText})` : (m.train.reason ?? '');
-  train.disabled = !m.train.ok;
   const scroll = btn('', 'is-icon is-gold', () => h.popup('scroll'), 'soldier-scroll-ask');
   scroll.prepend(art('exp', 'sw-foot-ico'));
-  scroll.title = m.scroll.ok ? t(skin, 'expScroll', '경험치 두루마리') : (m.scroll.reason ?? '');
+  scroll.title = m.scroll.ok ? `${t(skin, 'expScroll', '경험치 두루마리')} ${m.scroll.costText}` : (m.scroll.reason ?? '');
+  scroll.setAttribute('aria-label', scroll.title);
   scroll.disabled = !m.scroll.ok;
-  foot.append(train, scroll);
+  foot.append(scroll);
   card.append(foot);
   frame.append(card);
 
@@ -267,9 +266,9 @@ export function buildSoldierWindow(skin: Skin, m: SoldierCardModel, popup: Soldi
     }
     frame.append(panel);
   }
-  if (popup === 'train' || popup === 'scroll') {
+  if (popup === 'scroll') {
     overlay.classList.add('is-confirm');
-    frame.append(confirmDialog(skin, m, popup, h));
+    frame.append(confirmDialog(skin, m, h));
   }
   return overlay;
 }
