@@ -1,9 +1,13 @@
 import { button, el, span } from './dom';
 import { t, type Skin } from '../skins';
 import { unitSpriteScaleFor, unitSpriteUrlFor } from './sprites';
+import { icon, type IconId } from './icons';
 import {
   buildReplayTimeline,
+  groupStatusAt,
   sideAlive,
+  type GroupStatus,
+  type ReplayStatusKind,
   type ReplayEvent,
   type ReplayGroup,
   type ReplayGroupState,
@@ -50,6 +54,9 @@ export interface ReplayController {
   advance(realMs: number): void;
   /** 현재 화면에 그려진 부대 상태 */
   state(): ReplayState;
+  /** 상태창을 열 부대(null = 닫기) */
+  select(groupKey: string | null): void;
+  readonly round: number;
 }
 
 const controllers = new WeakMap<HTMLElement, ReplayController>();
@@ -142,6 +149,35 @@ function removeLater(node: HTMLElement, ms: number): void {
   setTimeout(() => node.remove(), ms);
 }
 
+const STATUS_ICON: Record<ReplayStatusKind, IconId> = {
+  lifesteal: 'lifesteal',
+  drained: 'drained',
+  stun: 'stun',
+  debuff: 'debuff',
+  shield: 'shield',
+};
+
+function statusLabel(skin: Skin, st: GroupStatus): string {
+  const who = st.sources.length > 0 ? ` · ${st.sources.join(', ')}` : '';
+  const many = st.units > 1 ? ` ×${st.units}` : '';
+  const until = `~${st.until}${t(skin, 'rounds', '합')}`;
+  switch (st.kind) {
+    case 'lifesteal':
+      return `${t(skin, 'statusLifesteal', '흡혈')} ${st.value}%${many}`;
+    case 'drained':
+      // 흡혈당함은 맞는 동안 이어진다(끝 합은 미래 정보라 적지 않는다).
+      return `${t(skin, 'statusDrained', '흡혈당함')} ${st.value}%${many}${who}`;
+    case 'stun':
+      return `${t(skin, 'statusStun', '기절')}${many} ${until}${who}`;
+    case 'debuff':
+      return `${t(skin, 'statusDebuff', '공격력 약화')} -${st.value}%${many} ${until}${who}`;
+    case 'shield':
+      return `${t(skin, 'statusShield', '보호막')} ${st.value}${many}`;
+    default:
+      return '';
+  }
+}
+
 /**
  * 리포트 → 아레나 노드. 명단이 없는 예전 리포트면 null.
  * `autoplay`가 참이고 requestAnimationFrame 이 있으면 바로 재생한다.
@@ -176,9 +212,23 @@ export function buildReplayArena(
   arena.append(field, fx, banner);
 
   const nodes = new Map<string, GroupNode>();
+  let currentRound = 1;
+  let selected: string | null = null;
+  const statusPanel = el('div', { className: 'replay-status' });
+  statusPanel.hidden = true;
   for (const group of timeline.groups) {
     const node = groupNode(skin, group, nameOf);
     nodes.set(group.key, node);
+    node.root.setAttribute('role', 'button');
+    node.root.tabIndex = 0;
+    node.root.setAttribute('aria-label', nameOf(group.unitId, group.soldierId));
+    node.root.addEventListener('click', () => select(selected === group.key ? null : group.key));
+    node.root.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter' || event.key === ' ') {
+        event.preventDefault();
+        select(selected === group.key ? null : group.key);
+      }
+    });
     field.append(node.root);
   }
 
@@ -207,6 +257,7 @@ export function buildReplayArena(
     node.count.textContent = `${s.alive}/${node.group.count}`;
     node.root.dataset.alive = String(s.alive);
     node.root.classList.toggle('dead', s.alive === 0);
+    if (key === selected) renderStatus();
   };
 
   const renderTotals = () => {
@@ -218,6 +269,81 @@ export function buildReplayArena(
     current = {};
     for (const [key, s] of Object.entries(state)) renderGroup(key, s);
     renderTotals();
+  };
+
+  /** 상태창(부대 클릭): 그림·이름·HP·공격력 등 + 지금 걸린 효과 아이콘. */
+  function renderStatus(): void {
+    const node = selected ? nodes.get(selected) : undefined;
+    if (!node) {
+      statusPanel.hidden = true;
+      statusPanel.replaceChildren();
+      return;
+    }
+    const g = node.group;
+    const info = timeline.roster[g.unitId];
+    const s = current[g.key] ?? timeline.initial[g.key];
+    const name = nameOf(g.unitId, info?.name ?? g.soldierId);
+    const art = el('div', { className: 'status-art' });
+    const url = unitSpriteUrlFor(skin, g.unitId);
+    if (url) {
+      const img = el('img', { className: 'status-sprite', src: url, alt: '' });
+      img.addEventListener('error', () => img.replaceWith(el('div', { className: 'replay-token', textContent: name.slice(0, 1) })));
+      art.append(img);
+    } else {
+      art.append(el('div', { className: 'replay-token', textContent: name.slice(0, 1) }));
+    }
+    const sideLabel = g.left ? allyLabel : foeLabel;
+    const close = button('✕', () => select(null), { class: 'status-close', aria: { 'aria-label': t(skin, 'close', '닫기') }, dataset: { action: 'close-unit-status' } });
+    const title = el('div', { className: 'status-title' }, [
+      el('strong', { textContent: name }),
+      span(`${info?.level !== undefined ? `Lv.${info.level} · ` : ''}${sideLabel}`, `status-side ${g.left ? 'left' : 'right'}`),
+      ...(info?.heroName ? [span(`${t(skin, 'hero', '영웅')}: ${info.heroName}`, 'status-hero')] : []),
+    ]);
+    const stat = (label: string, value: string, key: string) => {
+      const cell = el('div', { className: 'status-stat' }, [span(label, 'stat-label'), span(value, 'stat-value')]);
+      cell.dataset.stat = key;
+      return cell;
+    };
+    const stats = el('div', { className: 'status-stats' }, [
+      stat(t(skin, 'statusTroops', '병력'), `${s?.alive ?? 0}/${g.count}`, 'troops'),
+      stat('HP', `${s?.hp ?? 0}/${g.hpMax}`, 'hp'),
+      stat(t(skin, 'statusAtk', '공격력'), info?.atk !== undefined ? String(info.atk) : '-', 'atk'),
+      stat(t(skin, 'statusSpeed', '공격 속도'), info?.attackSpeed !== undefined ? String(info.attackSpeed) : '-', 'speed'),
+      stat(t(skin, 'statusRange', '사거리'), String(info?.attackRange ?? '-'), 'range'),
+      stat(t(skin, 'statusMove', '이동'), info?.moveRange !== undefined ? String(info.moveRange) : '-', 'move'),
+      stat(t(skin, 'statusLifesteal', '흡혈'), `${info?.lifestealPct ?? 0}%${info?.skillLifestealPct ? ` (+${info.skillLifestealPct}%)` : ''}`, 'lifesteal'),
+      stat(t(skin, 'statusShield', '보호막'), String(info?.shield ?? 0), 'shield'),
+    ]);
+    const effects = el('div', { className: 'status-effects' });
+    const list = (s?.alive ?? 0) > 0 ? groupStatusAt(timeline, g.key, currentRound) : [];
+    for (const st of list) {
+      const chip = el('div', { className: `status-effect ${st.kind}` }, [icon(STATUS_ICON[st.kind], 'px-icon status-icon'), span(statusLabel(skin, st), 'status-effect-text')]);
+      chip.dataset.status = st.kind;
+      effects.append(chip);
+    }
+    if (list.length === 0) {
+      effects.append(span((s?.alive ?? 0) > 0 ? t(skin, 'statusNone', '걸린 효과 없음') : t(skin, 'statusDown', '전멸'), 'status-empty'));
+    }
+    const hpRatio = g.hpMax > 0 ? Math.max(0, Math.min(1, (s?.hp ?? 0) / g.hpMax)) : 0;
+    const hpBar = el('div', { className: `status-hp ${g.left ? 'left' : 'right'}` }, [el('div', { className: 'status-hp-fill' })]);
+    (hpBar.firstElementChild as HTMLElement).style.width = `${Math.round(hpRatio * 1000) / 10}%`;
+    statusPanel.replaceChildren(art, el('div', { className: 'status-main' }, [title, hpBar, stats, effects]), close);
+    statusPanel.dataset.group = g.key;
+    statusPanel.hidden = false;
+  }
+
+  function select(key: string | null): void {
+    selected = key;
+    for (const [k, n] of nodes) n.root.classList.toggle('selected', k === key);
+    renderStatus();
+  }
+
+  const setRound = (round: number) => {
+    roundBadge.textContent = `${round}${t(skin, 'rounds', '합')}`;
+    if (round !== currentRound) {
+      currentRound = round;
+      if (selected) renderStatus();
+    }
   };
 
   const floatText = (key: string | null, text: string, kind: string) => {
@@ -277,7 +403,7 @@ export function buildReplayArena(
   };
 
   const onStart = (event: ReplayEvent, visual: boolean) => {
-    roundBadge.textContent = `${event.round}${t(skin, 'rounds', '합')}`;
+    setRound(event.round);
     if (event.kind === 'move') {
       for (const [key, s] of Object.entries(event.after)) renderGroup(key, s);
       return;
@@ -345,7 +471,7 @@ export function buildReplayArena(
     el('div', { className: 'replay-progress' }, [progressBar]),
     skipBtn,
   ]);
-  wrap.append(arena, controls);
+  wrap.append(arena, statusPanel, controls);
 
   const finished = () => progress.time >= timeline.duration;
 
@@ -385,6 +511,7 @@ export function buildReplayArena(
     progress.time = 0;
     fx.replaceChildren();
     roundBadge.textContent = '';
+    currentRound = 1;
     renderAll(timeline.initial);
   };
 
@@ -451,7 +578,7 @@ export function buildReplayArena(
       fx.replaceChildren();
       renderAll(timeline.final);
       const lastEvent = timeline.events[timeline.events.length - 1];
-      if (lastEvent) roundBadge.textContent = `${lastEvent.round}${t(skin, 'rounds', '합')}`;
+      if (lastEvent) setRound(lastEvent.round);
       renderControls();
     },
     advance(realMs) {
@@ -463,6 +590,12 @@ export function buildReplayArena(
         renderAll(timeline.final);
       }
       renderControls();
+    },
+    select(key) {
+      select(key);
+    },
+    get round() {
+      return currentRound;
     },
     state() {
       const out: ReplayState = {};

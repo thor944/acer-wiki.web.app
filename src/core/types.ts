@@ -278,6 +278,20 @@ export interface BattleRosterUnit {
   pos: number;
   attackRange: number;
   classId: string;
+  /* ↓ 상태창 표시용(전투 시작 전 능력치). 예전 명단에는 없을 수 있다. */
+  name?: string;
+  level?: number;
+  atk?: number;
+  attackSpeed?: number;
+  moveRange?: number;
+  /** 상시 흡혈률(%) — 장비·전용무기·영웅 상시 효과 합 */
+  lifestealPct?: number;
+  /** 액티브 스킬 적중 때만 더해지는 흡혈률(%) */
+  skillLifestealPct?: number;
+  /** 시작 보호막 */
+  shield?: number;
+  heroId?: string | null;
+  heroName?: string | null;
 }
 
 export interface BattleReport {
