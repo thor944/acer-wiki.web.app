@@ -1,6 +1,6 @@
 import { specs } from '../spec';
 import type { ChestGradeId, TreasureDrop } from '../spec/types';
-import type { BattleRewards, ChestResult, GameState, Tile } from './types';
+import type { BattleRewards, ChestResult, GameState, PendingChest, Tile } from './types';
 import { hashSeed, mulberry32, rint, type Rng } from './rng';
 import { tileLevel, tileLevelTier } from './territory';
 import { policyValueByKind } from './management';
@@ -94,18 +94,65 @@ export function addChestRewards(state: GameState, rewards: BattleRewards): void 
   }
 }
 
-/** 칸을 점령했을 때 보물상자를 열어 보상을 더하고 기록한다. 받은 상자(마지막 것)를 돌려준다. */
+/**
+ * 칸을 점령했을 때 보물상자를 열어 보상을 바로 더하고 기록한다(기존 규칙 그대로).
+ * 화면 연출용으로 상자 알림(`state.chests`, 세션 메모리 전용)을 쌓아 군대 카드의
+ * `보물상자*N 획득` → [열기] → [수령] 으로 내용을 보여 준다. 받은 상자(마지막 것)를 돌려준다.
+ */
 export function grantCaptureChest(state: GameState, index: number): ChestResult | null {
   const count = TR().chestsPerCapture;
   let last: ChestResult | null = null;
+  state.chests = state.chests ?? [];
   for (let i = 0; i < count; i += 1) {
     const rng = mulberry32(hashSeed(`chest:${state.seed}:${index}:${state.clockMinutes}:${i}`));
     const chest = rollChest(state, index, rng);
     addChestRewards(state, chest.rewards);
+    const id = state.chestSeq ?? 1;
+    state.chestSeq = id + 1;
+    state.chests.push({ id, index, at: state.clockMinutes, opened: false, chest });
     state.log.push({ at: state.clockMinutes, text: `${chest.name}: ${rewardText(chest.rewards)}`, kind: 'capture' });
     last = chest;
   }
   return last;
+}
+
+/** 미수령 보물상자 목록(예전 세이브면 빈 목록). */
+export function pendingChests(state: GameState): PendingChest[] {
+  return state.chests ?? [];
+}
+
+/** 보상 묶음 여러 개를 하나로 더한다. */
+export function sumRewards(list: readonly BattleRewards[]): BattleRewards {
+  const total: Record<string, number> = {};
+  for (const rewards of list) {
+    for (const [k, v] of Object.entries(rewards)) {
+      if (typeof v === 'number' && v !== 0) total[k] = (total[k] ?? 0) + v;
+    }
+  }
+  return total as BattleRewards;
+}
+
+/** 1단계 [열기]: 아직 안 연 상자를 모두 연다. 이번에 연 상자 수와 열린(미수령) 상자 전체의 보상 합을 돌려준다. */
+export function openPendingChests(state: GameState): { opened: number; rewards: BattleRewards } {
+  let opened = 0;
+  for (const entry of pendingChests(state)) {
+    if (entry.opened) continue;
+    entry.opened = true;
+    opened += 1;
+  }
+  return { opened, rewards: sumRewards(pendingChests(state).filter((c) => c.opened).map((c) => c.chest.rewards)) };
+}
+
+/**
+ * 2단계 [수령]: 연 상자를 목록에서 지운다. 보상은 점령 때 이미 지급됐으므로 자원은 다시 더하지 않는다.
+ * 받은 상자 수와 보상 합(표시용)을 돌려준다.
+ */
+export function claimOpenedChests(state: GameState): { claimed: number; rewards: BattleRewards } {
+  const opened = pendingChests(state).filter((c) => c.opened);
+  if (opened.length === 0) return { claimed: 0, rewards: {} };
+  const rewards = sumRewards(opened.map((c) => c.chest.rewards));
+  state.chests = pendingChests(state).filter((c) => !c.opened);
+  return { claimed: opened.length, rewards };
 }
 
 /** 수확 시각 slot 한 번에 보물상자를 받는 내 자원지 칸들(결정론). */

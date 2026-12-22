@@ -254,6 +254,29 @@ export interface ChestResult {
   rewards: BattleRewards;
 }
 
+/** 점령 보물상자 알림(2단계 연출: 열기 → 수령). 보상은 점령 때 이미 지급됐다. */
+export interface PendingChest {
+  id: number;
+  /** 상자를 얻은 칸 */
+  index: number;
+  /** 얻은 시각(게임 분) */
+  at: number;
+  /** [열기]를 눌러 내용물을 확인했는가 */
+  opened: boolean;
+  /** 얻을 때 굴려 둔 결과(결정론) */
+  chest: ChestResult;
+}
+
+/** 전투 보고 탭에 남기는 전투 1건. */
+export interface BattleLogEntry {
+  id: number;
+  /** 전투 시각(게임 분) */
+  at: number;
+  /** 전투가 벌어진 칸 */
+  index: number;
+  report: BattleReport;
+}
+
 export interface BattleSummaryUnit {
   id: string;
   name: string;
@@ -525,4 +548,10 @@ export interface GameState {
   marchLog: MarchRecord[];
   /** v6: 다음 행군 id */
   marchSeq: number;
+  /** 세션 메모리 전용: 점령 보물상자 알림(보상은 이미 지급, 열기·수령은 연출). 세이브에 넣지 않는다. */
+  chests?: PendingChest[];
+  chestSeq?: number;
+  /** 세션 메모리 전용: 전투 보고 기록(최근 것부터). 세이브에 넣지 않는다. */
+  battleLog?: BattleLogEntry[];
+  battleSeq?: number;
 }

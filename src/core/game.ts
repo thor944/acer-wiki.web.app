@@ -254,6 +254,10 @@ export function createGame(
     marchLog: [],
     marchSeq: 1,
     armyAt: null,
+    chests: [],
+    chestSeq: 1,
+    battleLog: [],
+    battleSeq: 1,
   };
 }
 

@@ -107,6 +107,8 @@ describe('행군 UI: 1칸 시간·카운트다운·배속', () => {
     const { root, internals } = await loadApp(state);
     internals.selectTile(enemy);
     [...root.querySelectorAll<HTMLButtonElement>('.popup .toggle-btn')].find((b) => b.textContent?.includes('정복'))!.click();
+    // [점령] → `군대 선택` 모달에서 [확인]
+    (root.querySelector('.dispatch-modal [data-action="dispatch-confirm"]') as HTMLButtonElement).click();
     const item = root.querySelector('.march-list .march-item.attack') as HTMLElement;
     expect(item).toBeTruthy();
     expect(item.querySelector('.march-meta')?.textContent).toContain('7칸 · 58초/칸');
@@ -194,6 +196,7 @@ describe('v6.1 영토 장면: 본성 성벽 · 외부 영토 판 · 미점령 �
     const total = [...units].reduce((s, u) => s + Number(u.querySelector('.scene-count')?.textContent), 0);
     expect(view.querySelector('.yard-sheet[data-sheet="scout"] .sheet-lv')?.textContent).toContain(`${total}기`);
     (view.querySelector('[data-action="attack"]') as HTMLButtonElement).click();
+    (root.querySelector('.dispatch-modal [data-action="dispatch-confirm"]') as HTMLButtonElement).click();
     expect(root.querySelector('.territory-view')).toBeNull();
     expect(internals.state.marches[0]).toMatchObject({ kind: 'attack', to: enemy });
   });
