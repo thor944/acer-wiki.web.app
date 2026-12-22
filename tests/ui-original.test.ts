@@ -49,7 +49,7 @@ describe('게임 화면 구성', () => {
     expect(root.querySelector('.weather-canvas')).toBeTruthy();
     expect(root.querySelector('.hud')).toBeTruthy();
     expect(root.querySelector('.log')?.textContent).toContain('거점');
-    expect([...root.querySelectorAll('.hud-right .square-btn')]).toHaveLength(4);
+    expect([...root.querySelectorAll('.hud-right .square-btn')]).toHaveLength(3);
     expect([...root.querySelectorAll('.hud-left .square-btn')]).toHaveLength(3);
   });
 
@@ -65,7 +65,7 @@ describe('게임 화면 구성', () => {
       expect(root.querySelector('.popup')).toBeTruthy();
     });
     expect(root.querySelector('.popup .bubble')?.textContent).toContain(' · (');
-    expect(root.querySelectorAll('.popup .popup-row')).toHaveLength(6);
+    expect(root.querySelectorAll('.popup .popup-row')).toHaveLength(8);
     (root.querySelector('.popup-close') as HTMLButtonElement).click();
     expect(root.querySelector('.popup')).toBeNull();
   });
@@ -147,7 +147,7 @@ describe('설정 모달과 날씨 연동', () => {
 });
 
 describe('내성 화면', () => {
-  it('내성으로 전환하면 본성 마당이 뜨고, 관리 화면 모달을 열고, 좌상단 뒤로가기로 필드에 돌아온다', async () => {
+  it('내성으로 전환하면 본성 마당이 뜨고, 관리 화면 모달을 열고, 좌하단 월드맵 버튼으로 필드에 돌아온다', async () => {
     const { root } = await loadApp();
     (root.querySelector('[data-action="toggle-view"]') as HTMLButtonElement).click();
     const view = root.querySelector('.castle-view');
@@ -158,7 +158,7 @@ describe('내성 화면', () => {
     expect(modal).toBeTruthy();
     expect(modal?.querySelectorAll('.modal-tab')).toHaveLength(4);
     (modal?.querySelector('.modal-close') as HTMLButtonElement).click();
-    (root.querySelector('.territory-back') as HTMLButtonElement).click();
+    (root.querySelector('[data-action="world-map"]') as HTMLButtonElement).click();
     expect(root.querySelector('.territory-view')).toBeNull();
     expect((root.querySelector('.stage') as HTMLElement).dataset.view).toBe('field');
   });

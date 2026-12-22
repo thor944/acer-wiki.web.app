@@ -256,7 +256,7 @@ describe('앱 통합: 핀치·휠 줌, 영토 선택 강조, 결과 화면', () 
     // 토글: 진입·점령 두 버튼
     const toggle = root.querySelector('.popup .popup-toggle') as HTMLElement;
     const labels = [...toggle.querySelectorAll('.toggle-btn .action-label')].map((n) => n.textContent);
-    expect(labels).toEqual(['진입', '점령']);
+    expect(labels).toEqual(['참가', '정복']);
     // 휠로 줌해도 강조가 같은 칸을 따라간다
     canvas.dispatchEvent(new WheelEvent('wheel', { deltaY: -100, clientX: 40, clientY: 40, cancelable: true }));
     const moved = root.querySelector('.tile-highlight') as HTMLElement;

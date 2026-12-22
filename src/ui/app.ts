@@ -63,9 +63,12 @@ import {
   DEFAULT_UI_SETTINGS,
   buildHudModel,
   fmtClock,
+  marchSummary,
   normalizeSettings,
+  toggleDrawer,
   tileInfo,
   weatherView,
+  type HudDrawer,
   type UiSettings,
 } from './model';
 import { panelFor, type PanelContext, type PanelId } from './panels';
@@ -113,6 +116,8 @@ export class App {
   private dragging: { x: number; y: number; camX: number; camY: number; moved: number } | null = null;
   private settings: UiSettings = DEFAULT_UI_SETTINGS;
   private viewMode: 'field' | 'interior' = 'field';
+  /** 월드맵 하단 버튼이 펼친 드로어(행군 목록 · 건설중인 내역). 누를 때만 열린다. */
+  private hudDrawer: HudDrawer = null;
   /** 진입한 영토(본성이면 거점 타일) */
   private territoryIndex: number | null = null;
   private yardSel: YardSelection = null;
@@ -298,7 +303,7 @@ export class App {
     this.root.replaceChildren();
 
     const view = weatherView(this.skin, state, this.settings);
-    const model = buildHudModel(this.skin, state, view, this.viewMode);
+    const model = buildHudModel(this.skin, state, view, this.viewMode, this.hudDrawer);
 
     const wrap = el('div', { className: 'game' });
     wrap.setAttribute('style', paletteVars(uiTheme(this.skin)));
@@ -427,7 +432,6 @@ export class App {
     const capital = capitalIndex(state);
     const index = this.territoryIndex ?? capital;
     const handlers = {
-      back: () => this.setView('field'),
       select: (sel: YardSelection) => {
         this.yardSel = sel;
         this.renderGame();
@@ -512,8 +516,13 @@ export class App {
 
   private buildMarchList(): HTMLElement | null {
     const state = this.state;
-    if (!state || state.marches.length === 0) return null;
-    const box = el('div', { className: 'march-list' });
+    if (!state) return null;
+    // 월드맵에서는 `행군` 버튼을 눌렀을 때만 목록 드로어를 펼친다(지도를 가리지 않게).
+    // 영지 화면에서는 우상단에 남은 시간만 작게 보여 준다.
+    const field = this.viewMode === 'field';
+    if (field && this.hudDrawer !== 'march') return null;
+    if (!field && state.marches.length === 0) return null;
+    const box = el('div', { className: `march-list${field ? ' hud-drawer march-drawer' : ''}` });
     const head = el('div', { className: 'march-head' }, [span(`${t(this.skin, 'marching', '행군')} ${state.marches.length}`, 'march-title')]);
     const speed = button(`×${this.settings.marchSpeed}`, () => this.cycleMarchSpeed(), {
       class: 'march-speed',
@@ -521,7 +530,13 @@ export class App {
       aria: { 'aria-label': `행군 배속 ×${this.settings.marchSpeed}` },
     });
     head.append(speed);
+    if (field) {
+      head.append(
+        button('✕', () => this.onHudAction('toggle:march'), { class: 'drawer-close', aria: { 'aria-label': '닫기' }, dataset: { action: 'toggle:march' } }),
+      );
+    }
     box.append(head);
+    if (state.marches.length === 0) box.append(span(t(this.skin, 'noMarches', '진행 중인 행군이 없습니다.'), 'march-empty'));
     for (const march of [...state.marches].sort((a, b) => a.arriveAt - b.arriveAt)) {
       const from = state.tiles[march.from];
       const to = state.tiles[march.to];
@@ -554,6 +569,13 @@ export class App {
       if (eta) eta.textContent = fmtDuration(left);
       const fill = item.querySelector<HTMLElement>('.march-bar i');
       if (fill) fill.style.width = `${Math.round(marchPosition(state, march).progress * 100)}%`;
+    }
+    // 월드맵 `행군` 버튼의 최단 남은 시간 배지
+    const eta = root.querySelector<HTMLElement>('.march-btn .march-btn-eta');
+    if (eta) {
+      const summary = marchSummary(state);
+      eta.textContent = summary.nextLabel;
+      eta.hidden = !summary.nextLabel;
     }
   }
 
@@ -615,7 +637,7 @@ export class App {
       // 분이 바뀌면 HUD(시계·자원)만 새로 그린다.
       const hud = this.stage?.querySelector('.hud');
       if (hud) {
-        const model = buildHudModel(this.skin, state, weatherView(this.skin, state, this.settings), this.viewMode);
+        const model = buildHudModel(this.skin, state, weatherView(this.skin, state, this.settings), this.viewMode, this.hudDrawer);
         hud.replaceWith(skinDom(this.skin, buildHud(model, uiTheme(this.skin), { action: (id) => this.onHudAction(id) })));
       }
     }
@@ -626,6 +648,7 @@ export class App {
 
   private setView(mode: 'field' | 'interior'): void {
     this.viewMode = mode;
+    this.hudDrawer = null;
     if (this.state) this.state.selectedTile = null;
     this.renderGame();
   }
@@ -995,6 +1018,15 @@ export class App {
   private onHudAction(action: string): void {
     if (action.startsWith('open:')) {
       this.openPanel(action.slice(5) as PanelId);
+      return;
+    }
+    if (action === 'toggle:march' || action === 'toggle:builds') {
+      this.hudDrawer = toggleDrawer(this.hudDrawer, action === 'toggle:march' ? 'march' : 'builds');
+      this.renderGame();
+      return;
+    }
+    if (action === 'world-map') {
+      this.setView('field');
       return;
     }
     if (action === 'toggle-view') {
@@ -1429,6 +1461,7 @@ export class App {
         arriveAt: m.arriveAt,
         soldierId: representativeSoldier(troops),
         troops: troops.reduce((n, t) => n + t.count, 0),
+        label: MARCH_KIND_LABEL[m.kind],
       };
     });
   }

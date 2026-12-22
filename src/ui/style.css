@@ -3763,3 +3763,237 @@ button:disabled {
   .status-art { width: 46px; height: 46px; }
   .status-stats { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
+
+/* ── 9만 에이커식 HUD 정리: 월드맵(행군·건설중인 내역 드로어) / 영지(영웅·상점·부대 편성 + 월드맵으로) ── */
+.hud-right .square-btn,
+.hud-left .square-btn {
+  position: relative;
+}
+
+/* 진행 개수 배지(우상단 붉은 원) */
+.hud-count {
+  position: absolute;
+  top: -7px;
+  right: -7px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  border: 2px solid #fff;
+  border-radius: 9px;
+  background: var(--ui-alert, #d9473a);
+  color: #fff;
+  font-size: 10px;
+  font-weight: 900;
+  line-height: 14px;
+  text-align: center;
+  pointer-events: none;
+}
+
+/* 행군 버튼 아래 최단 남은 시간 */
+.march-btn-eta {
+  position: absolute;
+  left: 50%;
+  bottom: -9px;
+  transform: translateX(-50%);
+  padding: 0 5px;
+  border-radius: 7px;
+  background: rgba(40, 28, 18, 0.82);
+  color: #fff6e0;
+  font-size: 9.5px;
+  font-weight: 800;
+  line-height: 14px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.square-btn.open {
+  background: var(--ui-cta, #f9ca53);
+  border-color: var(--ui-wood-dark, #7a5a40);
+}
+
+/* 월드맵 드로어: 하단 버튼·빠른 조작 줄(.controls) 위 우측에 펼친다 */
+.hud-drawer {
+  position: absolute;
+  right: 6px;
+  bottom: 104px;
+  width: min(260px, calc(100% - 76px));
+  max-height: 46%;
+  overflow-y: auto;
+  pointer-events: auto;
+}
+
+.stage[data-view='field'] .march-list.march-drawer {
+  top: auto;
+  left: auto;
+  right: 6px;
+  bottom: 104px;
+  transform: none;
+  width: min(260px, calc(100% - 76px));
+  max-height: 46%;
+  overflow-y: auto;
+}
+
+.drawer-close {
+  width: 22px;
+  height: 22px;
+  margin-left: 6px;
+  padding: 0;
+  font-size: 11px;
+  font-weight: 900;
+  color: #fff;
+  background: #d9473a;
+  border: 2px solid #6e2a20;
+  border-radius: 7px;
+}
+
+.march-drawer .march-head {
+  gap: 4px;
+}
+
+.march-drawer .march-speed {
+  margin-left: auto;
+}
+
+.march-empty {
+  font-size: 10px;
+  color: var(--ui-ink-soft, #8a7458);
+  padding: 2px 2px 4px;
+}
+
+.build-drawer {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 6px;
+  background: rgba(251, 245, 230, 0.94);
+  border: 2px solid var(--ui-ink, #5a4636);
+  border-radius: 10px;
+  box-shadow: 0 3px 0 rgba(59, 42, 30, 0.3);
+  color: var(--ui-ink, #4a3a2c);
+}
+
+.drawer-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 10px;
+  font-weight: 800;
+}
+
+.build-drawer .build-slots {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 10px;
+  color: inherit;
+}
+
+.build-drawer .build-slot {
+  width: 100%;
+  flex-direction: row;
+  justify-content: flex-start;
+  gap: 6px;
+  padding: 3px 6px;
+  border: 1px solid var(--ui-line, #e2d2a8);
+  border-radius: 8px;
+  background: #fffaf0;
+  text-align: left;
+}
+
+.build-drawer .build-slot .slot-icon {
+  width: 20px;
+  height: 20px;
+  flex: none;
+}
+
+.build-drawer .slot-label {
+  flex: 1;
+  min-width: 0;
+  font-size: 10.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.build-drawer .slot-detail {
+  font-size: 11px;
+}
+
+/* 영지 화면: 장면 위에 하단 버튼 줄만 올리고, 장면은 그만큼 아래를 비운다 */
+.stage[data-view='interior'] .hud {
+  z-index: 31;
+}
+
+.stage[data-view='interior'] .territory-view {
+  padding-bottom: 74px;
+}
+
+/* 건설 팝업이 열리면 하단 버튼을 잠시 숨긴다 */
+.stage[data-view='interior']:has(.build-popup) .hud {
+  display: none;
+}
+
+.world-back-btn {
+  width: auto;
+  min-width: 50px;
+  gap: 2px;
+  padding: 6px 8px;
+  background: #fff7ec;
+  border-color: #6b5a4a;
+}
+
+.world-back-btn .back-arrow {
+  color: #d9473a;
+  font-size: 16px;
+  line-height: 1;
+  text-shadow: 0 2px 0 #8e2b22;
+}
+
+.world-back-btn .icon-wrap,
+.world-back-btn .px-icon {
+  width: 30px;
+  height: 30px;
+}
+
+/* 성벽 주변 대기 병력: 성 좌우 바깥 한 칸 폭 */
+.castle-camp {
+  position: absolute;
+  top: var(--u);
+  bottom: var(--u);
+  width: var(--u);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: calc(var(--u) * 0.1);
+  pointer-events: none;
+}
+
+.castle-camp.left {
+  left: calc(var(--u) * -1);
+}
+
+.castle-camp.right {
+  right: calc(var(--u) * -1);
+}
+
+.castle-camp .scene-unit {
+  width: var(--u);
+  height: var(--u);
+  flex: none;
+}
+
+@media (min-width: 640px) {
+  .game[data-fit='fill'] .hud-drawer,
+  .game[data-fit='fill'] .stage[data-view='field'] .march-list.march-drawer {
+    width: 300px;
+  }
+}
+
+@media (max-height: 640px) {
+  .hud-drawer,
+  .stage[data-view='field'] .march-list.march-drawer {
+    max-height: 38%;
+  }
+}

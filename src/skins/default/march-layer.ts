@@ -3,6 +3,7 @@ import { tileToScreen } from '../../core/view';
 import { soldierKey, type SpriteAsset, type SpriteImage, type SpriteSource } from '../assets/registry';
 import {
   DEFAULT_MARCH_SOLDIER,
+  marchArrowHead,
   marchBadgeText,
   marchDashOffset,
   marchDust,
@@ -12,7 +13,7 @@ import {
 } from './march-motion';
 
 /**
- * 지도 위 행군 그리기: 흐르는 경로 점선 → 그림자·먼지 → 걷는 병종 스프라이트 → 남은 시간·병력 배지.
+ * 지도 위 행군 그리기: 흐르는 경로 점선 + 목적지 화살촉 → 그림자·먼지 → 걷는 병종 스프라이트 → 부대 이름표·남은 시간·병력 배지.
  *
  * 지형 레이어 캐시(`terrain-layer.ts`)와 무관한 별도 층이다. UI 는 지도 캔버스 위에 겹친 투명 캔버스에
  * 이 함수만 매 프레임 다시 그려, 행군이 움직이는 동안에도 지도 본체는 다시 그리지 않는다.
@@ -33,6 +34,8 @@ export interface MarchOverlay {
   soldierId?: string;
   /** 부대 규모(머릿수) */
   troops?: number;
+  /** 부대 이름표(출정·귀환·이동·소환 등). 배지 맨 앞에 붙는다. */
+  label?: string;
 }
 
 export interface MarchLayerOptions {
@@ -117,6 +120,22 @@ function strokePath(ctx: CanvasRenderingContext2D, march: MarchOverlay, opts: Ma
   if (dashed) {
     ctx.setLineDash([]);
     ctx.lineDashOffset = 0;
+  }
+  // 목적지 쪽 화살촉: 점선이 어디로 향하는지 한눈에 보이게
+  if (march.points.length >= 2) {
+    const head = marchArrowHead(at(march.points[march.points.length - 2]), at(march.points[march.points.length - 1]), Math.max(7, scale * 0.34));
+    if (head) {
+      ctx.beginPath();
+      ctx.moveTo(head.tip.x, head.tip.y);
+      ctx.lineTo(head.left.x, head.left.y);
+      ctx.lineTo(head.right.x, head.right.y);
+      ctx.lineTo(head.tip.x, head.tip.y);
+      ctx.fillStyle = color;
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(59, 42, 30, 0.7)';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+    }
   }
 }
 
@@ -251,7 +270,7 @@ export function drawMarchLayer(ctx: CanvasRenderingContext2D, marches: readonly 
     if (scale >= MARCH_BADGE_MIN_PX) {
       const remain = march.arriveAt !== undefined && now !== undefined ? march.arriveAt - now : undefined;
       const top = walked ? m.y + scale * 0.28 - scale * 0.9 : m.y - Math.max(5, scale * 0.26) - 4;
-      drawBadge(ctx, marchBadgeText(remain, march.troops), m.x, top, scale, color);
+      drawBadge(ctx, marchBadgeText(remain, march.troops, march.label), m.x, top, scale, color);
     }
   }
   ctx.restore();
