@@ -10,6 +10,7 @@ import { monsterSpriteKey } from '../assets/units';
 import { composeGroundPixels, drawGroundLayer, fbm, parseColor, type GroundTile } from './ground';
 import { drawCachedTerrainLayer, terrainSignature, type TileRange } from './terrain-layer';
 import { drawShadeBlob } from './shade-blob';
+import { drawMarchLayer, type MarchOverlay } from './march-layer';
 
 /**
  * 기본 스킨의 Canvas 렌더러.
@@ -37,21 +38,7 @@ export interface RenderOptions {
   tierOverlay?: (index: number) => { color: string } | null;
 }
 
-export interface MarchOverlay {
-  id: number;
-  kind: 'attack' | 'return' | 'transfer' | 'recall';
-  points: { x: number; y: number }[];
-  pos: { x: number; y: number };
-  /** 초소 가속 구간을 지나는 중인가 */
-  fast?: boolean;
-}
-
-const MARCH_COLOR: Record<MarchOverlay['kind'], string> = {
-  attack: '#e0473a',
-  return: '#f2c14e',
-  transfer: '#4f9dde',
-  recall: '#8fd16a',
-};
+export type { MarchOverlay } from './march-layer';
 
 function drawable(ctx: CanvasRenderingContext2D, img: SpriteImage | null): boolean {
   if (!img) return false;
@@ -677,44 +664,8 @@ export function renderMap(
     ctx.fillRect(p.x + s * 0.66, p.y + s * 0.26, s * 0.22, s * 0.12);
   }
 
-  // 행군: 경로 점선 + 지금 위치 표식
-  for (const march of opts.marches ?? []) {
-    if (march.points.length < 2) continue;
-    const color = MARCH_COLOR[march.kind] ?? '#ffffff';
-    const at = (pt: { x: number; y: number }) => tileToScreen(pt.x, pt.y, camera, viewport, tilePx);
-    ctx.beginPath();
-    const first = at(march.points[0]);
-    ctx.moveTo(first.x, first.y);
-    for (const pt of march.points.slice(1)) {
-      const q = at(pt);
-      ctx.lineTo(q.x, q.y);
-    }
-    if (typeof ctx.setLineDash === 'function') ctx.setLineDash([Math.max(3, scale * 0.18), Math.max(3, scale * 0.14)]);
-    ctx.strokeStyle = 'rgba(59, 42, 30, 0.55)';
-    ctx.lineWidth = Math.max(3, scale * 0.12);
-    ctx.stroke();
-    ctx.strokeStyle = color;
-    ctx.lineWidth = Math.max(1.5, scale * 0.07);
-    ctx.stroke();
-    if (typeof ctx.setLineDash === 'function') ctx.setLineDash([]);
-    const m = at(march.pos);
-    const r = Math.max(5, scale * 0.26);
-    ctx.beginPath();
-    ctx.arc(m.x, m.y, r + 2, 0, Math.PI * 2);
-    ctx.fillStyle = 'rgba(59, 42, 30, 0.85)';
-    ctx.fill();
-    ctx.beginPath();
-    ctx.arc(m.x, m.y, r, 0, Math.PI * 2);
-    ctx.fillStyle = color;
-    ctx.fill();
-    if (march.fast) {
-      ctx.beginPath();
-      ctx.arc(m.x, m.y, r + 5, 0, Math.PI * 2);
-      ctx.strokeStyle = '#ffffff';
-      ctx.lineWidth = 1.5;
-      ctx.stroke();
-    }
-  }
+  // 행군: 경로 점선 + 걷는 병종(정지 화면). UI 는 보통 위 겹친 캔버스에 drawMarchLayer 로 따로 움직여 그린다.
+  drawMarchLayer(ctx, opts.marches, { camera, viewport, tilePx, sprites: opts.sprites, reduced: true });
 
   // 선택 타일
   if (opts.selected !== null) {
