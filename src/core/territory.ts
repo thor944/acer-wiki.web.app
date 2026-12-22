@@ -35,39 +35,78 @@ function freeStartTile(spec: MapSpec, tile: Tile | undefined): tile is Tile {
   return !!tile && passableTerrain(spec, tile) && !tile.beast && !tile.structure && tile.owner === null;
 }
 
-/**
- * `index` 를 한 모서리로 하는 size×size 정사각형 타일 목록(거점이 첫 칸).
- * 네 방향 중 처음으로 모두 비어 있는 방향을 쓰고, 없으면 null.
- */
-export function startSquare(spec: MapSpec, tiles: Tile[], index: number, size = T().start.squareSize): number[] | null {
+/** 큰 그림(바위산·짐승 소굴·구조물)이 그려져 옆 칸까지 넘치는 칸인가. */
+export function bigArtTile(tile: Tile | undefined): boolean {
+  return !!tile && (tile.terrain === 'mountain' || !!tile.beast || !!tile.structure);
+}
+
+function squareAt(
+  spec: MapSpec,
+  tiles: Tile[],
+  index: number,
+  size: number,
+  sx: number,
+  sy: number,
+  ring: number,
+): number[] | null {
   const width = spec.grid.mvpWidth;
   const height = spec.grid.mvpHeight;
   const origin = tiles[index];
-  if (!origin) return null;
-  if (size <= 1) return [index];
-  const dirs: [number, number][] = [
-    [1, 1],
-    [-1, 1],
-    [1, -1],
-    [-1, -1],
-  ];
-  for (const [sx, sy] of dirs) {
-    const out: number[] = [];
-    let ok = true;
-    for (let dy = 0; dy < size && ok; dy += 1) {
-      for (let dx = 0; dx < size && ok; dx += 1) {
-        const x = origin.x + dx * sx;
-        const y = origin.y + dy * sy;
-        if (x < 0 || y < 0 || x >= width || y >= height) {
-          ok = false;
-          break;
-        }
-        const idx = y * width + x;
-        if (idx !== index && !freeStartTile(spec, tiles[idx])) ok = false;
-        else out.push(idx);
+  const out: number[] = [];
+  for (let dy = 0; dy < size; dy += 1) {
+    for (let dx = 0; dx < size; dx += 1) {
+      const x = origin.x + dx * sx;
+      const y = origin.y + dy * sy;
+      if (x < 0 || y < 0 || x >= width || y >= height) return null;
+      const idx = y * width + x;
+      if (idx !== index && !freeStartTile(spec, tiles[idx])) return null;
+      out.push(idx);
+    }
+  }
+  if (ring > 0) {
+    // 정사각형 둘레 ring 칸 안에 큰 그림이 있으면 성·영지 그림과 겹친다(지도 밖은 괜찮다).
+    const x0 = Math.min(origin.x, origin.x + (size - 1) * sx) - ring;
+    const y0 = Math.min(origin.y, origin.y + (size - 1) * sy) - ring;
+    for (let y = y0; y < y0 + size + ring * 2; y += 1) {
+      for (let x = x0; x < x0 + size + ring * 2; x += 1) {
+        if (x < 0 || y < 0 || x >= width || y >= height) continue;
+        if (bigArtTile(tiles[y * width + x])) return null;
       }
     }
-    if (ok) return out;
+  }
+  return out;
+}
+
+const SQUARE_DIRS: [number, number][] = [
+  [1, 1],
+  [-1, 1],
+  [1, -1],
+  [-1, -1],
+];
+
+/**
+ * `index` 를 한 모서리로 하는 size×size 정사각형 타일 목록(거점이 첫 칸).
+ * 둘레 `start.clearRing` 칸까지 큰 그림(산·소굴·구조물)이 없는 방향을 먼저 쓰고,
+ * `strict` 가 아니면 둘레 조건 없이 처음으로 모두 비어 있는 방향을 쓴다. 없으면 null.
+ */
+export function startSquare(
+  spec: MapSpec,
+  tiles: Tile[],
+  index: number,
+  size = T().start.squareSize,
+  strict = false,
+): number[] | null {
+  if (!tiles[index]) return null;
+  if (size <= 1) return [index];
+  const ring = T().start.clearRing ?? 0;
+  for (const [sx, sy] of SQUARE_DIRS) {
+    const sq = squareAt(spec, tiles, index, size, sx, sy, ring);
+    if (sq) return sq;
+  }
+  if (strict) return null;
+  for (const [sx, sy] of SQUARE_DIRS) {
+    const sq = squareAt(spec, tiles, index, size, sx, sy, 0);
+    if (sq) return sq;
   }
   return null;
 }
@@ -210,6 +249,8 @@ export function tileLevel(state: GameState, index: number): number {
     }
   }
   level += (tile.plot ? L.plotBonus : 0) + (tile.structure ? L.structureBonus : 0);
+  // Lv.4~5 자원지는 수비가 더 강하다(map.json highPlots.levels[].tileLevelBonus).
+  if (tile.plot) level += specs.map.highPlots?.levels.find((l) => l.level === tile.plot?.level)?.tileLevelBonus ?? 0;
   return Math.max(1, Math.min(d <= L.safeRadius ? L.safeMaxLevel : L.maxLevel, level));
 }
 

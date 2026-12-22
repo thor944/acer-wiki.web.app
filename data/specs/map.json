@@ -59,11 +59,7 @@
       "name": "식량 자원지",
       "resource": "food",
       "yieldPerHour": 120,
-      "levels": [
-        1,
-        2,
-        3
-      ],
+      "levels": [1, 2, 3, 4, 5],
       "rewardItem": "food",
       "defenseBase": 60
     },
@@ -72,11 +68,7 @@
       "name": "목재 자원지",
       "resource": "wood",
       "yieldPerHour": 90,
-      "levels": [
-        1,
-        2,
-        3
-      ],
+      "levels": [1, 2, 3, 4, 5],
       "rewardItem": "scroll",
       "defenseBase": 60
     },
@@ -85,11 +77,7 @@
       "name": "석재 자원지",
       "resource": "stone",
       "yieldPerHour": 70,
-      "levels": [
-        1,
-        2,
-        3
-      ],
+      "levels": [1, 2, 3, 4, 5],
       "rewardItem": "iron",
       "defenseBase": 60
     },
@@ -109,7 +97,18 @@
   "plotLevelScale": {
     "1": 1.0,
     "2": 1.6,
-    "3": 2.6
+    "3": 2.6,
+    "4": 4.0,
+    "5": 6.0
+  },
+  "highPlots": {
+    "baseMaxLevel": 3,
+    "kinds": ["crop", "wood", "stone"],
+    "levels": [
+      { "level": 5, "chance": 0.02, "minStartDistance": 40, "tileLevelBonus": 8 },
+      { "level": 4, "chance": 0.05, "minStartDistance": 25, "tileLevelBonus": 4 }
+    ],
+    "note": "Lv.4~5 자원지는 지도 생성 뒤 플레이어 시작 후보 정사각형에서 minStartDistance 칸(체비쇼프) 이상 떨어진 식량·목재·석재 자원지 중 chance 확률로 올린다(Lv.5 먼저). 생산 배율은 1~3레벨의 증가 폭(+0.6, +1.0)을 이어 +1.4(Lv.4 ×4.0), +2.0(Lv.5 ×6.0)이다. 영토 레벨에 tileLevelBonus 를 더해 토착 수비군이 많고 강하며, 야수가 있으면 그 레벨에 맞춰 강해진다. 철광은 1~2레벨 그대로."
   },
   "levelDistanceScale": 0.12,
   "resources": [

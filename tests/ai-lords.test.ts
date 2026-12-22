@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { specs } from '../src/spec';
-import { createGame, factionTerritoryCount, growTerritory } from '../src/core/game';
+import { aiColor, boxGap, boxOf, createGame, growTerritory } from '../src/core/game';
+import { bigArtTile, startSquare } from '../src/core/territory';
 import { passable } from '../src/core/game';
 import { neighbors } from '../src/core/mapgen';
 
@@ -35,13 +36,47 @@ describe('AI 적군 영지 생성', () => {
     }
   });
 
-  it('세력 크기별 영지 타일 수가 스펙 범위 안에 있다', () => {
-    const state = createGame('normal', 1004);
-    for (const f of state.factions.filter((x) => x.kind === 'ai')) {
-      const range = specs.difficulty.aiLords[f.size as 'small' | 'medium' | 'large'];
-      const count = factionTerritoryCount(state, f.id);
-      expect(count, `${f.id}(${f.size})`).toBeGreaterThanOrEqual(range.tiles[0]);
-      expect(count, `${f.id}(${f.size})`).toBeLessThanOrEqual(range.tiles[1]);
+  it('모든 AI 세력은 플레이어처럼 거점을 한 모서리로 하는 2×2(4칸) 정사각형으로 시작한다', () => {
+    for (const d of specs.difficulty.difficulties) {
+      const state = createGame(d.id, 1004);
+      for (const f of state.factions.filter((x) => x.kind === 'ai')) {
+        const owned = state.tiles.filter((t) => t.owner === f.id);
+        expect(owned, `${d.id} ${f.id}`).toHaveLength(4);
+        const xs = owned.map((t) => t.x);
+        const ys = owned.map((t) => t.y);
+        expect(Math.max(...xs) - Math.min(...xs), f.id).toBe(1);
+        expect(Math.max(...ys) - Math.min(...ys), f.id).toBe(1);
+        const cap = state.tiles[f.capital];
+        expect([Math.min(...xs), Math.max(...xs)]).toContain(cap.x);
+        expect([Math.min(...ys), Math.max(...ys)]).toContain(cap.y);
+      }
+    }
+  });
+
+  it('여러 시드·난이도에서 모든 세력이 4칸으로 시작하고, 서로 15칸 이상 떨어지며, 둘레 1칸에 산·소굴·구조물이 없다', () => {
+    const w = specs.map.grid.mvpWidth;
+    const gap = specs.territory.start.minFactionGap ?? 2;
+    for (const d of specs.difficulty.difficulties) {
+      for (const seed of [1, 7, 42, 2024, 99991]) {
+        const state = createGame(d.id, seed);
+        const boxes = state.startCandidates.map((c) => boxOf(state.tiles, startSquare(specs.map, state.tiles, c)!));
+        for (const c of state.startCandidates) expect(startSquare(specs.map, state.tiles, c, undefined, true), `${d.id}/${seed} 후보`).toHaveLength(4);
+        const ai = state.factions.filter((f) => f.kind === 'ai');
+        expect(ai.length, `${d.id}/${seed}`).toBe(d.aiLordCount.small + d.aiLordCount.medium + d.aiLordCount.large);
+        for (const f of ai) {
+          const owned = state.tiles.filter((t) => t.owner === f.id).map((t) => t.index);
+          expect(owned, `${d.id}/${seed} ${f.id}`).toHaveLength(4);
+          const box = boxOf(state.tiles, owned);
+          for (const b of boxes) expect(boxGap(box, b), `${d.id}/${seed} ${f.id}`).toBeGreaterThanOrEqual(gap);
+          boxes.push(box);
+          for (let y = box.y0 - 1; y <= box.y1 + 1; y += 1)
+            for (let x = box.x0 - 1; x <= box.x1 + 1; x += 1) {
+              if (x < 0 || y < 0 || x >= w || y >= specs.map.grid.mvpHeight) continue;
+              const t = state.tiles[y * w + x];
+              if (t) expect(bigArtTile(t), `${d.id}/${seed} ${f.id} 둘레 ${x},${y}`).toBe(false);
+            }
+        }
+      }
     }
   });
 
@@ -81,6 +116,14 @@ describe('AI 적군 영지 생성', () => {
     const blob = growTerritory(specs.map, state.tiles, start, 6, new Set<number>());
     expect(blob).toHaveLength(6);
     expect(blob[0]).toBe(start);
+  });
+
+  it('세력이 96개여도 이름·색이 겹치지 않고 플레이어 파랑과 구분된다', () => {
+    const state = createGame('brutal', 31);
+    expect(state.factions.length).toBe(97);
+    expect(new Set(state.factions.map((f) => f.name)).size).toBe(97);
+    expect(new Set(state.factions.map((f) => f.color)).size).toBe(97);
+    for (let n = 1; n <= 200; n += 1) expect(aiColor(n)).toMatch(/^#[0-9a-f]{6}$/);
   });
 
   it('어려울수록 AI 가 많다', () => {

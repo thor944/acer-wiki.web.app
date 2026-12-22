@@ -218,9 +218,12 @@ describe('승리·패배 조건', () => {
   it('맹주 거점은 수비 병력이 더 많다(최후 혈전 배율)', () => {
     const state = started();
     const [leader] = leaders(state);
-    const seat = defenderSide(state, state.tiles[leader.capital]);
+    const seatTile = state.tiles[leader.capital];
+    const seat = defenderSide(state, seatTile);
+    // 같은 칸(같은 영토 레벨)을 거점이 아닐 때 지키는 수비대와 비교한다.
     const other = state.tiles.find((t) => t.owner === leader.id && t.index !== leader.capital)!;
-    const field = defenderSide(state, other);
+    leader.capital = other.index;
+    const field = defenderSide(state, seatTile);
     expect(seat.units.length).toBe(Math.round(field.units.length * V.finalBattle.leaderGarrisonMul));
   });
 

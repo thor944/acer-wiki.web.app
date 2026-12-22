@@ -1,7 +1,7 @@
 import { specs } from '../spec';
 import type { DifficultyDef, MapSpec } from '../spec/types';
-import { generateMap, neighbors } from './mapgen';
-import { mulberry32, rint, shuffle, type Rng } from './rng';
+import { beastFor, generateMap, neighbors } from './mapgen';
+import { mulberry32, shuffle, type Rng } from './rng';
 import { addBeastRewards, resolveBattle } from './combat';
 import { aiTick, emptyInvasionState } from './ai';
 import { assignAlliances, ensureMinRuins, initVictoryState, victoryTick } from './victory';
@@ -38,6 +38,31 @@ const AI_COLORS = [
   '#8a9a2e', '#c07a2e', '#2e8ab0', '#7a4a2e', '#b03a5a', '#4e7a4e',
 ];
 
+function hslHex(h: number, sat: number, light: number): string {
+  const a = sat * Math.min(light, 1 - light);
+  const f = (n: number) => {
+    const k = (n + h / 30) % 12;
+    const c = light - a * Math.max(-1, Math.min(k - 3, 9 - k, 1));
+    return Math.round(c * 255).toString(16).padStart(2, '0');
+  };
+  return `#${f(0)}${f(8)}${f(4)}`;
+}
+
+/**
+ * n 번째(1부터) AI 세력 색. 앞 12개는 고정 팔레트, 그 뒤는 황금각으로 색상을 돌리며
+ * 채도·밝기를 단계별로 바꿔 서로 다른 색을 만든다. 플레이어 파랑(색상 190~225°)은 피한다.
+ */
+export function aiColor(n: number): string {
+  if (n <= AI_COLORS.length) return AI_COLORS[n - 1];
+  const k = n - AI_COLORS.length - 1;
+  let hue = (k * 137.508 + 17) % 360;
+  if (hue >= 190 && hue <= 225) hue = (hue + 40) % 360;
+  const band = k % 3;
+  const sat = [0.5, 0.42, 0.58][band];
+  const light = [0.46, 0.36, 0.56][Math.floor(k / 3) % 3];
+  return hslHex(hue, sat, light);
+}
+
 export function passable(spec: MapSpec, tile: Tile): boolean {
   const t = spec.terrain.find((x) => x.id === tile.terrain);
   return !!t && t.passable;
@@ -57,7 +82,7 @@ export function pickStartCandidates(
   const width = spec.grid.mvpWidth;
   // v6: 시작 영지(2×2 정사각형)를 놓을 수 있는 칸을 우선한다.
   const free = tiles.filter((t) => passable(spec, t) && !t.structure && !t.beast);
-  const squareOk = free.filter((t) => startSquare(spec, tiles, t.index) !== null);
+  const squareOk = free.filter((t) => startSquare(spec, tiles, t.index, undefined, true) !== null);
   const usable = squareOk.length >= difficulty.startCandidates ? squareOk : free;
   const plotsFirst = usable.filter((t) => t.plot !== null);
   const pool = shuffle(rng, plotsFirst.length >= difficulty.startCandidates * 3 ? plotsFirst : usable);
@@ -109,6 +134,103 @@ export function growTerritory(
   return owned;
 }
 
+/** 정사각형 영지의 테두리 상자 */
+interface Box {
+  x0: number;
+  y0: number;
+  x1: number;
+  y1: number;
+}
+
+export function boxOf(tiles: Tile[], indices: number[]): Box {
+  const xs = indices.map((i) => tiles[i].x);
+  const ys = indices.map((i) => tiles[i].y);
+  return { x0: Math.min(...xs), y0: Math.min(...ys), x1: Math.max(...xs), y1: Math.max(...ys) };
+}
+
+/** 두 상자 사이 체비쇼프 거리(맞닿으면 1, 겹치면 0). */
+export function boxGap(a: Box, b: Box): number {
+  const dx = Math.max(0, a.x0 - b.x1, b.x0 - a.x1);
+  const dy = Math.max(0, a.y0 - b.y1, b.y0 - a.y1);
+  return Math.max(dx, dy);
+}
+
+/**
+ * AI 세력의 시작 거점과 2×2 정사각형 영지를 고른다. 플레이어와 같은 규칙:
+ * 정사각형 둘레에 큰 그림(산·소굴·구조물)이 없고, 다른 세력(`placed`: 시작 후보 포함)과
+ * `start.minFactionGap` 칸 이상 떨어진 자리. 자리가 모자라면 간격을 줄여 가며 찾고,
+ * 그래도 없으면 둘레 조건을 푼다. 4칸보다 작게 잡지는 않는다.
+ */
+export function placeAiStart(
+  spec: MapSpec,
+  tiles: Tile[],
+  pool: number[],
+  placed: Box[],
+): { capital: number; territory: number[] } | null {
+  const size = specs.territory.start.squareSize;
+  const want = specs.territory.start.minFactionGap ?? 2;
+  const gaps = [...new Set([want, Math.ceil(want / 2), 2])].filter((g) => g <= want);
+  for (const strict of [true, false]) {
+    for (const gap of gaps) {
+      for (const candidate of pool) {
+        const tile = tiles[candidate];
+        // 거점 칸만으로 먼저 거른다(정사각형은 거점에서 size-1 칸 안).
+        const near = { x0: tile.x, y0: tile.y, x1: tile.x, y1: tile.y };
+        if (placed.some((b) => boxGap(near, b) < gap)) continue;
+        const square = startSquare(spec, tiles, candidate, size, strict);
+        if (!square || square.length !== size * size) continue;
+        const box = boxOf(tiles, square);
+        if (placed.some((b) => boxGap(box, b) < gap)) continue;
+        return { capital: candidate, territory: square };
+      }
+    }
+  }
+  return null;
+}
+
+/**
+ * Lv.4~5 자원지: 플레이어 시작 후보 정사각형에서 충분히 먼 식량·목재·석재 자원지를
+ * 시드 고정 확률로 올린다(map.json highPlots). 야수가 있으면 새 레벨에 맞춰 강해진다.
+ * 올린 자원지 수를 레벨별로 돌려준다.
+ */
+export function upgradeHighPlots(spec: MapSpec, tiles: Tile[], startCandidates: number[], seed: number): Record<number, number> {
+  const rule = spec.highPlots;
+  const counts: Record<number, number> = {};
+  if (!rule) return counts;
+  const width = spec.grid.mvpWidth;
+  const height = spec.grid.mvpHeight;
+  const boxes = startCandidates.map((c) => boxOf(tiles, startSquare(spec, tiles, c) ?? [c]));
+  const cx = (width - 1) / 2;
+  const cy = (height - 1) / 2;
+  const maxDist = Math.hypot(cx, cy);
+  const levels = [...rule.levels].sort((a, b) => b.level - a.level);
+  for (const tile of tiles) {
+    const plot = tile.plot;
+    if (!plot || !rule.kinds.includes(plot.kind)) continue;
+    const def = spec.plots.find((p) => p.id === plot.kind);
+    const here = { x0: tile.x, y0: tile.y, x1: tile.x, y1: tile.y };
+    const far = boxes.length === 0 ? Infinity : Math.min(...boxes.map((b) => boxGap(here, b)));
+    const rng = mulberry32((seed ^ Math.imul(tile.index + 1, 2246822519)) >>> 0);
+    const roll = rng();
+    let acc = 0;
+    for (const l of levels) {
+      if (def && !def.levels.includes(l.level)) continue;
+      if (far < l.minStartDistance) continue;
+      acc += l.chance;
+      if (roll < acc) {
+        plot.level = l.level;
+        counts[l.level] = (counts[l.level] ?? 0) + 1;
+        if (tile.beast) {
+          const ratio = Math.hypot(tile.x - cx, tile.y - cy) / maxDist;
+          tile.beast = { ...beastFor(rng, spec, plot, ratio, [tile.beast.name]) };
+        }
+        break;
+      }
+    }
+  }
+  return counts;
+}
+
 export function createGame(
   difficultyId: string,
   seed: number,
@@ -126,10 +248,8 @@ export function createGame(
   ensureMinRuins(tiles, seed, new Set());
 
   const startCandidates = pickStartCandidates(mapSpec, tiles, difficulty, rng);
+  upgradeHighPlots(mapSpec, tiles, startCandidates, seed);
 
-  // 시작 후보와 그 정사각형 영지는 AI 영지가 차지하지 않는다.
-  const forbidden = new Set<number>(startCandidates);
-  for (const candidate of startCandidates) for (const idx of startSquare(mapSpec, tiles, candidate) ?? []) forbidden.add(idx);
   const pool = shuffle(
     rng,
     tiles.filter((t) => passable(mapSpec, t) && !t.structure && !t.beast && t.plot === null).map((t) => t.index),
@@ -161,29 +281,18 @@ export function createGame(
     },
   ];
   const tilesCopy = tiles.map((t) => ({ ...t }));
+  // 플레이어 시작 후보의 정사각형도 다른 세력이 떨어져야 하는 자리다.
+  const placedBoxes = startCandidates.map((c) => boxOf(tiles, startSquare(mapSpec, tiles, c) ?? [c]));
   let lordNo = 1;
   for (const plan of plans) {
     const range = specs.difficulty.aiLords[plan.size];
-    const targetSize = rint(rng, range.tiles[0], range.tiles[1]);
-    let capital = -1;
-    for (const candidate of pool) {
-      if (forbidden.has(candidate)) continue;
-      // 기존 영지·후보와 최소 간격 확보
-      const tooClose = [...forbidden].some((f) => distance(tilesCopy, f, candidate) < 2);
-      if (!tooClose) {
-        capital = candidate;
-        break;
-      }
-    }
-    if (capital < 0) continue;
+    // 다른 세력도 플레이어처럼 거점을 한 모서리로 하는 2×2(4칸) 정사각형 영지로 시작한다.
+    const site = placeAiStart(mapSpec, tilesCopy, pool, placedBoxes);
+    if (!site) continue;
+    const { capital, territory } = site;
+    placedBoxes.push(boxOf(tilesCopy, territory));
     const id = `ai:${lordNo}`;
-    const territory = growTerritory(mapSpec, tilesCopy, capital, targetSize, forbidden);
-    if (territory.length === 0) continue;
-    for (const idx of territory) {
-      tilesCopy[idx].owner = id;
-      forbidden.add(idx);
-    }
-    forbidden.add(capital);
+    for (const idx of territory) tilesCopy[idx].owner = id;
     factions.push({
       id,
       name: `세력 ${lordNo}`,
@@ -194,7 +303,7 @@ export function createGame(
       growthPerHour: difficulty.aiGrowthPerHour,
       hpMul: range.hpMul,
       atkMul: range.atkMul,
-      color: AI_COLORS[(lordNo - 1) % AI_COLORS.length],
+      color: aiColor(lordNo),
       // M3: 자기 영지 규모만큼 병력을 들고 시작하고, 난이도별 첫 침공 시각을 잡는다.
       troops: Math.round(territory.length * specs.invasion.growth.troopCapPerTile * 0.4),
       food: specs.invasion.growth.expansionFoodCost * 2,
