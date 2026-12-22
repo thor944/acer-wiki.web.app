@@ -42,6 +42,7 @@ beforeEach(async () => {
 describe('M4 영웅 패널', () => {
   it('초상화 급수가 보이고, 다시 그리기를 누르면 급수·재능이 저장된다', async () => {
     const root = await loadApp();
+    // 영웅·상점·부대 편성 버튼은 영지(내성) 안에서만 보인다
     (root.querySelector('[data-action="toggle-view"]') as HTMLButtonElement).click();
     (root.querySelector('[data-action="open:heroes"]') as HTMLButtonElement).click();
     const block = root.querySelector('[data-hero="hero_001"] .hero-grade') as HTMLElement;

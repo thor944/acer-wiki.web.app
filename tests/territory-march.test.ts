@@ -115,16 +115,14 @@ describe('공격 행군 — 실시간 진행·도착 전투·귀환', () => {
     expect(pos.progress).toBeCloseTo(90 / (7 * 58), 5);
     expect(state.clockMinutes * 60 + state.subSeconds).toBe(nowSec(state));
 
-    // 도착: 전투가 벌어지고 귀환 행군이 생긴다.
+    // 도착: 전투에 이기면 본성으로 돌아가지 않고 점령한 칸에 주둔한다.
     advanceSeconds(state, 7 * 58 - 90);
     expect(state.marchLog[0].kind).toBe('attack');
+    expect(state.marchLog[0].captured).toBe(true);
     expect(state.lastReport).not.toBeNull();
-    expect(state.marches.map((m) => m.kind)).toEqual(['return']);
-    expect(armyAway(state)).toBe(true);
-    advanceTime(state, 30);
     expect(state.marches).toHaveLength(0);
     expect(armyAway(state)).toBe(false);
-    expect(state.marchLog[0].kind).toBe('return');
+    expect(state.armyAt).toBe(enemy);
   });
 
   it('긴 시간 보내기 한 번에 도착·전투·귀환이 순서대로 처리된다', () => {
@@ -134,7 +132,14 @@ describe('공격 행군 — 실시간 진행·도착 전투·귀환', () => {
     startAttackMarch(state, enemy);
     advanceTime(state, 30);
     expect(state.marches).toHaveLength(0);
-    expect(state.marchLog.map((r) => r.kind)).toEqual(['return', 'attack']);
+    // 이기면 그 칸에 주둔, 지면 본성으로 귀환까지 끝나 있다.
+    if (state.marchLog[0].kind === 'attack') {
+      expect(state.marchLog[0].captured).toBe(true);
+      expect(state.armyAt).toBe(enemy);
+    } else {
+      expect(state.marchLog.map((r) => r.kind)).toEqual(['return', 'attack']);
+      expect(state.armyAt).toBeNull();
+    }
   });
 });
 

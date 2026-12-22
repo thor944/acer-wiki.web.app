@@ -33,7 +33,16 @@ const ROW_ICON: Record<string, IconId> = {
   ruin: 'ruin',
 };
 
-const ACTION_ICON: Record<string, IconId> = { enter: 'enter', march: 'march', attack: 'attack', expand: 'flag', 'build-ruin': 'hammer' };
+const ACTION_ICON: Record<string, IconId> = {
+  enter: 'enter',
+  march: 'march',
+  attack: 'attack',
+  expand: 'flag',
+  'build-ruin': 'hammer',
+  sortie: 'attack',
+  'return-army': 'capital',
+  station: 'march',
+};
 
 /**
  * 배치: 타일 위 말풍선(이름 / 좌표 두 줄), 타일 왼쪽 정보 카드(아이콘 + 값, 주둔 부대는 한 줄씩),

@@ -22,7 +22,7 @@ import {
   tileLevelLabel,
   outpostSpeedMul,
 } from '../core/territory';
-import { canRecall, canTransfer, fmtDuration, type RoutePlan } from '../core/march';
+import { armyAway, armyGarrisoned, canRecall, canTransfer, fmtDuration, type RoutePlan } from '../core/march';
 import type { GameState, Tile } from '../core/types';
 import { defenderSide } from '../core/combat';
 import type { PixelArt } from '../skins/assets/pixel';
@@ -83,6 +83,7 @@ export type YardSelection =
   | null;
 
 export interface TerritoryHandlers {
+  back: () => void;
   select: (sel: YardSelection) => void;
   /** 본성: 건물 짓기·올리기(자리는 스펙에 정해져 있다) */
   build: (id: string) => void;
@@ -99,9 +100,16 @@ function minutesLeft(state: GameState, endsAt: number | null): number {
   return endsAt === null ? 0 : Math.max(0, Math.ceil(endsAt - state.clockMinutes));
 }
 
-/** 상단 제목줄. 월드맵으로 돌아가기는 HUD 좌하단 버튼(`world-map`)이 맡는다. */
-function header(title: string, sub: string): HTMLElement {
-  return el('header', { className: 'territory-head' }, [el('div', { className: 'territory-title' }, [el('h3', { textContent: title }), span(sub, 'territory-sub')])]);
+function header(skin: Skin, title: string, sub: string, handlers: TerritoryHandlers): HTMLElement {
+  const label = t(skin, 'backToWorld', '월드맵으로');
+  const back = button('', () => handlers.back(), {
+    class: 'territory-back',
+    title: '월드맵으로 돌아가기',
+    aria: { 'aria-label': '월드맵으로 돌아가기' },
+    dataset: { action: 'territory-back' },
+  });
+  back.append(span('◀', 'back-arrow'), span(label, 'back-label'));
+  return el('header', { className: 'territory-head' }, [back, el('div', { className: 'territory-title' }, [el('h3', { textContent: title }), span(sub, 'territory-sub')])]);
 }
 
 /** 장면 속 한 칸(빈 터·건물·내성·영토 표식). 그림 + 작은 레벨 배지 + 건설 진행 막대. */
@@ -163,8 +171,11 @@ export function buildCastleView(skin: Skin, state: GameState, sel: YardSelection
   view.dataset.territory = 'castle';
   const slots = specs.management.build.slots;
   view.append(
-    header(t(skin, 'castleTitle', '본성'),
+    header(
+      skin,
+      t(skin, 'castleTitle', '본성'),
       `(${capital?.x ?? 0},${capital?.y ?? 0}) · ${t(skin, 'capitalLevelShort', '거점')} Lv.${buildingLevel(state, 'capital')} · ${t(skin, 'buildSlots', '건설')} ${activeBuilds(state).length}/${slots}`,
+      handlers,
     ),
   );
 
@@ -269,28 +280,13 @@ export function buildCastleView(skin: Skin, state: GameState, sel: YardSelection
   return view;
 }
 
-/** 아래 버튼 줄: 건물 관리(두루마리) · 건설(망치). 영웅·상점·부대 편성은 HUD 하단 버튼이 맡는다. */
-function actionBar(skin: Skin, handlers: TerritoryHandlers, manage: boolean, buildTab?: HoldingTab): HTMLElement {
-  const items: HTMLElement[] = [];
-  if (manage) {
-    const m = button('', () => handlers.openPanel('building', 'building'), { class: 'interior-manage' });
-    m.append(icon('scroll', 'px-icon action-icon'), span(t(skin, 'buildingManage', '건물 관리')));
-    const b = button('', () => handlers.select({ kind: 'buildMenu', tab: 'military' }), { class: 'interior-build primary', dataset: { action: 'open-build' } });
-    b.append(icon('hammer', 'px-icon action-icon'), span(t(skin, 'construct', '건설')));
-    items.push(m, b);
-  } else if (buildTab) {
-    const b = button('', () => handlers.select({ kind: 'buildMenu', tab: buildTab }), { class: 'interior-build primary', dataset: { action: 'open-build' } });
-    b.append(icon('hammer', 'px-icon action-icon'), span(t(skin, 'construct', '건설')));
-    items.push(b);
-  }
-  return el('div', { className: 'territory-actions' }, items);
-}
-
-/** 성벽 주변 대기 병력: 출전 부대 + 대기 병력을 성벽 좌우 바깥에 세운다(한쪽 최대 CAMP_PER_SIDE 그림). */
+/** 성벽 주변 대기 병력: 본성에 있는 출전 부대 + 대기 병력을 성벽 좌우 바깥에 세운다(한쪽 최대 CAMP_PER_SIDE 그림). */
 export const CAMP_PER_SIDE = 4;
 export function castleCamp(skin: Skin, state: GameState): HTMLElement[] {
+  // 출전 부대가 행군 중이거나 다른 칸에 주둔 중이면 본성 대기 병력만 센다.
+  const armyHome = !armyAway(state) && !armyGarrisoned(state);
   const merged = new Map<string, TroopGroup>();
-  for (const squad of [...state.army, ...state.reserve]) {
+  for (const squad of [...(armyHome ? state.army : []), ...state.reserve]) {
     const key = `${squad.soldierId}:${squad.level}`;
     const prev = merged.get(key);
     if (prev) prev.count += squad.count;
@@ -309,6 +305,26 @@ export function castleCamp(skin: Skin, state: GameState): HTMLElement[] {
     if (camp.childElementCount > 0) sides.push(camp);
   });
   return sides;
+}
+
+/** 아래 버튼 줄: 건물 관리(두루마리) · 건설(망치) · [외부 영토·정찰] 부대 편성(투구) */
+function actionBar(skin: Skin, handlers: TerritoryHandlers, manage: boolean, buildTab?: HoldingTab): HTMLElement {
+  const army = button('', () => handlers.openPanel('army'), { class: 'interior-army' });
+  army.append(icon('helmet', 'px-icon action-icon'), span(t(skin, 'armyEdit', '부대 편성')));
+  // 본성에서는 부대 편성이 우하단 독(영웅·상점·부대 편성)에 있으므로 여기서는 뺀다.
+  const items: HTMLElement[] = manage ? [] : [army];
+  if (manage) {
+    const m = button('', () => handlers.openPanel('building', 'building'), { class: 'interior-manage' });
+    m.append(icon('scroll', 'px-icon action-icon'), span(t(skin, 'buildingManage', '건물 관리')));
+    const b = button('', () => handlers.select({ kind: 'buildMenu', tab: 'military' }), { class: 'interior-build primary', dataset: { action: 'open-build' } });
+    b.append(icon('hammer', 'px-icon action-icon'), span(t(skin, 'construct', '건설')));
+    items.unshift(m, b);
+  } else if (buildTab) {
+    const b = button('', () => handlers.select({ kind: 'buildMenu', tab: buildTab }), { class: 'interior-build primary', dataset: { action: 'open-build' } });
+    b.append(icon('hammer', 'px-icon action-icon'), span(t(skin, 'construct', '건설')));
+    items.unshift(b);
+  }
+  return el('div', { className: 'territory-actions' }, items);
 }
 
 function upgradeSheet(skin: Skin, state: GameState, id: string, handlers: TerritoryHandlers): HTMLElement {
@@ -552,8 +568,11 @@ export function buildHoldingView(
   const terrain = specs.map.terrain.find((x) => x.id === tile.terrain)?.name ?? tile.terrain;
   const plot = tile.plot ? specs.map.plots.find((p) => p.id === tile.plot?.kind) : null;
   view.append(
-    header(`${t(skin, 'holdingTitle', '영토')} (${tile.x},${tile.y})`,
+    header(
+      skin,
+      `${t(skin, 'holdingTitle', '영토')} (${tile.x},${tile.y})`,
       `${terrain}${plot ? ` · ${plot.name} Lv.${tile.plot?.level}` : ''} · ${t(skin, 'garrison', '주둔')} ${garrisonCount(holding)}/${garrisonCap(holding)} · ${mul > 1 ? `${nameOf(skin, 'outpost')} ×${mul}` : `${nameOf(skin, 'outpost')} 없음`}`,
+      handlers,
     ),
   );
   const board = el('div', { className: 'scene-board holding-yard' });
@@ -618,7 +637,7 @@ export function buildScoutView(skin: Skin, state: GameState, index: number, hand
   view.dataset.index = String(index);
   setGround(skin, view, tile);
   const owner = tile.owner ? state.factions.find((f) => f.id === tile.owner) : null;
-  view.append(header(info?.title ?? t(skin, 'unowned', '무주지'), `${info?.coords ?? ''} · ${tileLevelLabel(tileLevel(state, index))} · ${owner ? owner.name : t(skin, 'unowned', '무주지')}`));
+  view.append(header(skin, info?.title ?? t(skin, 'unowned', '무주지'), `${info?.coords ?? ''} · ${tileLevelLabel(tileLevel(state, index))} · ${owner ? owner.name : t(skin, 'unowned', '무주지')}`, handlers));
 
   const board = el('div', { className: 'scene-board scout-board' });
   const side = defenderSide(state, tile, soldierNameOf);

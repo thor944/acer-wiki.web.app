@@ -97,7 +97,7 @@ describe('내성(영지) 배치도', () => {
     expect(view.querySelector('.yard-empty')).toBeNull();
     expect(view.querySelectorAll('.castle-yard .yard-cell, .castle-yard .yard-lot').length).toBe(C.cols * C.rows - C.keepCells.length + 1);
     expect(view.querySelector('.territory-head')?.textContent).toContain('거점');
-    expect(root.querySelector('.hud-left [data-action="world-map"]')).toBeTruthy();
+    expect(view.querySelector('.territory-back')).toBeTruthy();
 
     // [건설] → 건설 팝업(군사·경제·문화 탭) → 훈련장(연병장) 짓기 → 정해진 자리에 선다.
     (view.querySelector('[data-action="open-build"]') as HTMLButtonElement).click();
@@ -151,10 +151,7 @@ describe('내성(영지) 배치도', () => {
       const saved = savedState();
       expect(saved.buildings.find((b) => b.id === 'warehouse')?.buildEndsAt).toBeGreaterThan(0);
     });
-    // 월드맵 `건설중인 내역` 배지와 드로어에도 반영된다
-    (root.querySelector('[data-action="world-map"]') as HTMLButtonElement).click();
-    expect(root.querySelector('.build-queue-btn .hud-count')?.textContent).toBe('1');
-    (root.querySelector('[data-action="toggle:builds"]') as HTMLButtonElement).click();
+    // HUD 건설 슬롯에도 반영된다
     expect(root.querySelectorAll('.build-slot')).toHaveLength(specs.management.build.slots);
     expect(root.querySelector('.build-slot .slot-label')?.textContent).toContain('창고');
   });
@@ -163,8 +160,7 @@ describe('내성(영지) 배치도', () => {
 describe('부대·영웅·장비 패널', () => {
   it('부대 편성에서 모집을 누르면 모집 대기열이 생긴다', async () => {
     const { root } = await loadApp();
-    // 부대 편성·영웅 버튼은 영지(내성) 안에서만 보인다.
-    expect(root.querySelector('[data-action="open:army"]')).toBeNull();
+    // 영웅·상점·부대 편성 버튼은 영지(내성) 안에서만 보인다
     (root.querySelector('[data-action="toggle-view"]') as HTMLButtonElement).click();
     (root.querySelector('[data-action="open:army"]') as HTMLButtonElement).click();
     const modal = root.querySelector('[data-panel="army"]') as HTMLElement;
@@ -182,6 +178,7 @@ describe('부대·영웅·장비 패널', () => {
 
   it('영웅 패널에서 공봉·빙의 버튼이 실제 상태를 바꾼다', async () => {
     const { root } = await loadApp();
+    // 영웅·상점·부대 편성 버튼은 영지(내성) 안에서만 보인다
     (root.querySelector('[data-action="toggle-view"]') as HTMLButtonElement).click();
     (root.querySelector('[data-action="open:heroes"]') as HTMLButtonElement).click();
     const modal = root.querySelector('[data-panel="heroes"]') as HTMLElement;

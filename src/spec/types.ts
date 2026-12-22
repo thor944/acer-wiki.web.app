@@ -239,6 +239,8 @@ export interface BuildingRule {
   resources?: string[];
   classes?: string[];
   soldierLevelUnlock?: Record<string, number>;
+  /** 군영 레벨(키) → 그 레벨에서 새로 해금되는 병종 id(부대 편성 랜덤 모집 풀) */
+  soldierUnlock?: Record<string, string[]>;
   refineUnlockLevel?: number;
   exclusiveUnlockLevels?: number[];
   policyLevelUnlock?: Record<string, number>;
@@ -270,6 +272,19 @@ export interface ExclusiveOptionRules {
   rules?: string[];
 }
 
+/** 부대 편성 랜덤 모집 규칙(management.json draft). */
+export interface DraftRules {
+  /** 한 번에 보여 줄 선택지 수 */
+  choices: number;
+  /** 모집 1회당 무료 다시 뽑기 횟수 */
+  freeRerolls: number;
+  /** 무료 횟수를 다 쓴 뒤 다시 뽑기 비용 */
+  rerollCost: Record<string, number>;
+  /** 선택지 하나를 고르면 모집되는 병사 수 */
+  batch: number;
+  rules?: string[];
+}
+
 export interface ManagementSpec {
   specVersion: string;
   provenance: string;
@@ -297,6 +312,8 @@ export interface ManagementSpec {
   exclusiveOptions: ExclusiveOptionRules;
   policy: { maxActive: number; costPerLevel: Record<string, number>; minutesPerLevel: number };
   party: { maxSquads: number; soldiersPerSquad: number; reserveMax: number };
+  /** 부대 편성 랜덤 모집(3지선다·무료 다시 뽑기) */
+  draft: DraftRules;
   battle: {
     frontDistance: number;
     rowSpacing: number;

@@ -195,7 +195,7 @@ export function buildBattleOverlay(skin: Skin, report: BattleReport, handlers: B
   if (report.lines.length === 0) log.append(el('p', { className: 'panel-note', textContent: t(skin, 'noLog', '전투 기록이 없습니다') }));
 
   // 리플레이 아레나(명단이 있는 리포트만) — 아래 텍스트 로그는 접기/펼치기 탭으로 남긴다.
-  const replay = buildReplayArena(skin, report, (id, fallback) => unitDisplayName(skin, id, fallback));
+  const replay = buildReplayArena(skin, report, (id, fallback) => unitDisplayName(skin, id, fallback), { onBack: () => handlers.close() });
   let logOpen = logOpenPref ?? !replay;
   const tabs = el('div', { className: 'battle-tabs' });
   const logToggle = button('', () => {

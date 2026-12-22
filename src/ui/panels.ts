@@ -46,9 +46,11 @@ import {
   recruitTimeReductionPct,
   smithyLevel,
   soldierLevelCap,
+  squadCap,
   storageCapFor,
 } from '../core/management';
 import type { Cost } from '../core/management';
+import { canPickDraft, canRerollDraft, DRAFT_RULES, draftPool, ensureDraft, nextDraftUnlock, soldierCardStats, soldierRoleTags } from '../core/draft';
 import type { GameState, SquadUnit } from '../core/types';
 import {
   buildingName,
@@ -780,20 +782,39 @@ function heroHead(
 function squadLine(ctx: PanelContext, squad: SquadUnit): HTMLElement {
   const { skin, state } = ctx;
   const soldier = specs.soldiers.soldiers.find((s) => s.id === squad.soldierId);
-  const item = el('div', { className: 'army-item' });
+  const item = el('div', { className: 'army-item squad-card' });
   item.dataset.soldier = squad.soldierId;
   const hero = squad.heroId ? heroDef(squad.heroId) : null;
-  const equipment = equipmentFor(state, squad.soldierId).map((inst) => {
-    const def = equipmentDef(inst.itemId);
-    return def ? `${equipmentName(skin, def)} +${inst.refine}` : inst.itemId;
-  });
-  item.append(
-    unitHead(ctx, squad.soldierId, span(soldier ? soldierName(skin, soldier) : squad.soldierId, 'army-name')),
-    span(trainingOf(state, squad.soldierId) ? `Lv.${squad.level} → ${trainingOf(state, squad.soldierId)!.toLevel} (${Math.max(0, trainingOf(state, squad.soldierId)!.endsAt - state.clockMinutes)}분)` : `Lv.${squad.level}`, 'army-level'),
-    span(`×${squad.count}`, 'army-count'),
-    span(hero ? `${t(skin, 'hero', '영웅')}: ${heroName(skin, hero)}` : '', 'army-hero'),
-    span(equipment.length > 0 ? equipment.join(', ') : '', 'army-equipment'),
+  const equipped = equipmentFor(state, squad.soldierId);
+  const training = trainingOf(state, squad.soldierId);
+  const art = unitThumb(soldierSpriteUrl(skin, squad.soldierId), 'squad-card-art', spriteScale(skin, soldierSpriteKey(squad.soldierId)));
+  const top = el('div', { className: 'squad-card-top' });
+  top.append(
+    el('div', { className: 'squad-card-figure' }, art ? [art] : [span(soldier ? soldierName(skin, soldier).slice(0, 1) : '?', 'squad-card-glyph')]),
+    el('div', { className: 'squad-card-info' }, [
+      span(soldier ? soldierName(skin, soldier) : squad.soldierId, 'army-name'),
+      el('div', { className: 'squad-card-meta' }, [
+        span(training ? `Lv.${squad.level} → ${training.toLevel} (${Math.max(0, training.endsAt - state.clockMinutes)}분)` : `Lv.${squad.level}`, 'army-level'),
+        span(`×${squad.count}/${squadCap(state)}`, 'army-count'),
+      ]),
+      span(soldier ? classLabel(skin, soldier.classId, soldier.className) : '', 'squad-card-class'),
+    ]),
   );
+  item.append(top);
+  // 영웅·장비 슬롯을 한눈에(비어 있으면 빈 칸 표시)
+  const slots = el('div', { className: 'squad-card-slots' });
+  slots.append(
+    span(hero ? `${t(skin, 'hero', '영웅')} · ${heroName(skin, hero)}` : `${t(skin, 'hero', '영웅')} · ${t(skin, 'emptySlot', '비어 있음')}`, `slot-chip army-hero${hero ? ' filled' : ''}`),
+  );
+  for (const [slot, label] of [
+    ['general', t(skin, 'equipSlotGeneral', '무구')],
+    ['exclusive_weapon', t(skin, 'equipSlotExclusive', '전용 무기')],
+  ] as const) {
+    const inst = equipped.find((e) => equipmentDef(e.itemId)?.slot === slot);
+    const def = inst ? equipmentDef(inst.itemId) : null;
+    slots.append(span(def && inst ? `${label} · ${equipmentName(skin, def)} +${inst.refine}` : `${label} · ${t(skin, 'emptySlot', '비어 있음')}`, `slot-chip army-equipment${inst ? ' filled' : ''}`));
+  }
+  item.append(slots);
   const train = canTrain(state, squad.soldierId);
   const scrollCheck = canTrainWithScroll(state, squad.soldierId);
   const promoteCheck = canPromote(state, squad.soldierId);
@@ -820,16 +841,100 @@ function squadLine(ctx: PanelContext, squad: SquadUnit): HTMLElement {
   return item;
 }
 
+/** 빈 부대 슬롯 카드. */
+function emptySquadCard(ctx: PanelContext, index: number): HTMLElement {
+  const card = el('div', { className: 'squad-card empty' });
+  card.dataset.slot = String(index);
+  card.append(
+    el('div', { className: 'squad-card-figure' }, [span('+', 'squad-card-glyph')]),
+    span(`${t(ctx.skin, 'squadSlot', '부대')} ${index + 1} · ${t(ctx.skin, 'emptySlot', '비어 있음')}`, 'squad-card-empty-text'),
+  );
+  return card;
+}
+
+/** 3지선다 랜덤 모집 카드 하나. 카드 전체가 버튼(누르면 부대에 편성/충원). */
+function draftCard(ctx: PanelContext, index: number, soldierId: string): HTMLElement {
+  const { skin, state } = ctx;
+  const soldier = specs.soldiers.soldiers.find((s) => s.id === soldierId);
+  const check = canPickDraft(state, index);
+  const action = `draft:pick:${index}`;
+  const card = button('', () => ctx.act(action), {
+    class: 'draft-card',
+    dataset: { action, soldier: soldierId },
+    ...(check.ok ? {} : { disabled: true, title: check.reason ?? '' }),
+  });
+  card.textContent = '';
+  const art = unitThumb(soldierSpriteUrl(skin, soldierId), 'draft-card-art', spriteScale(skin, soldierSpriteKey(soldierId)));
+  const name = soldier ? soldierName(skin, soldier) : soldierId;
+  card.append(el('div', { className: 'draft-card-figure' }, art ? [art] : [span(name.slice(0, 1), 'squad-card-glyph')]));
+  card.append(span(name, 'draft-card-name'));
+  if (soldier) {
+    card.append(span(classLabel(skin, soldier.classId, soldier.className), 'draft-card-class'));
+    const tags = el('div', { className: 'draft-card-tags' });
+    for (const tag of soldierRoleTags(soldier)) tags.append(span(tag, 'draft-tag'));
+    card.append(tags);
+    const stat = soldierCardStats(soldier);
+    const stats = el('div', { className: 'draft-card-stats' });
+    stats.append(
+      span(`HP ${stat.hp}`, 'draft-stat'),
+      span(`${t(skin, 'atkShort', '공격')} ${stat.atk}`, 'draft-stat'),
+      span(`${t(skin, 'rangeShort', '사거리')} ${stat.range ?? '-'}`, 'draft-stat'),
+      span(`${t(skin, 'moveShort', '이동')} ${stat.move ?? '-'}`, 'draft-stat'),
+    );
+    card.append(stats);
+  }
+  const where = check.toSquad > 0 ? `${t(skin, 'army', '부대')} +${check.toSquad}` : `${t(skin, 'reserve', '예비')} +${check.toReserve}`;
+  card.append(span(`×${check.count} · ${where}`, 'draft-card-place'));
+  card.append(span(check.freeTicket ? t(skin, 'freeTicket', '무료 모집권') : costText(skin, check.cost), 'draft-card-cost'));
+  if (!check.ok && check.reason) card.append(span(check.reason, 'draft-card-reason'));
+  return card;
+}
+
+function draftSection(ctx: PanelContext, body: HTMLElement): void {
+  const { skin, state } = ctx;
+  const draft = ensureDraft(state);
+  const pool = draftPool(state);
+  const barracks = buildingDef('barracks');
+  const barracksText = barracks ? buildingName(skin, barracks) : '군영';
+  body.append(sectionTitle(t(skin, 'draftRecruit', '랜덤 모집'), `${barracksText} Lv.${buildingLevel(state, 'barracks')} · ${pool.length}${t(skin, 'kindsShort', '종')}`));
+  const wrap = el('div', { className: 'draft' });
+  wrap.dataset.round = String(draft.round);
+  const cards = el('div', { className: 'draft-cards' });
+  draft.choices.forEach((id, i) => cards.append(draftCard(ctx, i, id)));
+  if (draft.choices.length === 0) cards.append(el('p', { className: 'panel-note', textContent: `${barracksText}${t(skin, 'draftNeedBarracks', '을(를) 건설하면 병종 후보가 나옵니다.')}` }));
+  wrap.append(cards);
+  const reroll = canRerollDraft(state);
+  const total = DRAFT_RULES.freeRerolls;
+  const label = reroll.free
+    ? `${t(skin, 'draftFreeReroll', '무료 다시 뽑기')} (${reroll.freeLeft}/${total})`
+    : `${t(skin, 'draftReroll', '다시 뽑기')} · ${costText(skin, reroll.cost)}`;
+  const bar = el('div', { className: 'draft-bar' });
+  const rerollBtn = actButton(ctx, label, 'draft:reroll', !reroll.ok, reroll.reason ?? '');
+  rerollBtn.classList.add('draft-reroll');
+  if (reroll.free) rerollBtn.classList.add('free');
+  bar.append(rerollBtn);
+  const next = nextDraftUnlock(state);
+  if (next) {
+    const names = next.soldierIds.map((id) => soldierLabel(ctx, id)).join('·');
+    bar.append(span(`${barracksText} Lv.${next.level}: ${names}`, 'draft-next'));
+  }
+  wrap.append(bar);
+  body.append(wrap);
+}
+
 function armyBody(ctx: PanelContext): HTMLElement {
   const { skin, state } = ctx;
-  const body = el('div', { className: 'panel-body' });
+  const body = el('div', { className: 'panel-body formation' });
+  // 상단: 부대 슬롯 카드(병종 그림·레벨·수량·영웅·장비 슬롯)
   body.append(sectionTitle(t(skin, 'army', '부대'), `${state.army.length}/${armyCap(state)}`));
   if (state.army.length === 0) body.append(emptyBody(ctx, t(skin, 'noArmy', '출전 부대가 없습니다. 예비 병력을 배치하세요.')));
-  else {
-    const list = el('div', { className: 'army-list' });
-    for (const squad of state.army) list.append(squadLine(ctx, squad));
-    body.append(list);
-  }
+  const list = el('div', { className: 'army-list squad-slots' });
+  for (const squad of state.army) list.append(squadLine(ctx, squad));
+  for (let i = state.army.length; i < armyCap(state); i += 1) list.append(emptySquadCard(ctx, i));
+  body.append(list);
+
+  // 중앙: 3지선다 랜덤 모집 + 무료 다시 뽑기
+  draftSection(ctx, body);
 
   body.append(sectionTitle(t(skin, 'reserve', '예비 병력'), `${state.reserve.reduce((n, s) => n + s.count, 0)}${t(skin, 'unitsShort', '기')}`));
   const reserve = el('div', { className: 'army-list' });
@@ -843,7 +948,9 @@ function armyBody(ctx: PanelContext): HTMLElement {
   if (state.reserve.length === 0) reserve.append(el('p', { className: 'panel-note', textContent: t(skin, 'noReserve', '예비 병력이 없습니다. 아래에서 모집하세요.') }));
   body.append(reserve);
 
-  body.append(sectionTitle(t(skin, 'recruit', '모집'), `${recruitTimeReductionPct(state).toFixed(0)}% ${t(skin, 'faster', '단축')}`));
+  // 하단: 병종을 직접 골라 대기열로 모집(기존 방식)
+  const direct = el('details', { className: 'recruit-direct' });
+  direct.append(el('summary', { textContent: `${t(skin, 'recruit', '모집')} · ${t(skin, 'recruitDirect', '병종 직접 모집(대기열)')} · ${recruitTimeReductionPct(state).toFixed(0)}% ${t(skin, 'faster', '단축')}` }));
   const soldiers = specs.soldiers.soldiers;
   const groups = el('div', { className: 'recruit-list' });
   for (const soldier of soldiers) {
@@ -866,8 +973,9 @@ function armyBody(ctx: PanelContext): HTMLElement {
     );
     groups.append(item);
   }
-  body.append(groups);
-  body.append(el('p', { className: 'panel-note', textContent: t(skin, 'recruitNote', '모집한 병력은 예비 병력으로 들어오고, 배치하면 출전 부대가 됩니다. 부대는 시간당 식량을 소비합니다.') }));
+  direct.append(groups);
+  body.append(direct);
+  body.append(el('p', { className: 'panel-note', textContent: t(skin, 'draftNote', '랜덤 모집 카드를 고르면 그 병종이 바로 부대에 충원되거나 빈 슬롯에 편성됩니다(부대가 가득하면 예비 병력). 모집할 때마다 다시 뽑기 1회가 무료입니다. 직접 모집한 병력은 예비 병력으로 들어오고, 배치하면 출전 부대가 됩니다. 부대는 시간당 식량을 소비합니다.') }));
   return body;
 }
 

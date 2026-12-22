@@ -1,0 +1,307 @@
+/*
+ * 부대 편성(군영) 화면 — 상단 부대 슬롯 카드 + 3지선다 랜덤 모집 카드.
+ * 색은 스킨 팔레트 변수(--ui-*)만 써서 default/korea/steppe 스킨을 함께 따른다.
+ * 좁은 화면(모바일·세로 9:16)은 카드 3장을 한 줄에 작게, 넓은 화면(PC)은 모달을 넓혀 크게 보여 준다.
+ */
+
+/* 상단: 부대 슬롯 카드 */
+.squad-slots {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 6px;
+}
+
+.squad-card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  padding: 6px 7px;
+  border: 1.5px solid var(--ui-line, #dccda6);
+  border-left: 4px solid var(--ui-wood, #9b7a54);
+  border-radius: 8px;
+  background: var(--ui-paper, #fbf5e6);
+}
+
+.squad-card.empty {
+  flex-direction: row;
+  align-items: center;
+  border-style: dashed;
+  border-left-width: 1.5px;
+  background: transparent;
+  color: var(--ui-ink-soft, #7c6a55);
+  min-height: 46px;
+}
+
+.squad-card-top {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.squad-card-figure,
+.draft-card-figure {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: end center;
+  width: 40px;
+  height: 40px;
+  border-radius: 7px;
+  background: var(--ui-paper-deep, #f2e7cb);
+  border: 1px solid var(--ui-line, #dccda6);
+  overflow: hidden;
+}
+
+.squad-card-art,
+.draft-card-art {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  object-position: bottom center;
+  image-rendering: pixelated;
+}
+
+.squad-card-glyph {
+  align-self: center;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--ui-ink-soft, #7c6a55);
+}
+
+.squad-card-info {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.squad-card-info .army-name {
+  color: var(--ui-ink, #3e3229);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.squad-card-meta {
+  display: flex;
+  gap: 6px;
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--ui-ink, #3e3229);
+}
+
+.squad-card-class,
+.squad-card-empty-text {
+  font-size: 9px;
+  color: var(--ui-ink-soft, #7c6a55);
+}
+
+.squad-card-slots {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+}
+
+.slot-chip {
+  max-width: 100%;
+  padding: 1px 6px;
+  font-size: 9px;
+  border: 1px dashed var(--ui-line, #dccda6);
+  border-radius: 999px;
+  color: var(--ui-ink-soft, #7c6a55);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.slot-chip.filled {
+  border-style: solid;
+  border-color: var(--ui-wood, #9b7a54);
+  color: var(--ui-ink, #3e3229);
+  background: var(--ui-paper-deep, #f2e7cb);
+}
+
+.squad-card .panel-actions {
+  flex-wrap: wrap;
+  gap: 3px;
+}
+
+.squad-card .mini-btn {
+  padding: 3px 6px;
+  font-size: 9px;
+}
+
+/* 중앙: 3지선다 랜덤 모집 */
+.draft {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.draft-cards {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.draft-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  min-width: 0;
+  padding: 7px 5px 6px;
+  font: inherit;
+  text-align: center;
+  color: var(--ui-ink, #3e3229);
+  background: var(--ui-paper, #fbf5e6);
+  border: 2px solid var(--ui-wood, #9b7a54);
+  border-radius: 9px;
+  box-shadow: 0 2px 0 var(--ui-wood-dark, #6b4e38);
+  cursor: pointer;
+  transition: transform 0.12s ease, box-shadow 0.12s ease;
+}
+
+.draft-card:not(:disabled):hover,
+.draft-card:not(:disabled):focus-visible {
+  transform: translateY(-2px);
+  border-color: var(--ui-flag, #b23a2e);
+  box-shadow: 0 4px 0 var(--ui-wood-dark, #6b4e38);
+}
+
+.draft-card:not(:disabled):active {
+  transform: translateY(1px);
+  box-shadow: 0 1px 0 var(--ui-wood-dark, #6b4e38);
+}
+
+.draft-card:disabled {
+  cursor: not-allowed;
+  opacity: 0.62;
+}
+
+.draft-card-figure {
+  width: 54px;
+  height: 54px;
+}
+
+.draft-card-name {
+  max-width: 100%;
+  font-size: 11px;
+  font-weight: 700;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.draft-card-class {
+  font-size: 9px;
+  color: var(--ui-ink-soft, #7c6a55);
+}
+
+.draft-card-tags {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 2px;
+}
+
+.draft-tag {
+  padding: 0 5px;
+  font-size: 8.5px;
+  line-height: 14px;
+  border-radius: 999px;
+  color: var(--ui-cta-text, #3e3229);
+  background: var(--ui-cta, #e3b23c);
+}
+
+.draft-card-stats {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1px 4px;
+  width: 100%;
+  font-size: 9px;
+  color: var(--ui-ink, #3e3229);
+}
+
+.draft-card-place,
+.draft-card-cost,
+.draft-card-reason {
+  font-size: 9px;
+  color: var(--ui-ink-soft, #7c6a55);
+}
+
+.draft-card-reason { color: var(--ui-alert, #b23a2e); }
+
+.draft-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.draft-reroll.free {
+  font-weight: 700;
+}
+
+.draft-next {
+  flex: 1 1 140px;
+  font-size: 9px;
+  color: var(--ui-ink-soft, #7c6a55);
+}
+
+/* 하단: 직접 모집(접기) */
+.recruit-direct {
+  margin-top: 8px;
+}
+
+.recruit-direct > summary {
+  cursor: pointer;
+  font-size: 10px;
+  font-weight: 600;
+  padding: 4px 0;
+  color: var(--ui-ink, #3e3229);
+}
+
+/* PC·넓은 화면: 부대 편성 모달을 넓히고 카드를 크게 */
+@media (min-width: 720px) {
+  .game[data-fit='fill'] .modal:has(.formation),
+  .modal:has(.formation) {
+    width: min(680px, 94%);
+  }
+
+  .modal:has(.formation) .modal-body {
+    max-height: 64vh;
+  }
+
+  .squad-slots {
+    grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  }
+
+  .draft-card {
+    padding: 10px 8px 8px;
+  }
+
+  .draft-card-figure {
+    width: 72px;
+    height: 72px;
+  }
+
+  .draft-card-name { font-size: 13px; }
+  .draft-card-stats { font-size: 10px; }
+}
+
+/* 세로 9:16 고정 화면은 PC 에서도 좁은 배치를 유지한다 */
+.game[data-fit='portrait'] .modal:has(.formation) {
+  width: min(340px, 94%);
+}
+
+/* 아주 좁은 화면: 카드 안 글자를 줄인다 */
+@media (max-width: 360px) {
+  .draft-card-figure { width: 44px; height: 44px; }
+  .draft-card-stats { grid-template-columns: 1fr; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .draft-card { transition: none; }
+}

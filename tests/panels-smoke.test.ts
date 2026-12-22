@@ -83,11 +83,11 @@ describe('패널 전수 스모크', () => {
     }
   });
 
-  it('HUD 는 스킨 3종에서 건설중인 내역 드로어에 슬롯 2개와 자원 3종을 그린다', () => {
+  it('HUD 는 스킨 3종에서 건설 슬롯 2개와 자원 3종을 그린다', () => {
     const s = state();
     for (const skinId of SKINS) {
       const skin = getSkin(skinId);
-      const model = buildHudModel(skin, s, weatherView(skin, s, DEFAULT_UI_SETTINGS), 'field', 'builds');
+      const model = buildHudModel(skin, s, weatherView(skin, s, DEFAULT_UI_SETTINGS), 'field');
       const hud = buildHud(model, uiTheme(skin), { action: () => {} });
       expect(hud.querySelectorAll('.build-slot')).toHaveLength(2);
       expect(hud.querySelectorAll('.res-row')).toHaveLength(3);

@@ -417,7 +417,7 @@ export interface HoldingState {
   garrison: TroopStack[];
 }
 
-export type MarchKind = 'attack' | 'claim' | 'return' | 'transfer' | 'recall';
+export type MarchKind = 'attack' | 'claim' | 'return' | 'transfer' | 'recall' | 'station';
 
 /** 경로 위 한 칸과 그 칸에 닿는 시각(게임 초). */
 export interface MarchWaypoint {
@@ -463,6 +463,16 @@ export interface MarchRecord {
   captured?: boolean;
 }
 
+/** 부대 편성 랜덤 모집 상태(management.json draft). */
+export interface DraftState {
+  /** 모집 회차(선택지를 고를 때마다 +1) */
+  round: number;
+  /** 이번 회차에 쓴 다시 뽑기 횟수(무료 횟수 초과분은 비용을 냈다) */
+  rerolls: number;
+  /** 지금 보이는 선택지(병종 id, 중복 없음) */
+  choices: string[];
+}
+
 export interface GameState {
   version: number;
   seed: number;
@@ -477,10 +487,17 @@ export interface GameState {
   startCandidates: number[];
   /** 출전 부대 */
   army: SquadUnit[];
+  /**
+   * 출전 부대가 주둔 중인 칸(점령 뒤 그 칸에 머문다). null·없음 = 본성.
+   * 행군 중에는 null 이고, 도착하면 그 칸으로 정해진다.
+   */
+  armyAt?: number | null;
   /** 징집 후 대기 중인 병력 */
   reserve: SquadUnit[];
   buildings: BuildingState[];
   recruits: RecruitOrder[];
+  /** 부대 편성 랜덤 모집(3지선다) 상태. 예전 세이브에는 없다(save.ts normalize 가 채운다). */
+  draft?: DraftState;
   /** 진행 중인 훈련(병종당 1개) */
   trainings: TrainingOrder[];
   heroes: HeroState[];

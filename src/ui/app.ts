@@ -4,8 +4,23 @@ import { buildResultOverlay } from './result-view';
 import { skinDom, skinText } from './naming';
 import { advanceSeconds, advanceTime, canClaim, chooseStart, createGame, factionTerritoryCount, passable } from '../core/game';
 import { rerollOptions, toggleOptionLock } from '../core/exclusive';
+import { pickDraft, rerollDraft } from '../core/draft';
 import { acquireHero, embodyHero, enactPolicy, craftEquipment, deploySquad, equipItem, promoteSquad, recallSquad, recraftEquipment, recruitSoldiers, redrawHero, refineEquipment, refineEquipmentWithFixer, startConstruction, trainSquad, trainSquadWithScroll } from '../core/management';
-import { MARCH_KIND_LABEL, fmtDuration, marchPosition, marchSpeedOptions, nowSec, startAttackMarch, startClaimMarch, startRecall, startTransfer } from '../core/march';
+import {
+  MARCH_KIND_LABEL,
+  armyGarrisoned,
+  fmtDuration,
+  marchPosition,
+  marchSpeedOptions,
+  nowSec,
+  sortieTargets,
+  startAttackMarch,
+  startClaimMarch,
+  startRecall,
+  startReturnArmy,
+  startStationMarch,
+  startTransfer,
+} from '../core/march';
 import { capitalIndex, outposts, startHoldingBuild, syncCastleLayout, tileLevel, tileLevelTier } from '../core/territory';
 import { buildCastleView, buildScoutView, buildHoldingView, type YardSelection } from './territory-view';
 import {
@@ -57,18 +72,17 @@ import { interpolatedNow, representativeSoldier } from '../skins/default/march-m
 import { invalidateTerrainLayer } from '../skins/default/terrain-layer';
 import type { GameState } from '../core/types';
 import { buildHud, paletteVars } from './hud';
+import { nextMarchDrawer, type MarchDrawerEvent } from './hud-layout';
 import { buildModal, type ModalHandlers, type ModalModel } from './modal';
 import { button, el, span } from './dom';
 import {
   DEFAULT_UI_SETTINGS,
   buildHudModel,
-  fmtClock,
   marchSummary,
+  fmtClock,
   normalizeSettings,
-  toggleDrawer,
   tileInfo,
   weatherView,
-  type HudDrawer,
   type UiSettings,
 } from './model';
 import { panelFor, type PanelContext, type PanelId } from './panels';
@@ -93,6 +107,8 @@ export class App {
   private camera: Camera = { x: 24, y: 24, zoom: 1 };
   /** 선택한 칸을 안전 영역으로 데려오는 카메라 패닝(requestAnimationFrame id). 드래그·핀치·휠이 시작되면 취소한다. */
   private panFrame: number | null = null;
+  /** 주둔지에서 출정할 칸 고르기 중(맞닿은 출정 가능 칸을 점선으로 띄운다) */
+  private sortieMode = false;
   /** requestDraw 로 예약한 그리기(requestAnimationFrame id). 바로 그리면 취소한다. */
   private drawFrame: number | null = null;
   /** 마지막 전투 결과(전장 오버레이). 닫으면 null. */
@@ -116,8 +132,8 @@ export class App {
   private dragging: { x: number; y: number; camX: number; camY: number; moved: number } | null = null;
   private settings: UiSettings = DEFAULT_UI_SETTINGS;
   private viewMode: 'field' | 'interior' = 'field';
-  /** 월드맵 하단 버튼이 펼친 드로어(행군 목록 · 건설중인 내역). 누를 때만 열린다. */
-  private hudDrawer: HudDrawer = null;
+  /** 월드맵 행군 드로어 펼침 여부(기본 접힘, `행군` 버튼으로 토글) */
+  private marchOpen = false;
   /** 진입한 영토(본성이면 거점 타일) */
   private territoryIndex: number | null = null;
   private yardSel: YardSelection = null;
@@ -303,7 +319,8 @@ export class App {
     this.root.replaceChildren();
 
     const view = weatherView(this.skin, state, this.settings);
-    const model = buildHudModel(this.skin, state, view, this.viewMode, this.hudDrawer);
+    this.marchOpen = nextMarchDrawer(this.marchOpen, { type: 'marches', count: state.marches.length });
+    const model = this.hudModel(state, view);
 
     const wrap = el('div', { className: 'game' });
     wrap.setAttribute('style', paletteVars(uiTheme(this.skin)));
@@ -314,6 +331,13 @@ export class App {
     stage.dataset.weather = view.weather.id;
     stage.dataset.view = this.viewMode;
     this.stage = stage;
+    // 행군 드로어: 드로어·행군 버튼 바깥을 누르면 접는다.
+    stage.addEventListener('pointerdown', (event) => {
+      if (!this.marchOpen) return;
+      const target = event.target as Element | null;
+      const inside = !!target?.closest?.('.march-list, [data-action="toggle-march"]');
+      this.applyMarchDrawer({ type: 'pointer', inside });
+    });
 
     const canvas = el('canvas', { className: 'map-canvas' });
     const weatherCanvas = el('canvas', { className: 'weather-canvas' });
@@ -432,6 +456,7 @@ export class App {
     const capital = capitalIndex(state);
     const index = this.territoryIndex ?? capital;
     const handlers = {
+      back: () => this.setView('field'),
       select: (sel: YardSelection) => {
         this.yardSel = sel;
         this.renderGame();
@@ -516,13 +541,16 @@ export class App {
 
   private buildMarchList(): HTMLElement | null {
     const state = this.state;
-    if (!state) return null;
-    // 월드맵에서는 `행군` 버튼을 눌렀을 때만 목록 드로어를 펼친다(지도를 가리지 않게).
-    // 영지 화면에서는 우상단에 남은 시간만 작게 보여 준다.
-    const field = this.viewMode === 'field';
-    if (field && this.hudDrawer !== 'march') return null;
-    if (!field && state.marches.length === 0) return null;
-    const box = el('div', { className: `march-list${field ? ' hud-drawer march-drawer' : ''}` });
+    if (!state || state.marches.length === 0) return null;
+    const box = el('div', { className: 'march-list' });
+    box.id = 'march-drawer';
+    // 월드맵에서는 `행군` 버튼으로 펼치는 드로어, 영지 화면에서는 우상단 작은 남은 시간 표시.
+    if (this.viewMode === 'field') {
+      box.dataset.open = this.marchOpen ? 'true' : 'false';
+      box.setAttribute('role', 'region');
+      box.setAttribute('aria-label', t(this.skin, 'marching', '행군'));
+      box.hidden = !this.marchOpen;
+    }
     const head = el('div', { className: 'march-head' }, [span(`${t(this.skin, 'marching', '행군')} ${state.marches.length}`, 'march-title')]);
     const speed = button(`×${this.settings.marchSpeed}`, () => this.cycleMarchSpeed(), {
       class: 'march-speed',
@@ -530,13 +558,17 @@ export class App {
       aria: { 'aria-label': `행군 배속 ×${this.settings.marchSpeed}` },
     });
     head.append(speed);
-    if (field) {
+    if (this.viewMode === 'field') {
       head.append(
-        button('✕', () => this.onHudAction('toggle:march'), { class: 'drawer-close', aria: { 'aria-label': '닫기' }, dataset: { action: 'toggle:march' } }),
+        button('×', () => this.applyMarchDrawer({ type: 'close' }), {
+          class: 'march-close',
+          title: '닫기',
+          dataset: { action: 'close-march' },
+          aria: { 'aria-label': '행군 목록 닫기' },
+        }),
       );
     }
     box.append(head);
-    if (state.marches.length === 0) box.append(span(t(this.skin, 'noMarches', '진행 중인 행군이 없습니다.'), 'march-empty'));
     for (const march of [...state.marches].sort((a, b) => a.arriveAt - b.arriveAt)) {
       const from = state.tiles[march.from];
       const to = state.tiles[march.to];
@@ -556,6 +588,31 @@ export class App {
     return box;
   }
 
+  private hudModel(state: GameState, view: ReturnType<typeof weatherView>): ReturnType<typeof buildHudModel> {
+    const model = buildHudModel(this.skin, state, view, this.viewMode);
+    model.marchOpen = this.viewMode === 'field' && this.marchOpen;
+    model.inCastle = this.viewMode === 'interior' && (this.territoryIndex === null || this.territoryIndex === capitalIndex(state));
+    return model;
+  }
+
+  /** 행군 드로어 상태를 바꾸고, 다시 그리지 않고 드로어·버튼 표시만 고친다. */
+  private applyMarchDrawer(event: MarchDrawerEvent): void {
+    const next = nextMarchDrawer(this.marchOpen, event);
+    if (next === this.marchOpen) return;
+    this.marchOpen = next;
+    const stage = this.stage;
+    if (!stage) return;
+    const drawer = stage.querySelector<HTMLElement>('.march-list');
+    if (drawer && this.viewMode === 'field') {
+      drawer.dataset.open = next ? 'true' : 'false';
+      drawer.hidden = !next;
+    }
+    for (const btn of stage.querySelectorAll<HTMLElement>('[data-action="toggle-march"]')) {
+      btn.setAttribute('aria-expanded', next ? 'true' : 'false');
+      btn.classList.toggle('on', next);
+    }
+  }
+
   /** 카운트다운·진행 막대만 고친다(1초마다). */
   private updateMarchList(root: ParentNode | null = this.stage): void {
     const state = this.state;
@@ -570,12 +627,12 @@ export class App {
       const fill = item.querySelector<HTMLElement>('.march-bar i');
       if (fill) fill.style.width = `${Math.round(marchPosition(state, march).progress * 100)}%`;
     }
-    // 월드맵 `행군` 버튼의 최단 남은 시간 배지
-    const eta = root.querySelector<HTMLElement>('.march-btn .march-btn-eta');
+    // 월드맵 `행군` 버튼 아래 최단 남은 시간
+    const eta = root.querySelector<HTMLElement>('[data-action="toggle-march"] .dock-eta');
     if (eta) {
-      const summary = marchSummary(state);
-      eta.textContent = summary.nextLabel;
-      eta.hidden = !summary.nextLabel;
+      const next = marchSummary(state).nextLabel;
+      eta.textContent = next;
+      eta.hidden = !next;
     }
   }
 
@@ -637,7 +694,7 @@ export class App {
       // 분이 바뀌면 HUD(시계·자원)만 새로 그린다.
       const hud = this.stage?.querySelector('.hud');
       if (hud) {
-        const model = buildHudModel(this.skin, state, weatherView(this.skin, state, this.settings), this.viewMode, this.hudDrawer);
+        const model = this.hudModel(state, weatherView(this.skin, state, this.settings));
         hud.replaceWith(skinDom(this.skin, buildHud(model, uiTheme(this.skin), { action: (id) => this.onHudAction(id) })));
       }
     }
@@ -648,7 +705,7 @@ export class App {
 
   private setView(mode: 'field' | 'interior'): void {
     this.viewMode = mode;
-    this.hudDrawer = null;
+    this.marchOpen = nextMarchDrawer(this.marchOpen, { type: 'view', mode });
     if (this.state) this.state.selectedTile = null;
     this.renderGame();
   }
@@ -807,6 +864,8 @@ export class App {
 
   private selectTile(index: number): void {
     if (!this.state) return;
+    // 출정 칸 고르기 중 다른 곳(출정 가능한 칸 밖)을 누르면 고르기를 끝낸다.
+    if (this.sortieMode && !sortieTargets(this.state).includes(index)) this.sortieMode = false;
     this.state.selectedTile = index;
     this.draw();
     this.drawPopup();
@@ -963,9 +1022,49 @@ export class App {
       this.renderGame();
       return;
     }
+    if (id === 'sortie') {
+      // 주둔지에서 출정: 맞닿은 칸 중 공격·점령할 수 있는 곳을 점선으로 띄우고, 그 칸을 눌러 출정한다.
+      const targets = sortieTargets(state);
+      if (targets.length === 0) {
+        this.showToast(t(this.skin, 'noSortieTarget', '주둔지와 맞닿은 칸 중 출정할 곳이 없습니다'));
+        return;
+      }
+      this.sortieMode = true;
+      state.selectedTile = null;
+      this.showToast(`${t(this.skin, 'sortiePick', '점선 칸을 눌러 출정하세요')} · ${targets.length}곳`);
+      this.renderGame();
+      return;
+    }
+    if (id === 'return-army') {
+      const result = startReturnArmy(state);
+      if (!result.ok || !result.march) {
+        this.showToast(`귀환할 수 없습니다: ${result.reason ?? ''}`);
+        return;
+      }
+      this.sortieMode = false;
+      this.showToast(`${t(this.skin, 'returnArmy', '본성 귀환')} · 도착 ${fmtDuration(result.march.arriveAt - result.march.departAt)}`);
+      state.selectedTile = null;
+      void saveGame(state, storage);
+      this.renderGame();
+      return;
+    }
+    if (id === 'station') {
+      const result = startStationMarch(state, index);
+      if (!result.ok || !result.march) {
+        this.showToast(`부대를 옮길 수 없습니다: ${result.reason ?? ''}`);
+        return;
+      }
+      this.sortieMode = false;
+      this.showToast(`${t(this.skin, 'stationArmy', '부대 이동')} · ${result.march.tiles}칸 · 도착 ${fmtDuration(result.march.arriveAt - result.march.departAt)}`);
+      state.selectedTile = null;
+      void saveGame(state, storage);
+      this.renderGame();
+      return;
+    }
     if (id === 'attack') {
-      // v6: 점령 = 출정. 도착하면 전투가 벌어지고 부대는 본성으로 돌아온다.
+      // v6: 점령 = 출정. 도착하면 전투가 벌어지고, 이기면 그 칸에 주둔한다(지면 본성으로 돌아온다).
       const result = startAttackMarch(state, index);
+      this.sortieMode = false;
       if (!result.ok || !result.march) {
         this.showToast(`출정할 수 없습니다: ${result.reason ?? ''}`);
         return;
@@ -1002,6 +1101,7 @@ export class App {
     }
     // 빈 땅 점령도 출전 부대가 행군해 도착해야 이뤄진다(거점 4칸 이내는 빠르다).
     const result = startClaimMarch(state, idx);
+    this.sortieMode = false;
     if (!result.ok || !result.march) {
       this.showToast(`점령할 수 없습니다: ${result.reason ?? ''}`);
       this.renderGame();
@@ -1020,13 +1120,12 @@ export class App {
       this.openPanel(action.slice(5) as PanelId);
       return;
     }
-    if (action === 'toggle:march' || action === 'toggle:builds') {
-      this.hudDrawer = toggleDrawer(this.hudDrawer, action === 'toggle:march' ? 'march' : 'builds');
-      this.renderGame();
-      return;
-    }
-    if (action === 'world-map') {
-      this.setView('field');
+    if (action === 'toggle-march') {
+      if (!this.marchOpen && (this.state?.marches.length ?? 0) === 0) {
+        this.showToast(t(this.skin, 'noMarch', '진행 중인 행군이 없습니다.'));
+        return;
+      }
+      this.applyMarchDrawer({ type: 'toggle' });
       return;
     }
     if (action === 'toggle-view') {
@@ -1144,6 +1243,9 @@ export class App {
         break;
       case 'recruit':
         result = recruitSoldiers(state, a, Number(b ?? 1));
+        break;
+      case 'draft':
+        result = a === 'reroll' ? rerollDraft(state) : a === 'pick' ? pickDraft(state, Number(b ?? -1)) : result;
         break;
       case 'deploy':
         result = deploySquad(state, a, Number(b ?? 1));
@@ -1328,6 +1430,15 @@ export class App {
       season,
       sprites,
       outposts: outposts(state).map((h) => h.index),
+      stationed:
+        state.phase === 'playing' && armyGarrisoned(state) && state.armyAt !== null && state.armyAt !== undefined
+          ? {
+              index: state.armyAt,
+              troops: state.army.reduce((n, q) => n + q.count, 0),
+              color: state.factions.find((f) => f.id === state.playerId)?.color,
+            }
+          : null,
+      sortieTargets: this.sortieMode ? sortieTargets(state) : [],
       tierOverlay:
         this.settings.levelOverlay && state.phase === 'playing'
           ? (index) => {
@@ -1453,7 +1564,7 @@ export class App {
       return {
         id: m.id,
         // 지도 렌더러는 점령 출정을 출정과 같은 모양으로 그린다.
-        kind: m.kind === 'claim' ? ('attack' as const) : m.kind,
+        kind: m.kind === 'claim' ? ('attack' as const) : m.kind === 'station' ? ('transfer' as const) : m.kind,
         points: m.path.map((wp) => ({ x: state.tiles[wp.index].x, y: state.tiles[wp.index].y })),
         times: m.path.map((wp) => wp.at),
         pos: { x: pos.x, y: pos.y },

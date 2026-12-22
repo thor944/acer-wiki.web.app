@@ -49,8 +49,9 @@ describe('게임 화면 구성', () => {
     expect(root.querySelector('.weather-canvas')).toBeTruthy();
     expect(root.querySelector('.hud')).toBeTruthy();
     expect(root.querySelector('.log')?.textContent).toContain('거점');
-    expect([...root.querySelectorAll('.hud-right .square-btn')]).toHaveLength(3);
-    expect([...root.querySelectorAll('.hud-left .square-btn')]).toHaveLength(3);
+    // 월드맵: 우하단 독은 행군·건설중인 내역 2개, 좌하단은 거점·지도·로그·내성 4개
+    expect([...root.querySelectorAll('.hud-right .square-btn')]).toHaveLength(2);
+    expect([...root.querySelectorAll('.hud-left .square-btn')]).toHaveLength(4);
   });
 
   it('타일을 누르면 말풍선 팝업이 뜨고 닫을 수 있다', async () => {
@@ -147,7 +148,7 @@ describe('설정 모달과 날씨 연동', () => {
 });
 
 describe('내성 화면', () => {
-  it('내성으로 전환하면 본성 마당이 뜨고, 관리 화면 모달을 열고, 좌하단 월드맵 버튼으로 필드에 돌아온다', async () => {
+  it('내성으로 전환하면 본성 마당이 뜨고, 관리 화면 모달을 열고, 좌상단 뒤로가기로 필드에 돌아온다', async () => {
     const { root } = await loadApp();
     (root.querySelector('[data-action="toggle-view"]') as HTMLButtonElement).click();
     const view = root.querySelector('.castle-view');
@@ -158,7 +159,7 @@ describe('내성 화면', () => {
     expect(modal).toBeTruthy();
     expect(modal?.querySelectorAll('.modal-tab')).toHaveLength(4);
     (modal?.querySelector('.modal-close') as HTMLButtonElement).click();
-    (root.querySelector('[data-action="world-map"]') as HTMLButtonElement).click();
+    (root.querySelector('.territory-back') as HTMLButtonElement).click();
     expect(root.querySelector('.territory-view')).toBeNull();
     expect((root.querySelector('.stage') as HTMLElement).dataset.view).toBe('field');
   });

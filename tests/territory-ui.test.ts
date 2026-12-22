@@ -52,7 +52,7 @@ beforeEach(() => {
 });
 
 describe('진입: 팝업 목록 대신 전용 화면으로 전환', () => {
-  it('내 본성에서 진입 → 본성 마당 화면, 좌하단 월드맵 버튼 → 필드', async () => {
+  it('내 본성에서 진입 → 본성 마당 화면, 좌상단 뒤로가기 → 필드', async () => {
     const { state } = base();
     const { root, internals } = await loadApp(state);
     internals.selectTile(capitalIndex(state));
@@ -63,10 +63,8 @@ describe('진입: 팝업 목록 대신 전용 화면으로 전환', () => {
     const view = root.querySelector('.castle-view') as HTMLElement;
     expect(view).toBeTruthy();
     expect((root.querySelector('.stage') as HTMLElement).dataset.view).toBe('interior');
-    // 월드맵으로 돌아가기는 좌하단 HUD 버튼 하나로 고정된다(제목줄에는 없다).
-    expect(view.querySelector('.territory-head button')).toBeNull();
-    const back = root.querySelector('[data-action="world-map"]') as HTMLButtonElement;
-    expect(back.closest('.hud-left')).toBeTruthy();
+    const back = view.querySelector('.territory-back') as HTMLButtonElement;
+    expect(back.closest('.territory-head')).toBeTruthy();
     back.click();
     expect(root.querySelector('.territory-view')).toBeNull();
     expect((root.querySelector('.stage') as HTMLElement).dataset.view).toBe('field');
@@ -109,10 +107,6 @@ describe('행군 UI: 1칸 시간·카운트다운·배속', () => {
     const { root, internals } = await loadApp(state);
     internals.selectTile(enemy);
     [...root.querySelectorAll<HTMLButtonElement>('.popup .toggle-btn')].find((b) => b.textContent?.includes('정복'))!.click();
-    // 월드맵에서는 `행군` 버튼을 눌러야 목록 드로어가 펼쳐진다.
-    expect(root.querySelector('.march-list')).toBeNull();
-    expect(root.querySelector('.march-btn .hud-count')?.textContent).toBe('1');
-    (root.querySelector('[data-action="toggle:march"]') as HTMLButtonElement).click();
     const item = root.querySelector('.march-list .march-item.attack') as HTMLElement;
     expect(item).toBeTruthy();
     expect(item.querySelector('.march-meta')?.textContent).toContain('7칸 · 58초/칸');

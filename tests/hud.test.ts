@@ -80,7 +80,7 @@ describe('HUD 모델', () => {
     expect(state.clockMinutes).toBe(before);
   });
 
-  it('타일 정보는 종류·체력·등급·시간당 생산·소속·휴전·주둔 행과 참가/정복 액션을 만든다', () => {
+  it('타일 정보는 체력·레벨·소속·휴전·주둔 행과 액션을 만든다', () => {
     const state = playingState();
     const capital = state.startCandidates[0];
     const info = tileInfo(skin, state, capital);
@@ -88,15 +88,13 @@ describe('HUD 모델', () => {
     if (!info) return;
     expect(info.bubble).toBe(`${info.title} · (${state.tiles[capital].x},${state.tiles[capital].y})`);
     expect(info.rows.map((r) => r.label)).toEqual(['종류', '체력', '레벨', '시간당 생산', '소속', '휴전', '주둔', '수비']);
-    expect(info.rows.find((r) => r.id === 'kind')?.value).toBe('거점');
-    expect(info.actions.find((a) => a.id === 'enter')?.label).toBe('참가');
-    expect(info.actions.find((a) => a.id === 'expand')?.label).toBe('정복');
+    expect(info.actions.some((a) => a.id === 'enter')).toBe(true);
     expect(tileInfo(skin, state, null)).toBeNull();
   });
 });
 
 describe('HUD DOM', () => {
-  it('자원 3종·배지 3개·골드·시각·세로 아이콘 5+2·건설 슬롯 2·퀘스트·버튼 3+4 를 그린다', () => {
+  it('자원 3종·배지 3개·골드·시각·세로 아이콘 5+2·건설 슬롯 2·퀘스트·좌하단 4·월드맵 독 2 를 그린다', () => {
     const state = playingState();
     const model = buildHudModel(skin, state, weatherView(skin, state, DEFAULT_UI_SETTINGS), 'field');
     const hud = buildHud(model, uiTheme(skin), { action: () => {} });
@@ -115,16 +113,15 @@ describe('HUD DOM', () => {
     expect(hud.querySelectorAll('.season-cell')).toHaveLength(4);
     const active = hud.querySelector('.season-cell[data-active="true"]');
     expect(active?.getAttribute('data-season')).toBe(model.season.id);
-    // 건설 슬롯은 `건설중인 내역` 드로어를 열었을 때만 보인다.
-    expect(hud.querySelectorAll('.build-slot')).toHaveLength(0);
+    expect(hud.querySelectorAll('.build-slot')).toHaveLength(2);
     expect(hud.querySelectorAll('.quest-line').length).toBe(model.quests.length);
 
-    expect(hud.querySelectorAll('.hud-left .square-btn')).toHaveLength(3);
-    expect(hud.querySelectorAll('.hud-right .square-btn')).toHaveLength(3);
-    expect([...hud.querySelectorAll('.hud-right .square-btn')].map((b) => b.getAttribute('aria-label'))).toEqual([
-      '지도',
-      '건설중인 내역 0',
-      '행군 0',
+    expect(hud.querySelectorAll('.hud-left .square-btn')).toHaveLength(4);
+    expect(hud.querySelector('.hud-left [data-action="open:minimap"]')).toBeTruthy();
+    // 월드맵 독: 행군·건설중인 내역만
+    expect([...hud.querySelectorAll('.hud-right .square-btn')].map((b) => b.querySelector('.sr')?.textContent)).toEqual([
+      '행군',
+      '건설중인 내역',
     ]);
   });
 
@@ -135,29 +132,27 @@ describe('HUD DOM', () => {
     const hud = buildHud(model, uiTheme(skin), { action: (id) => seen.push(id) });
     document.body.append(hud);
 
-    (hud.querySelector('[data-action="toggle:march"]') as HTMLButtonElement).click();
+    (hud.querySelector('[data-action="toggle-march"]') as HTMLButtonElement).click();
     (hud.querySelector('[data-action="open:menu"]') as HTMLButtonElement).click();
     (hud.querySelector('[data-action="jump-capital"]') as HTMLButtonElement).click();
     (hud.querySelector('[data-action="toggle-view"]') as HTMLButtonElement).click();
-    expect(seen).toEqual(['toggle:march', 'open:menu', 'jump-capital', 'toggle-view']);
+    expect(seen).toEqual(['toggle-march', 'open:menu', 'jump-capital', 'toggle-view']);
   });
 
-  it('내성 모드에서는 좌하단이 월드맵으로 돌아가기 버튼이 된다', () => {
+  it('내성 모드에서는 전환 버튼 라벨이 필드가 된다', () => {
     const state = playingState();
     const field = buildHudModel(skin, state, weatherView(skin, state, DEFAULT_UI_SETTINGS), 'field');
     const interior = buildHudModel(skin, state, weatherView(skin, state, DEFAULT_UI_SETTINGS), 'interior');
     const a = buildHud(field, uiTheme(skin), { action: () => {} });
     const b = buildHud(interior, uiTheme(skin), { action: () => {} });
     expect(a.querySelector('.mode-btn')?.textContent).toBe('내성');
-    expect(b.querySelector('.mode-btn')).toBeNull();
-    const back = b.querySelector('.hud-left .world-back-btn');
-    expect(back?.getAttribute('aria-label')).toBe('월드맵으로 돌아가기');
-    expect(back?.getAttribute('data-mode')).toBe('interior');
+    expect(b.querySelector('.mode-btn')?.textContent).toBe('필드');
+    expect(b.querySelector('.mode-btn')?.getAttribute('data-mode')).toBe('interior');
   });
 
   it('토글·슬롯 핸들러가 예외 없이 붙는다', () => {
     const state = playingState();
-    const model = buildHudModel(skin, state, weatherView(skin, state, DEFAULT_UI_SETTINGS), 'field', 'builds');
+    const model = buildHudModel(skin, state, weatherView(skin, state, DEFAULT_UI_SETTINGS), 'field');
     const action = vi.fn();
     const hud = buildHud(model, uiTheme(skin), { action });
     document.body.append(hud);

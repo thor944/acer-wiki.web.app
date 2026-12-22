@@ -6,7 +6,17 @@ import { optionRules } from '../core/exclusive-options';
 import { playerDefenseBonus } from '../core/combat';
 import { threatViews } from '../core/ai';
 import { canBuildRuin, isLeader, nextMilestone, ruinAt, ruinsOf } from '../core/victory';
-import { canMarchAttack, fmtDuration as fmtDurationSec, marchSpeedOptions, nowSec } from '../core/march';
+import {
+  armyAway,
+  armyGarrisoned,
+  canMarchAttack,
+  canReturnArmy,
+  canStationMarch,
+  fmtDuration as fmtDurationSec,
+  isArmyStationedAt,
+  marchSpeedOptions,
+  nowSec,
+} from '../core/march';
 import type { GameState, Tile } from '../core/types';
 import { tileGuards, tileLevel, tileLevelLabel, tileLevelTier } from '../core/territory';
 import {
@@ -206,16 +216,17 @@ export interface HudModel {
   invasion: InvasionAlertModel | null;
   /** M5: 다음 이정표(겨울 진입·결산)와 내 유적 */
   match: MatchStatusModel;
-  /** 월드맵 우하단 `행군` 버튼 배지(진행 중 개수 · 가장 빨리 끝나는 남은 시간) */
-  marches: MarchSummaryModel;
-  /** 진행 중인 건설 수(`건설중인 내역` 버튼 배지) */
-  activeBuildCount: number;
-  /** 월드맵에서 펼쳐 둔 드로어(행군 목록·건설중인 내역). 영지 화면에서는 늘 null */
-  drawer: HudDrawer;
+  /** 진행 중 행군 수(월드맵 `행군` 버튼 배지) */
+  marchCount: number;
+  /** 진행 중 건설 수: 본성 + 외부 영토(월드맵 `건설중인 내역` 버튼 배지) */
+  buildCount: number;
+  /** 행군 드로어가 펼쳐져 있는지(앱이 채운다, 기본 접힘) */
+  marchOpen: boolean;
+  /** 영지 화면이 본성인지(앱이 채운다). 영지 독(영웅·상점·부대 편성)은 본성에서만 보인다. */
+  inCastle: boolean;
+  /** 가장 빨리 끝나는 행군의 남은 시간(`행군` 버튼 아래 배지, 없으면 빈 문자열) */
+  marchNext: string;
 }
-
-/** 월드맵 HUD 버튼이 펼치는 드로어 */
-export type HudDrawer = 'march' | 'builds' | null;
 
 export interface MarchSummaryModel {
   count: number;
@@ -234,16 +245,6 @@ export function marchSummary(state: GameState): MarchSummaryModel {
     if (next === null || left < next) next = left;
   }
   return { count: state.marches.length, nextSeconds: next, nextLabel: next === null ? '' : fmtDurationSec(next) };
-}
-
-/** 화면 모드에 따라 드로어를 정리한다: 영지 화면에서는 월드맵 드로어를 닫는다. */
-export function drawerFor(viewMode: 'field' | 'interior', drawer: HudDrawer): HudDrawer {
-  return viewMode === 'field' ? drawer : null;
-}
-
-/** 같은 드로어를 다시 누르면 닫고, 다른 드로어를 누르면 그쪽으로 바꾼다. */
-export function toggleDrawer(current: HudDrawer, next: Exclude<HudDrawer, null>): HudDrawer {
-  return current === next ? null : next;
 }
 
 export interface MatchStatusModel {
@@ -317,6 +318,13 @@ export function buildSlotModels(skin: Skin, state: GameState): BuildSlotModel[] 
   return out;
 }
 
+/** 진행 중 건설 수(본성 건설 슬롯 + 외부 영토 건물). */
+export function constructingCount(state: GameState): number {
+  let n = activeBuilds(state).length;
+  for (const holding of state.holdings ?? []) n += holding.buildings.filter((b) => b.buildEndsAt !== null).length;
+  return n;
+}
+
 /** 실제 상태에서 계산되는 목표(영지·자원지·건물·부대). */
 export function buildQuests(state: GameState): QuestModel[] {
   const tiles = ownedTiles(state).length;
@@ -360,7 +368,6 @@ export function buildHudModel(
   state: GameState,
   view: WeatherView,
   viewMode: 'field' | 'interior',
-  drawer: HudDrawer = null,
 ): HudModel {
   const rates = hourlyProduction(state);
   const r = state.resources;
@@ -413,9 +420,11 @@ export function buildHudModel(
     viewMode,
     invasion: invasionAlert(state),
     match: matchStatus(state),
-    marches: marchSummary(state),
-    activeBuildCount: activeBuilds(state).length,
-    drawer: drawerFor(viewMode, drawer),
+    marchCount: state.marches.length,
+    buildCount: constructingCount(state),
+    marchOpen: false,
+    inCastle: viewMode === 'interior',
+    marchNext: marchSummary(state).nextLabel,
   };
 }
 
@@ -498,18 +507,30 @@ export function tileInfo(skin: Skin, state: GameState, index: number | null): Ti
   const levelAccent = levelNum > 0 ? tileLevelTier(levelNum).tier.color : undefined;
   const truceMinutes = Math.max(0, tile.protectionUntil - state.clockMinutes);
   const ownerFaction = tile.owner ? state.factions.find((f) => f.id === tile.owner) : null;
-  const garrison = isCapital
-    ? capitalFaction?.kind === 'player'
-      ? state.army.length > 0
-        ? state.army
-            .map((squad) => {
-              const soldier = specs.soldiers.soldiers.find((s) => s.id === squad.soldierId);
-              return `${soldier ? soldierName(skin, soldier) : squad.soldierId} ×${squad.count}`;
-            })
-            .join(', ')
+  const armyText = () =>
+    state.army
+      .filter((squad) => squad.count > 0)
+      .map((squad) => {
+        const soldier = specs.soldiers.soldiers.find((s) => s.id === squad.soldierId);
+        return `${soldier ? soldierName(skin, soldier) : squad.soldierId} ×${squad.count}`;
+      })
+      .join(', ');
+  // 출전 부대는 본성 또는 점령한 칸(주둔지)에 머문다.
+  const stationedHere = isArmyStationedAt(state, tile.index);
+  const armyElsewhere = armyAway(state) || armyGarrisoned(state);
+  const garrison = stationedHere
+    ? armyText()
+    : isCapital
+      ? capitalFaction?.kind === 'player'
+        ? state.army.length > 0 && !armyElsewhere
+          ? armyText()
+          : armyElsewhere && state.army.length > 0
+            ? armyAway(state)
+              ? t(skin, 'armyMarching', '출전 부대 행군 중')
+              : `${t(skin, 'armyStationedAt', '출전 부대 주둔지')} (${state.tiles[state.armyAt ?? 0]?.x},${state.tiles[state.armyAt ?? 0]?.y})`
+            : t(skin, 'noGarrison', '주둔 부대 없음')
         : t(skin, 'noGarrison', '주둔 부대 없음')
-      : t(skin, 'noGarrison', '주둔 부대 없음')
-    : guardText(skin, state, tile);
+      : guardText(skin, state, tile);
 
   // 정보 카드: 종류 · 시간당 생산량(자원지 산출 × 레벨 배율, 정책 보정 전 기본값)
   let kind = terrain ? terrainName(skin, terrain) : tile.terrain;
@@ -566,6 +587,33 @@ export function tileInfo(skin: Skin, state: GameState, index: number | null): Ti
             return { detail: guards ? `${tileLevelLabel(tileLevel(state, tile.index))} · ${t(skin, 'guardsShort', '수비군')} ${guards.count}기` : `${t(skin, 'food', '식량')} ${claim.foodCost}` };
           })()
         : { reason: claim.reason ?? '' }),
+    });
+  }
+  // 주둔지: [이 위치에서 출정] · [본성 귀환]. 다른 내 땅: [부대 이동](주둔지 옮기기).
+  if (stationedHere) {
+    actions.push({ id: 'sortie', label: t(skin, 'sortieHere', '출정'), primary: true, detail: t(skin, 'sortieHint', '이 위치에서 인접 칸') });
+    const back = canReturnArmy(state);
+    actions.push({
+      id: 'return-army',
+      label: t(skin, 'returnArmy', '귀환'),
+      disabled: !back.ok,
+      ...(back.ok && back.plan ? { detail: `본성 · ${fmtDurationSec(back.plan.seconds)}` } : { reason: back.reason ?? '' }),
+    });
+  } else if (isCapital && capitalFaction?.kind === 'player' && armyGarrisoned(state)) {
+    const back = canReturnArmy(state);
+    actions.push({
+      id: 'return-army',
+      label: t(skin, 'returnArmy', '귀환'),
+      disabled: !back.ok,
+      ...(back.ok && back.plan ? { detail: `본성 · ${fmtDurationSec(back.plan.seconds)}` } : { reason: back.reason ?? '' }),
+    });
+  } else if (mine && !isCapital && state.phase === 'playing' && state.army.some((s) => s.count > 0)) {
+    const move = canStationMarch(state, tile.index);
+    actions.push({
+      id: 'station',
+      label: t(skin, 'stationArmy', '부대 이동'),
+      disabled: !move.ok,
+      ...(move.ok && move.plan ? { detail: `${fmtDurationSec(move.plan.seconds)} · ${move.plan.tiles}칸` } : { reason: move.reason ?? '' }),
     });
   }
   // 내 영토면 세 번째 토글 `건설`: 유적 건설(승리 조건)이 여기에 들어간다.
