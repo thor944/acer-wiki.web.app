@@ -15,13 +15,15 @@
  */
 import { specs } from '../spec';
 import { armyCap } from '../core/management';
-import { armyTabs, canAddArmy, fmtCountdown, recruitPlan, recruitQueueView, soldierSlots, suggestedRecruitCount } from '../core/recruit-view';
+import { armyTabs, canAddArmy, releaseView, fmtCountdown, recruitPlan, recruitQueueView, soldierSlots, suggestedRecruitCount } from '../core/recruit-view';
 import type { GameState } from '../core/types';
 import { parsePixelArt, pixelArtSvg } from '../skins/assets/pixel';
 import { soldierName, soldierSpriteKey, soldierSpriteUrl, spriteScale, t, type Skin } from '../skins';
 import { el, span } from '../ui/dom';
 import { icon } from '../ui/icons';
-import { recruitUi, releaseSection, resolvedSoldier, resolvedSquad } from '../ui/recruit-panel';
+import { recruitUi, resolvedSoldier, resolvedSquad } from '../ui/recruit-panel';
+import { releaseBoxModel } from './soldier-model';
+import { buildReleaseBox, releaseUi } from './soldier-window';
 import type { PanelContext } from '../ui/panels';
 import { unitThumb } from '../ui/sprites';
 
@@ -198,6 +200,8 @@ export interface RecruitWindowHandlers {
   act(action: string): void;
   tab(id: 'building' | 'recruit'): void;
   close(): void;
+  /** 아직 없는 기능(병사 도감 등) 안내 */
+  soon?(): void;
 }
 
 function ribbon(text: string, sub?: string): HTMLElement {
@@ -242,6 +246,33 @@ function armyCard(skin: Skin, card: ArmyCardModel, handlers: RecruitWindowHandle
   return btn;
 }
 
+/** 후보가 바뀌면(해제·초기화) 고른 카드와 미리 보기 레벨을 잊는다. */
+function releaseBox(ctx: PanelContext, handlers: RecruitWindowHandlers): HTMLElement {
+  const { skin, state } = ctx;
+  releaseView(state, null); // 후보를 먼저 만들어 둔다(첫 화면에서 묶음 키가 바뀌지 않게)
+  const key = `${state.draft?.round ?? 0}:${(state.draft?.choices ?? []).join(',')}`;
+  if (releaseUi.key !== key) {
+    releaseUi.key = key;
+    releaseUi.picked = false;
+    releaseUi.level = null;
+  }
+  const m = releaseBoxModel(skin, state, releaseUi.picked ? recruitUi.release : null, releaseUi.level);
+  return buildReleaseBox(skin, m, {
+    select: (index) => {
+      if (recruitUi.release !== index) releaseUi.level = null;
+      releaseUi.picked = true;
+      handlers.act(`rui:release:${index}`);
+    },
+    level: (level) => {
+      releaseUi.level = level;
+      handlers.act(`rui:release:${recruitUi.release}`);
+    },
+    reset: () => handlers.act('draft:reroll'),
+    pick: (action) => handlers.act(action),
+    soon: () => handlers.soon?.(),
+  });
+}
+
 export function buildRecruitWindow(ctx: PanelContext, handlers: RecruitWindowHandlers): HTMLElement {
   const { skin, state } = ctx;
   const m = recruitWindowModel(skin, state);
@@ -277,8 +308,8 @@ export function buildRecruitWindow(ctx: PanelContext, handlers: RecruitWindowHan
   body.append(sectionHead(t(skin, 'armySelect', '군대 선택'), undefined, `${m.armyUsed}/${m.armyCap}`), cards);
 
   if (m.squad === 'new') {
-    // `+`: 해제할 병사 선택(기존 화면 재사용, 2단계에서 교체)
-    body.append(el('div', { className: 'rw-box rw-release' }, [releaseSection(ctx)]));
+    // `+`: 해제할 병사 선택
+    body.append(el('div', { className: 'rw-box rw-release is-v2' }, [releaseBox(ctx, handlers)]));
   } else {
     const box = el('div', { className: 'rw-box' });
     const sil = el('div', { className: 'rw-silhouettes' });

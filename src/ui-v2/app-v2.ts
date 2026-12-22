@@ -33,6 +33,9 @@ import { skinDom, skinText } from '../ui/naming';
 import { buildResultOverlay } from '../ui/result-view';
 import { allArmiesModel, chestCardModel, dispatchWindowModel, localArmyModel, productionWindowModel, reportCards, territoryTabModel } from './army-model';
 import { buildChestCard, buildDispatchWindow, buildLocalArmyWindow, buildProductionWindow, buildTroopsWindow, type TroopsTabId } from './army-window';
+import { captureGainModel, soldierCardModel, teamOptions } from './soldier-model';
+import { buildCaptureSuccess, buildSoldierWindow, type SoldierPopup } from './soldier-window';
+import { equipItem, trainSquad, trainSquadWithScroll, unequipItem } from '../core/management';
 import { buildBottomHud, buildQueueRail, buildTopHud, patchHud } from './hud';
 import { buildBuildListWindow, buildBuildingInfoWindow } from './building-window';
 import { buildGovernanceWindow, governanceUi, governanceWindowModel, resetGovernanceUi } from './governance-window';
@@ -63,9 +66,13 @@ export type V2Sheet =
   | { kind: 'garrison'; index: number }
   | { kind: 'marches' }
   | { kind: 'builds' }
+  /** 병사 상태 창(영지 안 군영 병사 · 군대 창 병사 그림을 눌렀을 때) */
+  | { kind: 'soldier'; id: string; popup?: SoldierPopup }
   | null;
 
 export class AppV2 extends App {
+  /** `점령 성공`을 띄울 칸(없으면 null) */
+  private captured: number | null = null;
   /** 우상단 2×2 메뉴 드롭다운 펼침 */
   private menuOpen = false;
   /** 열려 있는 v2 창·팝업 */
@@ -179,6 +186,17 @@ export class AppV2 extends App {
 
   /** 전투 보고·결과·출정·생산량·모달·보물상자(기존 UI) + v2 창·팝업. */
   private appendOverlays(stage: HTMLElement, state: GameState): void {
+    // 병사 그림(영지 안 군영 · 군대 창)을 누르면 병사 상태 창
+    stage.addEventListener(
+      'click',
+      (event) => {
+        const unit = (event.target as Element | null)?.closest?.<HTMLElement>('.v2-camp-unit[data-soldier], .aw-unit[data-soldier]');
+        if (!unit?.dataset.soldier) return;
+        event.stopPropagation();
+        this.openSheet({ kind: 'soldier', id: unit.dataset.soldier });
+      },
+      true,
+    );
     if (this.report) {
       stage.append(
         buildBattleOverlay(
@@ -225,6 +243,52 @@ export class AppV2 extends App {
     if (this.chestOpen) stage.append(this.buildChestNode());
     const sheet = this.buildSheet(state);
     if (sheet) stage.append(sheet);
+    if (this.captured !== null) {
+      stage.append(
+        skinDom(
+          this.skin,
+          buildCaptureSuccess(this.skin, captureGainModel(this.skin, state, this.captured), () => {
+            this.captured = null;
+            this.renderGame();
+          }),
+        ),
+      );
+    }
+  }
+
+  /** 땅을 차지한 행군이 도착하면 `점령 성공`을 띄운다. */
+  protected override noteArrivals(before: string): boolean {
+    const noted = super.noteArrivals(before);
+    const record = this.state?.marchLog[0];
+    if (noted && record && (record.kind === 'claim' || record.kind === 'attack') && record.won !== false && record.captured) this.captured = record.to;
+    return noted;
+  }
+
+  private buildSoldierSheet(state: GameState, sheet: { id: string; popup?: SoldierPopup }): HTMLElement | null {
+    const m = soldierCardModel(this.skin, state, sheet.id);
+    if (!m) return null;
+    const done = (r: { ok: boolean; reason: string | null }, ok: string) => {
+      this.sheet = { kind: 'soldier', id: sheet.id };
+      if (r.ok) void saveGame(state, storage);
+      this.renderGame();
+      this.showToast(r.ok ? ok : (r.reason ?? ''));
+    };
+    return buildSoldierWindow(this.skin, m, sheet.popup ?? null, teamOptions(this.skin, state, sheet.id), {
+      close: () => this.openSheet(null),
+      popup: (popup) => this.openSheet({ kind: 'soldier', id: sheet.id, popup }),
+      confirm: (kind) =>
+        done(kind === 'train' ? trainSquad(state, sheet.id) : trainSquadWithScroll(state, sheet.id), `${m.name} ${t(this.skin, 'trainStarted', '훈련을 시작했습니다.')}`),
+      equip: (inst) => done(equipItem(state, inst, sheet.id), t(this.skin, 'swEquipped', '장착했습니다.')),
+      unequip: (inst) => {
+        unequipItem(state, inst);
+        done({ ok: true, reason: null }, t(this.skin, 'swUnequipped', '장비를 뺐습니다.'));
+      },
+      formation: () => {
+        this.sheet = null;
+        this.openPanel('army');
+      },
+      soon: () => this.showToast(t(this.skin, 'comingSoon', '준비 중입니다.')),
+    });
   }
 
   // ── 영지 안(본성)
@@ -631,6 +695,10 @@ export class AppV2 extends App {
         );
       case 'builds':
         return skinDom(this.skin, buildBuildQueuePopup(this.skin, buildQueueModel(this.skin, state), h));
+      case 'soldier': {
+        const node = this.buildSoldierSheet(state, sheet);
+        return node ? skinDom(this.skin, node) : null;
+      }
       default:
         return null;
     }
@@ -825,6 +893,7 @@ export class AppV2 extends App {
             this.renderGame();
           },
           close: () => this.closePanel(),
+          soon: () => this.showToast(t(this.skin, 'comingSoon', '준비 중입니다.')),
         }),
       );
     }
