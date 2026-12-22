@@ -9,7 +9,7 @@ import { specs } from '../src/spec';
 import { AppV2 } from '../src/ui-v2/app-v2';
 import { buildBuildingInfoWindow, buildBuildListWindow } from '../src/ui-v2/building-window';
 import { BUILDING_ART_IDS, BUILDING_ART_SIZE, buildingArtRows } from '../src/ui-v2/building-art';
-import { BUILDING_IMAGE_IDS, BUILDING_IMAGE_SIZE, buildingImageUrl } from '../src/ui-v2/building-images';
+import { BUILDING_IMAGE_IDS, BUILDING_IMAGE_SIZE, INNER_PALACE_SIZE, INNER_PALACE_URL, buildingImageUrl } from '../src/ui-v2/building-images';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { yardBuildingIds } from '../src/core/territory';
@@ -98,6 +98,14 @@ describe('건물 이미지', () => {
     expect(buildingImageUrl('capital')).toBeNull();
     expect(buildingImageUrl('farm')).toBeNull();
     expect(new Set(BUILDING_IMAGE_IDS).size).toBe(BUILDING_IMAGE_IDS.length);
+  });
+
+  it('영지 안 본전 그림은 256×256 RGBA PNG이고 거점 건물 이미지(성 그림)와 따로 쓴다', () => {
+    const png = readFileSync(resolve(__dirname, '../public', INNER_PALACE_URL));
+    expect(png.readUInt32BE(16)).toBe(INNER_PALACE_SIZE);
+    expect(png.readUInt32BE(20)).toBe(INNER_PALACE_SIZE);
+    expect(png[25]).toBe(6); // RGBA
+    expect(buildingImageUrl('capital')).not.toBe(INNER_PALACE_URL);
   });
 
   it('건물 정보 창은 이미지를, 이미지 없는 건물은 도트를 쓴다', () => {

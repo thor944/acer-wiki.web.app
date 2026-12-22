@@ -22,3 +22,10 @@ export const BUILDING_IMAGE_IDS: readonly string[] = [
 export function buildingImageUrl(id: string): string | null {
   return BUILDING_IMAGE_IDS.includes(id) ? `sprites/v2/buildings/${id}.png` : null;
 }
+
+/**
+ * 영지 안 내성 본전 그림(사용자 제공 256×256 투명 PNG, 알파 0/255 정리). 영지 화면의 거점 슬롯에만 쓴다.
+ * 월드맵·건물 정보 창의 거점은 외성까지 그린 성 그림(`capital-*.png`)을 그대로 쓴다.
+ */
+export const INNER_PALACE_URL = 'sprites/v2/inner-palace.png';
+export const INNER_PALACE_SIZE = 256;
