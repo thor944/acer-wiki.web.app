@@ -184,6 +184,13 @@ export interface MapSpec {
   terrain: TerrainDef[];
   plots: PlotDef[];
   plotLevelScale: Record<string, number>;
+  /** Lv.4~5 고레벨 자원지(지도 생성 뒤 시작 후보에서 먼 곳에 드물게) */
+  highPlots?: {
+    baseMaxLevel: number;
+    kinds: string[];
+    levels: { level: number; chance: number; minStartDistance: number; tileLevelBonus: number }[];
+    note?: string;
+  };
   levelDistanceScale: number;
   resources: { id: string; name: string; premium?: boolean; item?: boolean }[];
   buildings: BuildingDef[];

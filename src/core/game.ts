@@ -1,6 +1,6 @@
 import { specs } from '../spec';
 import type { DifficultyDef, MapSpec } from '../spec/types';
-import { generateMap, neighbors } from './mapgen';
+import { beastFor, generateMap, neighbors } from './mapgen';
 import { mulberry32, shuffle, type Rng } from './rng';
 import { addBeastRewards, resolveBattle } from './combat';
 import { aiTick, emptyInvasionState } from './ai';
@@ -186,6 +186,49 @@ export function placeAiStart(
   return null;
 }
 
+/**
+ * Lv.4~5 자원지: 플레이어 시작 후보 정사각형에서 충분히 먼 식량·목재·석재 자원지를
+ * 시드 고정 확률로 올린다(map.json highPlots). 야수가 있으면 새 레벨에 맞춰 강해진다.
+ * 올린 자원지 수를 레벨별로 돌려준다.
+ */
+export function upgradeHighPlots(spec: MapSpec, tiles: Tile[], startCandidates: number[], seed: number): Record<number, number> {
+  const rule = spec.highPlots;
+  const counts: Record<number, number> = {};
+  if (!rule) return counts;
+  const width = spec.grid.mvpWidth;
+  const height = spec.grid.mvpHeight;
+  const boxes = startCandidates.map((c) => boxOf(tiles, startSquare(spec, tiles, c) ?? [c]));
+  const cx = (width - 1) / 2;
+  const cy = (height - 1) / 2;
+  const maxDist = Math.hypot(cx, cy);
+  const levels = [...rule.levels].sort((a, b) => b.level - a.level);
+  for (const tile of tiles) {
+    const plot = tile.plot;
+    if (!plot || !rule.kinds.includes(plot.kind)) continue;
+    const def = spec.plots.find((p) => p.id === plot.kind);
+    const here = { x0: tile.x, y0: tile.y, x1: tile.x, y1: tile.y };
+    const far = boxes.length === 0 ? Infinity : Math.min(...boxes.map((b) => boxGap(here, b)));
+    const rng = mulberry32((seed ^ Math.imul(tile.index + 1, 2246822519)) >>> 0);
+    const roll = rng();
+    let acc = 0;
+    for (const l of levels) {
+      if (def && !def.levels.includes(l.level)) continue;
+      if (far < l.minStartDistance) continue;
+      acc += l.chance;
+      if (roll < acc) {
+        plot.level = l.level;
+        counts[l.level] = (counts[l.level] ?? 0) + 1;
+        if (tile.beast) {
+          const ratio = Math.hypot(tile.x - cx, tile.y - cy) / maxDist;
+          tile.beast = { ...beastFor(rng, spec, plot, ratio, [tile.beast.name]) };
+        }
+        break;
+      }
+    }
+  }
+  return counts;
+}
+
 export function createGame(
   difficultyId: string,
   seed: number,
@@ -203,6 +246,7 @@ export function createGame(
   ensureMinRuins(tiles, seed, new Set());
 
   const startCandidates = pickStartCandidates(mapSpec, tiles, difficulty, rng);
+  upgradeHighPlots(mapSpec, tiles, startCandidates, seed);
 
   const pool = shuffle(
     rng,

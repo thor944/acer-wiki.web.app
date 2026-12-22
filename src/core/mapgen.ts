@@ -94,7 +94,7 @@ function keepMainLandmass(terrain: TerrainId[], width: number, height: number, s
   return out;
 }
 
-function beastFor(rng: Rng, spec: MapSpec, plot: Plot, distanceRatio: number, names: string[]): Beast {
+export function beastFor(rng: Rng, spec: MapSpec, plot: Plot, distanceRatio: number, names: string[]): Beast {
   const levelScale = spec.plotLevelScale[String(plot.level)] ?? 1;
   const base = 60 + 40 * levelScale;
   const dist = 1 + spec.levelDistanceScale * distanceRatio * 8;
@@ -140,7 +140,9 @@ export function generateMap(spec: MapSpec, opts: MapGenOptions): Tile[] {
     if (passable && (t === 'plain' || t === 'forest' || t === 'hill') && chance(rng, 0.055)) {
       const kind = weightedPlot(rng);
       const def = spec.plots.find((p) => p.id === kind);
-      const levels = def ? def.levels : [1];
+      // Lv.4~5 는 지도 생성 뒤 시작 후보에서 먼 곳에만 올린다(game.ts upgradeHighPlots).
+      const baseMax = spec.highPlots?.baseMaxLevel ?? Infinity;
+      const levels = def ? def.levels.filter((l) => l <= baseMax) : [1];
       const level = distanceRatio > 0.6 ? pick(rng, levels) : rint(rng, levels[0], Math.min(2, levels[levels.length - 1]));
       plot = { kind, level };
     }

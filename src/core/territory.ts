@@ -249,6 +249,8 @@ export function tileLevel(state: GameState, index: number): number {
     }
   }
   level += (tile.plot ? L.plotBonus : 0) + (tile.structure ? L.structureBonus : 0);
+  // Lv.4~5 자원지는 수비가 더 강하다(map.json highPlots.levels[].tileLevelBonus).
+  if (tile.plot) level += specs.map.highPlots?.levels.find((l) => l.level === tile.plot?.level)?.tileLevelBonus ?? 0;
   return Math.max(1, Math.min(d <= L.safeRadius ? L.safeMaxLevel : L.maxLevel, level));
 }
 
