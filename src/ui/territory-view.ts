@@ -35,6 +35,7 @@ import { buildingName, monsterSpriteUrl, t, type Skin } from '../skins';
 import { button, el, span } from './dom';
 import { spriteImage, unitSpriteScaleFor, unitSpriteUrlFor } from './sprites';
 import { costText } from './panels';
+import { buildListPopup } from './build-list';
 
 /**
  * 영토 진입 화면(v6).
@@ -249,9 +250,12 @@ export function buildCastleView(skin: Skin, state: GameState, sel: YardSelection
     }
     const id = castleBuildingAt(state, cell);
     if (!id) {
-      // 빈 터: 누를 수 없다. 건물은 건설 팝업에서 고르면 자기 자리에 선다.
-      const lot = el('div', { className: 'yard-lot' });
-      lot.dataset.cell = String(cell);
+      // 빈 부지: 누르면 `건물 목록` 팝업(건물은 스펙에 정해진 자기 자리에 선다).
+      const lot = button('', () => handlers.select({ kind: 'cell', cell }), {
+        class: `yard-lot${sel?.kind === 'cell' && sel.cell === cell ? ' selected' : ''}`,
+        dataset: { cell: String(cell), action: 'open-build-list' },
+        aria: { 'aria-label': t(skin, 'emptyLot', '빈 부지') },
+      });
       yard.append(lot);
       continue;
     }
@@ -277,6 +281,7 @@ export function buildCastleView(skin: Skin, state: GameState, sel: YardSelection
   view.append(castleSheet(skin, state, sel, handlers));
   view.append(actionBar(skin, handlers, true));
   if (sel?.kind === 'buildMenu') view.append(buildPopup(skin, state, sel.tab as BuildTab, handlers));
+  if (sel?.kind === 'cell') view.append(buildListPopup(skin, state, sel.cell, { build: (id) => handlers.build(id), close: () => handlers.select(null) }));
   return view;
 }
 
@@ -347,6 +352,14 @@ function upgradeSheet(skin: Skin, state: GameState, id: string, handlers: Territ
   sheet.append(
     el('div', { className: 'sheet-row' }, [btn, span(check.ok ? `${costText(skin, check.cost)} · ${check.minutes}${t(skin, 'minutesShort', '분')}` : (check.reason ?? ''), check.ok ? 'sheet-cost' : 'sheet-reason')]),
   );
+  // 모집 건물(군영 등)은 건물 정보 모달의 [병사 모집] 탭으로 바로 간다.
+  if (level > 0 && specs.management.buildings[id]?.kind === 'recruit') {
+    sheet.append(
+      el('div', { className: 'sheet-row' }, [
+        button(t(skin, 'recruitTab', '병사 모집'), () => handlers.openPanel('building', 'recruit'), { class: 'sheet-action recruit', dataset: { action: 'open-recruit' } }),
+      ]),
+    );
+  }
   return sheet;
 }
 

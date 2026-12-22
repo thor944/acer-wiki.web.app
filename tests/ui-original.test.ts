@@ -157,7 +157,7 @@ describe('내성 화면', () => {
     (view?.querySelector('.interior-manage') as HTMLButtonElement).click();
     const modal = root.querySelector('[data-panel="building"]');
     expect(modal).toBeTruthy();
-    expect(modal?.querySelectorAll('.modal-tab')).toHaveLength(4);
+    expect(modal?.querySelectorAll('.modal-tab')).toHaveLength(5);
     (modal?.querySelector('.modal-close') as HTMLButtonElement).click();
     (root.querySelector('.territory-back') as HTMLButtonElement).click();
     expect(root.querySelector('.territory-view')).toBeNull();

@@ -131,7 +131,7 @@ describe('내성(영지) 배치도', () => {
     (root.querySelector('.castle-view .interior-manage') as HTMLButtonElement).click();
     const modal = root.querySelector('[data-panel="building"]') as HTMLElement;
     expect(modal).toBeTruthy();
-    expect(modal.querySelectorAll('.modal-tab')).toHaveLength(4);
+    expect(modal.querySelectorAll('.modal-tab')).toHaveLength(5);
     expect(modal.querySelectorAll('.building-item').length).toBeGreaterThan(5);
   });
 

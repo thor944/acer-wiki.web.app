@@ -173,7 +173,7 @@ describe('모달 패널', () => {
   it('거점 패널은 건물 정보·내정·장비·전용 탭과 실제 업그레이드 CTA 를 준다', () => {
     const state = playingState();
     const panel = panelFor('building', panelContext(state), 'building');
-    expect(panel.tabs.map((t) => t.label)).toEqual(['건물 정보', '내정', '장비', '전용']);
+    expect(panel.tabs.map((t) => t.label)).toEqual(['건물 정보', '병사 모집', '내정', '장비', '전용']);
     expect(panel.activeTab).toBe('building');
     expect(panel.body.querySelectorAll('.info-row').length).toBeGreaterThan(2);
     // M2: 건설/업그레이드 CTA 는 자원이 되는지에 따라 실제 액션을 보낸다.
