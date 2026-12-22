@@ -62,6 +62,58 @@
         "10": 4,
         "15": 5,
         "20": 6
+      },
+      "soldierUnlock": {
+        "1": [
+          "long_spear",
+          "sword_shield",
+          "longbow"
+        ],
+        "2": [
+          "long_pike",
+          "heavy_shield",
+          "crossbow"
+        ],
+        "3": [
+          "cavalry_sword",
+          "cavalry_spear"
+        ],
+        "4": [
+          "ji_halberd",
+          "spear_shield",
+          "hunter"
+        ],
+        "5": [
+          "cavalry_bow",
+          "catapult"
+        ],
+        "6": [
+          "mo_dao",
+          "mace_shield"
+        ],
+        "7": [
+          "poison_bow",
+          "cavalry_saber"
+        ],
+        "8": [
+          "long_sword",
+          "ballista_cart"
+        ],
+        "10": [
+          "greatsword_shield",
+          "heavy_crossbow"
+        ],
+        "12": [
+          "twin_spear",
+          "heavy_cavalry"
+        ],
+        "14": [
+          "axe_shield",
+          "fire_bow"
+        ],
+        "16": [
+          "cavalry_axe"
+        ]
       }
     },
     "stable": {
@@ -276,6 +328,20 @@
     "maxSquads": 5,
     "soldiersPerSquad": 20,
     "reserveMax": 200
+  },
+  "draft": {
+    "choices": 3,
+    "freeRerolls": 1,
+    "rerollCost": {
+      "coin": 15
+    },
+    "batch": 5,
+    "rules": [
+      "부대 편성 랜덤 모집: 군영(barracks) 레벨 이하에서 해금된 병종(buildings.barracks.soldierUnlock) 풀에서 중복 없이 choices 가지를 뽑는다(대전 시드·모집 회차·다시 뽑기 횟수로 정해지는 결정적 난수).",
+      "선택지를 고르면 Lv.1 병사 batch 기를 모집 비용(recruit.costPerSoldier × batch)을 내고 바로 같은 병종 부대에 충원하거나 빈 부대 슬롯에 편성한다. 부대가 가득하면 예비 병력으로 들어간다.",
+      "모집 1회마다 다시 뽑기 freeRerolls 회가 무료이고, 그 뒤로는 rerollCost 를 낸다. 고르면 다음 회차가 시작되고 무료 횟수가 다시 채워진다.",
+      "soldierUnlock·choices·batch·rerollCost 는 설계값이다."
+    ]
   },
   "battle": {
     "frontDistance": 1,

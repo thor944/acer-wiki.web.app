@@ -7,6 +7,7 @@ import { isTilePack, packTiles, unpackTiles } from './tile-pack';
 import { emptyCastle, syncCastleLayout, syncHoldingLayout } from './territory';
 import { equipmentEffectEntry, specs } from '../spec';
 import { initialOptions } from './exclusive-options';
+import { normalizeDraft } from './draft';
 
 const specsInvasion = specs.invasion;
 
@@ -117,6 +118,8 @@ function normalize(state: GameState): GameState {
   // 없어진 건물(예: v6 초기 본성 마당의 농장·벌목장·채석장·제철소)은 버린다.
   state.buildings = (state.buildings ?? []).filter((b) => buildingDef(b.id) !== null);
   state.recruits = state.recruits ?? [];
+  // 부대 편성 랜덤 모집: 필드가 없는 예전 세이브는 회차 0·무료 다시 뽑기 그대로로 시작한다.
+  state.draft = normalizeDraft(state.draft);
   state.trainings = Array.isArray(state.trainings) ? state.trainings : [];
   state.heroes = state.heroes ?? [];
   state.equipment = state.equipment ?? [];
