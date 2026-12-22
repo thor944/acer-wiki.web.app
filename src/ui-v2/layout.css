@@ -672,3 +672,60 @@
   max-width: 100%;
   image-rendering: pixelated;
 }
+
+/* 동맹·불가침 세력 영지 점령 확인(배신) — 칸 아래에 뜬다 */
+.v2-pop-confirm {
+  position: absolute;
+  top: calc(var(--cell) / 2 + var(--u) * 10);
+  left: calc(var(--u) * -120);
+  width: calc(var(--u) * 240);
+  padding: calc(var(--u) * 9) calc(var(--u) * 10) calc(var(--u) * 10);
+  background: #fffff7;
+  border: calc(var(--u) * 2) solid #b53842;
+  border-radius: calc(var(--u) * 4);
+  box-shadow: 0 calc(var(--u) * 3) 0 rgba(40, 30, 20, 0.25);
+  text-align: center;
+}
+
+.v2-pop-confirm-title {
+  margin: 0;
+  color: #3d3a36;
+  font-size: calc(var(--u) * 13);
+  font-weight: 900;
+  line-height: 1.3;
+}
+
+.v2-pop-confirm-text {
+  margin: calc(var(--u) * 5) 0 0;
+  color: #5a524a;
+  font-size: calc(var(--u) * 11);
+  line-height: 1.4;
+}
+
+.v2-pop-confirm-foot {
+  display: flex;
+  justify-content: center;
+  gap: calc(var(--u) * 8);
+  margin-top: calc(var(--u) * 8);
+}
+
+.v2-root .v2-pop-confirm-no,
+.v2-root .v2-pop-confirm-yes {
+  min-width: calc(var(--u) * 80);
+  height: calc(var(--u) * 28);
+  padding: 0 calc(var(--u) * 8);
+  border: calc(var(--u) * 2) solid #5a3831;
+  border-radius: calc(var(--u) * 3);
+  font-size: calc(var(--u) * 12.5);
+  font-weight: 800;
+}
+
+.v2-root .v2-pop-confirm-no {
+  background: #fffff7;
+  color: #3d3a36;
+}
+
+.v2-root .v2-pop-confirm-yes {
+  background: #d64541;
+  color: #fff;
+}
