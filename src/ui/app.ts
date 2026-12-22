@@ -1416,6 +1416,8 @@ export class App {
       const step = idx <= 0 ? 0 : idx - 1;
       const fromCapital = m.from === capital;
       const fast = m.speedMul > 1 && (fromCapital ? step < m.fastTiles : step >= m.tiles - m.fastTiles);
+      // 출정·귀환은 출전 부대(army)가 움직이고, 주둔 이동·소환은 싣고 가는 병력(troops)이다.
+      const troops = m.usesArmy && m.troops.length === 0 ? state.army : m.troops;
       return {
         id: m.id,
         // 지도 렌더러는 점령 출정을 출정과 같은 모양으로 그린다.
@@ -1425,8 +1427,8 @@ export class App {
         pos: { x: pos.x, y: pos.y },
         fast,
         arriveAt: m.arriveAt,
-        soldierId: representativeSoldier(m.troops),
-        troops: m.troops.reduce((n, t) => n + t.count, 0),
+        soldierId: representativeSoldier(troops),
+        troops: troops.reduce((n, t) => n + t.count, 0),
       };
     });
   }
