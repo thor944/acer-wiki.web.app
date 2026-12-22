@@ -51,6 +51,7 @@ import {
   type Skin,
 } from '../skins';
 import { renderMap } from '../skins/default/renderer';
+import { invalidateTerrainLayer } from '../skins/default/terrain-layer';
 import type { GameState } from '../core/types';
 import { buildHud, paletteVars } from './hud';
 import { buildModal, type ModalHandlers, type ModalModel } from './modal';
@@ -86,6 +87,8 @@ export class App {
   private camera: Camera = { x: 24, y: 24, zoom: 1 };
   /** 선택한 칸을 안전 영역으로 데려오는 카메라 패닝(requestAnimationFrame id). 드래그·핀치·휠이 시작되면 취소한다. */
   private panFrame: number | null = null;
+  /** requestDraw 로 예약한 그리기(requestAnimationFrame id). 바로 그리면 취소한다. */
+  private drawFrame: number | null = null;
   /** 마지막 전투 결과(전장 오버레이). 닫으면 null. */
   private report: BattleReport | null = null;
   private canvas: HTMLCanvasElement | null = null;
@@ -107,7 +110,13 @@ export class App {
   private ticker: ReturnType<typeof setInterval> | null = null;
   private panel: { id: PanelId; tab?: string } | null = null;
   private panelHistory: { id: PanelId; tab?: string }[] = [];
-  private readonly loader = new SpriteLoader({ onReady: () => this.draw() });
+  private readonly loader = new SpriteLoader({
+    onReady: () => {
+      // 새 그림이 들어왔으니 저장해 둔 지형 레이어를 버리고 다시 그린다.
+      invalidateTerrainLayer();
+      this.draw();
+    },
+  });
   private particles: Particle[] = [];
   private preset: ParticlePreset | null = null;
   private particleKey = '';
@@ -606,11 +615,29 @@ export class App {
     return { w: g.mvpWidth, h: g.mvpHeight, tilePx: specs.map.grid.tilePx };
   }
 
-  private setCamera(next: Camera, canvas: HTMLElement): void {
+  /**
+   * 카메라를 옮긴다. `coalesce` 면 바로 그리지 않고 다음 화면 갱신 때 한 번만 그린다
+   * (끌기·핀치 중 pointermove 가 한 프레임에 여러 번 와도 지도는 한 번만 그리게).
+   */
+  private setCamera(next: Camera, canvas: HTMLElement, coalesce = false): void {
     const g = this.grid();
     this.camera = clampCamera(next, this.viewport(canvas), g.w, g.h, g.tilePx);
     this.stage?.querySelector('.popup')?.remove();
-    this.draw();
+    if (coalesce) this.requestDraw();
+    else this.draw();
+  }
+
+  /** 다음 화면 갱신 때 한 번 그린다. requestAnimationFrame 이 없으면 바로 그린다. */
+  private requestDraw(): void {
+    if (typeof window === 'undefined' || typeof window.requestAnimationFrame !== 'function') {
+      this.draw();
+      return;
+    }
+    if (this.drawFrame !== null) return;
+    this.drawFrame = window.requestAnimationFrame(() => {
+      this.drawFrame = null;
+      this.draw();
+    });
   }
 
   /** 지정한 지점(휠 커서, 없으면 화면 가운데)을 기준으로 확대/축소한다. 줌은 두 손가락 핀치와 휠로만 한다. */
@@ -677,7 +704,7 @@ export class App {
       pointers.set(e.pointerId, point);
       if (pinch && pointers.size >= 2) {
         const [a, b] = [...pointers.values()];
-        this.setCamera(pinchCamera(pinch, midpoint(a, b), distance(a, b), this.viewport(canvas), this.grid().tilePx), canvas);
+        this.setCamera(pinchCamera(pinch, midpoint(a, b), distance(a, b), this.viewport(canvas), this.grid().tilePx), canvas, true);
         return;
       }
       const drag = this.dragging;
@@ -686,7 +713,7 @@ export class App {
       const scale = this.grid().tilePx * this.camera.zoom;
       drag.moved = Math.max(drag.moved, Math.abs(point.x - drag.x) + Math.abs(point.y - drag.y));
       if (drag.moved > 6) {
-        this.setCamera({ ...this.camera, x: drag.camX - (point.x - drag.x) / scale, y: drag.camY - (point.y - drag.y) / scale }, canvas);
+        this.setCamera({ ...this.camera, x: drag.camX - (point.x - drag.x) / scale, y: drag.camY - (point.y - drag.y) / scale }, canvas, true);
       }
     });
 
@@ -1173,6 +1200,10 @@ export class App {
   }
 
   private draw(): void {
+    if (this.drawFrame !== null) {
+      if (typeof window !== 'undefined') window.cancelAnimationFrame?.(this.drawFrame);
+      this.drawFrame = null;
+    }
     const canvas = this.canvas;
     const ctx = this.ctx;
     const state = this.state;

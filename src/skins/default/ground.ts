@@ -167,18 +167,19 @@ export function buildGroundPixels(
   return { width, height, data };
 }
 
-interface Surface {
+/** 오프스크린 2D 캔버스. 화면 캔버스와 같은 그리기 함수로 쓸 수 있게 ctx 는 CanvasRenderingContext2D 로 다룬다. */
+export interface Surface {
   canvas: CanvasImageSource & { width: number; height: number };
-  ctx: { createImageData(w: number, h: number): ImageData; putImageData(d: ImageData, x: number, y: number): void };
+  ctx: CanvasRenderingContext2D;
 }
 
-/** 오프스크린 캔버스(브라우저). jsdom·노드 테스트처럼 캔버스가 없으면 null — 바닥 텍스처 없이 칸 색만 칠한다. */
-function makeSurface(width: number, height: number): Surface | null {
+/** 오프스크린 캔버스(브라우저). jsdom·노드 테스트처럼 캔버스가 없으면 null — 호출부는 캐시 없이 바로 그린다. */
+export function makeSurface(width: number, height: number): Surface | null {
   try {
     if (typeof OffscreenCanvas === 'function') {
       const canvas = new OffscreenCanvas(width, height);
       const ctx = canvas.getContext('2d');
-      return ctx ? { canvas, ctx } : null;
+      return ctx ? { canvas, ctx: ctx as unknown as CanvasRenderingContext2D } : null;
     }
     if (typeof document === 'undefined' || (typeof navigator !== 'undefined' && /jsdom/i.test(navigator.userAgent))) return null;
     const canvas = document.createElement('canvas');
@@ -189,6 +190,80 @@ function makeSurface(width: number, height: number): Surface | null {
   } catch {
     return null;
   }
+}
+
+/** 바닥 텍스처를 나눠 보관하는 구역 한 변의 칸 수 */
+export const GROUND_CHUNK = 16;
+/** 보관할 구역 수 상한(오래 안 쓴 것부터 버린다). 해상도 4 기준 구역당 16KB → 최대 약 8MB */
+const GROUND_CHUNK_LIMIT = 512;
+const chunkCache = new Map<string, GroundPixels>();
+
+/** 구역(과 테두리 1칸)의 칸 정보 지문. 지형색·물·스프라이트 여부가 같으면 같은 픽셀이 나온다. */
+function chunkSignature(x0: number, y0: number, tileAt: (x: number, y: number) => GroundTile | null): number {
+  let h = 0x811c9dc5;
+  for (let y = y0 - 1; y <= y0 + GROUND_CHUNK; y += 1) {
+    for (let x = x0 - 1; x <= x0 + GROUND_CHUNK; x += 1) {
+      const t = tileAt(x, y);
+      const v = !t ? 0 : t.water ? 1 : t.painted ? 2 : 3 + ((t.color[0] << 16) | (t.color[1] << 8) | t.color[2]);
+      h = Math.imul(h ^ v, 0x01000193);
+    }
+  }
+  return h >>> 0;
+}
+
+/**
+ * `buildGroundPixels` 와 같은 그림을, 지도를 16×16칸 구역으로 나눠 구역마다 한 번만 계산해 이어 붙인다.
+ * 노이즈는 월드 좌표로만 정해지므로 어느 구역에서 계산해도 같은 픽셀이 나온다(부동소수 반올림 차이로 ±1 정도).
+ * 끌기로 보이는 범위가 바뀌어도 새로 들어온 구역만 계산한다. `prefix` 에는 스킨·계절처럼 색을 정하는 값을 넣는다.
+ */
+export function composeGroundPixels(
+  prefix: string,
+  seed: number,
+  range: { x0: number; y0: number; x1: number; y1: number },
+  res: number,
+  tileAt: (x: number, y: number) => GroundTile | null,
+): GroundPixels {
+  const cols = range.x1 - range.x0 + 1;
+  const rows = range.y1 - range.y0 + 1;
+  const width = Math.max(1, cols * res);
+  const height = Math.max(1, rows * res);
+  const data = new Uint8ClampedArray(width * height * 4);
+  const span = GROUND_CHUNK * res;
+  for (let cy = Math.floor(range.y0 / GROUND_CHUNK); cy * GROUND_CHUNK <= range.y1; cy += 1) {
+    for (let cx = Math.floor(range.x0 / GROUND_CHUNK); cx * GROUND_CHUNK <= range.x1; cx += 1) {
+      const x0 = cx * GROUND_CHUNK;
+      const y0 = cy * GROUND_CHUNK;
+      const key = `${prefix}:${seed}:${res}:${cx}:${cy}:${chunkSignature(x0, y0, tileAt)}`;
+      let chunk = chunkCache.get(key);
+      if (chunk) {
+        chunkCache.delete(key); // 최근 사용으로 옮긴다
+      } else {
+        chunk = buildGroundPixels(seed, { x0, y0, x1: x0 + GROUND_CHUNK - 1, y1: y0 + GROUND_CHUNK - 1 }, res, tileAt);
+        if (chunkCache.size >= GROUND_CHUNK_LIMIT) chunkCache.delete(chunkCache.keys().next().value as string);
+      }
+      chunkCache.set(key, chunk);
+      // 구역과 범위가 겹치는 픽셀 줄만 복사
+      const sx0 = Math.max(0, (range.x0 - x0) * res);
+      const sx1 = Math.min(span, (range.x1 + 1 - x0) * res);
+      const sy0 = Math.max(0, (range.y0 - y0) * res);
+      const sy1 = Math.min(span, (range.y1 + 1 - y0) * res);
+      const dx = (x0 - range.x0) * res;
+      const dy = (y0 - range.y0) * res;
+      for (let sy = sy0; sy < sy1; sy += 1) {
+        const from = (sy * span + sx0) * 4;
+        data.set(chunk.data.subarray(from, from + (sx1 - sx0) * 4), ((sy + dy) * width + sx0 + dx) * 4);
+      }
+    }
+  }
+  return { width, height, data };
+}
+
+/** 테스트용: 보관한 바닥 구역 수와 비우기 */
+export function groundChunkStats(): { chunks: number } {
+  return { chunks: chunkCache.size };
+}
+export function clearGroundChunks(): void {
+  chunkCache.clear();
 }
 
 let cached: { key: string; surface: Surface } | null = null;

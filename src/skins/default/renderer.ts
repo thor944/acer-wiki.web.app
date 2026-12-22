@@ -7,7 +7,9 @@ import { drawPixelArt } from '../assets/pixel';
 import { FIELD_SPRITES, type FieldSpriteId } from './field-sprites';
 import { buildingKey, plotKey, structureKey, tileKey, tileVariant, type SpriteAsset, type SpriteImage, type SpriteSource } from '../assets/registry';
 import { monsterSpriteKey } from '../assets/units';
-import { buildGroundPixels, drawGroundLayer, fbm, parseColor, type GroundTile } from './ground';
+import { composeGroundPixels, drawGroundLayer, fbm, parseColor, type GroundTile } from './ground';
+import { drawCachedTerrainLayer, terrainSignature, type TileRange } from './terrain-layer';
+import { drawShadeBlob } from './shade-blob';
 
 /**
  * 기본 스킨의 Canvas 렌더러.
@@ -193,13 +195,7 @@ function drawTerrainEdges(
       const rad = w * (0.16 + ((hh >>> 17) % 10) / 100);
       const cx = side === 'w' ? p.x + w * depth : side === 'e' ? p.x + w * (1 - depth) : p.x + w * along;
       const cy = side === 'n' ? p.y + w * depth : side === 's' ? p.y + w * (1 - depth) : p.y + w * along;
-      const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, rad);
-      g.addColorStop(0, `rgba(${tint}, 0.13)`);
-      g.addColorStop(1, `rgba(${tint}, 0)`);
-      ctx.fillStyle = g;
-      ctx.beginPath();
-      ctx.arc(cx, cy, rad, 0, Math.PI * 2);
-      ctx.fill();
+      drawShadeBlob(ctx, tint, cx, cy, rad);
     }
   }
 }
@@ -304,44 +300,30 @@ function structureGlyph(skin: Skin, tile: Tile): string {
   return skin.glyphs.watchtower;
 }
 
-export function renderMap(
+/** 화면 좌표 계산: 타일 (tx,ty) 사각형의 좌상단 */
+type Origin = (tx: number, ty: number) => { x: number; y: number };
+
+/**
+ * 움직이지 않는 지형 층을 그린다: 바닥(지형 스프라이트·계절 지형색), 바닥 텍스처, 지형 경계(해안선·그늘),
+ * 물결과 숲·산·빈 땅 장식. 자원지·구조물·수도가 있는 칸은 장식을 비우므로 칸 상태도 읽는다.
+ * 화면에 바로 그리거나(직접 경로) 지형 레이어 캐시에 한 번 그려 두는 데(`terrain-layer.ts`) 함께 쓴다.
+ */
+function drawTerrainLayer(
   ctx: CanvasRenderingContext2D,
   state: GameState,
   skin: Skin,
   opts: RenderOptions,
+  range: TileRange,
+  origin: Origin,
+  scale: number,
+  capitals: Map<number, boolean>,
 ): void {
-  const { camera, viewport, tilePx } = opts;
-  const theme = skin.theme;
   const season = opts.season;
-  const scale = tilePx * camera.zoom;
   const mapW = state.mapSpec.grid.mvpWidth;
   const mapH = state.mapSpec.grid.mvpHeight;
-
-  /** 타일 (tx,ty) 사각형의 화면 좌상단 */
-  const origin = (tx: number, ty: number) => {
-    const c = tileToScreen(tx, ty, camera, viewport, tilePx);
-    return { x: c.x - scale / 2, y: c.y - scale / 2 };
-  };
-
-  ctx.save();
-  ctx.fillStyle = theme.background;
-  ctx.fillRect(0, 0, viewport.width, viewport.height);
-  if ('imageSmoothingEnabled' in ctx) ctx.imageSmoothingEnabled = scale > 24;
-
-  const range = visibleTileRange(camera, viewport, tilePx, mapW, mapH);
-  const ownerColor = new Map<string, string>();
-  for (const f of state.factions) ownerColor.set(f.id, f.color);
-
   const terrainSprites = skin.field?.terrainSprites !== false;
   // 줌아웃할수록 장식을 줄인다(far: 장식 없음, mid: 절반)
   const detail = detailLevel(scale);
-  const ownerAt = (x: number, y: number): string | null => {
-    if (x < 0 || y < 0 || x >= mapW || y >= mapH) return null;
-    return state.tiles[y * mapW + x]?.owner ?? null;
-  };
-  const capitals = new Map<number, boolean>();
-  for (const f of state.factions) if (f.capital !== undefined && f.capital !== null) capitals.set(f.capital, f.id === state.playerId);
-
   const terrainAt = (x: number, y: number): Tile['terrain'] | null => {
     if (x < 0 || y < 0 || x >= mapW || y >= mapH) return null;
     return state.tiles[y * mapW + x]?.terrain ?? null;
@@ -378,6 +360,14 @@ export function renderMap(
   // 1.5) 칸 경계가 드러나지 않는 바닥 텍스처(연속 노이즈 명암 + 이웃 지형색 섞기).
   // 예전의 3×3 칸 단위 명암 패치를 대신한다. 오프스크린 캔버스가 없으면(테스트) 건너뛴다.
   const res = scale >= 24 ? 4 : scale >= 12 ? 3 : 2;
+  /** 1패스가 이 칸을 지형 스프라이트로 칠하는가(범위 밖 칸용, 그리지는 않는다) */
+  const spriteReady = (x: number, y: number): boolean => {
+    if (!season || !terrainSprites || !opts.sprites) return false;
+    const terrain = terrainAt(x, y);
+    if (!terrain) return false;
+    const variant = tileVariant(state.seed, x, y, season);
+    return drawable(ctx, opts.sprites.image(tileKey(terrain, season, variant), variant));
+  };
   const groundColor = new Map<string, ReturnType<typeof parseColor>>();
   const colorOf = (terrain: Tile['terrain']) => {
     if (!groundColor.has(terrain)) groundColor.set(terrain, parseColor(seasonTileColor(skin, season, terrain)));
@@ -387,11 +377,12 @@ export function renderMap(
     ctx,
     [skin.id, season ?? '-', state.seed, range.x0, range.y0, range.x1, range.y1, res, paintedCount].join(':'),
     () =>
-      buildGroundPixels(state.seed, range, res, (x, y): GroundTile | null => {
+      composeGroundPixels([skin.id, season ?? '-'].join(':'), state.seed, range, res, (x, y): GroundTile | null => {
         const terrain = terrainAt(x, y);
         const color = terrain ? colorOf(terrain) : null;
         if (!terrain || !color) return null;
-        return { color, water: terrain === 'water', painted: paintedAt(x, y) };
+        // 범위 밖 칸도 '스프라이트로 칠해질 칸인가'를 같은 규칙으로 정한다(구역 캐시가 보이는 범위에 따라 흔들리지 않게).
+        return { color, water: terrain === 'water', painted: paintedAt(x, y) || spriteReady(x, y) };
       }),
     { ...origin(range.x0, range.y0), cell: scale, cols, rows: range.y1 - range.y0 + 1 },
   );
@@ -408,14 +399,13 @@ export function renderMap(
     }
   }
 
-  // 2패스: 지형 장식·자원지·영토·구조물
+  // 2패스(지형 몫): 물결, 숲·산, 빈 땅 장식
   for (let y = range.y0; y <= range.y1; y += 1) {
     for (let x = range.x0; x <= range.x1; x += 1) {
       const tile = state.tiles[y * mapW + x];
       if (!tile) continue;
       const p = origin(x, y);
       const w = scale;
-      const variant = tileVariant(state.seed, tile.x, tile.y, season ?? 'spring');
       const h = hash2(state.seed, tile.x, tile.y);
 
       if (tile.terrain === 'water' && !paintedAt(x, y) && detail !== 'far') {
@@ -461,6 +451,80 @@ export function renderMap(
         }
       }
 
+    }
+  }
+}
+
+export function renderMap(
+  ctx: CanvasRenderingContext2D,
+  state: GameState,
+  skin: Skin,
+  opts: RenderOptions,
+): void {
+  const { camera, viewport, tilePx } = opts;
+  const theme = skin.theme;
+  const season = opts.season;
+  const scale = tilePx * camera.zoom;
+  const mapW = state.mapSpec.grid.mvpWidth;
+  const mapH = state.mapSpec.grid.mvpHeight;
+
+  /** 타일 (tx,ty) 사각형의 화면 좌상단 */
+  const origin = (tx: number, ty: number) => {
+    const c = tileToScreen(tx, ty, camera, viewport, tilePx);
+    return { x: c.x - scale / 2, y: c.y - scale / 2 };
+  };
+
+  ctx.save();
+  ctx.fillStyle = theme.background;
+  ctx.fillRect(0, 0, viewport.width, viewport.height);
+  if ('imageSmoothingEnabled' in ctx) ctx.imageSmoothingEnabled = scale > 24;
+
+  const range = visibleTileRange(camera, viewport, tilePx, mapW, mapH);
+  const ownerColor = new Map<string, string>();
+  for (const f of state.factions) ownerColor.set(f.id, f.color);
+
+  const ownerAt = (x: number, y: number): string | null => {
+    if (x < 0 || y < 0 || x >= mapW || y >= mapH) return null;
+    return state.tiles[y * mapW + x]?.owner ?? null;
+  };
+  const capitals = new Map<number, boolean>();
+  for (const f of state.factions) if (f.capital !== undefined && f.capital !== null) capitals.set(f.capital, f.id === state.playerId);
+
+  // 1~2) 움직이지 않는 지형 층. 화면보다 조금 넓게 한 번 그려 둔 레이어를 1:1 로 붙이고(끌기 중엔 복사만),
+  // 레이어를 쓸 수 없으면(오프스크린 캔버스 없음·회전 변환·줌 바뀌는 중) 지금 화면에 바로 그린다.
+  // 레이어를 쓰면 지도 전체가 기기 픽셀 반 칸 이내로 맞춰질 뿐 그림은 같다.
+  const layered = drawCachedTerrainLayer(
+    ctx,
+    {
+      key: [skin.id, season ?? '-', skin.field?.terrainSprites === false ? 'flat' : 'sprite', state.seed, mapW, mapH].join(':'),
+      range,
+      viewport,
+      scale,
+      mapW,
+      mapH,
+      screenOrigin: origin,
+      signature: (r) => terrainSignature(state.tiles, mapW, r, capitals),
+    },
+    (layerCtx, layerRange, layerOrigin) => {
+      if ('imageSmoothingEnabled' in layerCtx) layerCtx.imageSmoothingEnabled = scale > 24;
+      drawTerrainLayer(layerCtx, state, skin, opts, layerRange, layerOrigin, scale, capitals);
+    },
+  );
+  if (layered) {
+    // 레이어를 기기 픽셀에 맞춘 만큼 그 위 그림도 옮겨 칸과 어긋나지 않게 한다(±0.5 기기 픽셀 이내).
+    if (layered.x !== 0 || layered.y !== 0) ctx.translate(layered.x, layered.y);
+  } else {
+    drawTerrainLayer(ctx, state, skin, opts, range, origin, scale, capitals);
+  }
+
+  // 2패스(바뀌는 몫): 자원지·영토·구조물·몹·수도
+  for (let y = range.y0; y <= range.y1; y += 1) {
+    for (let x = range.x0; x <= range.x1; x += 1) {
+      const tile = state.tiles[y * mapW + x];
+      if (!tile) continue;
+      const p = origin(x, y);
+      const w = scale;
+      const variant = tileVariant(state.seed, tile.x, tile.y, season ?? 'spring');
       // 3) 자원지: 스프라이트 → 픽셀 아트 + 레벨 배지
       if (tile.plot) {
         const plotPainted = season
@@ -543,6 +607,8 @@ export function renderMap(
       }
     }
   }
+
+
 
   // 3패스: 영토 경계선 — 세력마다 경로 하나로 모아 밑그림(어두운 테) → 색 선 순서로 한 번씩 긋는다.
   const { t: borderWidth } = territoryMetrics(scale);
