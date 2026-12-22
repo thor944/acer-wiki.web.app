@@ -5,7 +5,8 @@ import { skinDom, skinText } from './naming';
 import { advanceSeconds, advanceTime, canClaim, chooseStart, createGame, factionTerritoryCount, passable } from '../core/game';
 import { rerollOptions, toggleOptionLock } from '../core/exclusive';
 import { pickDraft, rerollDraft } from '../core/draft';
-import { acquireHero, embodyHero, enactPolicy, craftEquipment, deploySquad, equipItem, promoteSquad, recallSquad, recraftEquipment, recruitSoldiers, redrawHero, refineEquipment, refineEquipmentWithFixer, startConstruction, trainSquad, trainSquadWithScroll } from '../core/management';
+import { proclaimPolicy } from '../core/governance';
+import { acquireHero, embodyHero, craftEquipment, deploySquad, equipItem, promoteSquad, recallSquad, recraftEquipment, recruitSoldiers, redrawHero, refineEquipment, refineEquipmentWithFixer, startConstruction, trainSquad, trainSquadWithScroll } from '../core/management';
 import {
   MARCH_KIND_LABEL,
   armyGarrisoned,
@@ -1497,7 +1498,7 @@ export class App {
         result = equipItem(state, a, b ?? '');
         break;
       case 'policy':
-        result = enactPolicy(state, a);
+        result = proclaimPolicy(state, a);
         break;
       default:
         break;

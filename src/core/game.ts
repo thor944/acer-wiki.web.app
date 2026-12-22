@@ -8,7 +8,6 @@ import { assignAlliances, ensureMinRuins, initVictoryState, victoryTick } from '
 import {
   armyUpkeepPerHour,
   completeBuilds,
-  completePolicies,
   completeRecruits,
   completeTrainings,
   hourlyProduction,
@@ -30,7 +29,11 @@ import type {
   LordSize,
 } from './types';
 
-export const STATE_VERSION = 6;
+/**
+ * 세이브 형식 버전. v7: 마구간·공방·연구소를 없애고 군영 통합 모집·거점 내정 정책만 남긴 판.
+ * 이보다 낮은 버전의 세이브는 이어받지 않고 지운다(save.ts loadGame).
+ */
+export const STATE_VERSION = 7;
 export const PLAYER_ID = 'player';
 
 const AI_COLORS = [
@@ -350,7 +353,6 @@ export function createGame(
     trainings: [],
     heroes: [],
     equipment: [],
-    policies: [],
     hospital: emptyHospital(),
     governance: emptyGovernance(),
     selectedTile: null,
@@ -539,7 +541,6 @@ export function advanceTime(state: GameState, minutes: number, _mapSpec: MapSpec
   completeBuilds(state);
   completeRecruits(state);
   completeTrainings(state);
-  completePolicies(state);
   completeHeals(state);
 
   const rates = hourlyProduction(state);
@@ -559,7 +560,6 @@ export function advanceTime(state: GameState, minutes: number, _mapSpec: MapSpec
   completeBuilds(state);
   completeRecruits(state);
   completeTrainings(state);
-  completePolicies(state);
   completeHeals(state);
   completeHoldingBuilds(state);
   syncCastleLayout(state);

@@ -54,7 +54,10 @@
       "kind": "recruit",
       "classes": [
         "spear",
-        "shield"
+        "shield",
+        "bow",
+        "cavalry",
+        "siege"
       ],
       "soldierLevelUnlock": {
         "1": 2,
@@ -116,28 +119,6 @@
         ]
       }
     },
-    "stable": {
-      "kind": "recruit",
-      "classes": [
-        "cavalry"
-      ],
-      "soldierLevelUnlock": {
-        "1": 2,
-        "5": 3,
-        "10": 4,
-        "15": 5,
-        "20": 6
-      }
-    },
-    "factory": {
-      "kind": "recruit",
-      "classes": [
-        "siege"
-      ],
-      "soldierLevelUnlock": {
-        "1": 1
-      }
-    },
     "smithy": {
       "kind": "craft",
       "refineUnlockLevel": 1,
@@ -145,16 +126,6 @@
         10,
         18
       ]
-    },
-    "research": {
-      "kind": "policy",
-      "policyLevelUnlock": {
-        "1": 1,
-        "3": 2,
-        "8": 3
-      },
-      "timeMulPerLevel": 0.04,
-      "minTimeMul": 0.4
     },
     "drill": {
       "kind": "train",
@@ -322,13 +293,6 @@
       "옵션 풀·수치·비용은 설계값이다."
     ]
   },
-  "policy": {
-    "maxActive": 3,
-    "costPerLevel": {
-      "coin": 25
-    },
-    "minutesPerLevel": 10
-  },
   "party": {
     "maxSquads": 5,
     "soldiersPerSquad": 20,
@@ -395,7 +359,7 @@
       "열린 빈 칸마다 반포할 정책 후보 choices 개를 보여 준다(대전 시드·칸·초기화 횟수로 정해지는 결정적 난수). 하나를 골라 [반포]하면 그 칸에 영구히 들어가고 비용·시간은 없다.",
       "후보 풀: inert(싱글모드 범위 밖)가 아니고, 아직 반포하지 않았고, 조건 건물(policies.json requires)을 지은 정책.",
       "[무료 초기화]: 후보 choices 개 전체를 한꺼번에 새로 뽑는다(직전 후보 제외). 칸마다 freeResets 회 무료, 그 뒤로는 resetCost 를 낸다.",
-      "내정으로 반포한 정책은 policyLevel 레벨 효과를 낸다(캡처 후보 문구가 1레벨 수치). 연구소로 같은 정책을 더 높게 연구했으면 높은 쪽을 쓴다.",
+      "내정으로 반포한 정책은 policyLevel 레벨 효과를 낸다(캡처 후보 문구가 1레벨 수치). 정책을 얻는 길은 내정뿐이다(연구소·정책 연구 없음).",
       "slotUnlockCapitalLevels 는 캡처·사용자 지정 값, freeResets·resetCost 는 설계값이다."
     ]
   },

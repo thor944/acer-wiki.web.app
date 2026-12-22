@@ -13,7 +13,6 @@ import {
   canBuild,
   canCraft,
   canEmbody,
-  canEnact,
   canRecruit,
   canRecraft,
   canRedrawHero,
@@ -39,8 +38,6 @@ import {
   heroSlots,
   hourlyProduction,
   policyDef,
-  policyLevelCap,
-  policyViews,
   recruitBuildingFor,
   recruitCost,
   recruitMinutes,
@@ -73,6 +70,7 @@ import {
   type WeatherId,
 } from '../skins';
 import { button, el, span } from './dom';
+import { governanceView } from '../core/governance';
 import { unitThumb } from './sprites';
 import { skinDom } from './naming';
 import { buildQuests, exclusiveOptionsModel, fmtClock, fmtDuration, SCREEN_FIT_OPTIONS, tileInfo, type ScreenFit, type UiSettings } from './model';
@@ -624,35 +622,30 @@ function buildingBody(ctx: PanelContext, tab: string): HTMLElement {
     }
     body.append(list);
 
-    body.append(sectionTitle(t(skin, 'policies', '정책'), `${policyLevelCap(state)}${t(skin, 'levelCapShort', '레벨까지')} · ${state.policies.filter((p) => p.level > 0).length}/${specs.management.policy.maxActive}`));
+    // 정책은 거점 내정에서만 얻는다(연구소·정책 연구 없음): 반포한 정책 + 열린 칸의 후보 3개.
+    const gov = governanceView(state);
+    const unlocked = gov.slots.filter((slot) => slot.unlocked).length;
+    body.append(sectionTitle(t(skin, 'policies', '정책'), `${gov.enacted.length}/${unlocked}`));
     const policyList = el('div', { className: 'policy-list' });
-    for (const view of policyViews(state)) {
+    for (const view of gov.enacted) {
       const def = policyDef(view.id);
       if (!def) continue;
-      const check = canEnact(state, view.id);
-      if (!view.active && view.researchingUntil === null && check.effectKind === 'inert') continue;
-      const item = el('div', { className: `policy-item${view.active ? ' active' : ''}` });
+      const item = el('div', { className: 'policy-item active' });
       item.dataset.policy = view.id;
-      const stateText = view.researchingUntil !== null
-        ? `${t(skin, 'researching', '연구 중')} ${Math.max(0, view.researchingUntil - state.clockMinutes)}${t(skin, 'minutesShort', '분')}`
-        : view.active
-          ? `Lv.${view.level} · ${def.effectText}`
-          : check.effectKind === 'inert'
-            ? (view.reason ?? t(skin, 'inertPolicy', '싱글모드에서는 효과 없음'))
-            : costText(skin, check.cost);
-      item.append(span(policyName(skin, def), 'policy-name'), span(stateText, 'policy-state'));
-      item.append(
-        actionRow(
-          actButton(
-            ctx,
-            view.active ? `${t(skin, 'upgrade', '업그레이드')} Lv.${view.level + 1}` : t(skin, 'distribute', '반포'),
-            `policy:${view.id}`,
-            !check.ok,
-            check.reason ?? '',
-          ),
-        ),
-      );
+      item.append(span(policyName(skin, def), 'policy-name'), span(view.text, 'policy-state'));
       policyList.append(item);
+    }
+    for (const view of gov.choices) {
+      const def = policyDef(view.id);
+      if (!def) continue;
+      const item = el('div', { className: 'policy-item' });
+      item.dataset.policy = view.id;
+      item.append(span(policyName(skin, def), 'policy-name'), span(view.text, 'policy-state'));
+      item.append(actionRow(actButton(ctx, t(skin, 'distribute', '반포'), `policy:${view.id}`, false, '')));
+      policyList.append(item);
+    }
+    if (gov.choices.length === 0 && gov.nextUnlockLevel !== null) {
+      policyList.append(el('p', { className: 'panel-note', textContent: `거점 Lv.${gov.nextUnlockLevel} 달성 시 새로운 정책 해제` }));
     }
     body.append(policyList);
     body.append(el('p', { className: 'panel-note', textContent: t(skin, 'policyNote', '반포한 정책은 생산·저장·건설·모집·전투 수치에 실제로 반영됩니다. 회색 정책은 싱글모드 범위 밖입니다.') }));

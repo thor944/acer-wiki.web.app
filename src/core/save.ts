@@ -75,45 +75,33 @@ export async function saveGame(state: GameState, storage: StorageAdapter): Promi
   await storage.setItem(SAVE_KEY, serializeState(state));
 }
 
+/**
+ * 세이브를 읽는다. 지금 버전(STATE_VERSION)이 아닌 세이브는 이어받지 않고 저장소에서 지운 뒤 null(새 대전)을 돌려준다.
+ * 지우는 것은 대전 세이브(SAVE_KEY) 하나뿐이고, 화면·소리 설정 같은 다른 키는 건드리지 않는다.
+ */
 export async function loadGame(storage: StorageAdapter): Promise<GameState | null> {
   const raw = await storage.getItem(SAVE_KEY);
   if (!raw) return null;
+  let parsed: GameState | null = null;
   try {
-    // 압축 세이브(tilePack)와 예전 세이브(tiles 배열)를 모두 읽는다.
-    const parsed = deserializeState(raw);
-    if (!parsed) return null;
-    const migrated = migrate(parsed);
-    if (!migrated) return null;
-    return migrated;
+    parsed = deserializeState(raw);
   } catch {
+    parsed = null;
+  }
+  if (!parsed || parsed.version !== STATE_VERSION) {
+    await storage.removeItem(SAVE_KEY);
     return null;
   }
+  return migrate(parsed);
 }
 
 /**
- * 저장 포맷 마이그레이션.
- * v1(M1.5) 에는 M2 의 건물·모집·영웅·장비·정책 필드가 없고,
- * v2(M2) 에는 M3 의 AI 병력·침공 상태가 없고, v3(M3) 에는 M4 의 초상화 급수·재능·장비 효과·무료 사용권이 없다.
- * v4(M4) 에는 M5 의 유적·연맹·결산 상태가 없다 — 불러온 시각부터 새 대전 달력이 시작된다(맵 크기는 세이브 그대로).
- * v5(M5) 에는 v6 의 본성 마당 배치·외부 영토·행군이 없다 — 지은 건물을 마당 빈 칸에 차례로 놓고, 영토 모양은 그대로 둔다.
- * 빈 값으로 채워 이어서 플레이할 수 있게 한다.
- * 알 수 없는 버전은 버린다.
+ * 저장 포맷 정리. 지금 버전(v7)의 세이브만 받아 빠진 값을 채운다.
+ * v6 이하(마구간·공방·연구소·정책 연구가 있던 판)는 규칙이 달라 이어받지 않는다 — null.
  */
 export function migrate(state: GameState): GameState | null {
-  if (state.version === STATE_VERSION) return normalize(state);
-  if (![1, 2, 3, 4, 5].includes(state.version)) return null;
-  const upgraded: GameState = {
-    ...state,
-    version: STATE_VERSION,
-    army: (state.army ?? []).map((squad) => ({ ...squad, heroId: squad.heroId ?? null, equipmentIds: squad.equipmentIds ?? [] })),
-    reserve: state.reserve ?? [],
-    buildings: state.buildings ?? [],
-    recruits: state.recruits ?? [],
-    heroes: state.heroes ?? [],
-    equipment: state.equipment ?? [],
-    policies: state.policies ?? [],
-  };
-  return normalize(upgraded);
+  if (state.version !== STATE_VERSION) return null;
+  return normalize(state);
 }
 
 function normalize(state: GameState): GameState {
@@ -133,7 +121,6 @@ function normalize(state: GameState): GameState {
   state.trainings = Array.isArray(state.trainings) ? state.trainings : [];
   state.heroes = state.heroes ?? [];
   state.equipment = state.equipment ?? [];
-  state.policies = state.policies ?? [];
   if (!state.buildings.some((b) => b.id === 'capital')) {
     state.buildings.push({ id: 'capital', level: 1, buildEndsAt: null });
   }
@@ -223,9 +210,9 @@ function normalize(state: GameState): GameState {
   return state;
 }
 
+/** 이어할 세이브가 있는가. 예전 버전 세이브는 이때 지워지고 false 다(loadGame). */
 export async function hasSave(storage: StorageAdapter): Promise<boolean> {
-  const raw = await storage.getItem(SAVE_KEY);
-  return !!raw;
+  return (await loadGame(storage)) !== null;
 }
 
 export async function clearSave(storage: StorageAdapter): Promise<void> {

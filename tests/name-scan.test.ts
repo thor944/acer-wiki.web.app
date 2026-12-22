@@ -90,7 +90,7 @@ function richState(): GameState {
     recrafts: 0,
     growth: [],
   }));
-  state.policies = specs.policies.policies.map((p) => ({ id: p.id, level: 1, researchingUntil: null }));
+  state.governance = { slots: specs.policies.policies.map((p) => p.id), choices: [], resets: 0 };
   for (const soldier of specs.soldiers.soldiers) {
     state.reserve.push({ soldierId: soldier.id, level: 1, count: 2, heroId: null, equipmentIds: [] });
   }
