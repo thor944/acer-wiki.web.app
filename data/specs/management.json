@@ -190,8 +190,7 @@
   "policy": {
     "maxActive": 3,
     "costPerLevel": {
-      "coin": 25,
-      "rewardPoint": 2
+      "coin": 25
     },
     "minutesPerLevel": 10
   },
@@ -231,7 +230,6 @@
   },
   "rewards": {
     "captureCoin": 20,
-    "captureRewardPoint": 1,
     "beastCoin": 10,
     "beastFood": 40,
     "capitalCoin": 120

@@ -22,7 +22,6 @@ function state(): GameState {
   s.resources.stone = 5000;
   s.resources.iron = 5000;
   s.resources.coin = 5000;
-  s.resources.rewardPoint = 500;
   for (const id of ['barracks', 'barn', 'warehouse', 'research', 'smithy', 'heroHall', 'stable', 'drill', 'watchtower', 'frontier', 'factory']) {
     const b = s.buildings.find((x) => x.id === id);
     if (b) b.level = 1;

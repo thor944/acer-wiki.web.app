@@ -1,0 +1,127 @@
+import { specs } from '../spec';
+import type { ChestGradeId, TreasureDrop } from '../spec/types';
+import type { BattleRewards, ChestResult, GameState, Tile } from './types';
+import { hashSeed, mulberry32, rint, type Rng } from './rng';
+import { tileLevel, tileLevelTier } from './territory';
+import { policyValueByKind } from './management';
+
+/**
+ * 영토 점령 보물상자(treasure.json, 설계값).
+ * - 땅을 점령할 때마다(빈 땅 확장·적 땅 공격 승리) 보물상자 1개를 받는다.
+ * - 등급(하급·중급·상급)은 영토 단계(쉬움~지옥)별 가중치로 뽑는다. 높은 단계일수록 상급이 잘 나온다.
+ * - 기본 자원은 등급 범위 × (1 + 영토 레벨 보정)이고, 점령한 자원지의 자원은 더 준다. 정책 '특급 보상'이 곱해진다.
+ * - 특수 보상은 자원지 종류에 묶인다: 석재 자원지 → 철·고정기(중급부터), 목재 자원지 → 경험치 두루마리·승급패(상급만).
+ *   확률은 영토 레벨이 높을수록 오른다.
+ */
+const TR = () => specs.treasure;
+
+const GRADE_ORDER: ChestGradeId[] = ['low', 'mid', 'high'];
+
+/** 이 칸 레벨에서 [하급, 중급, 상급] 확률(합 1). */
+export function chestGradeChances(level: number): [number, number, number] {
+  const { tier } = tileLevelTier(level);
+  const weights = TR().gradeWeightsByTier[tier.id] ?? [1, 0, 0];
+  const total = weights.reduce((a, b) => a + b, 0) || 1;
+  return [weights[0] / total, weights[1] / total, weights[2] / total];
+}
+
+/** 영토 레벨에 따른 특수 보상 실제 확률. */
+export function specialDropChance(drop: TreasureDrop, level: number): number {
+  const mul = 1 + (TR().specialChancePerLevelPct / 100) * (Math.max(1, level) - 1);
+  return Math.min(TR().specialChanceMax, drop.chance * mul);
+}
+
+/** 자원지 종류·등급으로 나올 수 있는 특수 보상 목록. */
+export function specialDropsFor(plotKind: string | null | undefined, grade: ChestGradeId): TreasureDrop[] {
+  if (!plotKind) return [];
+  return TR().specialDrops[plotKind]?.[grade] ?? [];
+}
+
+export function chestGradeName(grade: ChestGradeId): string {
+  return TR().grades.find((g) => g.id === grade)?.name ?? grade;
+}
+
+function rollGrade(rng: Rng, level: number): ChestGradeId {
+  const chances = chestGradeChances(level);
+  const u = rng();
+  let acc = 0;
+  for (let i = 0; i < GRADE_ORDER.length; i += 1) {
+    acc += chances[i];
+    if (u < acc) return GRADE_ORDER[i];
+  }
+  return GRADE_ORDER[GRADE_ORDER.length - 1];
+}
+
+function plotResource(tile: Tile): string | null {
+  if (!tile.plot) return null;
+  return specs.map.plots.find((p) => p.id === tile.plot?.kind)?.resource ?? null;
+}
+
+/** 보물상자 하나를 굴린다(상태는 바꾸지 않는다). 같은 rng 면 같은 결과. */
+export function rollChest(state: GameState, index: number, rng: Rng): ChestResult {
+  const tile = state.tiles[index];
+  const level = tileLevel(state, index);
+  const grade = rollGrade(rng, level);
+  const rewards: BattleRewards = {};
+  const add = (key: string, value: number) => {
+    if (value <= 0) return;
+    const r = rewards as Record<string, number>;
+    r[key] = (r[key] ?? 0) + value;
+  };
+
+  const levelMul = 1 + (TR().resourcePerLevelPct / 100) * (level - 1);
+  const policyMul = 1 + policyValueByKind(state, 'captureRewardPct') / 100;
+  const bias = tile ? plotResource(tile) : null;
+  for (const [key, [min, max]] of Object.entries(TR().resources[grade] ?? {})) {
+    const plotMul = bias === key ? TR().plotResourceMul : 1;
+    add(key, Math.round(rint(rng, min, max) * levelMul * plotMul * policyMul));
+  }
+
+  for (const drop of specialDropsFor(tile?.plot?.kind, grade)) {
+    if (rng() < specialDropChance(drop, level)) add(drop.item, rint(rng, drop.amount[0], drop.amount[1]));
+  }
+
+  return { grade, name: chestGradeName(grade), tileLevel: level, rewards };
+}
+
+/** 보상 묶음을 자원·아이템에 더한다. */
+export function addChestRewards(state: GameState, rewards: BattleRewards): void {
+  const res = state.resources as unknown as Record<string, number>;
+  for (const [key, value] of Object.entries(rewards)) {
+    if (typeof value !== 'number' || value === 0) continue;
+    res[key] = (res[key] ?? 0) + value;
+  }
+}
+
+/** 칸을 점령했을 때 보물상자를 열어 보상을 더하고 기록한다. 받은 상자(마지막 것)를 돌려준다. */
+export function grantCaptureChest(state: GameState, index: number): ChestResult | null {
+  const count = TR().chestsPerCapture;
+  let last: ChestResult | null = null;
+  for (let i = 0; i < count; i += 1) {
+    const rng = mulberry32(hashSeed(`chest:${state.seed}:${index}:${state.clockMinutes}:${i}`));
+    const chest = rollChest(state, index, rng);
+    addChestRewards(state, chest.rewards);
+    state.log.push({ at: state.clockMinutes, text: `${chest.name}: ${rewardText(chest.rewards)}`, kind: 'capture' });
+    last = chest;
+  }
+  return last;
+}
+
+const REWARD_LABELS: Record<string, string> = {
+  food: '식량',
+  wood: '목재',
+  stone: '석재',
+  iron: '철',
+  coin: '동전',
+  scroll: '경험치 두루마리',
+  levelUp: '승급패',
+  fixer: '고정기',
+};
+
+/** "식량 +120 · 고정기 +1" */
+export function rewardText(rewards: BattleRewards, labels: Record<string, string> = REWARD_LABELS): string {
+  const parts = Object.entries(rewards)
+    .filter(([, v]) => typeof v === 'number' && v !== 0)
+    .map(([k, v]) => `${labels[k] ?? k} +${v}`);
+  return parts.length > 0 ? parts.join(' · ') : '빈 상자';
+}

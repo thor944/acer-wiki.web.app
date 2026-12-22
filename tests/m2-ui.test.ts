@@ -23,7 +23,6 @@ function preparedState(): GameState {
   state.resources.stone = 3000;
   state.resources.coin = 3000;
   state.resources.iron = 3000;
-  state.resources.rewardPoint = 200;
   state.buildings.find((b) => b.id === 'barracks')!.level = 1;
   state.buildings.find((b) => b.id === 'heroHall')!.level = 1;
   state.buildings.find((b) => b.id === 'smithy')!.level = 1;

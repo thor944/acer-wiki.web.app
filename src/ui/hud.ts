@@ -148,7 +148,7 @@ export function buildHud(model: HudModel, palette: SkinUiTheme, handlers: HudHan
   );
   const sideCol = el('div', { className: 'res-side' }, [gold, weatherBar, clock, match]);
 
-  const BADGE_ICON: Record<string, IconId> = { iron: 'iron', ingot: 'ingot', rewardPoint: 'rewardPoint' };
+  const BADGE_ICON: Record<string, IconId> = { iron: 'iron', ingot: 'ingot', scroll: 'scroll', levelUp: 'levelUp', fixer: 'fixer' };
   const badges = el('div', { className: 'badges' });
   for (const badge of model.badges) {
     const node = el('div', { className: 'badge' }, [

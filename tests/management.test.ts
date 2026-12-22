@@ -207,7 +207,6 @@ describe('정책 반포', () => {
     const state = started();
     state.buildings.find((b) => b.id === 'research')!.level = 1;
     state.resources.coin = 500;
-    state.resources.rewardPoint = 50;
     const foodBefore = hourlyProduction(state).food;
     expect(enactPolicy(state, 'policy_001').ok).toBe(true);
     expect(policyValue(state, 'policy_001')).toBe(0); // 연구 중
@@ -225,7 +224,6 @@ describe('정책 반포', () => {
     const state = started();
     state.buildings.find((b) => b.id === 'research')!.level = 1;
     state.resources.coin = 5000;
-    state.resources.rewardPoint = 500;
     for (const id of ['policy_001', 'policy_002', 'policy_003']) expect(enactPolicy(state, id).ok).toBe(true);
     advanceTime(state, 120);
     expect(canEnact(state, 'policy_004').reason).toContain('동시 반포');

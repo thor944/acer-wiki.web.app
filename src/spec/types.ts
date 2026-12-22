@@ -185,10 +185,10 @@ export interface MapSpec {
   plots: PlotDef[];
   plotLevelScale: Record<string, number>;
   levelDistanceScale: number;
-  resources: { id: string; name: string; premium?: boolean }[];
+  resources: { id: string; name: string; premium?: boolean; item?: boolean }[];
   buildings: BuildingDef[];
   structures: { id: string; name: string; maxLevel: number }[];
-  capture: { rewardPointCostPerTile: number; protectionMinutesAfterCapture: number; neutralBeastRespawnHours: number };
+  capture: { protectionMinutesAfterCapture: number; neutralBeastRespawnHours: number };
   economy: {
     startResources: Record<string, number>;
     tickMinutes: number;
@@ -204,7 +204,7 @@ export interface DifficultyDef {
   aiLordCount: { small: number; medium: number; large: number };
   aiAggression: number;
   aiGrowthPerHour: number;
-  playerBonus: { startSoldiers: number; rewardPoint: number };
+  playerBonus: { startSoldiers: number };
 }
 
 export interface DifficultySpec {
@@ -290,7 +290,7 @@ export interface ManagementSpec {
     };
     note?: string;
   };
-  rewards: { captureCoin: number; captureRewardPoint: number; beastCoin: number; beastFood: number; capitalCoin: number };
+  rewards: { captureCoin: number; beastCoin: number; beastFood: number; capitalCoin: number };
 }
 
 export type TalentTier = 'basic' | 'intermediate' | 'advanced';
@@ -696,4 +696,39 @@ export interface SpecSet {
   equipmentEffects: EquipmentEffectsSpec;
   victory: VictorySpec;
   territory: TerritorySpec;
+  treasure: TreasureSpec;
+}
+
+export type ChestGradeId = 'low' | 'mid' | 'high';
+export type TreasureItemId = 'iron' | 'fixer' | 'scroll' | 'levelUp';
+
+export interface TreasureDrop {
+  item: TreasureItemId;
+  chance: number;
+  amount: [number, number];
+}
+
+/** treasure.json — 영토 점령 보물상자(설계값). */
+export interface TreasureSpec {
+  specVersion: string;
+  provenance: string;
+  source: { basis: string; note?: string };
+  chestsPerCapture: number;
+  grades: { id: ChestGradeId; name: string }[];
+  /** 영토 단계(easy~hell)별 [하급, 중급, 상급] 가중치 */
+  gradeWeightsByTier: Record<string, [number, number, number]>;
+  /** 등급별 기본 자원 범위 */
+  resources: Record<ChestGradeId, Record<string, [number, number]>>;
+  /** 영토 레벨 1 당 자원 +% */
+  resourcePerLevelPct: number;
+  /** 점령한 자원지의 자원은 이만큼 더 준다 */
+  plotResourceMul: number;
+  /** 자원지 종류 → 등급 → 특수 보상 */
+  specialDrops: Record<string, Partial<Record<ChestGradeId, TreasureDrop[]>>>;
+  /** 영토 레벨 1 당 특수 보상 확률 +% (곱) */
+  specialChancePerLevelPct: number;
+  specialChanceMax: number;
+  items: Record<'scroll' | 'levelUp' | 'fixer', { name: string; use: string }>;
+  scrollsPerLevel: number;
+  fixerPerRefine: number;
 }

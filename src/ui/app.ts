@@ -3,7 +3,7 @@ import { buildRuin } from '../core/victory';
 import { buildResultOverlay } from './result-view';
 import { skinDom, skinText } from './naming';
 import { advanceSeconds, advanceTime, canClaim, chooseStart, claimTile, createGame, factionTerritoryCount, passable } from '../core/game';
-import { acquireHero, embodyHero, enactPolicy, craftEquipment, deploySquad, equipItem, recallSquad, recraftEquipment, recruitSoldiers, redrawHero, refineEquipment, startConstruction, trainSquad } from '../core/management';
+import { acquireHero, embodyHero, enactPolicy, craftEquipment, deploySquad, equipItem, promoteSquad, recallSquad, recraftEquipment, recruitSoldiers, redrawHero, refineEquipment, refineEquipmentWithFixer, startConstruction, trainSquad, trainSquadWithScroll } from '../core/management';
 import { MARCH_KIND_LABEL, fmtDuration, marchPosition, marchSpeedOptions, nowSec, startAttackMarch, startRecall, startTransfer } from '../core/march';
 import { capitalIndex, outposts, startHoldingBuild, syncCastleLayout, tileLevel, tileLevelTier } from '../core/territory';
 import { buildCastleView, buildScoutView, buildHoldingView, type YardSelection } from './territory-view';
@@ -30,6 +30,7 @@ import {
   displayName,
   getSkin,
   seasonTheme,
+  rewardLabels,
   skins,
   stepParticles,
   t,
@@ -42,6 +43,7 @@ import {
 } from '../skins';
 import { renderMap } from '../skins/default/renderer';
 import type { GameState } from '../core/types';
+import { rewardText } from '../core/treasure';
 import { buildHud, paletteVars } from './hud';
 import { buildModal, type ModalHandlers, type ModalModel } from './modal';
 import { button, el, span } from './dom';
@@ -825,7 +827,8 @@ export class App {
           : `${t(this.skin, 'battleLost', '패전')}… ${t(this.skin, 'losses', '손실')} ${result.report.attackerLosses}`,
       );
     } else if (result.claimed) {
-      this.showToast(`${t(this.skin, 'capturedTile', '점령 완료')} · ${t(this.skin, 'food', '식량')} -${check.foodCost}`);
+      const chest = result.chest ? ` · ${result.chest.name}: ${rewardText(result.chest.rewards, rewardLabels(this.skin))}` : '';
+      this.showToast(`${t(this.skin, 'capturedTile', '점령 완료')} · ${t(this.skin, 'food', '식량')} -${check.foodCost}${chest}`);
     }
     state.selectedTile = null;
     void saveGame(state, storage);
@@ -963,6 +966,12 @@ export class App {
       case 'train':
         result = trainSquad(state, a);
         break;
+      case 'trainScroll':
+        result = trainSquadWithScroll(state, a);
+        break;
+      case 'promote':
+        result = promoteSquad(state, a);
+        break;
       case 'hero':
         result = acquireHero(state, a);
         break;
@@ -974,6 +983,9 @@ export class App {
         break;
       case 'refine':
         result = refineEquipment(state, a);
+        break;
+      case 'refineFixer':
+        result = refineEquipmentWithFixer(state, a);
         break;
       case 'recraft':
         result = recraftEquipment(state, a);
@@ -1006,6 +1018,9 @@ export class App {
       deploy: t(this.skin, 'deployDone', '부대에 배치했습니다.'),
       recall: t(this.skin, 'recallDone', '예비 병력으로 되돌렸습니다.'),
       train: t(this.skin, 'trainDone', '훈련했습니다.'),
+      trainScroll: t(this.skin, 'trainDone', '훈련했습니다.'),
+      promote: t(this.skin, 'promoteDone', '승급했습니다.'),
+      refineFixer: t(this.skin, 'refineDone', '제련했습니다.'),
       hero: t(this.skin, 'acquireDone', '영웅을 공봉했습니다.'),
       embody: t(this.skin, 'embodyDone', '영웅이 빙의했습니다.'),
       craft: t(this.skin, 'craftDone', '장비를 제작했습니다.'),
@@ -1239,7 +1254,7 @@ export function parseAction(actionId: string): [string, string, string | undefin
   if (sep < 0) return [actionId, '', undefined];
   const verb = actionId.slice(0, sep);
   const rest = actionId.slice(sep + 1);
-  if (verb === 'refine' || verb === 'recraft') return [verb, rest, undefined];
+  if (verb === 'refine' || verb === 'refineFixer' || verb === 'recraft') return [verb, rest, undefined];
   if (verb === 'equip') {
     const last = rest.lastIndexOf(':');
     return last < 0 ? [verb, rest, undefined] : [verb, rest.slice(0, last), rest.slice(last + 1)];

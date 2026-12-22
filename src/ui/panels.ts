@@ -17,6 +17,9 @@ import {
   canRecraft,
   canRedrawHero,
   canRefine,
+  canRefineWithFixer,
+  canPromote,
+  canTrainWithScroll,
   canTrain,
   craftEffectPool,
   craftableEquipment,
@@ -656,6 +659,10 @@ function buildingBody(ctx: PanelContext, tab: string): HTMLElement {
         span(inst.equippedSoldierId ? `${t(skin, 'equipped', '장착')}: ${soldierLabel(ctx, inst.equippedSoldierId)}` : t(skin, 'unequipped', '미장착'), 'equipment-state'),
       );
       const buttons: HTMLElement[] = [actButton(ctx, t(skin, 'refine', '제련'), `refine:${inst.id}`, !refineCheck.ok, refineCheck.reason ?? '')];
+      if (state.resources.fixer > 0) {
+        const fixerCheck = canRefineWithFixer(state, inst.id);
+        buttons.push(actButton(ctx, `${t(skin, 'refine', '제련')} (${resourceName(skin, 'fixer', '고정기')})`, `refineFixer:${inst.id}`, !fixerCheck.ok, fixerCheck.reason ?? ''));
+      }
       if (def.kind !== 'exclusive') {
         buttons.push(actButton(ctx, `${t(skin, 'recraft', '재제작')}${recraftCheck.free ? ` (${t(skin, 'free', '무료')})` : ''}`, `recraft:${inst.id}`, !recraftCheck.ok, recraftCheck.reason ?? ''));
       }
@@ -734,10 +741,18 @@ function squadLine(ctx: PanelContext, squad: SquadUnit): HTMLElement {
     span(equipment.length > 0 ? equipment.join(', ') : '', 'army-equipment'),
   );
   const train = canTrain(state, squad.soldierId);
+  const scrollCheck = canTrainWithScroll(state, squad.soldierId);
+  const promoteCheck = canPromote(state, squad.soldierId);
   item.append(
     actionRow(
       actButton(ctx, `${t(skin, 'recall', '회수')} 5`, `recall:${squad.soldierId}:5`),
       actButton(ctx, `${t(skin, 'train', '훈련')} Lv.${squad.level + 1}`, `train:${squad.soldierId}`, !train.ok, train.reason ?? ''),
+      state.resources.scroll > 0
+        ? actButton(ctx, `${resourceName(skin, 'scroll', '경험치 두루마리')} ${scrollCheck.cost.scroll ?? ''}`, `trainScroll:${squad.soldierId}`, !scrollCheck.ok, scrollCheck.reason ?? '')
+        : null,
+      state.resources.levelUp > 0
+        ? actButton(ctx, `${resourceName(skin, 'levelUp', '승급패')} ×${state.resources.levelUp}`, `promote:${squad.soldierId}`, !promoteCheck.ok, promoteCheck.reason ?? '')
+        : null,
       hero?.boundSoldierId === squad.soldierId && canEmbody(state, hero.id, squad.soldierId).ok
         ? actButton(ctx, `${t(skin, 'embody', '빙의')} ${heroName(skin, hero)}`, `embody:${hero.id}:${squad.soldierId}`)
         : null,

@@ -1,0 +1,55 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://github.com/thor944/acer-wiki.web.app/data/schema/treasure.schema.json",
+  "title": "treasure.json — 영토 점령 보물상자 (설계값)",
+  "type": "object",
+  "required": ["specVersion", "provenance", "source", "chestsPerCapture", "grades", "gradeWeightsByTier", "resources", "resourcePerLevelPct", "plotResourceMul", "specialDrops", "specialChancePerLevelPct", "specialChanceMax", "items", "scrollsPerLevel", "fixerPerRefine"],
+  "definitions": {
+    "range": { "type": "array", "items": { "type": "number", "minimum": 0 }, "minItems": 2, "maxItems": 2 },
+    "drop": {
+      "type": "object",
+      "required": ["item", "chance", "amount"],
+      "properties": {
+        "item": { "enum": ["iron", "fixer", "scroll", "levelUp"] },
+        "chance": { "type": "number", "minimum": 0, "maximum": 1 },
+        "amount": { "$ref": "#/definitions/range" }
+      }
+    }
+  },
+  "properties": {
+    "specVersion": { "type": "string" },
+    "provenance": { "enum": ["wiki", "secondary", "design"] },
+    "source": { "type": "object" },
+    "chestsPerCapture": { "type": "integer", "minimum": 0 },
+    "grades": {
+      "type": "array",
+      "minItems": 3,
+      "maxItems": 3,
+      "items": { "type": "object", "required": ["id", "name"], "properties": { "id": { "enum": ["low", "mid", "high"] }, "name": { "type": "string" } } }
+    },
+    "gradeWeightsByTier": {
+      "type": "object",
+      "required": ["easy", "novice", "normal", "hard", "hell"],
+      "additionalProperties": { "type": "array", "items": { "type": "number", "minimum": 0 }, "minItems": 3, "maxItems": 3 }
+    },
+    "resources": {
+      "type": "object",
+      "required": ["low", "mid", "high"],
+      "additionalProperties": { "type": "object", "additionalProperties": { "$ref": "#/definitions/range" } }
+    },
+    "resourcePerLevelPct": { "type": "number", "minimum": 0 },
+    "plotResourceMul": { "type": "number", "minimum": 1 },
+    "specialDrops": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": { "type": "array", "items": { "$ref": "#/definitions/drop" } }
+      }
+    },
+    "specialChancePerLevelPct": { "type": "number", "minimum": 0 },
+    "specialChanceMax": { "type": "number", "minimum": 0, "maximum": 1 },
+    "items": { "type": "object", "required": ["scroll", "levelUp", "fixer"] },
+    "scrollsPerLevel": { "type": "integer", "minimum": 1 },
+    "fixerPerRefine": { "type": "integer", "minimum": 1 }
+  }
+}

@@ -27,7 +27,7 @@ const MGMT = specs.management;
 
 export type Cost = Record<string, number>;
 
-const RESOURCE_IDS = ['food', 'wood', 'stone', 'iron', 'ingot', 'coin', 'rewardPoint'] as const;
+const RESOURCE_IDS = ['food', 'wood', 'stone', 'iron', 'ingot', 'coin', 'scroll', 'levelUp', 'fixer'] as const;
 
 export function zeroCost(): Cost {
   return {};
@@ -501,6 +501,57 @@ export function trainSquad(state: GameState, soldierId: string): ActionResult {
   return { ok: true, reason: null };
 }
 
+/** 두루마리 훈련 비용: 목표 레벨 L 에 scrollsPerLevel × (L-1) 개. */
+export function scrollTrainCost(targetLevel: number): number {
+  return specs.treasure.scrollsPerLevel * Math.max(1, targetLevel - 1);
+}
+
+type ItemLevelCheck = { ok: boolean; reason: string | null; cost: Cost; level: number; cap: number };
+
+function itemLevelBase(state: GameState, soldierId: string): ItemLevelCheck | { squad: SquadUnit; cap: number } {
+  const squad = squadOf(state, soldierId) ?? state.reserve.find((s) => s.soldierId === soldierId);
+  const cap = soldierLevelCap(state, soldierId);
+  if (!squad) return { ok: false, reason: '해당 병종이 없습니다', cost: {}, level: 1, cap };
+  if (squad.level >= cap) return { ok: false, reason: `훈련 상한 Lv.${cap} (군영/마구간 레벨 필요)`, cost: {}, level: squad.level, cap };
+  return { squad, cap };
+}
+
+/** 경험치 두루마리로 훈련(자원 대신 두루마리를 낸다). */
+export function canTrainWithScroll(state: GameState, soldierId: string): ItemLevelCheck {
+  const base = itemLevelBase(state, soldierId);
+  if ('ok' in base) return base;
+  const cost: Cost = { scroll: scrollTrainCost(base.squad.level + 1) };
+  if (!canPay(state, cost)) return { ok: false, reason: `경험치 두루마리 ${cost.scroll}개 필요`, cost, level: base.squad.level, cap: base.cap };
+  return { ok: true, reason: null, cost, level: base.squad.level, cap: base.cap };
+}
+
+/** 승급패: 훈련 없이 레벨 +1(1개 소모). */
+export function canPromote(state: GameState, soldierId: string): ItemLevelCheck {
+  const base = itemLevelBase(state, soldierId);
+  if ('ok' in base) return base;
+  const cost: Cost = { levelUp: 1 };
+  if (!canPay(state, cost)) return { ok: false, reason: '승급패가 없습니다', cost, level: base.squad.level, cap: base.cap };
+  return { ok: true, reason: null, cost, level: base.squad.level, cap: base.cap };
+}
+
+function levelUpWithItem(state: GameState, soldierId: string, check: ItemLevelCheck, how: string): ActionResult {
+  if (!check.ok) return { ok: false, reason: check.reason };
+  pay(state, check.cost);
+  for (const squad of [...state.army, ...state.reserve]) {
+    if (squad.soldierId === soldierId) squad.level += 1;
+  }
+  state.log.push({ at: state.clockMinutes, text: `${soldierById(soldierId).name}을(를) ${how}(으)로 Lv.${check.level + 1}로 올렸습니다.`, kind: 'info' });
+  return { ok: true, reason: null };
+}
+
+export function trainSquadWithScroll(state: GameState, soldierId: string): ActionResult {
+  return levelUpWithItem(state, soldierId, canTrainWithScroll(state, soldierId), '경험치 두루마리');
+}
+
+export function promoteSquad(state: GameState, soldierId: string): ActionResult {
+  return levelUpWithItem(state, soldierId, canPromote(state, soldierId), '승급패');
+}
+
 // ── 영웅 ────────────────────────────────────────────────────────────────────
 
 export function heroOf(state: GameState, heroId: string): HeroState | undefined {
@@ -888,8 +939,25 @@ export function canRefine(state: GameState, instId: string): { ok: boolean; reas
   return { ok: true, reason: null, cost, refine: inst.refine };
 }
 
+/** 고정기 제련: 철 대신 고정기를 쓴다(동전은 그대로). */
+export function canRefineWithFixer(state: GameState, instId: string): { ok: boolean; reason: string | null; cost: Cost; refine: number } {
+  const base = canRefine(state, instId);
+  if (base.reason && Object.keys(base.cost).length === 0) return base;
+  const cost: Cost = { fixer: specs.treasure.fixerPerRefine, coin: base.cost.coin ?? 0 };
+  const lack = missingCost(state, cost);
+  if (Object.keys(lack).length > 0) return { ok: false, reason: lack.fixer ? `고정기 ${cost.fixer}개 필요` : `자원 부족: ${Object.keys(lack).join('·')}`, cost, refine: base.refine };
+  return { ok: true, reason: null, cost, refine: base.refine };
+}
+
+export function refineEquipmentWithFixer(state: GameState, instId: string): ActionResult {
+  return applyRefine(state, instId, canRefineWithFixer(state, instId), ' (고정기)');
+}
+
 export function refineEquipment(state: GameState, instId: string): ActionResult {
-  const check = canRefine(state, instId);
+  return applyRefine(state, instId, canRefine(state, instId), '');
+}
+
+function applyRefine(state: GameState, instId: string, check: { ok: boolean; reason: string | null; cost: Cost }, suffix: string): ActionResult {
   if (!check.ok) return { ok: false, reason: check.reason };
   const inst = equipmentOf(state, instId);
   if (!inst) return { ok: false, reason: '알 수 없는 장비' };
@@ -897,7 +965,7 @@ export function refineEquipment(state: GameState, instId: string): ActionResult 
   inst.refine += 1;
   state.log.push({
     at: state.clockMinutes,
-    text: `${equipmentDef(inst.itemId)?.name ?? inst.itemId}을(를) Lv.${inst.refine}로 제련했습니다.`,
+    text: `${equipmentDef(inst.itemId)?.name ?? inst.itemId}을(를) Lv.${inst.refine}로 제련했습니다${suffix}.`,
     kind: 'info',
   });
   return { ok: true, reason: null };

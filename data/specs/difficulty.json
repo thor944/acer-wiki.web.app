@@ -17,8 +17,7 @@
       "aiAggression": 0.5,
       "aiGrowthPerHour": 0.8,
       "playerBonus": {
-        "startSoldiers": 3,
-        "rewardPoint": 30
+        "startSoldiers": 3
       }
     },
     {
@@ -33,8 +32,7 @@
       "aiAggression": 0.75,
       "aiGrowthPerHour": 1.0,
       "playerBonus": {
-        "startSoldiers": 2,
-        "rewardPoint": 20
+        "startSoldiers": 2
       }
     },
     {
@@ -49,8 +47,7 @@
       "aiAggression": 1.0,
       "aiGrowthPerHour": 1.3,
       "playerBonus": {
-        "startSoldiers": 2,
-        "rewardPoint": 10
+        "startSoldiers": 2
       }
     },
     {
@@ -65,8 +62,7 @@
       "aiAggression": 1.25,
       "aiGrowthPerHour": 1.6,
       "playerBonus": {
-        "startSoldiers": 2,
-        "rewardPoint": 0
+        "startSoldiers": 2
       }
     }
   ],
