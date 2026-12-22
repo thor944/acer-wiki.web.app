@@ -8,6 +8,8 @@
 import { tileToScreen, visibleTileRange, type Camera, type Viewport } from '../core/view';
 import type { GameState, Tile } from '../core/types';
 import { V2_MAP, V2_TOKENS } from './tokens';
+import { Grid, OUTLINE, type Pattern } from './pixel-grid';
+import { isBandit, monsterPattern } from './monster-art';
 
 export interface WorldRenderOptions {
   camera: Camera;
@@ -90,55 +92,6 @@ export function cornerBrackets(left: number, top: number, size: number): [number
 
 // ── 도트 스프라이트(한 글자 = 한 도트, '.' = 투명) ──
 
-type Pattern = { rows: string[]; colors: Record<string, string> };
-
-const OUTLINE = '#5A3E2E';
-
-/** 글자 격자를 만드는 작은 도우미(큰 건물·산을 손으로 줄 맞추지 않고 도형으로 그린다). */
-class Grid {
-  readonly cells: string[][];
-  constructor(
-    readonly w: number,
-    readonly h: number,
-  ) {
-    this.cells = Array.from({ length: h }, () => Array.from({ length: w }, () => '.'));
-  }
-  set(x: number, y: number, ch: string): void {
-    if (x >= 0 && y >= 0 && x < this.w && y < this.h) this.cells[y][x] = ch;
-  }
-  rect(x0: number, y0: number, x1: number, y1: number, ch: string): void {
-    for (let y = y0; y <= y1; y += 1) for (let x = x0; x <= x1; x += 1) this.set(x, y, ch);
-  }
-  /** 가운데 cx, 위 반폭 → 아래 반폭으로 넓어지는 사다리꼴(기와지붕). */
-  trap(cx: number, y0: number, y1: number, top: number, bottom: number, ch: string): void {
-    for (let y = y0; y <= y1; y += 1) {
-      const t = y1 === y0 ? 1 : (y - y0) / (y1 - y0);
-      const half = Math.round(top + (bottom - top) * t);
-      this.rect(Math.round(cx - half), y, Math.round(cx + half) - 1, y, ch);
-    }
-  }
-  /** 비어 있는 칸 중 그림과 맞닿은 칸에 외곽선을 친다. */
-  outline(ch = 'k'): this {
-    const marks: [number, number][] = [];
-    for (let y = 0; y < this.h; y += 1)
-      for (let x = 0; x < this.w; x += 1) {
-        if (this.cells[y][x] !== '.') continue;
-        const near = [
-          [x - 1, y],
-          [x + 1, y],
-          [x, y - 1],
-          [x, y + 1],
-        ].some(([nx, ny]) => this.cells[ny]?.[nx] !== undefined && this.cells[ny][nx] !== '.' && this.cells[ny][nx] !== ch);
-        if (near) marks.push([x, y]);
-      }
-    for (const [x, y] of marks) this.cells[y][x] = ch;
-    return this;
-  }
-  pattern(colors: Record<string, string>): Pattern {
-    return { rows: this.cells.map((r) => r.join('')), colors };
-  }
-}
-
 const TREE: Pattern = {
   rows: [
     '...oooo...',
@@ -173,10 +126,6 @@ const HAY: Pattern = {
   rows: ['yyyyyyy', 'yYyyYyy', 'yyyyyyy', 'yYyyYyy', 'ddddddd'],
   colors: { y: '#EBCB6A', Y: '#D9B254', d: '#B58A3E' },
 };
-const CROP: Pattern = {
-  rows: ['ydydydyd', 'YdYdYdYd', 'ydydydyd', 'YdYdYdYd', 'gggggggg'],
-  colors: { y: '#F2C94C', Y: '#D9A520', d: '#C9A044', g: '#7BA64A' },
-};
 const LOG: Pattern = {
   rows: ['.bbbbbo', 'bBbbbbo', 'bbbbbbo', '.bbbbbo'],
   colors: { b: '#9A6B43', B: '#C08A5A', o: '#E2C08C' },
@@ -190,8 +139,11 @@ const TOWER: Pattern = {
   colors: { k: V2_TOKENS.ink, w: '#E9DDBF', W: '#A9967A' },
 };
 
+const MOUNTAIN_COLORS = { L: '#E6CDA2', D: '#C7A77D', m: '#CDB089', n: '#A98B66', r: '#F3E2C2', k: '#8A6C4E' };
+const STONE_COLORS = { L: '#D4D0C8', D: '#A8A39A', m: '#BDB8AE', n: '#8C877E', r: '#F2EFE8', k: '#6E6A62' };
+
 /** 여러 봉우리가 겹친 큰 바위산(약 3칸 폭). `flip`이면 좌우를 뒤집는다. */
-function buildMountain(peaks: [number, number, number][], w: number, h: number): Pattern {
+function buildMountain(peaks: [number, number, number][], w: number, h: number, colors: Record<string, string> = MOUNTAIN_COLORS): Pattern {
   const g = new Grid(w, h);
   for (const [cx, tall, half] of peaks) {
     for (let y = h - tall; y < h; y += 1) {
@@ -206,7 +158,7 @@ function buildMountain(peaks: [number, number, number][], w: number, h: number):
       if (y < h - tall * 0.55) g.set(cx, y, 'r');
     }
   }
-  return g.outline().pattern({ L: '#E6CDA2', D: '#C7A77D', m: '#CDB089', n: '#A98B66', r: '#F3E2C2', k: '#8A6C4E' });
+  return g.outline().pattern(colors);
 }
 const MOUNTAIN_A = buildMountain(
   [
@@ -383,19 +335,123 @@ function drawPattern(ctx: CanvasRenderingContext2D, p: Pattern, cx: number, bott
   }
 }
 
-function plotPattern(tile: Tile): Pattern | null {
-  switch (tile.plot?.kind) {
-    case 'crop':
-      return CROP;
-    case 'wood':
-      return LOG;
-    case 'stone':
-      return ROCKPILE;
-    case 'iron':
-      return ORE;
-    default:
-      return null;
+/** 벼 한 포기: 초록 줄기 위에 고개 숙인 금빛 이삭. */
+const RICE: Pattern = {
+  rows: ['.y...y.', 'yYy.yYy', '.yYgYy.', '..gyg..', '.gGgGg.', '..gGg..', '..gGg..', '...G...'],
+  colors: { y: '#F2C94C', Y: '#D9A520', g: '#7BA64A', G: '#4F7F34' },
+};
+/** 작은 돌산(약 1칸) · 큰 돌산(약 1.6칸): 회색 바위 봉우리. */
+const STONE_HILL_S = buildMountain(
+  [
+    [9, 13, 8],
+    [15, 9, 5],
+  ],
+  21,
+  14,
+  STONE_COLORS,
+);
+const STONE_HILL_L = buildMountain(
+  [
+    [10, 16, 9],
+    [19, 20, 10],
+    [27, 12, 6],
+  ],
+  33,
+  21,
+  STONE_COLORS,
+);
+
+export type PlotArt = 'rice' | 'paddy' | 'tree' | 'treeGold' | 'log' | 'pile' | 'pebbles' | 'hillS' | 'hillL' | 'ore';
+/** 자원지 그림 배치 한 조각: 칸 가운데 기준 가로 dx·바닥 dy(칸 비율), 크기 scale(칸 폭 비율). */
+export interface PlotPiece {
+  art: PlotArt;
+  dx: number;
+  dy: number;
+  scale: number;
+}
+
+/**
+ * 자원지 종류·레벨(1~5) → 그림 배치. 레벨이 오를수록 크고 많아진다.
+ * - 식량: 벼 포기가 1→6포기로 늘고 커진다. 3레벨부터 논 바탕.
+ * - 석재: 1 돌무더기 · 2 큰 돌무더기 · 3 작은 돌산 · 4~5 큰 돌산(5는 돌무더기 추가).
+ * - 목재: 나무가 1→6그루로 늘고 커진다. 4레벨부터 통나무 더미.
+ * - 철광: 광석 무더기가 커진다.
+ * 스펙의 레벨이 1~3뿐이어도 그대로 그리고, 4~5가 생기면 같은 표로 그린다.
+ */
+export function plotLayout(kind: string, level: number): PlotPiece[] {
+  const lv = Math.max(1, Math.min(5, Math.round(level) || 1));
+  const spots: [number, number][] = [
+    [0, 0.82],
+    [-0.22, 0.62],
+    [0.22, 0.66],
+    [-0.24, 0.92],
+    [0.24, 0.94],
+    [0, 0.5],
+  ];
+  if (kind === 'crop') {
+    const count = [1, 2, 3, 5, 6][lv - 1];
+    const size = 0.4 + lv * 0.06;
+    const out: PlotPiece[] = lv >= 3 ? [{ art: 'paddy', dx: 0, dy: 0.96, scale: 0.62 + lv * 0.06 }] : [];
+    const order = [5, 1, 2, 0, 3, 4];
+    for (let i = 0; i < count; i += 1) {
+      const [dx, dy] = spots[count === 1 ? 0 : order[i]];
+      out.push({ art: 'rice', dx: dx * (0.8 + lv * 0.08), dy, scale: size });
+    }
+    return out.sort((a, b) => (a.art === 'paddy' ? -1 : b.art === 'paddy' ? 1 : a.dy - b.dy));
   }
+  if (kind === 'stone') {
+    if (lv === 1) return [{ art: 'pile', dx: 0, dy: 0.8, scale: 0.42 }];
+    if (lv === 2)
+      return [
+        { art: 'pebbles', dx: -0.22, dy: 0.62, scale: 0.36 },
+        { art: 'pile', dx: 0.06, dy: 0.86, scale: 0.6 },
+      ];
+    if (lv === 3) return [{ art: 'hillS', dx: 0, dy: 0.92, scale: 0.92 }];
+    if (lv === 4) return [{ art: 'hillL', dx: 0, dy: 0.96, scale: 1.3 }];
+    return [
+      { art: 'hillL', dx: -0.06, dy: 0.9, scale: 1.55 },
+      { art: 'pile', dx: 0.34, dy: 0.98, scale: 0.46 },
+    ];
+  }
+  if (kind === 'wood') {
+    const count = [1, 2, 3, 4, 6][lv - 1];
+    const size = 0.42 + lv * 0.05;
+    const out: PlotPiece[] = [];
+    const order = [5, 1, 2, 0, 3, 4];
+    for (let i = 0; i < count; i += 1) {
+      const [dx, dy] = spots[count === 1 ? 0 : order[i]];
+      out.push({ art: i % 3 === 1 ? 'treeGold' : 'tree', dx: dx * (0.9 + lv * 0.08), dy, scale: size });
+    }
+    if (lv >= 4) out.push({ art: 'log', dx: 0.3, dy: 0.98, scale: 0.34 + (lv - 4) * 0.08 });
+    return out.sort((a, b) => a.dy - b.dy);
+  }
+  if (kind === 'iron') return [{ art: 'ore', dx: 0, dy: 0.82, scale: 0.36 + lv * 0.1 }];
+  return [];
+}
+
+const PLOT_ART: Record<Exclude<PlotArt, 'paddy'>, Pattern> = {
+  rice: RICE,
+  tree: TREE,
+  treeGold: TREE_GOLD,
+  log: LOG,
+  pile: ROCKPILE,
+  pebbles: PEBBLES,
+  hillS: STONE_HILL_S,
+  hillL: STONE_HILL_L,
+  ore: ORE,
+};
+
+/** 논: 물 고인 초록 바탕 + 두렁. */
+function drawPaddy(ctx: CanvasRenderingContext2D, cx: number, bottom: number, w: number): void {
+  const h = w * 0.62;
+  const x = Math.round(cx - w / 2);
+  const y = Math.round(bottom - h);
+  ctx.fillStyle = '#B58A3E';
+  ctx.fillRect(x - 1, y - 1, Math.round(w) + 2, Math.round(h) + 2);
+  ctx.fillStyle = '#8FB86A';
+  ctx.fillRect(x, y, Math.round(w), Math.round(h));
+  ctx.fillStyle = '#A9D0C4';
+  for (let i = 1; i < 4; i += 1) ctx.fillRect(x + 1, Math.round(y + (h * i) / 4), Math.round(w) - 2, 1);
 }
 
 function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number): void {
@@ -682,13 +738,22 @@ export function renderWorld(ctx: CanvasRenderingContext2D, state: GameState, opt
         const { cx, left, top } = corner(x, y);
         const r = hash(x, y, seed + 3);
         const r2 = hash(x, y, seed + 4);
-        const plot = plotPattern(tile);
         if (tile.structure) {
           push(TOWER, cx, top + s * 0.85, s / 10);
           continue;
         }
-        if (plot) {
-          push(plot, cx, top + s * 0.8, plot === CROP ? s / 11 : s / 12);
+        if (tile.plot) {
+          for (const piece of plotLayout(tile.plot.kind, tile.plot.level)) {
+            const bottom = top + s * piece.dy;
+            const px = cx + s * piece.dx;
+            if (piece.art === 'paddy') {
+              const w = s * piece.scale;
+              sprites.push({ bottom: top, draw: () => drawPaddy(ctx, px, bottom, w) });
+              continue;
+            }
+            const art = PLOT_ART[piece.art];
+            push(art, px, bottom, (s * piece.scale) / art.rows[0].length);
+          }
           continue;
         }
         if (tile.owner) {
@@ -737,7 +802,7 @@ export function renderWorld(ctx: CanvasRenderingContext2D, state: GameState, opt
       }
     }
   }
-  // 짐승 소굴(칸보다 조금 큰 목책 막사). 짐승 칸이 많아 이름표는 팝업에만 둔다.
+  // 짐승은 그 짐승 그림, 산적은 목책 산적 소굴. 칸이 많아 이름표는 팝업에만 둔다.
   for (let y = y0; y <= y1; y += 1)
     for (let x = x0; x <= x1; x += 1) {
       const tile = at(x, y);
@@ -748,8 +813,11 @@ export function renderWorld(ctx: CanvasRenderingContext2D, state: GameState, opt
         ctx.fillRect(cx - s * 0.2, cy - s * 0.2, s * 0.4, s * 0.4);
         continue;
       }
-      const unit = (s * 1.15) / 32;
-      push(DEN, cx, top + s * 0.98, unit);
+      if (isBandit(tile.beast.name)) push(DEN, cx, top + s * 0.98, (s * 1.15) / 32);
+      else {
+        const art = monsterPattern(tile.beast.name);
+        push(art, cx, top + s * 0.94, (s * 1.0) / 22);
+      }
     }
   // 거점 성: 시작 2×2 영지가 있으면 그 네 칸 가운데에 앉히고, 없으면 거점 칸에 맞춘다. 이름표·깃발로 세력 구분.
   if (opts.onArtReady) artReady = opts.onArtReady;

@@ -8,6 +8,9 @@ import { armyAway, armyGarrisoned, nowSec, fmtDuration } from '../core/march';
 import { capitalIndex, tileLevel, tileLevelTier } from '../core/territory';
 import type { GameState } from '../core/types';
 import { t, type Skin } from '../skins';
+import { parsePixelArt, pixelArtSvg } from '../skins/assets/pixel';
+import { monsterSpriteUrl } from '../skins/assets/units';
+import { monsterPattern } from './monster-art';
 import { tileInfo, tilePerHour, type HudModel, type TileActionModel, type TileInfoModel } from '../ui/model';
 
 // ── 주둔 팀 ──
@@ -56,10 +59,29 @@ export interface TileCardButton {
   tone: 'gold' | 'green' | 'orange';
 }
 
+/** 짐승·산적 칸 팝업 그림: 스킨 PNG 가 있으면 url, 없으면 자체 도트 svg. */
+export type TileCardPortrait = { url: string; alt: string } | { svg: string; alt: string };
+
+/** 짐승 이름 → 팝업 그림. */
+export function monsterPortrait(skin: Skin, name: string): TileCardPortrait {
+  const url = monsterSpriteUrl(skin, name);
+  if (url) return { url, alt: name };
+  const p = monsterPattern(name);
+  return { svg: pixelArtSvg(parsePixelArt(p.rows, p.colors), 'v2-portrait-art'), alt: name };
+}
+
+/** `식량 자원지 Lv.2` → `Lv.2 식량 자원지`(캡처 표기). 레벨이 없으면 그대로. */
+export function plotTitle(title: string): string {
+  const m = /^(.*) Lv\.(\d+)$/.exec(title);
+  return m ? `Lv.${m[2]} ${m[1]}` : title;
+}
+
 export interface TileCardModel {
   index: number;
   kind: TileCardKind;
   name: string;
+  /** 짐승·산적 칸이면 그 그림 */
+  portrait: TileCardPortrait | null;
   coords: string;
   /** `황야 (26,24)` */
   heading: string;
@@ -155,11 +177,12 @@ export function tileCardModel(skin: Skin, state: GameState, index: number | null
     .filter((team) => team.index === info.index)
     .map((team) => team.label);
   const ruin = info.actions.find((a) => a.id === 'build-ruin' && a.detail);
-  const name = info.title;
+  const name = tile.plot ? plotTitle(info.title) : info.title;
   return {
     index: info.index,
     kind,
     name,
+    portrait: tile.beast ? monsterPortrait(skin, tile.beast.name) : null,
     coords: info.coords,
     heading: `${name} ${info.coords}`,
     hp: hpRow === '—' ? null : hpRow,

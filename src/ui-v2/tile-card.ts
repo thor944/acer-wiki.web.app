@@ -61,6 +61,19 @@ export function buildTileCard(model: TileCardModel, anchor: TileCardAnchor, hand
   pop.append(el('h3', { className: 'v2-sr', textContent: model.heading }));
 
   const info = el('div', { className: 'v2-pop-info' });
+  if (model.portrait) {
+    const box = el('div', { className: 'v2-pop-portrait' });
+    box.setAttribute('role', 'img');
+    box.setAttribute('aria-label', model.portrait.alt);
+    if ('url' in model.portrait) {
+      const img = document.createElement('img');
+      img.src = model.portrait.url;
+      img.alt = '';
+      img.className = 'v2-portrait-art';
+      box.append(img);
+    } else box.innerHTML = model.portrait.svg;
+    info.append(box);
+  }
   const hp = row('v2-pop-hp', [icon('heart', 'v2-icon'), span(model.hp ?? '—', 'v2-pop-num')]);
   if (model.difficulty) {
     const diff = span(model.difficulty.label, 'v2-pop-diff');
