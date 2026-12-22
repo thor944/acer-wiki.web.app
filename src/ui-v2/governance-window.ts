@@ -158,7 +158,7 @@ function slotNode(skin: Skin, s: GovSlotModel, handlers: BuildingWindowHandlers)
     cell.append(pixel(LOCK, 'gv-lock'));
     cell.title = `거점 Lv.${s.unlockLevel} ${t(skin, 'govUnlockHint', '달성 시 새로운 정책 해제')}`;
   } else if (s.status === 'filled' && s.policyId) {
-    cell.append(policyIcon(s.policyId));
+    cell.append(policyIcon(s.policyId, 'gv-picon', skin));
     cell.title = s.name ?? '';
   } else if (s.status === 'open') {
     cell.append(span('NEW', 'gv-new'));
@@ -184,7 +184,7 @@ function popupNode(skin: Skin, p: GovPopupModel, handlers: BuildingWindowHandler
     btn.dataset.policy = c.id;
     btn.setAttribute('aria-label', c.name);
     btn.setAttribute('aria-pressed', String(c.selected));
-    btn.append(policyIcon(c.id));
+    btn.append(policyIcon(c.id, 'gv-picon', skin));
     if (c.selected) btn.append(pixel(CHECK, 'gv-check'));
     btn.addEventListener('click', () => handlers.act(action));
     row.append(btn);
@@ -231,7 +231,7 @@ export function buildGovernanceWindow(skin: Skin, m: GovernanceWindowModel, tabs
   const effects = el('div', { className: 'gv-effects' }, [el('div', { className: 'gv-effects-head', textContent: t(skin, 'govEffects', '정책 효과') })]);
   const list = el('ul', { className: 'gv-effect-list' });
   for (const e of m.effects) {
-    const li = el('li', { className: 'gv-effect' }, [policyIcon(e.id, 'gv-picon is-small'), el('div', { className: 'gv-effect-text' }, [span(e.name, 'gv-effect-name'), span(e.text, 'gv-effect-desc')])]);
+    const li = el('li', { className: 'gv-effect' }, [policyIcon(e.id, 'gv-picon is-small', skin), el('div', { className: 'gv-effect-text' }, [span(e.name, 'gv-effect-name'), span(e.text, 'gv-effect-desc')])]);
     li.dataset.policy = e.id;
     list.append(li);
   }

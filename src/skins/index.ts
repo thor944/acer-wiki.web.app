@@ -196,6 +196,8 @@ export {
   heroSpriteStyle,
   heroSpriteKey,
   heroSpriteUrl,
+  policySpriteKey,
+  policySpriteUrl,
   spriteUrl,
   spriteScale,
 } from './assets/units';

@@ -75,3 +75,15 @@ export function heroSpriteUrl(
 ): string | null {
   return spriteUrl(skin, heroSpriteKey(boundSoldierClassId, skillText));
 }
+
+/**
+ * 정책 아이콘(128×128 도트 PNG) 키. 정책 id 와 1:1 이다(`policy.policy_001` …).
+ * 매니페스트에 없는 스킨은 null 을 주고, 화면이 자체 도트 아이콘(policy-art.ts)으로 그린다.
+ */
+export function policySpriteKey(policyId: string): string {
+  return `policy.${policyId}`;
+}
+
+export function policySpriteUrl(skin: Skin | undefined, policyId: string): string | null {
+  return spriteUrl(skin, policySpriteKey(policyId));
+}
