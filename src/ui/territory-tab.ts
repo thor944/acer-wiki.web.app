@@ -30,6 +30,13 @@ export function territoryTabBody(ctx: PanelContext): HTMLElement {
     el('div', { className: 'tt-count' }, [span(t(skin, 'territoryCount', '영지 수량'), 'tt-label'), span(String(sum.total), 'tt-value')]),
     el('div', { className: 'tt-count tt-score' }, [span(t(skin, 'territoryScore', '영지 점수'), 'tt-label'), span(String(sum.score), 'tt-value')]),
   ]);
+  const b = sum.bonus;
+  const bonusText = b.step > 0
+    ? `${t(skin, 'chestBonus', '보물상자 보너스')} · ${t(skin, 'resources', '자원')} +${b.resourcePct}% · ${t(skin, 'highChest', '상급 확률')} +${b.highWeight}`
+    : t(skin, 'chestBonusNone', '보물상자 보너스 없음');
+  const bonus = el('div', { className: `tt-bonus${b.step > 0 ? ' active' : ''}` }, [span(bonusText, 'tt-bonus-text')]);
+  if (b.nextMinScore !== null) bonus.append(span(`${t(skin, 'nextStep', '다음 단계')} ${b.nextMinScore}${t(skin, 'pointsShort', '점')}`, 'tt-bonus-next'));
+  head.append(bonus);
   const truce = el('div', { className: `tt-truce${sum.protectedTiles > 0 || sum.truceFactions > 0 ? ' active' : ''}` });
   if (sum.protectedTiles > 0) {
     truce.append(span(`${t(skin, 'truceNow', '휴전 중')} · ${sum.protectedTiles}${t(skin, 'placesShort', '곳')} · ${fmtCountdown(sum.protectedSecondsLeft)}`, 'tt-truce-text'));

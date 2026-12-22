@@ -210,6 +210,7 @@ describe('표시용 계산(core/recruit-view)', () => {
     expect(sum.tiers.reduce((n, r) => n + r.count, 0)).toBe(owned - 1);
     expect(sum.tiers.map((r) => r.pointsPerLand)).toEqual([2, 4, 6, 8, 10]);
     expect(sum.score).toBe(sum.tiers.reduce((n, r) => n + r.count * r.pointsPerLand, 0));
+    expect(sum.bonus.step).toBe(0);
 
     for (const t of state.tiles) if (t.owner === state.playerId) t.protectionUntil = 0;
     expect(territorySummary(state).protectedTiles).toBe(0);
@@ -416,6 +417,7 @@ describe('영지 탭', () => {
       expect(rows[0].querySelector('.tt-range')?.textContent).toBe('Lv.1~5');
       expect([...root.querySelectorAll('.tt-points')].map((n) => n.textContent)).toEqual(['+2', '+4', '+6', '+8', '+10']);
       expect(root.querySelector('.tt-score .tt-value')?.textContent).toBe(String(territorySummary(state).score));
+      expect(root.querySelector('.tt-bonus')).toBeTruthy();
       const shortcuts = root.querySelectorAll<HTMLButtonElement>('.tt-shortcut');
       expect([...shortcuts].map((b) => b.textContent)).toEqual(['메인 화면', '식량', '목재', '석재']);
       shortcuts.forEach((b) => b.click());

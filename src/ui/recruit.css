@@ -611,6 +611,23 @@
   border-left: 4px solid #4a7fbf;
 }
 
+.tt-bonus {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 5px 8px;
+  border-radius: 7px;
+  background: var(--ui-paper-deep, #f2e7cb);
+  font-size: 0.8em;
+  color: var(--ui-ink-soft, #7c6a55);
+}
+
+.tt-bonus.active {
+  color: var(--ui-ink, #3e3226);
+  border-left: 4px solid #e8892c;
+  font-weight: 700;
+}
+
 .tt-table {
   width: 100%;
   border-collapse: collapse;

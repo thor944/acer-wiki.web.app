@@ -16,6 +16,7 @@ import {
 } from './management';
 import { armyAway } from './march';
 import { capitalIndex, castleCellOf, tileLevel, tileLevelTier, yardBuildingIds } from './territory';
+import { territoryPointsPerLand, territoryScoreBonus, type TerritoryScoreBonus } from './territory-score';
 import type { GameState } from './types';
 
 /**
@@ -303,11 +304,6 @@ export interface TerritoryTierRow {
   points: number;
 }
 
-/** 단계(0부터) → 토지 1곳 영지 점수. 쓰는 자원(공훈)이 아니라 표시·보상 단계용 점수다. */
-export function territoryPointsPerLand(tierIndex: number): number {
-  return 2 * (tierIndex + 1);
-}
-
 export interface TerritorySummary {
   /** 보유 영지 수(본성 포함) */
   total: number;
@@ -320,6 +316,8 @@ export interface TerritorySummary {
   tiers: TerritoryTierRow[];
   /** 영지 점수 합계 */
   score: number;
+  /** 점수로 받는 보물상자 보너스 */
+  bonus: TerritoryScoreBonus;
 }
 
 /** `영지` 탭: 영지 수량 · 휴전 상태 · 단계(쉬움~지옥, 각 5레벨)별 보유 수량·영지 점수. 본성은 단계 집계에서 뺀다. */
@@ -352,13 +350,15 @@ export function territorySummary(state: GameState): TerritorySummary {
     pointsPerLand: territoryPointsPerLand(i),
     points: counts[i] * territoryPointsPerLand(i),
   }));
+  const score = tiers.reduce((n, r) => n + r.points, 0);
   return {
     total,
     protectedTiles,
     protectedSecondsLeft: protectedTiles > 0 ? Math.max(0, protectedUntil * 60 - nowSeconds(state)) : 0,
     truceFactions,
     tiers,
-    score: tiers.reduce((n, r) => n + r.points, 0),
+    score,
+    bonus: territoryScoreBonus(score),
   };
 }
 
