@@ -168,14 +168,39 @@ describe('외교 탭', () => {
     expect(acts.slice(1)).toEqual([`dip:dissolve-yes:${id}`, 'dip:cancel']);
   });
 
-  it('동맹이 있으면 다른 세력에 공동 공격 요청 확률을 보여 준다(규칙 연결 전이라 버튼은 회색)', () => {
+  it('공동 공격: 함께 칠 땅(가장 가까운 칸 또는 지도에서 고른 칸)·동맹별 수락 확률·보낼 병력, 병력이 모자라면 이유', () => {
     const state = withLevels(playing(), 5);
     const [ally, target] = aiIds(state);
     setRel(state, ally, { relation: 70, trust: 80, allied: true });
+    state.factions.find((f) => f.id === ally)!.troops = 20;
     diplomacyUi.selected = target;
-    const joint = diplomacyWindowModel(skin, state).detail!.joint;
-    expect(joint).toHaveLength(1);
-    expect(joint[0]).toMatchObject({ allyId: ally, chancePct: 40, ok: false });
+    let d = diplomacyWindowModel(skin, state).detail!;
+    expect(d.jointTarget).not.toBeNull();
+    expect(state.tiles[d.jointTarget!.index].owner).toBe(target);
+    expect(d.joint).toHaveLength(1);
+    expect(d.joint[0]).toMatchObject({ allyId: ally, chancePct: 40, troops: 12, ok: true, action: `dip:joint:${d.jointTarget!.index}|${ally}` });
+    const other = state.tiles.find((t) => t.owner === target && t.index !== d.jointTarget!.index)!;
+    diplomacyUi.target = other.index;
+    expect(diplomacyWindowModel(skin, state).detail!.jointTarget?.index).toBe(other.index);
+    state.factions.find((f) => f.id === ally)!.troops = 3;
+    d = diplomacyWindowModel(skin, state).detail!;
+    expect(d.joint[0]).toMatchObject({ ok: false, reason: '동맹의 병력이 부족합니다' });
+  });
+
+  it('진행 중인 공동 공격은 동맹·대상 세력 상세에 한 줄로 보인다', () => {
+    const state = withLevels(playing(), 5);
+    const [ally, target] = aiIds(state);
+    const index = state.tiles.findIndex((t) => t.owner === target);
+    state.jointAttacks = [
+      { id: 1, allyId: ally, targetIndex: index, targetOwner: target, troops: 9, requestedAt: 0, arriveAt: state.clockMinutes * 60 + 1800, marching: true, defendersLeft: 3, capturedBy: null, expiresAt: 0 },
+    ];
+    setRel(state, ally, { relation: 70, allied: true });
+    diplomacyUi.selected = target;
+    const st = diplomacyWindowModel(skin, state).detail!.jointStatus;
+    expect(st).toHaveLength(1);
+    expect(st[0].tone).toBe('march');
+    expect(st[0].text).toContain('9기');
+    expect(st[0].text).toContain('남은 수비군 3기');
   });
 
   it('검색: 이름에 검색어가 없는 줄을 숨긴다', () => {

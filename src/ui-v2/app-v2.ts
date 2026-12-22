@@ -11,6 +11,7 @@ import { proclaimPolicy, resetGovernanceOffer } from '../core/governance';
 import { dissolveAllianceWith, giftToFaction, proposeAllianceTo, proposePactTo, proposeTreatyTo } from '../core/embassy';
 import type { GiftResource, HostageRank } from '../core/diplomacy';
 import { startHeal } from '../core/hospital';
+import { requestJointAttack } from '../core/joint-attack';
 import { tradeWithAlly } from '../core/market';
 import { startPolicyResearch } from '../core/policy-research';
 import { fmtDuration, marchPosition, nowSec, sortieTargets } from '../core/march';
@@ -423,9 +424,13 @@ export class AppV2 extends App {
       case 'cancel':
         diplomacyUi.confirm = null;
         break;
-      case 'joint':
-        this.showToast('공동 공격은 아직 준비 중입니다.');
-        return true;
+      case 'joint': {
+        // `dip:joint:<칸>|<동맹 id>`
+        const [cell, allyId] = id.split('|');
+        const result = requestJointAttack(state, allyId ?? '', Number(cell));
+        const allyName = state.factions.find((f) => f.id === allyId)?.name ?? allyId ?? '';
+        return commit(result, result.accepted ? `${allyName}이(가) 공동 공격을 받아들였습니다.` : `${allyName}이(가) 공동 공격 요청을 거절했습니다.`);
+      }
       default:
         return false;
     }
@@ -631,6 +636,7 @@ export class AppV2 extends App {
       const factionId = button.action.slice('diplo:'.length);
       this.openSheet({ kind: 'info', id: 'embassy', tab: 'diplo' });
       diplomacyUi.selected = factionId;
+      diplomacyUi.target = index;
       this.renderGame();
       return;
     }

@@ -15,6 +15,7 @@ import {
 } from './management';
 import { completeHoldingBuilds, emptyCastle, startSquare, syncCastleLayout, tileGuards, tileLevel, tileLevelLabel } from './territory';
 import { armyAway, resolveMarches } from './march';
+import { pruneJointAttacks } from './joint-attack';
 import { grantCaptureChest, harvestChests } from './treasure';
 import { aiInterval } from './pace';
 import { completeHeals, emptyHospital } from './hospital';
@@ -575,6 +576,7 @@ export function advanceTime(state: GameState, minutes: number, _mapSpec: MapSpec
   syncCastleLayout(state);
   // v6: 이 시간 동안 도착한 행군(공격 → 전투 → 귀환)을 처리한다.
   resolveMarches(state);
+  pruneJointAttacks(state);
 
   aiTick(state, minutes);
   // 외교 턴(소문·오명·신뢰 회복·견제 연합·최후 경쟁)

@@ -10,7 +10,8 @@
     "personalities",
     "game",
     "embassy",
-    "market"
+    "market",
+    "jointAttack"
   ],
   "properties": {
     "specVersion": {
@@ -190,6 +191,47 @@
           "items": {
             "type": "string"
           }
+        }
+      }
+    },
+    "jointAttack": {
+      "type": "object",
+      "required": [
+        "commitFraction",
+        "minTroops",
+        "maxTroops",
+        "travelMinutes",
+        "cooldownMinutes",
+        "carryOverMinutes"
+      ],
+      "properties": {
+        "commitFraction": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "minTroops": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "maxTroops": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "travelMinutes": {
+          "type": "number",
+          "minimum": 0
+        },
+        "cooldownMinutes": {
+          "type": "number",
+          "minimum": 0
+        },
+        "carryOverMinutes": {
+          "type": "number",
+          "minimum": 0
+        },
+        "note": {
+          "type": "string"
         }
       }
     }

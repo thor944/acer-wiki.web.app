@@ -62,6 +62,30 @@ export interface Faction {
   eliminatedAt?: number | null;
 }
 
+/** 공동 공격 한 건(diplomacy.json jointAttack). 시각은 게임 초(clockMinutes × 60 + subSeconds). */
+export interface JointAttack {
+  id: number;
+  /** 요청을 받아들인 동맹 */
+  allyId: string;
+  /** 함께 칠 땅 */
+  targetIndex: number;
+  /** 요청할 때의 땅 주인(도착했을 때 바뀌었으면 싸우지 않고 돌아간다) */
+  targetOwner: string;
+  /** 동맹이 보낸 병력 */
+  troops: number;
+  requestedAt: number;
+  /** 동맹 군대 도착 시각 */
+  arriveAt: number;
+  /** 동맹 군대가 아직 가는 중인가 */
+  marching: boolean;
+  /** 앞 전투들에서 살아남은 수비군 수(아직 싸우지 않았으면 null) */
+  defendersLeft: number | null;
+  /** 땅을 차지한 쪽(플레이어 id·동맹 id, 아직이면 null) */
+  capturedBy: string | null;
+  /** 이 시각이 지나면 수비 피해가 이어지지 않는다(동맹 도착·결판 뒤 carryOverMinutes) */
+  expiresAt: number;
+}
+
 /** 저잣거리 하루 장부(diplomacy.json market). 날이 바뀌면 비운다. */
 export interface MarketState {
   /** 장부의 날(`d<일>`) */
@@ -582,6 +606,10 @@ export interface GameState {
   diplomacy?: DiplomacyState;
   /** 저잣거리 오늘 거래 장부. 예전 v7 세이브에는 없다(save.ts normalize 가 채운다). */
   market?: MarketState;
+  /** 공동 공격 목록(진행 중·최근 결판). 없는 예전 세이브는 빈 목록 */
+  jointAttacks?: JointAttack[];
+  /** 동맹별 다음 공동 공격 요청 가능 시각(게임 분) */
+  jointCooldowns?: Record<string, number>;
   selectedTile: number | null;
   log: LogEntry[];
   lastReport: BattleReport | null;
