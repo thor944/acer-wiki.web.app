@@ -1,0 +1,482 @@
+import type { BattleAction, BattleReport, BattleReportLine, BattleRosterUnit } from './types';
+
+/**
+ * 전장 리플레이 — 기존 `BattleReport` 를 시각 재생용 타임라인으로 바꾸는 순수 함수 모음.
+ *
+ * - 전투 계산(`battle.ts`)은 건드리지 않는다. 로그 줄과 출전 명단(`report.roster`)만 읽는다.
+ * - 화면은 부대(같은 편·같은 병종·같은 슬롯) 단위로 묶어 HP 합계와 남은 유닛 수를 보여 준다.
+ * - 로그에 남지 않는 피해(반사 등)나 400줄 제한으로 잘린 앞부분이 있어도,
+ *   마지막 상태의 생존 수는 리포트의 생존 수와 반드시 같게 맞춘다.
+ */
+
+export type ReplaySide = 'attacker' | 'defender';
+export type ReplayLane = 'front' | 'back';
+export type ReplayProjectile = 'arrow' | 'poison' | 'fire' | 'bolt' | 'stone';
+export type ReplayEventKind = 'move' | 'melee' | 'ranged' | 'skill' | 'heal' | 'evade' | 'stun' | 'debuff' | 'settle';
+
+export interface ReplayGroup {
+  key: string;
+  side: ReplaySide;
+  /** 화면 왼쪽(플레이어 편)인가 */
+  left: boolean;
+  /** 스프라이트·이름 해석용 대표 유닛 id */
+  unitId: string;
+  soldierId: string;
+  beast: boolean;
+  lane: ReplayLane;
+  /** 시작 유닛 수와 HP 합계 */
+  count: number;
+  hpMax: number;
+  ranged: boolean;
+  projectile: ReplayProjectile | null;
+  /** 아레나 안 위치(%, 왼쪽 위 기준)와 크기 배율 */
+  x: number;
+  y: number;
+  scale: number;
+}
+
+export interface ReplayGroupState {
+  hp: number;
+  alive: number;
+  /** 앞으로 나아간 걸음 수(0~MAX_ADVANCE) */
+  advance: number;
+}
+
+export type ReplayState = Record<string, ReplayGroupState>;
+
+export interface ReplayEvent {
+  /** 1× 기준 시작 시각(ms) */
+  at: number;
+  duration: number;
+  round: number;
+  kind: ReplayEventKind;
+  actor: string | null;
+  target: string | null;
+  /** 피해(+)·회복(+) 합계. 회피·기절·약화는 0 */
+  amount: number;
+  kills: number;
+  skill: string | null;
+  projectile: ReplayProjectile | null;
+  /** 머리 위 부유 글자 */
+  text: string | null;
+  /** 이 이벤트 뒤 바뀐 부대 상태 */
+  after: ReplayState;
+}
+
+export interface ReplayTimeline {
+  /** 플레이어 편(화면 왼쪽) */
+  leftSide: ReplaySide;
+  groups: ReplayGroup[];
+  initial: ReplayState;
+  events: ReplayEvent[];
+  final: ReplayState;
+  duration: number;
+  /** 로그 앞부분이 잘렸는가(400줄 제한) */
+  truncated: boolean;
+}
+
+export interface ReplayTiming {
+  move: number;
+  melee: number;
+  ranged: number;
+  skill: number;
+  heal: number;
+  status: number;
+  roundGap: number;
+}
+
+export const REPLAY_TIMING: ReplayTiming = {
+  move: 280,
+  melee: 520,
+  ranged: 640,
+  skill: 760,
+  heal: 420,
+  status: 420,
+  roundGap: 160,
+};
+
+export const MAX_ADVANCE = 3;
+/** simulateBattle 이 보관하는 로그 줄 수 상한 */
+export const REPORT_LINE_CAP = 400;
+
+const SIEGE_PROJECTILE: Record<string, ReplayProjectile> = {
+  catapult: 'stone',
+  ballista_cart: 'bolt',
+  crossbow: 'bolt',
+  heavy_crossbow: 'bolt',
+  fire_bow: 'fire',
+  poison_bow: 'poison',
+};
+
+/** 유닛 id → 병종 id(`long_spear#0-1` → `long_spear`, `beast:멧돼지#3` → `beast:멧돼지`). */
+export function soldierIdOf(unitId: string): string {
+  return unitId.split('#')[0];
+}
+
+/**
+ * 유닛 id → 부대 키. 같은 편·병종·슬롯의 유닛을 한 부대로 묶는다.
+ * 접미사의 마지막 `-번호` 만 떼어 낸다(`0-3` → `0`, `g1-2` → `g1`, `guard-12-0` → `guard-12`).
+ */
+export function groupKeyOf(side: ReplaySide, unitId: string): string {
+  const hash = unitId.indexOf('#');
+  const soldier = hash < 0 ? unitId : unitId.slice(0, hash);
+  const suffix = hash < 0 ? '' : unitId.slice(hash + 1).replace(/-\d+$/, '');
+  return `${side}:${soldier}#${suffix}`;
+}
+
+export function projectileFor(soldierId: string, classId: string, attackRange: number): ReplayProjectile | null {
+  const special = SIEGE_PROJECTILE[soldierId];
+  if (special) return special;
+  if (classId === 'siege') return 'stone';
+  if (attackRange >= 3 || classId === 'bow') return 'arrow';
+  return null;
+}
+
+/** 출전 유닛 → 리플레이 명단(전투 계산 전 상태를 그대로 옮긴다). */
+export function battleRoster(units: readonly { id: string; side: ReplaySide; hpMax: number; pos: number; attackRange: number; classId: string }[]): BattleRosterUnit[] {
+  return units.map((u) => ({ id: u.id, side: u.side, hp: u.hpMax, pos: u.pos, attackRange: u.attackRange, classId: u.classId }));
+}
+
+/** 리포트에 리플레이 명단을 붙인다(값은 바꾸지 않는다). */
+export function attachRoster(
+  report: BattleReport,
+  attackers: Parameters<typeof battleRoster>[0],
+  defenders: Parameters<typeof battleRoster>[0],
+): BattleReport {
+  report.roster = [...battleRoster(attackers), ...battleRoster(defenders)];
+  return report;
+}
+
+/** 리포트에 리플레이할 명단이 있는가(예전 저장의 보고서는 없다). */
+export function canReplay(report: BattleReport): boolean {
+  return !!report.roster && report.roster.length > 0;
+}
+
+/** 한 편의 부대들을 앞열(근접)·뒷열(원거리·병기)로 나눠 아레나 좌표를 준다. */
+function layoutSide(groups: ReplayGroup[], left: boolean): void {
+  for (const lane of ['front', 'back'] as const) {
+    const list = groups.filter((g) => g.lane === lane);
+    const n = list.length;
+    const scale = n <= 3 ? 1 : n <= 5 ? 0.82 : Math.max(0.5, 3.6 / n);
+    const x = lane === 'front' ? 33 : 13;
+    list.forEach((g, i) => {
+      g.x = left ? x : 100 - x;
+      // 땅(위 44% ~ 아래 93%) 사이에 고르게 놓는다. y 는 유닛 상자(그림+HP바+이름)의 바닥이다.
+      g.y = n === 1 ? 72 : 44 + (i * 49) / (n - 1);
+      g.scale = scale;
+    });
+  }
+}
+
+function eventKind(action: BattleAction, ranged: boolean): ReplayEventKind {
+  switch (action) {
+    case 'move':
+      return 'move';
+    case 'heal':
+      return 'heal';
+    case 'evade':
+      return 'evade';
+    case 'stun':
+      return 'stun';
+    case 'debuff':
+      return 'debuff';
+    case 'skill':
+      return 'skill';
+    default:
+      return ranged ? 'ranged' : 'melee';
+  }
+}
+
+function durationOf(kind: ReplayEventKind, timing: ReplayTiming): number {
+  switch (kind) {
+    case 'move':
+      return timing.move;
+    case 'melee':
+      return timing.melee;
+    case 'ranged':
+      return timing.ranged;
+    case 'skill':
+      return timing.skill;
+    case 'heal':
+      return timing.heal;
+    case 'settle':
+      return timing.heal;
+    default:
+      return timing.status;
+  }
+}
+
+function floatText(kind: ReplayEventKind, amount: number, kills: number): string | null {
+  switch (kind) {
+    case 'move':
+      return null;
+    case 'heal':
+      return `+${amount}`;
+    case 'evade':
+      return '회피';
+    case 'stun':
+      return '기절';
+    case 'debuff':
+      return '약화';
+    case 'settle':
+      return null;
+    default:
+      return kills > 0 ? `-${amount} 처치` : `-${amount}`;
+  }
+}
+
+interface UnitTrack {
+  id: string;
+  side: ReplaySide;
+  group: string;
+  hpMax: number;
+  hp: number;
+  dead: boolean;
+}
+
+/**
+ * 리포트 → 재생 타임라인.
+ * 같은 라운드에 같은 부대가 같은 부대를 같은 방식으로 친 연속 줄은 이벤트 하나로 묶는다.
+ */
+export function buildReplayTimeline(report: BattleReport, timing: ReplayTiming = REPLAY_TIMING): ReplayTimeline {
+  const leftSide: ReplaySide = report.defense ? 'defender' : 'attacker';
+  const roster = report.roster ?? [];
+  const units = new Map<string, UnitTrack>();
+  const groupMap = new Map<string, ReplayGroup>();
+
+  for (const r of roster) {
+    const key = groupKeyOf(r.side, r.id);
+    units.set(r.id, { id: r.id, side: r.side, group: key, hpMax: Math.max(1, r.hp), hp: Math.max(1, r.hp), dead: false });
+    const soldierId = soldierIdOf(r.id);
+    let group = groupMap.get(key);
+    if (!group) {
+      const projectile = projectileFor(soldierId, r.classId, r.attackRange);
+      const ranged = projectile !== null && r.attackRange >= 2;
+      group = {
+        key,
+        side: r.side,
+        left: r.side === leftSide,
+        unitId: r.id,
+        soldierId,
+        beast: soldierId.startsWith('beast:'),
+        lane: ranged ? 'back' : 'front',
+        count: 0,
+        hpMax: 0,
+        ranged,
+        projectile: ranged ? projectile : null,
+        x: 0,
+        y: 0,
+        scale: 1,
+      };
+      groupMap.set(key, group);
+    }
+    group.count += 1;
+    group.hpMax += Math.max(1, r.hp);
+  }
+
+  const groups = [...groupMap.values()];
+  layoutSide(groups.filter((g) => g.left), true);
+  layoutSide(groups.filter((g) => !g.left), false);
+
+  const advance = new Map<string, number>(groups.map((g) => [g.key, 0]));
+  const movedRound = new Map<string, number>();
+  const snapshot = (key: string): ReplayGroupState => {
+    let hp = 0;
+    let alive = 0;
+    for (const u of units.values()) {
+      if (u.group !== key || u.dead) continue;
+      hp += u.hp;
+      alive += 1;
+    }
+    return { hp, alive, advance: advance.get(key) ?? 0 };
+  };
+  const stateOf = (keys: Iterable<string>): ReplayState => {
+    const out: ReplayState = {};
+    for (const key of keys) out[key] = snapshot(key);
+    return out;
+  };
+
+  const lines = report.lines.filter((l) => units.has(l.attacker) || units.has(l.target));
+  const truncated = report.lines.length >= REPORT_LINE_CAP || (lines.length > 0 && lines[0].round > 1);
+
+  const lossesOf = (side: ReplaySide) => (side === 'attacker' ? report.attackerLosses : report.defenderLosses);
+  const survivorsOf = (side: ReplaySide) => (side === 'attacker' ? report.attackerSurvivors : report.defenderSurvivors);
+
+  // 잘린 로그: 남은 줄에 나오지 않는 유닛부터, 잘린 구간에서 쓰러진 수만큼 미리 쓰러뜨린다.
+  if (truncated) {
+    const seen = new Set<string>();
+    const killedInLog = new Set<string>();
+    for (const l of lines) {
+      seen.add(l.attacker);
+      seen.add(l.target);
+      if (l.killed && l.target) killedInLog.add(l.target);
+    }
+    for (const side of ['attacker', 'defender'] as const) {
+      const sideUnits = [...units.values()].filter((u) => u.side === side);
+      let missing = lossesOf(side) - sideUnits.filter((u) => killedInLog.has(u.id)).length;
+      const candidates = [...sideUnits.filter((u) => !seen.has(u.id)), ...sideUnits.filter((u) => seen.has(u.id) && !killedInLog.has(u.id) && !lines.some((l) => l.attacker === u.id))];
+      for (const u of candidates) {
+        if (missing <= 0) break;
+        if (u.dead || killedInLog.has(u.id)) continue;
+        u.dead = true;
+        u.hp = 0;
+        missing -= 1;
+      }
+    }
+  }
+
+  const initial = stateOf(groupMap.keys());
+  const events: ReplayEvent[] = [];
+  let clock = 0;
+  let lastRound = lines[0]?.round ?? 1;
+
+  const groupOf = (unitId: string): string | null => units.get(unitId)?.group ?? null;
+
+  const applyLine = (l: BattleReportLine) => {
+    const target = units.get(l.target);
+    if (l.action === 'move') return;
+    if (!target || target.dead) return;
+    if (l.action === 'heal') {
+      target.hp = Math.min(target.hpMax, target.hp + Math.abs(l.damage));
+      return;
+    }
+    if (l.action === 'attack' || l.action === 'skill') {
+      if (l.killed) {
+        target.hp = 0;
+        target.dead = true;
+      } else {
+        // 보호막에 막힌 몫도 로그 피해에 들어 있다 — 살아 있는 유닛은 최소 1 로 남긴다.
+        target.hp = Math.max(1, target.hp - Math.max(0, l.damage));
+      }
+    }
+  };
+
+  let i = 0;
+  while (i < lines.length) {
+    const first = lines[i];
+    const actor = groupOf(first.attacker);
+    const target = first.action === 'move' ? null : groupOf(first.target);
+    const actorGroup = actor ? groupMap.get(actor) : undefined;
+    const kind = eventKind(first.action, !!actorGroup?.ranged);
+    const batch: BattleReportLine[] = [first];
+    let j = i + 1;
+    while (j < lines.length) {
+      const next = lines[j];
+      if (next.round !== first.round || next.action !== first.action || next.skill !== first.skill) break;
+      if (groupOf(next.attacker) !== actor) break;
+      if (first.action !== 'move' && groupOf(next.target) !== target) break;
+      batch.push(next);
+      j += 1;
+    }
+    if (first.round !== lastRound) {
+      clock += timing.roundGap;
+      lastRound = first.round;
+    }
+    const touched = new Set<string>();
+    // 부대 전진은 라운드당 한 걸음(유닛마다 한 줄씩 찍혀도 부대 그림은 한 번 나아간다).
+    if (first.action === 'move' && actor && movedRound.get(actor) !== first.round) {
+      movedRound.set(actor, first.round);
+      advance.set(actor, Math.min(MAX_ADVANCE, (advance.get(actor) ?? 0) + 1));
+    }
+    let amount = 0;
+    let kills = 0;
+    for (const l of batch) {
+      const wasDead = units.get(l.target)?.dead ?? true;
+      applyLine(l);
+      if (l.action !== 'move' && l.action !== 'evade' && l.action !== 'stun' && l.action !== 'debuff') amount += Math.abs(l.damage);
+      if (l.killed && !wasDead && units.get(l.target)?.dead) kills += 1;
+      const tKey = groupOf(l.target);
+      if (tKey) touched.add(tKey);
+      const aKey = groupOf(l.attacker);
+      if (aKey && l.action === 'move') touched.add(aKey);
+    }
+    const duration = durationOf(kind, timing);
+    events.push({
+      at: clock,
+      duration,
+      round: first.round,
+      kind,
+      actor,
+      target: kind === 'heal' ? (target ?? actor) : target,
+      amount,
+      kills,
+      skill: first.skill,
+      projectile: kind === 'ranged' || (kind === 'skill' && actorGroup?.ranged) ? (actorGroup?.projectile ?? null) : null,
+      text: floatText(kind, amount, kills),
+      after: stateOf(touched),
+    });
+    clock += duration;
+    i = j;
+  }
+
+  // 마무리: 생존 수를 리포트와 정확히 맞춘다(로그에 없는 반사 피해 등).
+  const settleTouched = new Set<string>();
+  for (const side of ['attacker', 'defender'] as const) {
+    const sideUnits = [...units.values()].filter((u) => u.side === side);
+    let alive = sideUnits.filter((u) => !u.dead).length;
+    const want = survivorsOf(side);
+    if (alive > want) {
+      const victims = sideUnits.filter((u) => !u.dead).sort((a, b) => a.hp / a.hpMax - b.hp / b.hpMax || a.id.localeCompare(b.id));
+      for (const u of victims) {
+        if (alive <= want) break;
+        u.dead = true;
+        u.hp = 0;
+        alive -= 1;
+        settleTouched.add(u.group);
+      }
+    } else if (alive < want) {
+      const revive = sideUnits.filter((u) => u.dead).sort((a, b) => a.id.localeCompare(b.id));
+      for (const u of revive) {
+        if (alive >= want) break;
+        u.dead = false;
+        u.hp = 1;
+        alive += 1;
+        settleTouched.add(u.group);
+      }
+    }
+  }
+  if (settleTouched.size > 0) {
+    const duration = durationOf('settle', timing);
+    events.push({
+      at: clock,
+      duration,
+      round: lastRound,
+      kind: 'settle',
+      actor: null,
+      target: null,
+      amount: 0,
+      kills: 0,
+      skill: null,
+      projectile: null,
+      text: null,
+      after: stateOf(settleTouched),
+    });
+    clock += duration;
+  }
+
+  return {
+    leftSide,
+    groups,
+    initial,
+    events,
+    final: stateOf(groupMap.keys()),
+    duration: clock,
+    truncated,
+  };
+}
+
+/** 시각 t(ms, 1× 기준)까지 일어난 이벤트를 반영한 부대 상태. 이벤트의 결과는 시작 시각에 반영된다. */
+export function replayStateAt(timeline: ReplayTimeline, t: number): ReplayState {
+  const out: ReplayState = {};
+  for (const [key, s] of Object.entries(timeline.initial)) out[key] = { ...s };
+  for (const event of timeline.events) {
+    if (event.at > t) break;
+    for (const [key, s] of Object.entries(event.after)) out[key] = { ...s };
+  }
+  return out;
+}
+
+/** 한 편의 생존 유닛 합계. */
+export function sideAlive(timeline: ReplayTimeline, state: ReplayState, side: ReplaySide): number {
+  return timeline.groups.filter((g) => g.side === side).reduce((sum, g) => sum + (state[g.key]?.alive ?? 0), 0);
+}

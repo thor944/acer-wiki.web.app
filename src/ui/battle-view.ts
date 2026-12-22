@@ -4,6 +4,10 @@ import { monsterName, rewardLabels, soldierName, t, type Skin } from '../skins';
 import { rewardText } from '../core/treasure';
 import { unitThumb, unitSpriteScaleFor, unitSpriteUrlFor } from './sprites';
 import type { BattleReport, BattleReportLine } from '../core/types';
+import { buildReplayArena } from './battle-replay-view';
+
+/** 전투 기록(텍스트 로그) 펼침 상태 — 전투를 바꿔도 마지막 선택을 따른다. */
+let logOpenPref: boolean | null = null;
 
 /**
  * 전장/결과 오버레이.
@@ -190,9 +194,24 @@ export function buildBattleOverlay(skin: Skin, report: BattleReport, handlers: B
   for (const line of lines) log.append(logLine(skin, line));
   if (report.lines.length === 0) log.append(el('p', { className: 'panel-note', textContent: t(skin, 'noLog', '전투 기록이 없습니다') }));
 
+  // 리플레이 아레나(명단이 있는 리포트만) — 아래 텍스트 로그는 접기/펼치기 탭으로 남긴다.
+  const replay = buildReplayArena(skin, report, (id, fallback) => unitDisplayName(skin, id, fallback));
+  let logOpen = logOpenPref ?? !replay;
   const tabs = el('div', { className: 'battle-tabs' });
+  const logToggle = button('', () => {
+    logOpen = !logOpen;
+    logOpenPref = logOpen;
+    syncLog();
+  }, { class: 'battle-tab', dataset: { action: 'toggle-battle-log' } });
+  tabs.append(logToggle);
+  const syncLog = () => {
+    logToggle.textContent = `${logOpen ? '▾' : '▸'} ${t(skin, 'battleLog', '전투 기록')} (${report.lines.length})`;
+    logToggle.setAttribute('aria-expanded', logOpen ? 'true' : 'false');
+    log.hidden = !logOpen;
+  };
+  syncLog();
   const logTab = el('div', { className: 'battle-pane active' }, [resultRows, log]);
-  body.append(squads, tabs, logTab);
+  body.append(...(replay ? [replay] : []), squads, tabs, logTab);
 
   const frame = el('div', { className: 'battle-frame' }, [head, close, summary, body]);
   overlay.append(frame);
