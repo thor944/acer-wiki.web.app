@@ -1,7 +1,7 @@
 import { specs } from '../spec';
 import { button, el, span } from './dom';
 import { monsterName, rewardLabels, soldierName, t, type Skin } from '../skins';
-import { rewardText } from '../core/treasure';
+import { rewardText } from '../core/plot-rewards';
 import { unitThumb, unitSpriteScaleFor, unitSpriteUrlFor } from './sprites';
 import type { BattleReport, BattleReportLine } from '../core/types';
 
@@ -171,10 +171,8 @@ export function buildBattleOverlay(skin: Skin, report: BattleReport, handlers: B
     const hasAny = Object.values(report.rewards).some((v) => typeof v === 'number' && v !== 0);
     if (hasAny) resultRows.append(el('p', { className: 'battle-rewards', textContent: `${t(skin, 'rewards', '보상')}: ${rewardText(report.rewards, rewardLabels(skin))}` }));
   }
-  if (report.chest) {
-    const chest = el('p', { className: `battle-chest chest-${report.chest.grade}`, textContent: `${report.chest.name}: ${rewardText(report.chest.rewards, rewardLabels(skin))}` });
-    chest.dataset.grade = report.chest.grade;
-    resultRows.append(chest);
+  if (report.plotReward) {
+    resultRows.append(el('p', { className: 'battle-plot-reward', textContent: `${t(skin, 'plotReward', '자원지 보상')}: ${rewardText(report.plotReward, rewardLabels(skin))}` }));
   }
   if (!playerWon) {
     resultRows.append(

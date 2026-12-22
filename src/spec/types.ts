@@ -270,7 +270,7 @@ export interface ManagementSpec {
     note?: string;
   };
   talent: TalentRules;
-  refine: { maxLevel: number; ironPerLevel: number; coinPerLevel: number; atkMulPerLevel: number; hpMulPerLevel: number };
+  refine: { maxLevel: number; ironPerLevel: number; coinPerLevel: number; fixerPerRefine: number; atkMulPerLevel: number; hpMulPerLevel: number };
   hero: { cost: Record<string, number>; maxStacks: number; note?: string };
   policy: { maxActive: number; costPerLevel: Record<string, number>; minutesPerLevel: number };
   party: { maxSquads: number; soldiersPerSquad: number; reserveMax: number };
@@ -290,6 +290,8 @@ export interface ManagementSpec {
     };
     note?: string;
   };
+  plotRewards: PlotRewardsSpec;
+  scrollTraining: { scrollsPerLevel: number; note?: string };
   rewards: { captureCoin: number; beastCoin: number; beastFood: number; capitalCoin: number };
 }
 
@@ -703,39 +705,24 @@ export interface SpecSet {
   equipmentEffects: EquipmentEffectsSpec;
   victory: VictorySpec;
   territory: TerritorySpec;
-  treasure: TreasureSpec;
 }
 
-export type ChestGradeId = 'low' | 'mid' | 'high';
-export type TreasureItemId = 'iron' | 'fixer' | 'scroll' | 'levelUp';
-
-export interface TreasureDrop {
-  item: TreasureItemId;
-  chance: number;
-  amount: [number, number];
+/** management.json plotRewards 항목 하나: 자원지 레벨이 minLevel 이상이면 지급한다. */
+export interface PlotRewardEntry {
+  /** Resources 키(food·wood·stone·iron·coin·scroll·levelUp·fixer) */
+  item: string;
+  minLevel: number;
+  /** 점령 성공 시 capturePerLevel × 자원지 레벨 */
+  capturePerLevel: number;
+  /** 수확 주기마다 이 확률로 harvestPerLevel × 자원지 레벨 */
+  harvestChance: number;
+  harvestPerLevel: number;
 }
 
-/** treasure.json — 영토 점령 보물상자(설계값). */
-export interface TreasureSpec {
-  specVersion: string;
-  provenance: string;
-  source: { basis: string; note?: string };
-  chestsPerCapture: number;
-  grades: { id: ChestGradeId; name: string }[];
-  /** 영토 단계(easy~hell)별 [하급, 중급, 상급] 가중치 */
-  gradeWeightsByTier: Record<string, [number, number, number]>;
-  /** 등급별 기본 자원 범위 */
-  resources: Record<ChestGradeId, Record<string, [number, number]>>;
-  /** 영토 레벨 1 당 자원 +% */
-  resourcePerLevelPct: number;
-  /** 점령한 자원지의 자원은 이만큼 더 준다 */
-  plotResourceMul: number;
-  /** 자원지 종류 → 등급 → 특수 보상 */
-  specialDrops: Record<string, Partial<Record<ChestGradeId, TreasureDrop[]>>>;
-  /** 영토 레벨 1 당 특수 보상 확률 +% (곱) */
-  specialChancePerLevelPct: number;
-  specialChanceMax: number;
-  items: Record<'scroll' | 'levelUp' | 'fixer', { name: string; use: string }>;
-  scrollsPerLevel: number;
-  fixerPerRefine: number;
+export interface PlotRewardsSpec {
+  provenance?: string;
+  harvestIntervalMinutes: number;
+  /** map.json plots[].rewardItem → 보상 항목들 */
+  byRewardItem: Record<string, PlotRewardEntry[]>;
+  note?: string;
 }

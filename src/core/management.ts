@@ -536,9 +536,9 @@ export function completeTrainings(state: GameState): void {
   }
 }
 
-/** 두루마리 훈련 비용: 목표 레벨 L 에 scrollsPerLevel × (L-1) 개. */
+/** 두루마리 훈련 비용: 목표 레벨 L 에 scrollsPerLevel × (L-1) 개(management.json scrollTraining). */
 export function scrollTrainCost(targetLevel: number): number {
-  return specs.treasure.scrollsPerLevel * Math.max(1, targetLevel - 1);
+  return MGMT.scrollTraining.scrollsPerLevel * Math.max(1, targetLevel - 1);
 }
 
 type ItemLevelCheck = { ok: boolean; reason: string | null; cost: Cost; level: number; cap: number };
@@ -979,7 +979,7 @@ export function canRefine(state: GameState, instId: string): { ok: boolean; reas
 export function canRefineWithFixer(state: GameState, instId: string): { ok: boolean; reason: string | null; cost: Cost; refine: number } {
   const base = canRefine(state, instId);
   if (base.reason && Object.keys(base.cost).length === 0) return base;
-  const cost: Cost = { fixer: specs.treasure.fixerPerRefine, coin: base.cost.coin ?? 0 };
+  const cost: Cost = { fixer: MGMT.refine.fixerPerRefine, coin: base.cost.coin ?? 0 };
   const lack = missingCost(state, cost);
   if (Object.keys(lack).length > 0) return { ok: false, reason: lack.fixer ? `고정기 ${cost.fixer}개 필요` : `자원 부족: ${Object.keys(lack).join('·')}`, cost, refine: base.refine };
   return { ok: true, reason: null, cost, refine: base.refine };

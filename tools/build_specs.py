@@ -627,7 +627,7 @@ def build_map():
         "capture": {
             "protectionMinutesAfterCapture": 30,
             "neutralBeastRespawnHours": 6,
-            "note": "땅을 점령하면 보호 시간이 붙고 보물상자를 하나 받는다(treasure.json). 보상 포인트(공훈)는 없앴다. 수치는 설계값."
+            "note": "땅을 점령하면 보호 시간이 붙고, 자원지면 등급별 보상(management.json plotRewards)을 받는다. 보상 포인트(공훈)는 없앴다. 수치는 설계값."
         },
         "economy": {
             "startResources": {"food": 500, "wood": 600, "stone": 400, "iron": 0, "coin": 300},

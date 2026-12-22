@@ -166,7 +166,7 @@ function normalize(state: GameState): GameState {
   state.victory.winterCheckedYear = state.victory.winterCheckedYear ?? 0;
   state.victory.startedAt = state.victory.startedAt ?? 0;
   if ((state.factions ?? []).some((f) => f.kind === 'ai' && f.leaderId === undefined)) assignAlliances(state.factions, state.tiles);
-  // 공훈(보상 포인트)을 없애고 보물상자 아이템(두루마리·승급패·고정기)을 쓴다. 예전 세이브의 공훈은 버린다.
+  // 공훈(보상 포인트)은 없앴다. 두루마리·승급패·고정기 보유량은 그대로 두고, 없으면 0으로 채운다.
   const res = state.resources as unknown as Record<string, number>;
   delete res.rewardPoint;
   for (const key of ['scroll', 'levelUp', 'fixer']) res[key] = typeof res[key] === 'number' ? res[key] : 0;

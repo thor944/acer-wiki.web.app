@@ -68,11 +68,11 @@ export interface Resources {
   iron: number;
   ingot: number;
   coin: number;
-  /** 경험치 두루마리: 훈련 비용 대신 쓴다(보물상자·목재 자원지) */
+  /** 경험치 두루마리: 훈련 비용 대신 쓴다(목재 자원지 보상) */
   scroll: number;
-  /** 승급패: 훈련 없이 병종 레벨 +1(보물상자·목재 자원지) */
+  /** 승급패: 훈련 없이 병종 레벨 +1(획득처 미정) */
   levelUp: number;
-  /** 고정기: 제련 때 철 대신 쓴다(보물상자·석재 자원지) */
+  /** 고정기: 제련 때 철 대신 쓴다(석재 자원지 보상 확장용) */
   fixer: number;
 }
 
@@ -235,14 +235,6 @@ export interface BattleRewards {
   fixer?: number;
 }
 
-/** 영토 점령 보물상자 1개를 연 결과. */
-export interface ChestResult {
-  grade: 'low' | 'mid' | 'high';
-  name: string;
-  tileLevel: number;
-  rewards: BattleRewards;
-}
-
 export interface BattleSummaryUnit {
   id: string;
   name: string;
@@ -279,8 +271,8 @@ export interface BattleReport {
   capitalCaptured?: boolean;
   /** 적용된 영웅 스킬 발동 요약(전장 오버레이 표시) */
   heroSkills?: string[];
-  /** 점령으로 받은 보물상자 */
-  chest?: ChestResult;
+  /** 자원지를 점령해 받은 보상(management.json plotRewards) */
+  plotReward?: BattleRewards;
 }
 
 /* ── M5 승리 조건 ── */

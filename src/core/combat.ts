@@ -2,7 +2,7 @@ import { specs, soldierById } from '../spec';
 import type { BattleRewards, BattleReport, BattleSummaryUnit, GameState, Tile } from './types';
 import { makeBeastUnit, makeUnit, simulateBattle, type Unit } from './battle';
 import { mulberry32 } from './rng';
-import { grantCaptureChest } from './treasure';
+import { grantPlotCaptureReward } from './plot-rewards';
 import { neighbors } from './mapgen';
 import { isLeader, victoryTick } from './victory';
 import { guardSoldierLevel, holdingAt, palisadeDefense, tileGuards, tileLevel, wallDefense } from './territory';
@@ -307,8 +307,8 @@ export function attackTile(state: GameState, index: number, seed = state.seed): 
     text: `적 타일 (${tile.x}, ${tile.y})을(를) 점령했습니다${wasCapital ? ' — 적 거점 함락' : ''}.`,
     kind: 'capture',
   });
-  const chest = grantCaptureChest(state, index);
-  if (chest) report.chest = chest;
+  const plotReward = grantPlotCaptureReward(state, index);
+  if (plotReward) report.plotReward = plotReward;
   if (previousOwner && wasCapital) {
     // 원작 §7.1: 거점을 함락하면 그 세력의 영지 전체를 얻는다.
     const faction = state.factions.find((f) => f.id === previousOwner);

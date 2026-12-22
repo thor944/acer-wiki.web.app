@@ -54,15 +54,14 @@ describe('영토 인접 확장', () => {
     }
   });
 
-  it('점령하면 식량만 빠지고 내 영지가 1칸 늘어나며 보물상자를 받는다', () => {
+  it('점령하면 식량이 빠지고(자원지면 식량 보상) 내 영지가 1칸 늘어난다', () => {
     const state = started();
     const target = findOpenNeighbor(state);
     const before = { food: state.resources.food, tiles: state.tiles.filter((t) => t.owner === state.playerId).length };
     const cost = canClaim(state, target).foodCost; // 기본 + 영토 레벨 몫
     const result = claimTile(state, target);
     expect(result.claimed).toBe(true);
-    expect(result.chest).toBeTruthy();
-    expect(state.resources.food).toBeCloseTo(before.food - cost + (result.chest?.rewards.food ?? 0));
+    expect(state.resources.food).toBeCloseTo(before.food - cost + (result.plotReward?.food ?? 0));
     expect(state.tiles.filter((t) => t.owner === state.playerId)).toHaveLength(before.tiles + 1);
     expect(state.tiles[target].protectionUntil).toBeGreaterThan(state.clockMinutes);
   });
