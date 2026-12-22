@@ -6,7 +6,16 @@ import { optionRules } from '../core/exclusive-options';
 import { playerDefenseBonus } from '../core/combat';
 import { threatViews } from '../core/ai';
 import { canBuildRuin, isLeader, nextMilestone, ruinAt, ruinsOf } from '../core/victory';
-import { canMarchAttack, fmtDuration as fmtDurationSec, marchSpeedOptions } from '../core/march';
+import {
+  armyAway,
+  armyGarrisoned,
+  canMarchAttack,
+  canReturnArmy,
+  canStationMarch,
+  fmtDuration as fmtDurationSec,
+  isArmyStationedAt,
+  marchSpeedOptions,
+} from '../core/march';
 import type { GameState, Tile } from '../core/types';
 import { tileGuards, tileLevel, tileLevelLabel, tileLevelTier } from '../core/territory';
 import {
@@ -447,18 +456,30 @@ export function tileInfo(skin: Skin, state: GameState, index: number | null): Ti
   const levelAccent = levelNum > 0 ? tileLevelTier(levelNum).tier.color : undefined;
   const truceMinutes = Math.max(0, tile.protectionUntil - state.clockMinutes);
   const ownerFaction = tile.owner ? state.factions.find((f) => f.id === tile.owner) : null;
-  const garrison = isCapital
-    ? capitalFaction?.kind === 'player'
-      ? state.army.length > 0
-        ? state.army
-            .map((squad) => {
-              const soldier = specs.soldiers.soldiers.find((s) => s.id === squad.soldierId);
-              return `${soldier ? soldierName(skin, soldier) : squad.soldierId} ×${squad.count}`;
-            })
-            .join(', ')
+  const armyText = () =>
+    state.army
+      .filter((squad) => squad.count > 0)
+      .map((squad) => {
+        const soldier = specs.soldiers.soldiers.find((s) => s.id === squad.soldierId);
+        return `${soldier ? soldierName(skin, soldier) : squad.soldierId} ×${squad.count}`;
+      })
+      .join(', ');
+  // 출전 부대는 본성 또는 점령한 칸(주둔지)에 머문다.
+  const stationedHere = isArmyStationedAt(state, tile.index);
+  const armyElsewhere = armyAway(state) || armyGarrisoned(state);
+  const garrison = stationedHere
+    ? armyText()
+    : isCapital
+      ? capitalFaction?.kind === 'player'
+        ? state.army.length > 0 && !armyElsewhere
+          ? armyText()
+          : armyElsewhere && state.army.length > 0
+            ? armyAway(state)
+              ? t(skin, 'armyMarching', '출전 부대 행군 중')
+              : `${t(skin, 'armyStationedAt', '출전 부대 주둔지')} (${state.tiles[state.armyAt ?? 0]?.x},${state.tiles[state.armyAt ?? 0]?.y})`
+            : t(skin, 'noGarrison', '주둔 부대 없음')
         : t(skin, 'noGarrison', '주둔 부대 없음')
-      : t(skin, 'noGarrison', '주둔 부대 없음')
-    : guardText(skin, state, tile);
+      : guardText(skin, state, tile);
 
   const actions: TileActionModel[] = [];
   const claim = canClaim(state, tile.index);
@@ -505,6 +526,33 @@ export function tileInfo(skin: Skin, state: GameState, index: number | null): Ti
             return { detail: guards ? `${tileLevelLabel(tileLevel(state, tile.index))} · ${t(skin, 'guardsShort', '수비군')} ${guards.count}기` : `${t(skin, 'food', '식량')} ${claim.foodCost}` };
           })()
         : { reason: claim.reason ?? '' }),
+    });
+  }
+  // 주둔지: [이 위치에서 출정] · [본성 귀환]. 다른 내 땅: [부대 이동](주둔지 옮기기).
+  if (stationedHere) {
+    actions.push({ id: 'sortie', label: t(skin, 'sortieHere', '출정'), primary: true, detail: t(skin, 'sortieHint', '이 위치에서 인접 칸') });
+    const back = canReturnArmy(state);
+    actions.push({
+      id: 'return-army',
+      label: t(skin, 'returnArmy', '귀환'),
+      disabled: !back.ok,
+      ...(back.ok && back.plan ? { detail: `본성 · ${fmtDurationSec(back.plan.seconds)}` } : { reason: back.reason ?? '' }),
+    });
+  } else if (isCapital && capitalFaction?.kind === 'player' && armyGarrisoned(state)) {
+    const back = canReturnArmy(state);
+    actions.push({
+      id: 'return-army',
+      label: t(skin, 'returnArmy', '귀환'),
+      disabled: !back.ok,
+      ...(back.ok && back.plan ? { detail: `본성 · ${fmtDurationSec(back.plan.seconds)}` } : { reason: back.reason ?? '' }),
+    });
+  } else if (mine && !isCapital && state.phase === 'playing' && state.army.some((s) => s.count > 0)) {
+    const move = canStationMarch(state, tile.index);
+    actions.push({
+      id: 'station',
+      label: t(skin, 'stationArmy', '부대 이동'),
+      disabled: !move.ok,
+      ...(move.ok && move.plan ? { detail: `${fmtDurationSec(move.plan.seconds)} · ${move.plan.tiles}칸` } : { reason: move.reason ?? '' }),
     });
   }
   // 내 영토면 세 번째 토글 `건설`: 유적 건설(승리 조건)이 여기에 들어간다.

@@ -34,6 +34,10 @@ export interface RenderOptions {
   marches?: MarchOverlay[];
   /** 초소가 있는 내 영토 타일 */
   outposts?: number[];
+  /** 점령 뒤 그 칸에 머무는 출전 부대(작은 깃발 + 병력 배지) */
+  stationed?: { index: number; troops: number; color?: string } | null;
+  /** 주둔지에서 출정할 수 있는 맞닿은 칸(점선 테두리) */
+  sortieTargets?: number[];
   /** 난이도 보기: 칸마다 단계 색(없으면 칠하지 않음) */
   tierOverlay?: (index: number) => { color: string } | null;
 }
@@ -662,6 +666,53 @@ export function renderMap(
     ctx.fillRect(p.x + s * 0.66, p.y + s * 0.12, s * 0.22, s * 0.12);
     ctx.fillStyle = '#4f9dde';
     ctx.fillRect(p.x + s * 0.66, p.y + s * 0.26, s * 0.22, s * 0.12);
+  }
+
+  // 주둔지에서 출정할 수 있는 칸: 점선 테 + 가운데 작은 화살촉
+  for (const idx of opts.sortieTargets ?? []) {
+    const tile = state.tiles[idx];
+    if (!tile) continue;
+    const p = origin(tile.x, tile.y);
+    ctx.strokeStyle = 'rgba(255, 236, 170, 0.95)';
+    ctx.lineWidth = Math.max(1.5, scale * 0.06);
+    if (typeof ctx.setLineDash === 'function') ctx.setLineDash([Math.max(2, scale * 0.14), Math.max(2, scale * 0.1)]);
+    ctx.strokeRect(p.x + scale * 0.1, p.y + scale * 0.1, scale * 0.8, scale * 0.8);
+    if (typeof ctx.setLineDash === 'function') ctx.setLineDash([]);
+  }
+
+  // 주둔 부대: 칸 왼쪽 아래에 세력색 깃발 + 병력 수 배지
+  const st = opts.stationed;
+  if (st) {
+    const tile = state.tiles[st.index];
+    if (tile && tile.x >= range.x0 - 1 && tile.x <= range.x1 + 1 && tile.y >= range.y0 - 1 && tile.y <= range.y1 + 1) {
+      const p = origin(tile.x, tile.y);
+      const s = scale;
+      // 깃대와 깃발
+      ctx.fillStyle = 'rgba(40, 28, 18, 0.9)';
+      ctx.fillRect(p.x + s * 0.12, p.y + s * 0.18, Math.max(1, s * 0.05), s * 0.5);
+      ctx.fillStyle = st.color ?? '#e04b3b';
+      ctx.beginPath();
+      ctx.moveTo(p.x + s * 0.17, p.y + s * 0.18);
+      ctx.lineTo(p.x + s * 0.44, p.y + s * 0.27);
+      ctx.lineTo(p.x + s * 0.17, p.y + s * 0.36);
+      ctx.fill();
+      if (s >= 14) {
+        const label = st.troops >= 1000 ? `${Math.floor(st.troops / 100) / 10}k` : String(st.troops);
+        const fs = Math.max(8, Math.round(s * 0.26));
+        ctx.font = `bold ${fs}px system-ui, sans-serif`;
+        const tw = typeof ctx.measureText === 'function' ? ctx.measureText(label).width : fs * label.length * 0.6;
+        const bw = tw + fs * 0.7;
+        const bh = fs * 1.25;
+        const bx = p.x + s * 0.06;
+        const by = p.y + s * 0.94 - bh;
+        ctx.fillStyle = 'rgba(40, 28, 18, 0.85)';
+        ctx.fillRect(bx, by, bw, bh);
+        ctx.fillStyle = '#fff6dc';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(label, bx + bw / 2, by + bh / 2 + 0.5);
+      }
+    }
   }
 
   // 행군: 경로 점선 + 걷는 병종(정지 화면). UI 는 보통 위 겹친 캔버스에 drawMarchLayer 로 따로 움직여 그린다.
