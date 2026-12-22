@@ -1,8 +1,9 @@
 /**
  * v2 월드맵 캔버스 렌더러.
- * 따뜻한 주황 황토 바탕(몇 칸 단위로 밝기가 바뀌는 얼룩) 위에 강·호수·산·가을 숲·돌무더기·건초·거점·자원지·산적 소굴을 도트로 그린다.
+ * 따뜻한 주황 황토 바탕(칸보다 잘게 번지는 얼룩) 위에 호수·큰 바위산·가을 숲 무리·돌무더기·건초·
+ * 여러 칸 크기의 거점 성·산적 소굴을 도트로 그린다.
+ * 지형 데이터는 읽기만 하고, 같은 지형이 넓게 이어져도 바둑판처럼 보이지 않게 잡음으로 장식을 흩뿌린다.
  * 스킨 스프라이트·계절 팔레트에 기대지 않으므로 default·korea·steppe 어느 스킨에서도 같은 모습이다.
- * 게임 규칙은 계산하지 않는다(상태를 읽기만 한다).
  */
 import { tileToScreen, visibleTileRange, type Camera, type Viewport } from '../core/view';
 import type { GameState, Tile } from '../core/types';
@@ -22,8 +23,10 @@ export interface WorldRenderOptions {
 
 /** 이 칸 크기(px)보다 작으면 세부 도트(나무·산·건물)를 생략한다. */
 export const DETAIL_MIN_PX = 14;
-/** 바탕 얼룩 색(어두운 → 밝은). 몇 칸 크기의 부드러운 잡음으로 고른다. */
-export const GROUND = ['#CEA263', '#D6A26B', '#D6AE63', '#DEBA7B'] as const;
+/** 바탕 얼룩 색(어두운 → 밝은). 칸보다 잘게 번지는 부드러운 잡음으로 고른다. */
+export const GROUND = ['#CEA263', '#D6A26B', '#D6AE63', '#DEB273'] as const;
+/** 바탕 얼룩을 그리는 칸당 잘게 나눈 수(3 → 칸 하나를 3×3으로). */
+const GROUND_SUB = 3;
 
 function hash(x: number, y: number, seed: number): number {
   let h = (Math.imul(x + 1, 374761393) + Math.imul(y + 1, 668265263) + seed) | 0;
@@ -47,12 +50,15 @@ function smooth(x: number, y: number, seed: number, scale: number): number {
   return a + (b - a) * sx + (c - a) * sy + (a - b - c + d) * sx * sy;
 }
 
-/** 칸 바탕색: 3칸 크기 잡음 + 칸별 잡음을 섞어 GROUND 4색 중 하나(시드 고정). */
+/**
+ * 바탕색: 두 겹 잡음으로 GROUND 4색 중 하나(시드 고정).
+ * 좌표는 칸 단위이며 소수(칸 안의 잘게 나눈 자리)도 받는다.
+ */
 export function groundColor(x: number, y: number, seed = 0): string {
-  const v = smooth(x, y, seed, 4) * 0.85 + hash(x, y, seed + 11) * 0.15;
-  if (v < 0.42) return GROUND[0];
-  if (v < 0.58) return GROUND[1];
-  if (v < 0.72) return GROUND[2];
+  const v = smooth(x, y, seed, 2.6) * 0.7 + smooth(x, y, seed + 7, 0.9) * 0.3;
+  if (v < 0.4) return GROUND[0];
+  if (v < 0.55) return GROUND[1];
+  if (v < 0.68) return GROUND[2];
   return GROUND[3];
 }
 
@@ -80,45 +86,98 @@ export function cornerBrackets(left: number, top: number, size: number): [number
   ];
 }
 
-// ── 도트 패턴(한 글자 = 한 도트, '.' = 투명) ──
+// ── 도트 스프라이트(한 글자 = 한 도트, '.' = 투명) ──
 
 type Pattern = { rows: string[]; colors: Record<string, string> };
 
+const OUTLINE = '#5A3E2E';
+
+/** 글자 격자를 만드는 작은 도우미(큰 건물·산을 손으로 줄 맞추지 않고 도형으로 그린다). */
+class Grid {
+  readonly cells: string[][];
+  constructor(
+    readonly w: number,
+    readonly h: number,
+  ) {
+    this.cells = Array.from({ length: h }, () => Array.from({ length: w }, () => '.'));
+  }
+  set(x: number, y: number, ch: string): void {
+    if (x >= 0 && y >= 0 && x < this.w && y < this.h) this.cells[y][x] = ch;
+  }
+  rect(x0: number, y0: number, x1: number, y1: number, ch: string): void {
+    for (let y = y0; y <= y1; y += 1) for (let x = x0; x <= x1; x += 1) this.set(x, y, ch);
+  }
+  /** 가운데 cx, 위 반폭 → 아래 반폭으로 넓어지는 사다리꼴(기와지붕). */
+  trap(cx: number, y0: number, y1: number, top: number, bottom: number, ch: string): void {
+    for (let y = y0; y <= y1; y += 1) {
+      const t = y1 === y0 ? 1 : (y - y0) / (y1 - y0);
+      const half = Math.round(top + (bottom - top) * t);
+      this.rect(Math.round(cx - half), y, Math.round(cx + half) - 1, y, ch);
+    }
+  }
+  /** 비어 있는 칸 중 그림과 맞닿은 칸에 외곽선을 친다. */
+  outline(ch = 'k'): this {
+    const marks: [number, number][] = [];
+    for (let y = 0; y < this.h; y += 1)
+      for (let x = 0; x < this.w; x += 1) {
+        if (this.cells[y][x] !== '.') continue;
+        const near = [
+          [x - 1, y],
+          [x + 1, y],
+          [x, y - 1],
+          [x, y + 1],
+        ].some(([nx, ny]) => this.cells[ny]?.[nx] !== undefined && this.cells[ny][nx] !== '.' && this.cells[ny][nx] !== ch);
+        if (near) marks.push([x, y]);
+      }
+    for (const [x, y] of marks) this.cells[y][x] = ch;
+    return this;
+  }
+  pattern(colors: Record<string, string>): Pattern {
+    return { rows: this.cells.map((r) => r.join('')), colors };
+  }
+}
+
 const TREE: Pattern = {
-  rows: ['..gg..', '.gGggd', 'gGgggd', 'ggggdd', '.gddd.', '..tt..'],
-  colors: { g: '#D98A3A', G: '#F0B060', d: '#A85E2A', t: '#6E4628' },
+  rows: [
+    '...oooo...',
+    '..oOOoooo.',
+    '.oOOoooood',
+    '.oOooooodd',
+    'oooooooddd',
+    'oooooodddd',
+    '.oooddddd.',
+    '..dddddd..',
+    '....tt....',
+    '....tt....',
+  ],
+  colors: { o: '#E0913E', O: '#F4B868', d: '#B4642E', t: '#6E4628' },
 };
-const TREE_OLIVE: Pattern = { rows: TREE.rows, colors: { g: '#A3A23E', G: '#C9C25A', d: '#6F7430', t: '#6E4628' } };
-const PEBBLE: Pattern = { rows: ['.ww..', 'wwWl.', '.lll.', '...ww', '..wll'], colors: { w: '#EEE8DC', W: '#FFFFFF', l: '#B5AFA3' } };
-const TUFT: Pattern = { rows: ['g.g.g', '.ggg.', 'GGGGG'], colors: { g: '#B9A642', G: '#8C8A36' } };
-const HAY: Pattern = { rows: ['yyyyyy', 'YyyyyY', 'yyyyyy', 'YyyyyY', 'dddddd'], colors: { y: '#EFD27A', Y: '#D9B254', d: '#B58A3E' } };
-const MOUNTAIN: Pattern = {
-  rows: ['....ss....', '...sSms...', '..mmmMmm..', '.mmMmmmMd.', 'mmmmmMmddd', 'mmMmmmmddd'],
-  colors: { s: '#E9CFA4', S: '#F6E4C4', m: '#B88A5A', M: '#D2A878', d: '#8A6040' },
+const TREE_GOLD: Pattern = { rows: TREE.rows, colors: { o: '#D9A63C', O: '#F0CE6A', d: '#A47A2A', t: '#6E4628' } };
+const TREE_RUST: Pattern = { rows: TREE.rows, colors: { o: '#C9713A', O: '#E89A5C', d: '#94502A', t: '#6E4628' } };
+const PINE: Pattern = {
+  rows: ['...gg...', '...gG...', '..gGgd..', '..gggd..', '.gGggdd.', '.ggggdd.', 'gGgggddd', 'ggggdddd', '.ggdddd.', '...tt...', '...tt...'],
+  colors: { g: '#5E9A48', G: '#86BE5A', d: '#3E6E36', t: '#6E4628' },
 };
-const HILL: Pattern = {
-  rows: ['...hhh....', '.hhHhhhh..', 'hhhhhhhdd.'],
-  colors: { h: '#C6BEB5', H: '#EEE8DC', d: '#8E8579' },
+const BUSH: Pattern = { rows: ['.oOoo.', 'oOoood', '.oddd.'], colors: { o: '#B9A642', O: '#D8C860', d: '#8A7A30' } };
+const PEBBLES: Pattern = {
+  rows: ['.ww.....', 'wWwl..w.', '.lll.wWw', '......ll'],
+  colors: { w: '#EEE8DC', W: '#FFFFFF', l: '#B5AFA3' },
 };
-const CASTLE: Pattern = {
-  rows: ['f.........', 'ff........', 'k.w.w.w.w.', 'kwwwwwwwww', 'kwWwwwwWww', '.wwwddwwww', '.wwwddwwww', '.iiiiiiiii'],
-  colors: { f: '#C0392B', k: V2_TOKENS.ink, w: '#E9DDBF', W: '#A9967A', d: '#5B4030', i: V2_TOKENS.ink },
+const ROCKPILE: Pattern = {
+  rows: ['...ww.....', '..wWwl....', '.wwwwllw..', 'wWwwlwWwl.', 'wwwllwwwll', '.llll.lll.'],
+  colors: { w: '#E4DED2', W: '#FFFFFF', l: '#A9A397' },
 };
-const TENT: Pattern = {
-  rows: ['...r....', '...rr...', '...k....', '..kRk...', '.kRRRk..', 'kRRdRRk.', 'kkkdkkk.'],
-  colors: { r: V2_TOKENS.red, R: '#B8553A', k: V2_TOKENS.ink, d: '#3A2A1E' },
+const HAY: Pattern = {
+  rows: ['yyyyyyy', 'yYyyYyy', 'yyyyyyy', 'yYyyYyy', 'ddddddd'],
+  colors: { y: '#EBCB6A', Y: '#D9B254', d: '#B58A3E' },
 };
 const CROP: Pattern = {
-  rows: ['y.y.y.', 'Y.Y.Y.', 'y.y.y.', 'gggggg'],
-  colors: { y: '#F2C94C', Y: '#D9A520', g: '#7BA64A' },
+  rows: ['ydydydyd', 'YdYdYdYd', 'ydydydyd', 'YdYdYdYd', 'gggggggg'],
+  colors: { y: '#F2C94C', Y: '#D9A520', d: '#C9A044', g: '#7BA64A' },
 };
 const LOG: Pattern = {
   rows: ['.bbbbbo', 'bBbbbbo', 'bbbbbbo', '.bbbbbo'],
   colors: { b: '#9A6B43', B: '#C08A5A', o: '#E2C08C' },
-};
-const ROCK: Pattern = {
-  rows: ['..ll..', '.lLll.', 'llllld', 'lllddd'],
-  colors: { l: '#B8B2A6', L: '#DAD5CB', d: '#8A847A' },
 };
 const ORE: Pattern = {
   rows: ['..ii..', '.iIii.', 'iiiiid', 'iiiddd'],
@@ -129,16 +188,192 @@ const TOWER: Pattern = {
   colors: { k: V2_TOKENS.ink, w: '#E9DDBF', W: '#A9967A' },
 };
 
-function drawPattern(ctx: CanvasRenderingContext2D, p: Pattern, cx: number, bottom: number, unit: number): void {
+/** 여러 봉우리가 겹친 큰 바위산(약 3칸 폭). `flip`이면 좌우를 뒤집는다. */
+function buildMountain(peaks: [number, number, number][], w: number, h: number): Pattern {
+  const g = new Grid(w, h);
+  for (const [cx, tall, half] of peaks) {
+    for (let y = h - tall; y < h; y += 1) {
+      const t = (y - (h - tall)) / tall;
+      const hw = Math.max(0, Math.round(half * t));
+      for (let x = cx - hw; x <= cx + hw; x += 1) {
+        const lit = x < cx;
+        // 기슭 쪽은 한 단계 어둡게(봉우리 아래가 그늘)
+        const low = y > h - tall * 0.35 && (x + y) % 2 === 0;
+        g.set(x, y, lit ? (low ? 'm' : 'L') : low ? 'n' : 'D');
+      }
+      if (y < h - tall * 0.55) g.set(cx, y, 'r');
+    }
+  }
+  return g.outline().pattern({ L: '#E6CDA2', D: '#C7A77D', m: '#CDB089', n: '#A98B66', r: '#F3E2C2', k: '#8A6C4E' });
+}
+const MOUNTAIN_A = buildMountain(
+  [
+    [26, 20, 12],
+    [14, 26, 14],
+    [33, 11, 7],
+    [7, 13, 7],
+    [20, 9, 6],
+  ],
+  41,
+  28,
+);
+const MOUNTAIN_B = buildMountain(
+  [
+    [13, 18, 11],
+    [26, 24, 13],
+    [6, 10, 6],
+    [34, 13, 6],
+  ],
+  41,
+  28,
+);
+
+/** 거점 성(약 2칸 폭): 연녹색 성벽 안에 푸른 기와 2층 전각, 오른쪽 위 세력 깃발. */
+function buildPalace(): Pattern {
+  const g = new Grid(34, 38);
+  // 성벽과 안뜰
+  g.rect(2, 14, 31, 37, 'g');
+  g.rect(4, 16, 29, 37, 's');
+  g.rect(2, 14, 31, 14, 'G');
+  for (let x = 2; x <= 31; x += 3) g.set(x, 13, 'g');
+  // 성문
+  g.rect(14, 33, 19, 37, 'b');
+  g.rect(15, 34, 18, 37, 'd');
+  // 아래층 전각
+  g.rect(8, 24, 25, 32, 'w');
+  g.rect(8, 32, 25, 32, 'W');
+  for (const x of [9, 12, 21, 24]) g.rect(x, 25, x, 31, 'b');
+  g.rect(14, 26, 19, 31, 'b');
+  g.rect(15, 27, 18, 31, 'y');
+  g.trap(17, 18, 23, 9, 13, 'R');
+  g.trap(17, 18, 18, 9, 9, 'r');
+  g.trap(17, 23, 23, 13, 13, 'q');
+  // 위층 전각
+  g.rect(11, 12, 22, 17, 'w');
+  for (const x of [12, 15, 18, 21]) g.rect(x, 13, x, 16, 'b');
+  g.trap(17, 5, 11, 4, 10, 'R');
+  g.trap(17, 5, 5, 4, 4, 'r');
+  g.trap(17, 11, 11, 10, 10, 'q');
+  g.rect(15, 3, 18, 4, 'q');
+  // 깃발
+  g.rect(29, 1, 29, 13, 'p');
+  g.rect(30, 1, 33, 4, 'F');
+  return g.outline().pattern({
+    g: '#B7C89A',
+    G: '#8FA676',
+    s: '#EFE6CC',
+    w: '#F4EBD2',
+    W: '#CFC3A3',
+    b: '#6E4A34',
+    d: '#C0392B',
+    y: '#E8B84A',
+    R: '#6F9AAA',
+    r: '#A6CAD3',
+    q: '#4C7180',
+    p: '#5A3E2E',
+    F: '#C0392B',
+    k: OUTLINE,
+  });
+}
+const PALACE = buildPalace();
+
+/** 산적 소굴(약 2칸 폭): 통나무 목책, 주황 천막 지붕, 뿔 해골 장식, 청록 옷 보초. */
+function buildDen(): Pattern {
+  const g = new Grid(32, 28);
+  // 천막 지붕
+  g.trap(16, 5, 15, 3, 13, 'o');
+  for (let y = 7; y <= 15; y += 2) g.trap(16, y, y, 3 + Math.round((10 * (y - 5)) / 10), 3 + Math.round((10 * (y - 5)) / 10), 'O');
+  g.rect(15, 5, 16, 15, 'd');
+  // 해골 장식
+  g.rect(13, 2, 18, 6, 'w');
+  g.rect(14, 4, 14, 4, 'x');
+  g.rect(17, 4, 17, 4, 'x');
+  g.rect(10, 1, 12, 2, 'w');
+  g.rect(19, 1, 21, 2, 'w');
+  g.set(9, 0, 'w');
+  g.set(22, 0, 'w');
+  // 목책(통나무)
+  for (let x = 1; x <= 30; x += 1) {
+    const top = x % 3 === 0 ? 15 : 16;
+    g.rect(x, top, x, 26, x % 3 === 1 ? 'B' : 'b');
+  }
+  // 문
+  g.rect(12, 17, 19, 27, 'd');
+  for (let y = 18; y <= 26; y += 2) g.rect(13, y, 18, y, 'D');
+  // 보초 둘
+  for (const x of [3, 26]) {
+    g.rect(x, 17, x + 2, 19, 'h');
+    g.rect(x, 20, x + 2, 24, 'c');
+    g.rect(x, 25, x + 2, 26, 'b');
+  }
+  return g.outline().pattern({
+    o: '#E0703A',
+    O: '#F29A52',
+    d: '#B8452E',
+    D: '#E7865A',
+    w: '#F2EBDC',
+    x: '#3A2A22',
+    b: '#7A5236',
+    B: '#9E7048',
+    h: '#E8C9A0',
+    c: '#3F9A8C',
+    k: OUTLINE,
+  });
+}
+const DEN = buildDen();
+
+const spriteCache = new Map<Pattern, HTMLCanvasElement | null>();
+
+/** 도트 하나 = 1px 인 작은 캔버스로 한 번만 그려 두고, 확대해서 찍는다(칸 수백 개를 매 프레임 fillRect 하지 않게). */
+function spriteCanvas(p: Pattern): HTMLCanvasElement | null {
+  if (spriteCache.has(p)) return spriteCache.get(p) ?? null;
+  let canvas: HTMLCanvasElement | null = null;
+  try {
+    canvas = typeof document === 'undefined' ? null : document.createElement('canvas');
+    const c = canvas?.getContext('2d') ?? null;
+    if (!canvas || !c) canvas = null;
+    else {
+      canvas.width = p.rows[0].length;
+      canvas.height = p.rows.length;
+      p.rows.forEach((row, y) => {
+        for (let x = 0; x < row.length; x += 1) {
+          const col = p.colors[row[x]];
+          if (!col) continue;
+          c.fillStyle = col;
+          c.fillRect(x, y, 1, 1);
+        }
+      });
+    }
+  } catch {
+    canvas = null;
+  }
+  spriteCache.set(p, canvas);
+  return canvas;
+}
+
+/** 스프라이트를 아래 가운데(cx, bottom) 기준으로 도트 크기 unit 으로 찍는다. */
+function drawPattern(ctx: CanvasRenderingContext2D, p: Pattern, cx: number, bottom: number, unit: number, flip = false): void {
   const h = p.rows.length;
   const w = p.rows[0].length;
   const x0 = Math.round(cx - (w * unit) / 2);
   const y0 = Math.round(bottom - h * unit);
+  const sprite = spriteCanvas(p);
+  if (sprite && typeof ctx.drawImage === 'function') {
+    ctx.save();
+    ctx.imageSmoothingEnabled = false;
+    if (flip) {
+      ctx.translate(x0 + Math.round(w * unit), y0);
+      ctx.scale(-1, 1);
+      ctx.drawImage(sprite, 0, 0, Math.round(w * unit), Math.round(h * unit));
+    } else ctx.drawImage(sprite, x0, y0, Math.round(w * unit), Math.round(h * unit));
+    ctx.restore();
+    return;
+  }
   const u = Math.max(1, Math.ceil(unit));
   for (let ry = 0; ry < h; ry += 1) {
     const row = p.rows[ry];
     for (let rx = 0; rx < w; rx += 1) {
-      const c = p.colors[row[rx]];
+      const c = p.colors[row[flip ? w - 1 - rx : rx]];
       if (!c) continue;
       ctx.fillStyle = c;
       ctx.fillRect(x0 + Math.floor(rx * unit), y0 + Math.floor(ry * unit), u, u);
@@ -153,7 +388,7 @@ function plotPattern(tile: Tile): Pattern | null {
     case 'wood':
       return LOG;
     case 'stone':
-      return ROCK;
+      return ROCKPILE;
     case 'iron':
       return ORE;
     default:
@@ -175,25 +410,41 @@ function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: numbe
   ctx.closePath();
 }
 
-/** 거점 이름표: 칸 위 어두운 알약(작은 깃발 + 이름). */
-function drawPlate(ctx: CanvasRenderingContext2D, name: string, cx: number, bottom: number): void {
+/** 이름표: 건물 위 어두운 알약(왼쪽 흰 네모 아이콘 + 이름). icon 'home' = 빨간 지붕 집, 'den' = 해골. */
+function drawPlate(ctx: CanvasRenderingContext2D, name: string, cx: number, bottom: number, icon: 'home' | 'den', roof: string): void {
   ctx.font = "700 10px 'Noto Sans KR', system-ui, sans-serif";
-  const text = name.length > 8 ? `${name.slice(0, 8)}…` : name;
-  const w = Math.ceil((ctx.measureText?.(text).width ?? text.length * 7) + 24);
-  const h = 15;
+  const text = name.length > 9 ? `${name.slice(0, 9)}…` : name;
+  const w = Math.ceil((ctx.measureText?.(text).width ?? text.length * 7) + 26);
+  const h = 17;
   const x = Math.round(cx - w / 2);
   const y = Math.round(bottom - h);
-  ctx.fillStyle = 'rgba(58, 44, 36, 0.88)';
-  roundRect(ctx, x, y, w, h, 3);
+  ctx.fillStyle = 'rgba(52, 40, 32, 0.82)';
+  roundRect(ctx, x, y, w, h, 4);
   ctx.fill();
   ctx.fillStyle = '#FFFFF7';
-  ctx.fillRect(x + 2, y + 2, 11, 11);
-  ctx.fillStyle = '#C0392B';
-  ctx.fillRect(x + 4, y + 3, 7, 3);
+  ctx.fillRect(x + 2, y + 2, 13, 13);
+  if (icon === 'home') {
+    ctx.fillStyle = roof;
+    ctx.fillRect(x + 5, y + 4, 7, 2);
+    ctx.fillRect(x + 4, y + 6, 9, 2);
+    ctx.fillStyle = '#F4EBD2';
+    ctx.fillRect(x + 5, y + 8, 7, 5);
+    ctx.fillStyle = OUTLINE;
+    ctx.fillRect(x + 5, y + 12, 7, 1);
+    ctx.fillRect(x + 8, y + 10, 1, 2);
+  } else {
+    ctx.fillStyle = '#E0703A';
+    ctx.fillRect(x + 3, y + 3, 11, 11);
+    ctx.fillStyle = '#F2EBDC';
+    ctx.fillRect(x + 5, y + 5, 7, 6);
+    ctx.fillStyle = '#3A2A22';
+    ctx.fillRect(x + 6, y + 7, 2, 2);
+    ctx.fillRect(x + 9, y + 7, 2, 2);
+  }
   ctx.fillStyle = '#FFFFF7';
   ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
-  ctx.fillText(text, x + 17, y + h / 2 + 0.5);
+  ctx.fillText(text, x + 19, y + h / 2 + 0.5);
 }
 
 /** 말풍선(`팀 1`): 칸 위 가운데, 꼬리가 칸을 가리킨다. */
@@ -215,141 +466,235 @@ export function drawBubble(ctx: CanvasRenderingContext2D, text: string, cx: numb
   ctx.fillText(text, cx, y + h / 2 + 0.5);
 }
 
+type Sprite = { bottom: number; draw: () => void };
+
 export function renderWorld(ctx: CanvasRenderingContext2D, state: GameState, opts: WorldRenderOptions): void {
   const { camera, viewport, tilePx, mapW, mapH } = opts;
   const s = tilePx * camera.zoom;
   ctx.fillStyle = GROUND[0];
   ctx.fillRect(0, 0, viewport.width, viewport.height);
   const range = visibleTileRange(camera, viewport, tilePx, mapW, mapH);
-  const owner = (x: number, y: number): string | null =>
-    x < 0 || y < 0 || x >= mapW || y >= mapH ? null : (state.tiles[y * mapW + x]?.owner ?? null);
-  const factionColor = new Map(state.factions.map((f) => [f.id, f.color]));
+  const at = (x: number, y: number): Tile | undefined => (x < 0 || y < 0 || x >= mapW || y >= mapH ? undefined : state.tiles[y * mapW + x]);
   const capitals = new Map(state.factions.filter((f) => f.capital >= 0).map((f) => [f.capital, f]));
   const detail = s >= DETAIL_MIN_PX;
-  const unit = s / 12;
   const seed = state.seed | 0;
-  const isWater = (x: number, y: number) => x < 0 || y < 0 || x >= mapW || y >= mapH || state.tiles[y * mapW + x]?.terrain === 'water';
+  const isWater = (x: number, y: number) => {
+    const t = at(x, y);
+    return !t || t.terrain === 'water';
+  };
+  const corner = (x: number, y: number) => {
+    const p = tileToScreen(x, y, camera, viewport, tilePx);
+    return { cx: p.x, cy: p.y, left: p.x - s / 2, top: p.y - s / 2 };
+  };
 
-  // 1) 바탕: 주황 황토 얼룩 · 강/호수
+  // 1) 바탕: 칸을 3×3으로 잘게 나눠 얼룩을 번지게 칠하고, 호수는 물가선과 잔물결
+  const sub = s / GROUND_SUB;
   for (let y = range.y0; y <= range.y1; y += 1) {
     for (let x = range.x0; x <= range.x1; x += 1) {
-      const tile = state.tiles[y * mapW + x];
+      const tile = at(x, y);
       if (!tile) continue;
-      const p = tileToScreen(x, y, camera, viewport, tilePx);
-      const left = Math.floor(p.x - s / 2);
-      const top = Math.floor(p.y - s / 2);
-      const size = Math.ceil(s) + 1;
+      const { left, top } = corner(x, y);
       if (tile.terrain === 'water') {
+        const size = Math.ceil(s) + 1;
         ctx.fillStyle = V2_MAP.waterDeep;
-        ctx.fillRect(left, top, size, size);
-        if (detail) {
-          const r = hash(x, y, seed);
-          ctx.fillStyle = V2_MAP.waterLight;
-          ctx.fillRect(left + Math.floor(s * (0.15 + r * 0.4)), top + Math.floor(s * 0.3), Math.ceil(unit * 3), Math.ceil(unit));
-          ctx.fillRect(left + Math.floor(s * (0.45 - r * 0.25)), top + Math.floor(s * 0.68), Math.ceil(unit * 2), Math.ceil(unit));
-          // 물가: 이웃이 땅이면 그 변에 짙은 물가선 + 얕은 물
-          const edge = Math.max(1, Math.round(unit * 0.7));
-          const shallow = Math.max(1, Math.round(unit * 1.4));
-          const sides: [boolean, number, number, number, number][] = [
-            [!isWater(x, y - 1), left, top, size, 0],
-            [!isWater(x, y + 1), left, top + size - 1, size, 0],
-            [!isWater(x - 1, y), left, top, 0, size],
-            [!isWater(x + 1, y), left + size - 1, top, 0, size],
-          ];
-          for (const [land, sx, sy, w, h] of sides) {
-            if (!land) continue;
-            const horizontal = h === 0;
-            const back = horizontal ? (sy === top ? 0 : -shallow - edge + 1) : sx === left ? 0 : -shallow - edge + 1;
-            ctx.fillStyle = V2_MAP.edge;
-            if (horizontal) ctx.fillRect(sx, sy + (sy === top ? 0 : -edge + 1), w, edge);
-            else ctx.fillRect(sx + (sx === left ? 0 : -edge + 1), sy, edge, h);
-            ctx.fillStyle = V2_MAP.shallow;
-            if (horizontal) ctx.fillRect(sx, sy + (sy === top ? edge : back), w, shallow);
-            else ctx.fillRect(sx + (sx === left ? edge : back), sy, shallow, h);
-          }
-        }
+        ctx.fillRect(Math.floor(left), Math.floor(top), size, size);
+        if (!detail) continue;
+        const r = hash(x, y, seed);
+        const unit = s / 12;
+        ctx.fillStyle = V2_MAP.waterLight;
+        ctx.fillRect(left + s * (0.15 + r * 0.4), top + s * 0.3, unit * 3, unit);
+        ctx.fillRect(left + s * (0.45 - r * 0.25), top + s * 0.68, unit * 2, unit);
         continue;
       }
-      ctx.fillStyle = groundColor(x, y, seed);
-      ctx.fillRect(left, top, size, size);
-    }
-  }
-
-  // 2) 영토: 내 땅은 밝은 황토로 칠하고 바깥 경계에 세력색 선(내 땅 초록)
-  for (let y = range.y0; y <= range.y1; y += 1) {
-    for (let x = range.x0; x <= range.x1; x += 1) {
-      const tile = state.tiles[y * mapW + x];
-      if (!tile?.owner) continue;
-      const p = tileToScreen(x, y, camera, viewport, tilePx);
-      const left = p.x - s / 2;
-      const top = p.y - s / 2;
-      const mine = tile.owner === state.playerId;
-      const color = mine ? V2_MAP.mineLine : (factionColor.get(tile.owner) ?? V2_TOKENS.red);
-      ctx.fillStyle = mine ? V2_MAP.mineFill : color;
-      ctx.globalAlpha = mine ? 1 : 0.16;
-      ctx.fillRect(left, top, s, s);
-      ctx.globalAlpha = 1;
-      const bw = Math.max(1.5, s * 0.05);
-      ctx.fillStyle = color;
-      if (owner(x, y - 1) !== tile.owner) ctx.fillRect(left, top, s, bw);
-      if (owner(x, y + 1) !== tile.owner) ctx.fillRect(left, top + s - bw, s, bw);
-      if (owner(x - 1, y) !== tile.owner) ctx.fillRect(left, top, bw, s);
-      if (owner(x + 1, y) !== tile.owner) ctx.fillRect(left + s - bw, top, bw, s);
-    }
-  }
-
-  // 3) 지형·장식·구조물 도트
-  for (let y = range.y0; y <= range.y1; y += 1) {
-    for (let x = range.x0; x <= range.x1; x += 1) {
-      const tile = state.tiles[y * mapW + x];
-      if (!tile || tile.terrain === 'water') continue;
-      const p = tileToScreen(x, y, camera, viewport, tilePx);
-      const left = p.x - s / 2;
-      const top = p.y - s / 2;
-      if (capitals.has(tile.index)) continue;
       if (!detail) {
-        if (tile.beast) {
-          ctx.fillStyle = V2_TOKENS.red;
-          ctx.fillRect(p.x - s * 0.2, p.y - s * 0.2, s * 0.4, s * 0.4);
-        }
+        ctx.fillStyle = groundColor(x, y, seed);
+        ctx.fillRect(Math.floor(left), Math.floor(top), Math.ceil(s) + 1, Math.ceil(s) + 1);
         continue;
       }
-      const r = hash(x, y, seed + 3);
-      if (tile.terrain === 'forest') {
-        drawPattern(ctx, r < 0.5 ? TREE : TREE_OLIVE, left + s * 0.32, top + s * 0.62, unit);
-        drawPattern(ctx, r < 0.25 || r > 0.75 ? TREE_OLIVE : TREE, left + s * 0.68, top + s * 0.92, unit);
-      } else if (tile.terrain === 'mountain') {
-        drawPattern(ctx, MOUNTAIN, p.x, top + s * 0.92, unit * 1.15);
-      } else if (tile.terrain === 'hill') {
-        drawPattern(ctx, HILL, p.x, top + s * 0.82, unit);
-      } else if (!tile.beast && !tile.structure && !tile.plot) {
-        // 평지 장식: 조약돌 · 풀 · 건초
-        if (r < 0.06) drawPattern(ctx, PEBBLE, left + s * (0.3 + r * 3), top + s * (0.5 + r * 3), unit);
-        else if (r < 0.16) drawPattern(ctx, TUFT, left + s * (0.2 + (r - 0.06) * 4), top + s * 0.7, unit);
-        else if (r < 0.19) drawPattern(ctx, HAY, p.x, top + s * 0.8, unit * 1.3);
+      for (let j = 0; j < GROUND_SUB; j += 1)
+        for (let i = 0; i < GROUND_SUB; i += 1) {
+          ctx.fillStyle = groundColor(x + (i + 0.5) / GROUND_SUB - 0.5, y + (j + 0.5) / GROUND_SUB - 0.5, seed);
+          ctx.fillRect(Math.floor(left + i * sub), Math.floor(top + j * sub), Math.ceil(sub) + 1, Math.ceil(sub) + 1);
+        }
+    }
+  }
+  // 물가: 땅과 닿은 변에 밝은 얕은 물 + 짙은 물가선
+  if (detail) {
+    const edge = Math.max(1.5, s * 0.06);
+    const shallow = Math.max(2, s * 0.14);
+    for (let y = range.y0; y <= range.y1; y += 1)
+      for (let x = range.x0; x <= range.x1; x += 1) {
+        if (!isWater(x, y) || !at(x, y)) continue;
+        const { left, top } = corner(x, y);
+        const sides: [boolean, number, number, number, number][] = [
+          [!isWater(x, y - 1), left, top, s, 0],
+          [!isWater(x, y + 1), left, top + s, s, 0],
+          [!isWater(x - 1, y), left, top, 0, s],
+          [!isWater(x + 1, y), left + s, top, 0, s],
+        ];
+        for (const [land, sx, sy, w, h] of sides) {
+          if (!land) continue;
+          const inward = h === 0 ? (sy === top ? 1 : -1) : sx === left ? 1 : -1;
+          ctx.fillStyle = V2_MAP.waterLight;
+          if (h === 0) ctx.fillRect(sx, inward > 0 ? sy : sy - shallow - edge, w, shallow + edge);
+          else ctx.fillRect(inward > 0 ? sx : sx - shallow - edge, sy, shallow + edge, h);
+          ctx.fillStyle = V2_MAP.edge;
+          if (h === 0) ctx.fillRect(sx, inward > 0 ? sy : sy - edge, w, edge);
+          else ctx.fillRect(inward > 0 ? sx : sx - edge, sy, edge, h);
+        }
       }
-      if (tile.beast) {
-        drawPattern(ctx, TENT, p.x, top + s * 0.9, unit * 1.05);
-      } else if (tile.structure) {
-        drawPattern(ctx, TOWER, p.x, top + s * 0.85, unit * 1.2);
-      } else {
-        const plot = plotPattern(tile);
-        if (plot) drawPattern(ctx, plot, p.x, top + s * 0.86, unit * 1.1);
+  }
+
+  // 2) 영토: 안쪽은 밝은 노랑으로 칠하고, 바깥 경계에만 한 줄(내 땅 초록, 남의 땅 빨강)
+  const claimed = (x: number, y: number): string | null => {
+    const t = at(x, y);
+    if (!t) return null;
+    return t.owner ?? null;
+  };
+  for (let y = range.y0; y <= range.y1; y += 1) {
+    for (let x = range.x0; x <= range.x1; x += 1) {
+      const key = claimed(x, y);
+      if (!key) continue;
+      const { left, top } = corner(x, y);
+      ctx.fillStyle = V2_MAP.landFill;
+      ctx.fillRect(left, top, s, s);
+      if (detail) {
+        // 안쪽 칠에 성긴 도트 결(캡처의 디더 느낌)
+        ctx.fillStyle = '#E7C76B';
+        const d = s / 8;
+        for (let k = 0; k < 4; k += 1) {
+          const r = hash(x * 4 + k, y, seed + 21);
+          ctx.fillRect(left + r * (s - d), top + hash(x, y * 4 + k, seed + 22) * (s - d), d, d * 0.6);
+        }
       }
     }
   }
+  for (let y = range.y0; y <= range.y1; y += 1) {
+    for (let x = range.x0; x <= range.x1; x += 1) {
+      const key = claimed(x, y);
+      if (!key) continue;
+      const { left, top } = corner(x, y);
+      const color = key === state.playerId ? V2_MAP.mineLine : V2_MAP.enemyLine;
+      const bw = Math.max(1.5, s * 0.055);
+      ctx.fillStyle = color;
+      if (claimed(x, y - 1) !== key) ctx.fillRect(left - bw / 2, top - bw / 2, s + bw, bw);
+      if (claimed(x, y + 1) !== key) ctx.fillRect(left - bw / 2, top + s - bw / 2, s + bw, bw);
+      if (claimed(x - 1, y) !== key) ctx.fillRect(left - bw / 2, top - bw / 2, bw, s + bw);
+      if (claimed(x + 1, y) !== key) ctx.fillRect(left + s - bw / 2, top - bw / 2, bw, s + bw);
+    }
+  }
 
-  // 3b) 거점(칸보다 커서 이웃 칸 장식 위에 그린다)
+  // 3) 지형 장식·건물: 화면 밖 두 칸까지 모아 아래쪽(앞)부터 늦게 그린다
+  const sprites: Sprite[] = [];
+  const push = (p: Pattern, cx: number, bottom: number, unit: number, flip = false) =>
+    sprites.push({ bottom, draw: () => drawPattern(ctx, p, cx, bottom, unit, flip) });
+  const pad = 2;
+  const x0 = Math.max(0, range.x0 - pad);
+  const x1 = Math.min(mapW - 1, range.x1 + pad);
+  const y0 = Math.max(0, range.y0 - pad);
+  const y1 = Math.min(mapH - 1, range.y1 + pad + 1);
+  const small = s / 16;
+  if (detail) {
+    for (let y = y0; y <= y1; y += 1) {
+      for (let x = x0; x <= x1; x += 1) {
+        const tile = at(x, y);
+        if (!tile || tile.terrain === 'water' || capitals.has(tile.index) || tile.beast) continue;
+        const { cx, left, top } = corner(x, y);
+        const r = hash(x, y, seed + 3);
+        const r2 = hash(x, y, seed + 4);
+        const plot = plotPattern(tile);
+        if (tile.structure) {
+          push(TOWER, cx, top + s * 0.85, s / 10);
+          continue;
+        }
+        if (plot) {
+          push(plot, cx, top + s * 0.8, plot === CROP ? s / 11 : s / 12);
+          continue;
+        }
+        if (tile.owner) {
+          // 영토 안은 거의 비우고 건초만 가끔
+          if (r < 0.08) push(HAY, left + s * (0.3 + r2 * 0.4), top + s * 0.8, small * 1.2);
+          continue;
+        }
+        if (tile.terrain === 'forest') {
+          // 숲: 잡음으로 무리를 지어 1~3그루(빈 땅도 남긴다)
+          const dense = smooth(x, y, seed + 5, 2.2) * 0.8 + r * 0.2;
+          const n = dense > 0.7 ? 3 : dense > 0.6 ? 2 : dense > 0.5 ? 1 : 0;
+          for (let k = 0; k < n; k += 1) {
+            const jx = hash(x * 3 + k, y, seed + 6);
+            const jy = hash(x, y * 3 + k, seed + 7);
+            const kind = hash(x + k, y - k, seed + 8);
+            const tree = kind < 0.12 ? PINE : kind < 0.4 ? TREE_GOLD : kind < 0.55 ? TREE_RUST : TREE;
+            push(tree, left + s * (0.2 + jx * 0.6), top + s * (0.45 + jy * 0.5), small * (0.9 + jx * 0.25));
+          }
+          if (n === 0 && r2 < 0.12) push(BUSH, left + s * (0.25 + r * 0.5), top + s * 0.75, small);
+        } else if (tile.terrain === 'hill') {
+          if (r < 0.14) push(PEBBLES, left + s * (0.25 + r2 * 0.5), top + s * (0.5 + r * 1.5), small * 1.1);
+          else if (r < 0.2) push(ROCKPILE, cx, top + s * 0.8, small * 1.2);
+          else if (r < 0.26) push(BUSH, left + s * (0.25 + r2 * 0.5), top + s * 0.7, small);
+          else if (r < 0.3) push(TREE_GOLD, left + s * (0.3 + r2 * 0.4), top + s * 0.85, small);
+        } else if (tile.terrain === 'mountain') {
+          // 산 칸은 3×3 묶음마다 큰 바위산 하나 + 기슭에 나무
+          const bx = Math.floor(x / 3);
+          const by = Math.floor(y / 3);
+          const start = Math.floor(hash(bx, by, seed + 9) * 9);
+          let anchor = -1;
+          for (let k = 0; k < 9 && anchor < 0; k += 1) {
+            const o = (start + k) % 9;
+            const t = at(bx * 3 + (o % 3), by * 3 + Math.floor(o / 3));
+            if (t?.terrain === 'mountain') anchor = t.index;
+          }
+          if (anchor === tile.index) {
+            const flip = r2 < 0.5;
+            push(r < 0.5 ? MOUNTAIN_A : MOUNTAIN_B, cx, top + s * 1.0, (s * 2.7) / 41, flip);
+          } else if (r < 0.35) {
+            push(r < 0.12 ? PINE : r < 0.24 ? TREE : TREE_RUST, left + s * (0.2 + r2 * 0.6), top + s * (0.6 + r * 0.8), small);
+          }
+        } else if (r < 0.035) push(HAY, left + s * (0.3 + r2 * 0.4), top + s * 0.75, small * 1.2);
+        else if (r < 0.09) push(PEBBLES, left + s * (0.25 + r2 * 0.5), top + s * 0.7, small);
+        else if (r < 0.13) push(BUSH, left + s * (0.25 + r2 * 0.5), top + s * 0.72, small);
+        else if (r < 0.145) push(TREE, left + s * (0.3 + r2 * 0.4), top + s * 0.85, small);
+      }
+    }
+  }
+  // 짐승 소굴(칸보다 조금 큰 목책 막사). 짐승 칸이 많아 이름표는 팝업에만 둔다.
+  for (let y = y0; y <= y1; y += 1)
+    for (let x = x0; x <= x1; x += 1) {
+      const tile = at(x, y);
+      if (!tile?.beast) continue;
+      const { cx, cy, top } = corner(x, y);
+      if (!detail) {
+        ctx.fillStyle = V2_TOKENS.red;
+        ctx.fillRect(cx - s * 0.2, cy - s * 0.2, s * 0.4, s * 0.4);
+        continue;
+      }
+      const unit = (s * 1.15) / 32;
+      push(DEN, cx, top + s * 0.98, unit);
+    }
+  // 거점 성(약 2칸 폭, 칸 아래쪽에 맞춤) + 이름표
   for (const [index, capital] of capitals) {
     const tile = state.tiles[index];
-    if (!tile || tile.x < range.x0 - 1 || tile.x > range.x1 + 1 || tile.y < range.y0 - 1 || tile.y > range.y1 + 1) continue;
-    const p = tileToScreen(tile.x, tile.y, camera, viewport, tilePx);
-    const top = p.y - s / 2;
-    const flag = { ...CASTLE, colors: { ...CASTLE.colors, f: capital.color } };
-    const cu = (s * 1.7) / 10;
-    drawPattern(ctx, flag, p.x, top + s * 0.98, cu);
-    if (detail) drawPlate(ctx, capital.name, p.x, top + s * 0.98 - cu * 8 - 2);
+    if (!tile || tile.x < x0 || tile.x > x1 || tile.y < y0 || tile.y > y1) continue;
+    const { cx, top } = corner(tile.x, tile.y);
+    const unit = (s * 2.4) / 34;
+    const bottom = top + s * 1.02;
+    const mine = capital.id === state.playerId;
+    const art = { rows: PALACE.rows, colors: { ...PALACE.colors, F: capital.color } };
+    sprites.push({
+      bottom,
+      draw: () => {
+        if (detail) {
+          drawPattern(ctx, art, cx, bottom, unit);
+          drawPlate(ctx, capital.name, cx, bottom - 38 * unit + 8, 'home', mine ? '#C0392B' : '#6F9AAA');
+        } else {
+          ctx.fillStyle = capital.color;
+          ctx.fillRect(cx - s * 0.3, bottom - s * 0.8, s * 0.6, s * 0.6);
+        }
+      },
+    });
   }
+  sprites.sort((a, b) => a.bottom - b.bottom);
+  for (const sp of sprites) sp.draw();
 
   // 4) 시작 후보 · 출정 가능 칸
   const outline = (index: number, color: string, dash: number[]) => {
@@ -391,7 +736,7 @@ export function renderWorld(ctx: CanvasRenderingContext2D, state: GameState, opt
     // 한 칸에 여러 팀이면 아래로 엇갈려 쌓는다(거점은 이름표 아래부터).
     const k = stacked.get(team.index) ?? 0;
     stacked.set(team.index, k + 1);
-    const base = capitals.has(team.index) ? p.y - s * 0.05 : p.y - s / 2;
+    const base = capitals.has(team.index) ? p.y - s * 0.6 : p.y - s / 2;
     drawBubble(ctx, team.label, p.x + (k % 2 === 0 ? 0 : s * 0.3), base + k * 18);
   }
 }

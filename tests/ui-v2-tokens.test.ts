@@ -50,9 +50,9 @@ describe('v2 디자인 토큰', () => {
     expect([...seen].every((c) => (GROUND as readonly string[]).includes(c))).toBe(true);
     expect(seen.size).toBeGreaterThanOrEqual(3);
     expect(groundColor(5, 9, 7)).toBe(groundColor(5, 9, 7));
-    // 이웃 칸은 대개 같은 색(몇 칸 크기 얼룩)
+    // 칸을 3등분한 이웃 자리는 대개 같은 색(칸보다 큰 얼룩)
     let same = 0;
-    for (let x = 0; x < 100; x += 1) if (groundColor(x, 3, 7) === groundColor(x + 1, 3, 7)) same += 1;
+    for (let x = 0; x < 100; x += 1) if (groundColor(x / 3, 3, 7) === groundColor((x + 1) / 3, 3, 7)) same += 1;
     expect(same).toBeGreaterThan(50);
   });
 

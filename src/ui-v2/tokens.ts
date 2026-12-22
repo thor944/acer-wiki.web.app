@@ -48,8 +48,10 @@ export const V2_MAP = {
   waterLight: '#94CFD6',
   shallow: '#6BB6AD',
   edge: '#294D52',
-  mineFill: '#E2C27A',
-  mineLine: '#3C8C3C',
+  /** 영토 안쪽 칠(내 땅·남의 땅 공통) */
+  landFill: '#EFC773',
+  mineLine: '#31824A',
+  enemyLine: '#B53842',
   select: '#EFC35A',
   /** 팝업·말풍선 바탕/테두리 */
   popFill: '#FFFFF7',
