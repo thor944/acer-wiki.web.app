@@ -260,12 +260,19 @@ describe('자원지 정기 수확 보물상자', () => {
 describe('고정기: 자원지 레벨 보상(영토 레벨과 무관)', () => {
   const all = (m: Map<string, Set<string>>) => new Set([...m.values()].flatMap((x) => [...x]));
 
-  it('석재 자원지 Lv.5 에서만 고정기가 나오고, 다른 자원지·낮은 레벨에서는 나오지 않는다', () => {
-    expect(plotLevelDropsFor('stone', 5).map((d) => d.item)).toEqual(['fixer']);
-    for (const lv of [1, 2, 3, 4]) expect(plotLevelDropsFor('stone', lv)).toEqual([]);
+  it('석재 자원지 Lv.4 는 드물게(1개), Lv.5 는 더 자주(1~2개) 고정기가 나오고, Lv.1~3·다른 자원지에서는 나오지 않는다', () => {
+    const lv4 = plotLevelDropsFor('stone', 4);
+    const lv5 = plotLevelDropsFor('stone', 5);
+    expect(lv4.map((d) => d.item)).toEqual(['fixer']);
+    expect(lv5.map((d) => d.item)).toEqual(['fixer']);
+    expect(lv4[0].chance).toBeLessThan(lv5[0].chance);
+    expect(lv4[0].amount).toEqual([1, 1]);
+    expect(lv5[0].amount).toEqual([1, 2]);
+    for (const lv of [1, 2, 3]) expect(plotLevelDropsFor('stone', lv)).toEqual([]);
     expect(plotLevelDropsFor('wood', 5)).toEqual([]);
     expect(plotLevelDropsFor(null, 5)).toEqual([]);
-    for (const lv of [1, 2, 3, 4]) expect(all(rolledKeys(started(), 'stone', 300, lv)).has('fixer')).toBe(false);
+    for (const lv of [1, 2, 3]) expect(all(rolledKeys(started(), 'stone', 300, lv)).has('fixer')).toBe(false);
+    expect(all(rolledKeys(started(), 'stone', 300, 4)).has('fixer')).toBe(true);
     expect(all(rolledKeys(started(), 'stone', 300, 5)).has('fixer')).toBe(true);
     expect(all(rolledKeys(started(), 'wood', 300, 5)).has('fixer')).toBe(false);
   });

@@ -14,7 +14,7 @@ import { territoryScore, territoryScoreBonus } from './territory-score';
  * - 특수 보상은 자원지 종류에 묶인다: 석재 자원지 → 철(중급부터), 목재 자원지 → 경험치 두루마리·승급패(상급만).
  *   확률은 영토 레벨이 높을수록 오른다.
  * - 자원지 레벨 보상(plotLevelDrops): 영토 레벨·상자 등급과 상관없이 그 자원지의 레벨로만 정한다.
- *   석재 자원지 Lv.5 → 고정기.
+ *   석재 자원지 Lv.4(드물게)·Lv.5(더 자주) → 고정기.
  * - 영지 점수(territory-score.ts)가 높을수록 기본 자원 +% 와 상급 가중치 +가 붙는다.
  * - 정기 수확: harvestIntervalMinutes 마다 내 자원지 하나하나가 harvestChestChance 확률로 그 칸의 보물상자를 하나 더 준다.
  */
@@ -46,7 +46,7 @@ export function specialDropsFor(plotKind: string | null | undefined, grade: Ches
 /** 이 자원지(종류·레벨)에서 나오는 자원지 레벨 보상. 영토 레벨과 무관하다. */
 export function plotLevelDropsFor(plotKind: string | null | undefined, plotLevel: number | null | undefined): PlotLevelDrop[] {
   if (!plotKind || !plotLevel) return [];
-  return (TR().plotLevelDrops?.[plotKind] ?? []).filter((d) => plotLevel >= d.minLevel);
+  return (TR().plotLevelDrops?.[plotKind] ?? []).filter((d) => plotLevel >= d.minLevel && plotLevel <= (d.maxLevel ?? Infinity));
 }
 
 export function chestGradeName(grade: ChestGradeId): string {

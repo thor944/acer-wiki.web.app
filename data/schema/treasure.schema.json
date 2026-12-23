@@ -53,7 +53,7 @@
         "items": {
           "allOf": [{ "$ref": "#/definitions/drop" }],
           "required": ["minLevel"],
-          "properties": { "minLevel": { "type": "integer", "minimum": 1 } }
+          "properties": { "minLevel": { "type": "integer", "minimum": 1 }, "maxLevel": { "type": "integer", "minimum": 1 } }
         }
       }
     },
