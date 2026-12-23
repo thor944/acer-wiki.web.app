@@ -2,28 +2,31 @@ import { specs } from '../spec';
 import type { GameState, TroopStack } from './types';
 import { simulateBattle } from './battle';
 import { defenderSide, playerArmySide } from './combat';
-import {
-  armyAway,
-  armyBase,
-  armySecondsPerTile,
-  canMarchAttack,
-  canMarchClaim,
-  planRoute,
-  secondsPerTileFor,
-  type MarchCheck,
-} from './march';
+import { canMarchAttack, canMarchClaim, planRoute, secondsPerTileFor, soldierSecondsPerTile, squadBase, startAttackMarch, startClaimMarch, type MarchCheck, type MarchStart } from './march';
+import { idleSquads, liveSquads, squadAway, withSquads } from './squads';
 import { capitalIndex, tileLevel, tileLevelTier } from './territory';
 import { hashSeed, mulberry32 } from './rng';
 
 /**
  * 타일 `[점령]` → `군대 선택` 출정 모달의 순수 로직.
- * - 군대 카드: 출전 부대(1팀) + 외부 영토 주둔군. 출정할 수 있는 군대는 지금 규칙상 출전 부대 하나뿐이라
+ * - 군대 카드: 출전 부대의 팀(부대 1개 = 1팀, 1팀~5팀) + 외부 영토 주둔군. 팀마다 따로 출정한다.
  *   주둔군 카드는 위치·행군 시간만 보여 주고 고를 수 없다(사유 표시).
+ * - 한 번에 고른 팀들은 같은 시각에 닿아 함께 싸운다(빠른 팀이 늦게 떠난다).
  * - 선택 상한은 원작 화면처럼 5팀(`선택함: N/5`).
  * - `[예측]`: 지금 부대로 같은 전투를 몇 번 모의해 승률·예상 손실을 낸다(상태는 바꾸지 않는다).
  */
 export const DISPATCH_MAX = 5;
+/** 예전 '출전 부대 전체' 카드 id(호환용). 지금 팀 카드 id 는 squadCardId(병종 id). */
 export const MAIN_ARMY_ID = 'army';
+
+export function squadCardId(soldierId: string): string {
+  return `squad:${soldierId}`;
+}
+
+/** 카드 id → 병종 id(팀 카드가 아니면 null). */
+export function squadIdOfCard(id: string): string | null {
+  return id.startsWith('squad:') ? id.slice('squad:'.length) : null;
+}
 
 export type DispatchKind = 'attack' | 'claim';
 
@@ -33,8 +36,15 @@ export function dispatchKind(state: GameState, index: number): DispatchKind {
   return owner !== null && owner !== state.playerId ? 'attack' : 'claim';
 }
 
-export function dispatchCheck(state: GameState, index: number): MarchCheck {
-  return dispatchKind(state, index) === 'attack' ? canMarchAttack(state, index) : canMarchClaim(state, index);
+export function dispatchCheck(state: GameState, index: number, ids?: readonly string[]): MarchCheck {
+  return dispatchKind(state, index) === 'attack' ? canMarchAttack(state, index, ids) : canMarchClaim(state, index, ids);
+}
+
+/** 고른 카드들의 팀을 출정시킨다(공격·점령). */
+export function launchDispatch(state: GameState, index: number, selected: readonly string[]): MarchStart {
+  const ids = selected.map(squadIdOfCard).filter((x): x is string => x !== null);
+  if (ids.length === 0) return { ok: false, reason: '출정할 팀을 고르세요', plan: null, march: null, marches: [] };
+  return dispatchKind(state, index) === 'attack' ? startAttackMarch(state, index, ids) : startClaimMarch(state, index, ids);
 }
 
 export interface DifficultyBadge {
@@ -85,31 +95,24 @@ function where(state: GameState, index: number): string {
   return `${label} (${tile?.x ?? 0},${tile?.y ?? 0})`;
 }
 
-/** 출정 모달의 군대 카드(최대 5장): 팀 카드에 목표까지 행군 시간·출정 가능 여부를 붙인다. */
+/** 출정 모달의 군대 카드: 팀 카드에 목표까지 행군 시간·출정 가능 여부를 붙인다. */
 export function dispatchArmies(state: GameState, target: number): DispatchArmyCard[] {
-  const check = dispatchCheck(state, target);
-  return troopCards(state)
-    .slice(0, DISPATCH_MAX)
-    .map((card) => {
-      const main = card.id === MAIN_ARMY_ID;
-      const spt = main ? armySecondsPerTile(state) : secondsPerTileFor(card.units.map((u) => u.soldierId));
-      const plan =
-        main && check.plan
-          ? check.plan
-          : card.at !== null && card.at !== target && card.units.length > 0
-            ? planRoute(state, card.at, target, spt)
-            : null;
-      return {
-        id: card.id,
-        name: card.name,
-        location: card.location,
-        at: card.at,
-        units: card.units,
-        marchSeconds: plan && plan.ok ? plan.seconds : null,
-        selectable: main ? check.ok : false,
-        reason: main ? (check.ok ? null : check.reason) : '주둔군은 영지를 지킵니다(출정 불가)',
-      };
-    });
+  return troopCards(state).map((card) => {
+    const squadId = squadIdOfCard(card.id);
+    const spt = squadId ? soldierSecondsPerTile(squadId) : secondsPerTileFor(card.units.map((u) => u.soldierId));
+    const plan = card.at !== null && card.at !== target && card.units.length > 0 ? planRoute(state, card.at, target, spt) : null;
+    const check = squadId ? dispatchCheck(state, target, [squadId]) : null;
+    return {
+      id: card.id,
+      name: card.name,
+      location: card.location,
+      at: card.at,
+      units: card.units,
+      marchSeconds: plan && plan.ok ? plan.seconds : null,
+      selectable: check ? check.ok : false,
+      reason: check ? (check.ok ? null : check.reason) : '주둔군은 영지를 지킵니다(출정 불가)',
+    };
+  });
 }
 
 // ── `[모든 군대]` 탭 팀 카드 ────────────────────────────────────────────────
@@ -143,30 +146,31 @@ function isLocal(state: GameState, at: number | null): boolean {
   return Math.max(Math.abs(a.x - c.x), Math.abs(a.y - c.y)) <= LOCAL_REGION_RADIUS;
 }
 
-/** 팀 카드 목록: 출전 부대(1팀) + 외부 영토 주둔군. */
+/** 팀 카드 목록: 출전 부대의 팀(1팀~) + 외부 영토 주둔군. */
 export function troopCards(state: GameState): TroopCard[] {
   const cards: TroopCard[] = [];
-  const units = state.army.filter((s) => s.count > 0).map((s) => ({ soldierId: s.soldierId, level: s.level, count: s.count }));
-  const away = armyAway(state);
-  const base = armyBase(state);
-  const at = away || base < 0 ? null : base;
-  const status: TroopStatus = units.length === 0 ? 'empty' : away ? 'marching' : base === capitalIndex(state) ? 'idle' : 'stationed';
-  cards.push({
-    id: MAIN_ARMY_ID,
-    name: '1팀',
-    location: away ? '행군 중' : base >= 0 ? where(state, base) : '-',
-    at,
-    units,
-    status,
-    chests: (state.chests ?? []).length,
-    local: isLocal(state, at),
+  const capital = capitalIndex(state);
+  liveSquads(state).forEach((squad, i) => {
+    const away = squadAway(state, squad.soldierId);
+    const base = squadBase(state, squad);
+    const at = away || base < 0 ? null : base;
+    cards.push({
+      id: squadCardId(squad.soldierId),
+      name: `${i + 1}팀`,
+      location: away ? '행군 중' : base >= 0 ? where(state, base) : '-',
+      at,
+      units: [{ soldierId: squad.soldierId, level: squad.level, count: squad.count }],
+      status: away ? 'marching' : base === capital ? 'idle' : 'stationed',
+      chests: i === 0 ? (state.chests ?? []).length : 0,
+      local: isLocal(state, at),
+    });
   });
   for (const holding of state.holdings ?? []) {
     const stacks = holding.garrison.filter((s) => s.count > 0);
     if (stacks.length === 0 || state.tiles[holding.index]?.owner !== state.playerId) continue;
     cards.push({
       id: `garrison:${holding.index}`,
-      name: `주둔군 ${cards.length}`,
+      name: `주둔군 ${cards.filter((c) => c.status === 'garrison').length + 1}`,
       location: where(state, holding.index),
       at: holding.index,
       units: stacks.map((s) => ({ ...s })),
@@ -221,9 +225,10 @@ export function predictionVerdict(winRate: number): string {
  * 지금 출전 부대로 target 을 치면 어떻게 될지 모의한다(결정론, 상태 불변).
  * 실제 전투와 같은 유닛·방어 보정으로 시드만 바꿔 samples 번 돌린다.
  */
-export function predictBattle(state: GameState, target: number, samples = PREDICT_SAMPLES): BattlePrediction {
+export function predictBattle(state: GameState, target: number, samples = PREDICT_SAMPLES, selected?: readonly string[]): BattlePrediction {
   const tile = state.tiles[target];
-  const attacker = playerArmySide(state);
+  const ids = selected ? selected.map(squadIdOfCard).filter((x): x is string => x !== null) : idleSquads(state).map((s) => s.soldierId);
+  const attacker = withSquads(ids, () => playerArmySide(state));
   const defender = tile ? defenderSide(state, tile) : { units: [], squads: [], label: '-', defense: 0 };
   const armyUnits = attacker.units.length;
   const enemyUnits = defender.units.length;

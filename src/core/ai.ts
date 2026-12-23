@@ -1,4 +1,5 @@
 import { recordBattle } from './battle-log';
+import { fightingSquads } from './squads';
 import { invasionProfile, specs } from '../spec';
 import type { MapSpec } from '../spec/types';
 import { makeUnit, simulateBattle, type Unit } from './battle';
@@ -259,7 +260,7 @@ function aiSquadSummary(faction: Faction, troops: number) {
 function applyDefenderLosses(state: GameState, losses: number, lost: TroopStack[]): number {
   let remaining = losses;
   let applied = 0;
-  for (const squad of state.army) {
+  for (const squad of fightingSquads(state)) {
     if (remaining <= 0) break;
     const take = Math.min(squad.count, remaining);
     squad.count -= take;
@@ -290,9 +291,8 @@ function resolvePlayerInvasion(state: GameState, threat: PendingInvasion): void 
     state.log.push({ at: state.clockMinutes, text: `동맹 지원군이 ${faction.name}의 침공을 막아 냈습니다.`, kind: 'invasion' });
     return;
   }
-  // v6: 출정 중인 부대는 수비에 오지 못하고, 그 영토의 주둔 병력이 앞에 선다.
-  const away = (state.marches ?? []).some((m) => m.usesArmy);
-  const army = away ? { units: [], squads: [], label: '내 부대', defense: 0 } : playerArmySide(state, undefined, 'defender');
+  // v6: 행군 중인 팀은 수비에 오지 못하고, 그 영토의 주둔 병력이 앞에 선다. 행군 중이 아닌 팀은 모두 수비에 나선다.
+  const army = fightingSquads(state).length === 0 ? { units: [], squads: [], label: '내 부대', defense: 0 } : playerArmySide(state, undefined, 'defender');
   const garrison = garrisonSide(state, tile.index);
   const defender = {
     units: [...garrison.units, ...army.units],
@@ -313,7 +313,7 @@ function resolvePlayerInvasion(state: GameState, threat: PendingInvasion): void 
   attachRoster(report, attackUnits, defender.units);
   const lost: TroopStack[] = [];
   const garrisonLosses = applyGarrisonLosses(holdingAt(state, tile.index), report.defenderLosses, lost);
-  const playerLosses = garrisonLosses + (away ? 0 : applyDefenderLosses(state, report.defenderLosses - garrisonLosses, lost));
+  const playerLosses = garrisonLosses + (applyDefenderLosses(state, report.defenderLosses - garrisonLosses, lost));
   // 병원: 잃은 수비 병력 일부가 부상병으로 돌아온다.
   admitWounded(state, lost);
   faction.troops = Math.max(0, faction.troops - report.attackerLosses);

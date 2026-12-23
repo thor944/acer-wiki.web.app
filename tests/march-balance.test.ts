@@ -73,7 +73,7 @@ describe('빈 땅 점령 행군', () => {
     // 부대는 본성으로 돌아가지 않고 점령한 칸에 주둔한다.
     expect(state.marches).toHaveLength(0);
     expect(armyAway(state)).toBe(false);
-    expect(state.armyAt).toBe(target);
+    expect(state.army[0]?.at ?? null).toBe(target);
   });
 
   it('출전 부대가 없으면 점령할 수 없다', () => {

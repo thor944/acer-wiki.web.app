@@ -1,5 +1,5 @@
 import { buildingDef } from './management';
-import type { GameState } from './types';
+import type { GameState, MarchState } from './types';
 import { STATE_VERSION } from './game';
 import { aiInterval } from './pace';
 import { assignAlliances, initVictoryState } from './victory';
@@ -109,15 +109,38 @@ export function migrate(state: GameState): GameState | null {
   return normalize(state);
 }
 
+/** 예전 세이브의 '부대 전체' 행군(팀이 안 적힌 출전 부대 행군)을 팀마다 1건으로 나눈다. 같은 묶음으로 함께 도착한다. */
+export function splitLegacyArmyMarches(state: GameState): void {
+  if (!Array.isArray(state.marches)) return;
+  const out: MarchState[] = [];
+  let seq = typeof state.marchSeq === 'number' ? state.marchSeq : 1;
+  for (const m of state.marches) {
+    if (!m.usesArmy || m.squad !== undefined) {
+      out.push(m);
+      continue;
+    }
+    const squads = state.army.filter((s) => s.count > 0);
+    squads.forEach((s, k) => {
+      out.push({ ...m, id: k === 0 ? m.id : seq++, squad: s.soldierId, group: m.id, troops: [], path: m.path.map((w) => ({ ...w })) });
+    });
+  }
+  state.marches = out;
+  state.marchSeq = Math.max(seq, ...out.map((m) => m.id + 1), 1);
+}
+
 function normalize(state: GameState): GameState {
   state.reserve = (state.reserve ?? []).map((squad) => ({ ...squad, heroId: squad.heroId ?? null, equipmentIds: squad.equipmentIds ?? [] }));
   state.army = (state.army ?? []).map((squad) => ({ ...squad, heroId: squad.heroId ?? null, equipmentIds: squad.equipmentIds ?? [] }));
-  // 주둔 좌표가 없는 예전 세이브는 본성에 있는 것으로 본다. 내 땅이 아니게 된 칸도 본성으로 되돌린다.
-  const at = state.armyAt;
-  state.armyAt =
+  // 팀(부대)마다 주둔 칸을 갖는다. 예전 세이브의 부대 전체 주둔 칸(armyAt)은 모든 팀에 옮긴다.
+  // 내 땅이 아니게 된 칸·본성은 본성(null)으로 둔다.
+  const validAt = (at: unknown): number | null =>
     typeof at === 'number' && Number.isInteger(at) && state.tiles?.[at]?.owner === state.playerId && !(state.factions ?? []).some((f) => f.capital === at)
       ? at
       : null;
+  const legacyAt = validAt(state.armyAt);
+  for (const squad of state.army) squad.at = validAt(squad.at === undefined ? legacyAt : squad.at);
+  delete state.armyAt;
+  splitLegacyArmyMarches(state);
   // 없어진 건물(예: v6 초기 본성 마당의 농장·벌목장·채석장·제철소)은 버린다.
   state.buildings = (state.buildings ?? []).filter((b) => buildingDef(b.id) !== null);
   state.recruits = state.recruits ?? [];

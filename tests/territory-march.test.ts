@@ -122,7 +122,7 @@ describe('공격 행군 — 실시간 진행·도착 전투·귀환', () => {
     expect(state.lastReport).not.toBeNull();
     expect(state.marches).toHaveLength(0);
     expect(armyAway(state)).toBe(false);
-    expect(state.armyAt).toBe(enemy);
+    expect(state.army[0]?.at ?? null).toBe(enemy);
   });
 
   it('긴 시간 보내기 한 번에 도착·전투·귀환이 순서대로 처리된다', () => {
@@ -135,10 +135,10 @@ describe('공격 행군 — 실시간 진행·도착 전투·귀환', () => {
     // 이기면 그 칸에 주둔, 지면 본성으로 귀환까지 끝나 있다.
     if (state.marchLog[0].kind === 'attack') {
       expect(state.marchLog[0].captured).toBe(true);
-      expect(state.armyAt).toBe(enemy);
+      expect(state.army[0]?.at ?? null).toBe(enemy);
     } else {
       expect(state.marchLog.map((r) => r.kind)).toEqual(['return', 'attack']);
-      expect(state.armyAt).toBeNull();
+      expect(state.army[0]?.at ?? null).toBeNull();
     }
   });
 });

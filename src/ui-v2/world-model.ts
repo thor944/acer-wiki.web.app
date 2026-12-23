@@ -6,8 +6,9 @@ import { betrayalMultiplier, casusBelliFactor, isAttackForbidden } from '../core
 import { hasCasusBelli } from '../core/embassy';
 import { canClaim } from '../core/game';
 import { specs } from '../spec';
-import { armyAway, armyGarrisoned, nowSec, fmtDuration } from '../core/march';
-import { capitalIndex, tileLevel, tileLevelTier } from '../core/territory';
+import { nowSec, fmtDuration, squadBase } from '../core/march';
+import { squadAway } from '../core/squads';
+import { tileLevel, tileLevelTier } from '../core/territory';
 import type { GameState } from '../core/types';
 import { t, type Skin } from '../skins';
 import { parsePixelArt, pixelArtSvg } from '../skins/assets/pixel';
@@ -29,18 +30,20 @@ export interface GarrisonTeam {
 export function garrisonTeams(state: GameState): GarrisonTeam[] {
   if (state.phase !== 'playing') return [];
   const teams: GarrisonTeam[] = [];
-  const armyTroops = state.army.reduce((n, s) => n + s.count, 0);
-  if (armyTroops > 0 && !armyAway(state)) {
-    const at = armyGarrisoned(state) && state.armyAt !== null && state.armyAt !== undefined ? state.armyAt : capitalIndex(state);
-    if (at >= 0 && state.tiles[at]) teams.push({ no: 1, label: '팀 1', index: at, troops: armyTroops });
-  }
+  // 출전 부대의 팀: 행군 중이 아닌 팀마다 1장(팀 번호는 부대 순서).
+  state.army.forEach((squad, i) => {
+    if (squad.count <= 0 || squadAway(state, squad.soldierId)) return;
+    const at = squadBase(state, squad);
+    if (at >= 0 && state.tiles[at]) teams.push({ no: i + 1, label: `팀 ${i + 1}`, index: at, troops: squad.count });
+  });
+  const firstGarrisonNo = state.army.length + 1;
   const holdings = [...(state.holdings ?? [])]
     .filter((h) => state.tiles[h.index]?.owner === state.playerId)
     .map((h) => ({ index: h.index, troops: h.garrison.reduce((n, s) => n + s.count, 0) }))
     .filter((h) => h.troops > 0)
     .sort((a, b) => a.index - b.index);
-  for (const h of holdings) {
-    const no = teams.length + 1;
+  for (const [k, h] of holdings.entries()) {
+    const no = firstGarrisonNo + k;
     teams.push({ no, label: `팀 ${no}`, index: h.index, troops: h.troops });
   }
   return teams;

@@ -65,7 +65,7 @@ describe('점령 후 주둔', () => {
     const { enemy } = captureAndStation(state);
     expect(state.marches).toHaveLength(0);
     expect(armyAway(state)).toBe(false);
-    expect(state.armyAt).toBe(enemy);
+    expect(state.army[0]?.at ?? null).toBe(enemy);
     expect(armyGarrisoned(state)).toBe(true);
     expect(isArmyStationedAt(state, enemy)).toBe(true);
     expect(armyBase(state)).toBe(enemy);
@@ -86,10 +86,10 @@ describe('점령 후 주둔', () => {
     const r = startAttackMarch(state, next);
     expect(r.march!.from).toBe(enemy);
     // 행군 중에는 주둔 칸이 비어 있다.
-    expect(state.armyAt).toBeNull();
+    expect(state.army[0]?.at ?? null).toBeNull();
     expect(armyGarrisoned(state)).toBe(false);
     advanceSeconds(state, r.march!.arriveAt - r.march!.departAt);
-    if (state.tiles[next].owner === state.playerId) expect(state.armyAt).toBe(next);
+    if (state.tiles[next].owner === state.playerId) expect(state.army[0]?.at ?? null).toBe(next);
   });
 
   it('[본성 귀환]: 주둔 부대가 본성으로 돌아가면 다시 본성에서 출정한다', () => {
@@ -105,7 +105,7 @@ describe('점령 후 주둔', () => {
     expect(canReturnArmy(state).reason).toBe('부대가 행군 중');
     advanceSeconds(state, r.march!.arriveAt - r.march!.departAt);
     expect(armyAway(state)).toBe(false);
-    expect(state.armyAt).toBeNull();
+    expect(state.army[0]?.at ?? null).toBeNull();
     expect(armyBase(state)).toBe(capitalIndex(state));
     expect(canReturnArmy(state).reason).toBe('부대가 이미 본성에 있습니다');
   });
@@ -120,7 +120,7 @@ describe('점령 후 주둔', () => {
     expect(r.march!.kind).toBe('station');
     expect(r.march!.from).toBe(enemy);
     advanceSeconds(state, r.march!.arriveAt - r.march!.departAt);
-    expect(state.armyAt).toBe(end);
+    expect(state.army[0]?.at ?? null).toBe(end);
     expect(armyAway(state)).toBe(false);
   });
 
@@ -133,7 +133,7 @@ describe('점령 후 주둔', () => {
     advanceSeconds(state, r.march!.arriveAt - r.march!.departAt);
     expect(state.lastReport?.won).toBe(false);
     expect(state.tiles[enemy].owner).not.toBe(state.playerId);
-    expect(state.armyAt).toBeNull();
+    expect(state.army[0]?.at ?? null).toBeNull();
     expect(armyGarrisoned(state)).toBe(false);
     expect(armyBase(state)).toBe(capitalIndex(state));
   });
@@ -153,7 +153,7 @@ describe('점령 후 주둔', () => {
     advanceTime(state, 120);
     expect(state.marchLog[0].kind).toBe('return');
     expect(armyAway(state)).toBe(false);
-    expect(state.armyAt).toBeNull();
+    expect(state.army[0]?.at ?? null).toBeNull();
   });
 
   it('주둔지를 잃으면 부대가 그 칸에서 본성으로 물러난다', () => {
@@ -162,7 +162,7 @@ describe('점령 후 주둔', () => {
     const ai = state.factions.find((f) => f.kind === 'ai')!;
     state.tiles[enemy].owner = ai.id;
     advanceSeconds(state, 1);
-    expect(state.armyAt).toBeNull();
+    expect(state.army[0]?.at ?? null).toBeNull();
     expect(state.marches.map((m) => m.kind)).toEqual(['return']);
     expect(state.marches[0].from).toBe(enemy);
     expect(state.log.some((l) => l.text.includes('주둔지'))).toBe(true);
@@ -211,8 +211,9 @@ describe('주둔 세이브 호환', () => {
     const state = started();
     const raw = JSON.parse(JSON.stringify(state)) as GameState;
     delete (raw as Partial<GameState>).armyAt;
+    for (const q of raw.army) delete q.at;
     const loaded = migrate(raw)!;
-    expect(loaded.armyAt).toBeNull();
+    expect(loaded.army.every((q) => q.at === null)).toBe(true);
     expect(armyBase(loaded)).toBe(capitalIndex(loaded));
   });
 
@@ -220,7 +221,8 @@ describe('주둔 세이브 호환', () => {
     const state = started();
     const raw = JSON.parse(JSON.stringify(state)) as GameState;
     raw.armyAt = raw.tiles.findIndex((t) => t.owner === null);
-    expect(migrate(raw)!.armyAt).toBeNull();
+    for (const q of raw.army) delete q.at;
+    expect(migrate(raw)!.army.every((q) => q.at === null)).toBe(true);
   });
 
   it('주둔 상태가 저장·불러오기 후에도 이어진다', async () => {
@@ -229,7 +231,7 @@ describe('주둔 세이브 호환', () => {
     const storage = new MemoryStorage();
     await saveGame(state, storage);
     const loaded = (await loadGame(storage))!;
-    expect(loaded.armyAt).toBe(enemy);
+    expect(loaded.army[0]?.at ?? null).toBe(enemy);
     expect(armyGarrisoned(loaded)).toBe(true);
     expect(canReturnArmy(loaded).plan!.from).toBe(enemy);
   });

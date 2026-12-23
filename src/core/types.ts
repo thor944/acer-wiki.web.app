@@ -136,6 +136,8 @@ export interface SquadUnit {
   count: number;
   heroId: string | null;
   equipmentIds: string[];
+  /** 이 팀이 주둔한 칸(본성이 아닌 내 땅). 없거나 null 이면 본성. */
+  at?: number | null;
 }
 
 /** 거점 건물. level 0 = 미건설, buildEndsAt 이 있으면 건설/업그레이드 진행 중. */
@@ -555,6 +557,10 @@ export interface MarchState {
   /** 가속이 없었다면 걸렸을 시간(초) — 단축 표시용 */
   baseSeconds: number;
   usesArmy: boolean;
+  /** 출전 부대 행군이 옮기는 팀(병종 id). 옛 세이브는 없을 수 있다(모든 팀). */
+  squad?: string;
+  /** 한 번에 같은 목표로 보낸 팀 묶음: 같은 시각에 도착해 함께 싸운다. */
+  group?: number;
   troops: TroopStack[];
   path: MarchWaypoint[];
 }
@@ -594,10 +600,7 @@ export interface GameState {
   startCandidates: number[];
   /** 출전 부대 */
   army: SquadUnit[];
-  /**
-   * 출전 부대가 주둔 중인 칸(점령 뒤 그 칸에 머문다). null·없음 = 본성.
-   * 행군 중에는 null 이고, 도착하면 그 칸으로 정해진다.
-   */
+  /** 옛 세이브: 출전 부대 전체의 주둔 칸. 지금은 팀마다 `SquadUnit.at` 을 쓰고, 불러올 때 옮긴다. */
   armyAt?: number | null;
   /** 징집 후 대기 중인 병력 */
   reserve: SquadUnit[];

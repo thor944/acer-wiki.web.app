@@ -1014,7 +1014,7 @@ export class AppV2 extends App {
       buildDispatchWindow(this.skin, dispatchWindowModel(this.skin, state, view.index, view.selected), view.prediction, {
         toggle: (armyId) => redraw({ selected: toggleSelection(dispatchArmies(state, view.index), view.selected, armyId) }),
         confirm: () => this.confirmDispatch(),
-        predict: () => redraw({ prediction: predictBattle(state, view.index) }),
+        predict: () => redraw({ prediction: predictBattle(state, view.index, undefined, view.selected) }),
         closePrediction: () => redraw({ prediction: null }),
         close: () => redraw(null),
         focus: (index) => {

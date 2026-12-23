@@ -9,7 +9,7 @@
  * 규칙(출정 가능 여부·행군 시간·생산량·점수)은 모두 `src/core` 결과를 그대로 쓴다.
  */
 import { specs } from '../spec';
-import { DISPATCH_MAX, MAIN_ARMY_ID, difficultyBadge, dispatchArmies, dispatchCheck, dispatchKind, troopCards, type TroopCard, type TroopStatus } from '../core/dispatch';
+import { DISPATCH_MAX, difficultyBadge, dispatchArmies, dispatchCheck, dispatchKind, troopCards, type TroopCard, type TroopStatus } from '../core/dispatch';
 import { battleCard, battleLog } from '../core/battle-log';
 import { formatBattleClock } from '../core/battle-field';
 import { nearCapitalMul, nowSec, secondsPerTileFor } from '../core/march';
@@ -63,8 +63,8 @@ export interface TeamCardModel {
   chests: number;
 }
 
-function teamName(card: TroopCard, i: number): string {
-  return card.id === MAIN_ARMY_ID ? '팀 1' : `팀 ${i + 1}`;
+function teamName(_card: TroopCard, i: number): string {
+  return `팀 ${i + 1}`;
 }
 
 function teamCard(skin: Skin, state: GameState, card: TroopCard, i: number, corner: 'place' | 'speed'): TeamCardModel {
@@ -137,12 +137,12 @@ export function dispatchWindowModel(skin: Skin, state: GameState, index: number,
     const marching = c.at === null && c.units.length > 0;
     return {
       id: c.id,
-      name: c.id === MAIN_ARMY_ID ? '팀 1' : `팀 ${i + 1}`,
+      name: `팀 ${i + 1}`,
       place: marching ? placeLabel(skin, state, index) : placeLabel(skin, state, c.at),
       placeIndex: marching ? index : c.at,
       units: c.units,
       time: !marching && c.marchSeconds !== null ? clock3(c.marchSeconds) : null,
-      boost: c.id === MAIN_ARMY_ID && c.marchSeconds !== null ? boost : null,
+      boost: c.selectable && c.marchSeconds !== null ? boost : null,
       note: marching ? STATUS_TEXT.marching : c.selectable || c.marchSeconds !== null ? null : c.reason,
       checked: order >= 0,
       order: order >= 0 ? order + 1 : null,
