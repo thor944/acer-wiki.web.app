@@ -20,7 +20,7 @@ import { soldierSpriteKey, soldierSpriteUrl, spriteScale, t, type Skin } from '.
 import { el, span } from '../ui/dom';
 import { icon } from '../ui/icons';
 import { unitThumb } from '../ui/sprites';
-import type { CaptureGainModel, ReleaseBoxModel, SkillChip, SoldierCardModel, StatCell, StatKey } from './soldier-model';
+import type { CaptureGainModel, DominanceLine, ReleaseBoxModel, SkillChip, SoldierCardModel, StatCell, StatKey } from './soldier-model';
 
 // ── 자체 도트 ──
 
@@ -104,6 +104,14 @@ function skillRow(skills: SkillChip[]): HTMLElement {
   return row;
 }
 
+/** 패시브 `○○ 압도` 설명(스킬 칸 아래 한 줄). */
+function dominanceRow(d: DominanceLine | null): HTMLElement[] {
+  if (!d) return [];
+  const row = el('p', { className: 'sw-dominance' }, [span(d.name, 'sw-dominance-name'), span(d.text, 'sw-dominance-text')]);
+  row.dataset.passive = d.name;
+  return [row];
+}
+
 // ── 병사 상태 창 ──
 
 export type SoldierPopup = 'scroll' | 'equip' | 'team' | null;
@@ -177,6 +185,7 @@ export function buildSoldierWindow(skin: Skin, m: SoldierCardModel, popup: Soldi
     ]),
     statGrid(m.stats),
     skillRow(m.skills),
+    ...dominanceRow(m.dominance),
   );
 
   if (m.owner) {
@@ -329,6 +338,7 @@ export function buildReleaseBox(skin: Skin, m: ReleaseBoxModel, h: ReleaseBoxHan
       el('div', { className: 'sw-row is-start sw-level' }, [span(t(skin, 'levelWord', '레벨'), 'sw-lv'), prev, span(String(d.level), 'sw-level-n'), next]),
       statGrid(d.stats),
       skillRow(d.skills),
+      ...dominanceRow(d.dominance),
       el('div', { className: 'sw-meta' }, [
         span(`${t(skin, 'marchSpeed', '행군 속도')}: ${d.marchSpeed}`),
         el('span', {}, [span(`${t(skin, 'costFactor', '비용 계수')}: `), art('coin', 'sw-meta-ico'), span(`${d.costFactorPct}%`, 'sw-pct')]),

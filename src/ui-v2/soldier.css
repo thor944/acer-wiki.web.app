@@ -787,3 +787,22 @@
   color: #f4efe4;
   white-space: nowrap;
 }
+
+/* 패시브 `○○ 압도` 설명(스킬 칸 아래) — 스킨 공통 변수만 쓴다 */
+.sw-dominance {
+  margin: 0;
+  padding: calc(var(--u) * 2) calc(var(--u) * 1) calc(var(--u) * 8);
+  font-size: calc(var(--u) * 10.5);
+  line-height: 1.4;
+  color: var(--sw-muted);
+}
+
+.sw-dominance-name {
+  display: inline-block;
+  margin-right: calc(var(--u) * 5);
+  padding: 0 calc(var(--u) * 4);
+  border: calc(var(--u) * 1.5) solid var(--sw-line);
+  border-radius: calc(var(--u) * 3);
+  font-weight: 900;
+  color: var(--sw-ink);
+}

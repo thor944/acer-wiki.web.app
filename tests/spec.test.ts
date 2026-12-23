@@ -93,7 +93,7 @@ describe('스펙 데이터 (data/specs/*.json)', () => {
     expect(specs.battle.verified.rageGainOnAttack).toBe(1);
     expect(specs.battle.verified.rageGainOnHit).toBe(1);
     expect(specs.battle.verified.unitsWithoutRage).toContain('catapult');
-    expect(specs.battle.design.affinity.spearVsCavalry?.atkMul).toBeCloseTo(1.4);
+    expect(specs.battle.design.affinity.spearVsCavalry?.atkPct).toBe(40);
   });
 
   it('M2 경영 스펙(management.json)이 14개 건물 효과와 건설·징집·전투 규칙을 덮는다', () => {

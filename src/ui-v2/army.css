@@ -1091,3 +1091,34 @@
 .aw-ptabs .aw-btn {
   width: calc(var(--u) * 86);
 }
+
+/* 병과 상성 배지(출정 카드·전투 예측) — 우위 초록 · 열세 빨강 · 혼재 주황 */
+.aw-counter {
+  display: inline-block;
+  margin-right: calc(var(--u) * 6);
+  padding: 0 calc(var(--u) * 5);
+  border-radius: calc(var(--u) * 3);
+  font-size: calc(var(--u) * 10.5);
+  font-weight: 800;
+  line-height: calc(var(--u) * 16);
+  color: #fffbef;
+  background: #8c7b6b;
+}
+
+.aw-counter.is-advantage {
+  background: #4f8f1f;
+}
+
+.aw-counter.is-disadvantage {
+  background: #b5452f;
+}
+
+.aw-counter.is-mixed {
+  background: #c27a1c;
+}
+
+.aw-band-foe {
+  font-size: calc(var(--u) * 10.5);
+  font-weight: 700;
+  color: #e8dfcf;
+}

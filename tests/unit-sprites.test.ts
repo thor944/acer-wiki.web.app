@@ -45,12 +45,37 @@ describe('병종 스프라이트', () => {
     expect(specs.soldiers.soldiers).toHaveLength(26);
   });
 
-  it('그림이 없는 스킨에서는 null — 렌더러가 픽셀아트로 그린다', () => {
-    expect(soldierSpriteUrl(skins.steppe, 'long_spear')).toBeNull();
+  it('default·steppe 스킨도 26병종·몹 3종·영웅 3종을 자기 폴더 그림으로 갖는다', () => {
+    const keys = [
+      ...specs.soldiers.soldiers.map((s) => soldierSpriteKey(s.id)),
+      'monster.boar',
+      'monster.bear',
+      'enemy.bandit_chief',
+      'hero.general',
+      'hero.strategist',
+      'hero.archer',
+    ];
+    for (const [id, folder] of [
+      ['default', 'sprites/orig'],
+      ['steppe', 'sprites/steppe'],
+    ] as const) {
+      const m = skins[id].assets as AssetManifest;
+      expect(m.basePath).toBe(folder);
+      for (const key of keys) {
+        const entry = m.sprites[key];
+        expect(entry, `${id} ${key}`).toBeTruthy();
+        const src = Array.isArray(entry) ? entry[0].src : entry.src;
+        expect(src.startsWith('units/'), `${id} ${key}`).toBe(true);
+        expect(existsSync(join(root, 'public', folder, src)), `${id} ${src}`).toBe(true);
+      }
+    }
+    expect(soldierSpriteUrl(skins.default, 'long_spear')).toBe('sprites/orig/units/soldier_long_spear.png');
+    expect(soldierSpriteUrl(skins.steppe, 'cavalry_bow')).toBe('sprites/steppe/units/soldier_cavalry_bow.png');
+  });
+
+  it('그림이 없으면 null — 렌더러가 픽셀아트로 그린다', () => {
     expect(soldierSpriteUrl(undefined, 'long_spear')).toBeNull();
     expect(soldierSpriteUrl(korea, '없는_병종')).toBeNull();
-    // 원작 데모 스킨은 자기 규격(svg)을 그대로 가진다 — 한국사 PNG 와 섮이지 않는다
-    expect(soldierSpriteUrl(skins.default, 'long_spear')).toBe('sprites/orig/soldier.long_spear.svg');
   });
 
   it('유닛 id 접두사를 풀어 그림을 찾는다(예비·야수·전장 요약)', () => {

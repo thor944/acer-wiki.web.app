@@ -1,6 +1,6 @@
 import { specs } from '../spec';
 import { makeUnit, simulateBattle } from './battle';
-import { defenderSide, type BattleSide } from './combat';
+import { defenderSide, tileFortified, type BattleSide } from './combat';
 import { adjustAiRelation, canRequestJointAttack, getJointAttackAcceptChance } from './diplomacy';
 import { embassyLevel, ensureDiplomacy, isPlayerAlly } from './embassy';
 import type { ActionResult } from './management';
@@ -225,6 +225,7 @@ export function resolveJointArrival(state: GameState, joint: JointAttack): void 
   const defender = limitDefenders(defenderSide(state, tile), joint.defendersLeft);
   const report = simulateBattle(attackers, defender.units, specs.battle, mulberry32(hashSeed(`${state.seed}:joint-battle:${joint.id}`)), {
     defenderDefense: Math.min(0.8, defender.defense),
+    defenderFortified: tileFortified(state, tile),
     attackerLabel: ally.name,
     defenderLabel: defender.label,
     defenderSquads: defender.squads,

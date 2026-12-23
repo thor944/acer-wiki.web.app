@@ -25,6 +25,7 @@ import { unitThumb } from '../ui/sprites';
 import type {
   AllArmiesModel,
   ChestCardModel,
+  CounterBadge,
   DispatchCardModel,
   DispatchWindowModel,
   LocalArmyModel,
@@ -163,6 +164,7 @@ function dispatchCard(skin: Skin, c: DispatchCardModel, h: DispatchWindowHandler
     unitRow(skin, c.units),
   );
   const line = el('div', { className: 'aw-card-bottom' });
+  if (c.counter) line.append(counterChip(c.counter));
   if (c.time) line.append(span(t(skin, 'marchTime', '행군 시간'), 'aw-muted'), span(c.time, 'aw-time'), ...(c.boost ? [span(c.boost, 'aw-boost')] : []));
   else if (c.note) line.append(span(c.note, 'aw-muted'));
   card.append(line);
@@ -180,7 +182,13 @@ function dispatchCard(skin: Skin, c: DispatchCardModel, h: DispatchWindowHandler
   return card;
 }
 
-function predictionCard(p: BattlePrediction, h: DispatchWindowHandlers): HTMLElement {
+function counterChip(c: CounterBadge): HTMLElement {
+  const chip = span(c.text, `aw-counter is-${c.tone}`);
+  chip.dataset.counter = c.tone;
+  return chip;
+}
+
+function predictionCard(p: BattlePrediction, h: DispatchWindowHandlers, counter: CounterBadge | null, foe: string | null): HTMLElement {
   const pct = Math.round(p.winRate * 100);
   const box = el('div', { className: `aw-predict verdict-${pct >= 70 ? 'good' : pct >= 40 ? 'even' : 'bad'}` });
   box.append(
@@ -188,6 +196,7 @@ function predictionCard(p: BattlePrediction, h: DispatchWindowHandlers): HTMLEle
     el('div', { className: 'aw-predict-rate' }, [span('승률'), el('b', { textContent: `${pct}%` }), span(p.verdict, 'aw-predict-verdict')]),
     el('div', { className: 'aw-predict-row' }, [span('예상 손실'), el('b', { textContent: `${p.avgLosses}/${p.armyUnits}` })]),
     el('div', { className: 'aw-predict-row' }, [span(`적 ${p.enemyLabel}`), el('b', { textContent: `${p.avgKills}/${p.enemyUnits}` })]),
+    ...(foe ? [el('div', { className: 'aw-predict-row' }, [span(`상성 (적 ${foe})`), counter ? counterChip(counter) : el('b', { textContent: '무관' })])] : []),
     el('p', { className: 'aw-predict-note', textContent: p.samples > 0 ? `모의 전투 ${p.samples}회 기준` : p.enemyUnits === 0 ? '지키는 병력이 없습니다' : '출전 부대가 없습니다' }),
   );
   return box;
@@ -205,6 +214,7 @@ export function buildDispatchWindow(skin: Skin, m: DispatchWindowModel, predicti
     badge.style.setProperty('--badge', m.badge.color);
     target.append(badge);
   } else if (m.owner) target.append(el('div', { className: 'aw-band-owner' }, [art('house', 'aw-band-house'), span(m.owner)]));
+  if (m.foeClasses) target.append(span(`${t(skin, 'foeClasses', '적 병과')}: ${m.foeClasses}`, 'aw-band-foe'));
   win.append(
     el('header', { className: 'aw-band' }, [
       target,
@@ -217,7 +227,7 @@ export function buildDispatchWindow(skin: Skin, m: DispatchWindowModel, predicti
   for (const c of m.cards) list.append(dispatchCard(skin, c, h));
   if (m.cards.length === 0) list.append(el('p', { className: 'aw-empty-text', textContent: t(skin, 'noDispatchArmy', '출정할 군대가 없습니다.') }));
   body.append(list);
-  if (prediction) body.append(predictionCard(prediction, h));
+  if (prediction) body.append(predictionCard(prediction, h, m.selectedCounter, m.foeClasses));
   const confirm = btn('aw-btn is-gold aw-confirm', t(skin, 'confirm', '확인'), () => h.confirm(), [t(skin, 'confirm', '확인')]);
   confirm.dataset.action = 'dispatch-confirm';
   const predict = btn('aw-predict-btn', t(skin, 'predict', '예측'), () => h.predict(), [art('chart', 'aw-predict-art'), span(t(skin, 'predict', '예측'))]);
