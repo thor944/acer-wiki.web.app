@@ -13,6 +13,7 @@ import { monsterPattern } from './monster-art';
 import { LORD_CASTLE_ROWS, OUTPOST_COLORS, OUTPOST_ROWS } from './outpost-art';
 import { specs } from '../spec';
 import { drawConstructionSite, type ConstructionSite } from './build-motion';
+import { HOLDING_IMAGE_IDS, holdingImageUrl } from './building-images';
 import { marchColumn, type ColumnPoint } from './march-column';
 import { drawClash } from './battle-mark';
 
@@ -161,6 +162,23 @@ export function outpostLevels(state: GameState): Map<number, number> {
     for (const o of f.outposts ?? []) {
       if (o.level > 0 && state.tiles[o.index]?.owner === f.id) out.set(o.index, o.level);
     }
+  }
+  return out;
+}
+
+/**
+ * 내 외부 영토 칸 → 다 지은 자원 건물 id(농장·벌목장·채석장, 레벨 1 이상, 칸 번호 순).
+ * 월드맵에서 그 칸에 건물 그림(`sprites/v2/holding/<id>.png`)을 앉힌다. 짓는 중(Lv.0)은 건설 현장이 대신 보인다.
+ */
+export function holdingResourceBuildings(state: GameState): Map<number, string[]> {
+  const out = new Map<number, string[]>();
+  for (const h of state.holdings ?? []) {
+    if (state.tiles[h.index]?.owner !== state.playerId) continue;
+    const ids = h.buildings
+      .filter((b) => b.level > 0 && HOLDING_IMAGE_IDS.includes(b.id))
+      .sort((a, b) => a.cell - b.cell)
+      .map((b) => b.id);
+    if (ids.length > 0) out.set(h.index, ids);
   }
   return out;
 }
@@ -545,6 +563,38 @@ function capitalImage(size: number): HTMLImageElement | null {
   return null;
 }
 
+// ── 외부 영토 자원 건물 그림(농장·벌목장·채석장 PNG) ──
+const holdingImages = new Map<string, HTMLImageElement | null>();
+
+function holdingImage(id: string): HTMLImageElement | null {
+  if (holdingImages.has(id)) {
+    const img = holdingImages.get(id) ?? null;
+    return img && img.complete && img.naturalWidth > 0 ? img : null;
+  }
+  const url = holdingImageUrl(id);
+  if (!url || typeof Image === 'undefined') {
+    holdingImages.set(id, null);
+    return null;
+  }
+  const img = new Image();
+  img.decoding = 'async';
+  img.addEventListener('load', () => artReady?.());
+  img.addEventListener('error', () => holdingImages.set(id, null));
+  img.src = url;
+  holdingImages.set(id, img);
+  return null;
+}
+
+/** 칸 안 자원 건물 배치(칸 크기 비율): 하나면 크게 가운데, 여럿이면 작게 나란히. 초소가 있으면 왼쪽 아래 구석. */
+export function holdingBuildingSlots(count: number, withOutpost: boolean): { dx: number; dy: number; size: number }[] {
+  if (count <= 0) return [];
+  if (withOutpost) return [{ dx: -0.27, dy: 0.98, size: 0.48 }];
+  if (count === 1) return [{ dx: 0, dy: 0.96, size: 0.9 }];
+  const size = count === 2 ? 0.62 : 0.52;
+  const step = count === 2 ? 0.4 : 0.3;
+  return Array.from({ length: Math.min(3, count) }, (_, i) => ({ dx: (i - (Math.min(3, count) - 1) / 2) * step, dy: i % 2 === 0 ? 0.96 : 0.78, size }));
+}
+
 /**
  * 화면 폭 targetCss(px)에 가장 가까운, 기기 픽셀 기준 정수 배율로 찍을 수 있는 그림을 고른다
  * (줄여도 도트가 뭉개지지 않게 한 도트 = 정확히 k 기기 픽셀).
@@ -730,6 +780,32 @@ export function renderWorld(ctx: CanvasRenderingContext2D, state: GameState, opt
   const y1 = Math.min(mapH - 1, range.y1 + pad + 1);
   const small = s / 16;
   const posts = outpostLevels(state);
+  const resourceBlds = holdingResourceBuildings(state);
+  if (opts.onArtReady) artReady = opts.onArtReady;
+  const pushHoldingBuildings = (index: number, cx: number, top: number, withOutpost: boolean): boolean => {
+    const ids = resourceBlds.get(index);
+    if (!ids) return false;
+    const slots = holdingBuildingSlots(ids.length, withOutpost);
+    let drew = false;
+    slots.forEach((slot, i) => {
+      const img = holdingImage(ids[i]);
+      if (!img) return;
+      drew = true;
+      const w = s * slot.size;
+      const x = cx + s * slot.dx - w / 2;
+      const bottom = top + s * slot.dy;
+      sprites.push({
+        bottom,
+        draw: () => {
+          ctx.save();
+          ctx.imageSmoothingEnabled = false;
+          ctx.drawImage(img, Math.round(x), Math.round(bottom - w), Math.round(w), Math.round(w));
+          ctx.restore();
+        },
+      });
+    });
+    return drew;
+  };
   const castleAt = specs.territory.outpost.lordCastle.level;
   if (detail) {
     for (let y = y0; y <= y1; y += 1) {
@@ -744,8 +820,11 @@ export function renderWorld(ctx: CanvasRenderingContext2D, state: GameState, opt
           // 초소는 작은 나무 망루, 성주성(Lv.5)은 칸을 꽉 채우는 돌 성
           if (post >= castleAt) push(LORD_CASTLE_P, cx, top + s * 0.96, (s * 1.08) / LORD_CASTLE_P.rows[0].length);
           else push(OUTPOST_P, cx, top + s * 0.92, (s * 0.78) / OUTPOST_P.rows[0].length);
+          if (post < castleAt) pushHoldingBuildings(tile.index, cx, top, true);
           continue;
         }
+        // 자원 건물을 지은 내 외부 영토: 자원지 도트 대신 건물 그림
+        if (pushHoldingBuildings(tile.index, cx, top, false)) continue;
         if (tile.structure) {
           push(TOWER, cx, top + s * 0.85, s / 10);
           continue;
@@ -811,7 +890,6 @@ export function renderWorld(ctx: CanvasRenderingContext2D, state: GameState, opt
     }
   }
   // 거점 성: 시작 2×2 영지가 있으면 그 네 칸 가운데에 앉히고, 없으면 거점 칸에 맞춘다. 이름표·깃발로 세력 구분.
-  if (opts.onArtReady) artReady = opts.onArtReady;
   const dpr = typeof ctx.getTransform === 'function' ? ctx.getTransform().a || 1 : 1;
   for (const [index, capital] of capitals) {
     const tile = state.tiles[index];

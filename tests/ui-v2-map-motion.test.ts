@@ -14,6 +14,11 @@ import {
   hammerDust,
 } from '../src/ui-v2/build-motion';
 import { AXE_ROWS, CLASH_CYCLE_MS, CLASH_HIT_DEG, CLASH_OPEN_DEG, SWORD_ROWS, clashPose } from '../src/ui-v2/battle-mark';
+import { existsSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { HOLDING_IMAGE_IDS, holdingImageUrl } from '../src/ui-v2/building-images';
+import { buildingPicture } from '../src/ui-v2/building-window';
+import { holdingBuildingSlots, holdingResourceBuildings } from '../src/ui-v2/world-renderer';
 import { COLUMN, columnRows, marchColumn, pointBehind } from '../src/ui-v2/march-column';
 
 /** 영상 참고: 건설 중 망치질 · 행군 병사 대열. */
@@ -141,5 +146,43 @@ describe('맵 전투 표현(칼·도끼 맞부딪침)', () => {
     expect(back.sword).toBeLessThan(CLASH_OPEN_DEG);
     expect(clashPose(CLASH_CYCLE_MS * 5 + 77)).toEqual(clashPose(77));
     expect(clashPose(CLASH_CYCLE_MS - 0.01).sword).toBeCloseTo(CLASH_OPEN_DEG, 1);
+  });
+});
+
+describe('외부 영토 자원 건물 그림(농장=목장·벌목장·채석장)', () => {
+  it('초소 안·건설 목록: 농장·벌목장·채석장은 PNG, 영지 안 이미지 목록은 그대로', () => {
+    expect(holdingImageUrl('farm')).toBe('sprites/v2/holding/farm.png');
+    expect(holdingImageUrl('lumberMill')).toBe('sprites/v2/holding/lumberMill.png');
+    expect(holdingImageUrl('quarry')).toBe('sprites/v2/holding/quarry.png');
+    expect(holdingImageUrl('outpost')).toBeNull();
+    for (const id of HOLDING_IMAGE_IDS) {
+      expect(existsSync(resolve('public', holdingImageUrl(id)!))).toBe(true);
+      const img = buildingPicture(id, 'v2-bld-art').querySelector('img');
+      expect(img?.getAttribute('src')).toBe(holdingImageUrl(id));
+    }
+  });
+
+  it('월드맵: 다 지은 자원 건물만 칸 순서대로, 초소가 있으면 구석 한 자리', () => {
+    const state = playing();
+    const capital = state.factions.find((f) => f.id === state.playerId)?.capital;
+    const index = state.tiles.findIndex((t, i) => i !== capital && t.owner === null);
+    state.tiles[index].owner = state.playerId;
+    state.holdings = [
+      {
+        index,
+        buildings: [
+          { id: 'quarry', cell: 2, level: 1, buildEndsAt: null },
+          { id: 'farm', cell: 0, level: 2, buildEndsAt: null },
+          { id: 'lumberMill', cell: 1, level: 0, buildEndsAt: state.clockMinutes + 3 },
+          { id: 'outpost', cell: 4, level: 1, buildEndsAt: null },
+        ],
+        garrison: [],
+      },
+    ];
+    expect(holdingResourceBuildings(state).get(index)).toEqual(['farm', 'quarry']);
+    expect(holdingBuildingSlots(1, false)).toHaveLength(1);
+    expect(holdingBuildingSlots(3, false)).toHaveLength(3);
+    expect(holdingBuildingSlots(2, true)).toHaveLength(1);
+    expect(holdingBuildingSlots(0, false)).toEqual([]);
   });
 });
