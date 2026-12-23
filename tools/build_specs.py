@@ -191,6 +191,12 @@ EXCLUSIVE_OWNER = {
 CLASS_SLUGS = {"창병": "spear", "방패병": "shield", "궁병": "bow", "기병": "cavalry", "병기": "siege"}
 
 # 나무위키 병종 문서에서만 확인되는 값 (식량 소비, 병기 특성)
+# 사용자 지정 공격 거리(칸, 2026-12-23): 창병·보병·기병은 1칸, 사냥꾼 4·장궁 5·화궁 4칸.
+# 위키 값과 다른 병종만 적는다(장과 2→1, 장궁 4→5).
+ATTACK_RANGE_OVERRIDES = {"장과": 1, "장궁": 5}
+ATTACK_RANGE_NOTE = ("공격 거리(칸)는 사용자 지정(2026-12-23): 창병·보병(방패)·기병은 1칸, 사냥꾼 4칸, 장궁 5칸, 화궁 4칸. "
+                     "위키 값과 다른 장과(2→1)·장궁(4→5)은 tools/build_specs.py ATTACK_RANGE_OVERRIDES 로 덮어쓴다.")
+
 NAMU_UPKEEP = {
     "장창": 2, "긴 창": 2, "장과": 2, "칼과 방패": 3, "장궁": 3, "기병 창": 4, "투석차": 5, "쇠뇌차": 5,
 }
@@ -266,6 +272,8 @@ def build_soldiers():
                 levels = [{"level": 1, "hp": hp, "atk": atk}]
                 fixed_stats = True
         sid = SOLDIER_SLUGS.get(name, "soldier_" + slug_num(name))
+        if name in ATTACK_RANGE_OVERRIDES:
+            base["공격 범위"] = str(ATTACK_RANGE_OVERRIDES[name])
         cls = base.get("_class_name", "")
         stats = {
             "rageStart": (int(rm.group(1)) or None) if rm else None,
@@ -310,6 +318,7 @@ def build_soldiers():
         "notes": [
             "능력치·스킬 수치는 위키 병사 도감 표를 그대로 옮겼다.",
             "foodUpkeep(식량 소비)와 heroesAllowed(공봉 영웅)는 나무위키 병종 문서에서 보강했고, 확인된 병종만 값이 있다.",
+            ATTACK_RANGE_NOTE,
         ],
         "classes": classes,
         "soldiers": soldiers,

@@ -89,9 +89,12 @@ describe('패시브 수치가 능력치에 반영된다', () => {
   it('패시브 공격력 증가가 같은 시드에서 더 많은 피해를 준다', () => {
     const control = fight({ soldierId: 'heavy_cavalry', level: 3, count: 6, seed: 21 });
     const buffed = fight({ soldierId: 'heavy_cavalry', level: 3, count: 6, heroId: 'hero_011', seed: 21 });
-    const controlDamage = damageBy(control, 'heavy_cavalry');
-    const buffedDamage = damageBy(buffed, 'heavy_cavalry');
-    expect(buffedDamage).toBeGreaterThan(controlDamage);
+    // 칸 전장에서는 센 쪽이 더 빨리 끝나 총합이 줄 수 있다 — 한 번 칠 때의 피해로 비교한다.
+    const perHit = (report: ReturnType<typeof fight>) => {
+      const hits = report.lines.filter((line) => line.damage > 0 && line.action === 'attack' && line.attacker.startsWith('heavy_cavalry#'));
+      return hits.length > 0 ? damageBy(report, 'heavy_cavalry') / hits.length : 0;
+    };
+    expect(perHit(buffed)).toBeGreaterThan(perHit(control));
   });
 });
 
@@ -156,7 +159,7 @@ describe('발동 효과(주기·중첩·처형)', () => {
         const report = fight({
           soldierId: 'longbow',
           level: 6,
-          count: 3,
+          count: 5,
           heroId,
           defenderSoldier: 'heavy_shield',
           defenderLevel: 6,

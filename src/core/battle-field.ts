@@ -50,6 +50,9 @@ export function fieldModeOf(report: Pick<BattleReport, 'defense' | 'capitalCaptu
   return 'field';
 }
 
+/** 배치에 필요한 부대 정보(리플레이 부대·전투 계산 부대 공통) */
+export type LayoutGroup = Pick<ReplayGroup, 'key' | 'side' | 'lane' | 'beast'>;
+
 /** 가운데 깃발을 둘러싼 8칸(중앙 밀집). 아래(공격이 들어오는 쪽)부터 채운다. */
 const CENTER_CLUSTER: readonly [number, number][] = [
   [4, 5],
@@ -90,7 +93,7 @@ function flipRow(row: number, flip: boolean): number {
 }
 
 /** 수비 편: 근접(앞열)은 사각 둘레, 원거리·병기(뒷열)는 가운데 밀집. 한쪽이 차면 남은 자리로 넘친다. */
-function centerFormation(groups: readonly ReplayGroup[], flip: boolean, out: Record<string, FieldCell>): void {
+function centerFormation(groups: readonly LayoutGroup[], flip: boolean, out: Record<string, FieldCell>): void {
   const ring = [...SQUARE_RING];
   const cluster = [...CENTER_CLUSTER];
   const take = (primary: [number, number][], secondary: [number, number][], i: number): [number, number] => {
@@ -113,13 +116,13 @@ function centerFormation(groups: readonly ReplayGroup[], flip: boolean, out: Rec
 }
 
 /** 공격 편: 입구 쪽 두 줄(앞열 = 안쪽 줄, 뒷열 = 바깥 줄), 가운데 열부터 채운다. */
-function entryBand(groups: readonly ReplayGroup[], fromBottom: boolean, out: Record<string, FieldCell>): void {
+function entryBand(groups: readonly LayoutGroup[], fromBottom: boolean, out: Record<string, FieldCell>): void {
   const inner = fromBottom ? 7 : 1;
   const outer = fromBottom ? 8 : 0;
   const rows: Record<number, number[]> = { [inner]: [...BAND_COLS], [outer]: [...BAND_COLS] };
   const front = groups.filter((g) => g.lane === 'front');
   const back = groups.filter((g) => g.lane !== 'front');
-  const put = (g: ReplayGroup, first: number, second: number, i: number) => {
+  const put = (g: LayoutGroup, first: number, second: number, i: number) => {
     let row = first;
     let col = rows[first].shift();
     if (col === undefined) {
@@ -137,7 +140,7 @@ function entryBand(groups: readonly ReplayGroup[], fromBottom: boolean, out: Rec
 }
 
 /** 보스전: 첫 야수가 가운데 3×3, 다른 수비 부대는 사각 둘레, 공격 편은 반지름 3칸 원으로 포위한다. */
-function bossFormation(groups: readonly ReplayGroup[], fromBottom: boolean, out: Record<string, FieldCell>): void {
+function bossFormation(groups: readonly LayoutGroup[], fromBottom: boolean, out: Record<string, FieldCell>): void {
   const defenders = groups.filter((g) => g.side === 'defender');
   const attackers = groups.filter((g) => g.side === 'attacker');
   const ring = [...SQUARE_RING];
@@ -151,18 +154,32 @@ function bossFormation(groups: readonly ReplayGroup[], fromBottom: boolean, out:
     const [col, row] = ring.shift() ?? [FIELD_CENTER.col, 1];
     out[g.key] = { col, row: flipRow(row, !fromBottom), scale: 1 };
   }
+  // 공격 편: 가운데에서 3칸 떨어진 둘레 칸(정수 칸)을 고르게 나눠 포위한다. 입구 쪽 가운데부터.
+  const around = bossRing(fromBottom);
   const n = attackers.length;
-  const radius = 3;
-  // 입구 쪽(아래 또는 위) 가운데에서 시작해 원을 고르게 나눈다.
-  const start = fromBottom ? Math.PI / 2 : -Math.PI / 2;
   attackers.forEach((g, i) => {
-    const angle = start + (i * 2 * Math.PI) / Math.max(1, n);
-    out[g.key] = {
-      col: round3(FIELD_CENTER.col + radius * Math.cos(angle)),
-      row: round3(FIELD_CENTER.row + radius * Math.sin(angle)),
-      scale: 1,
-    };
+    const [col, row] = around[Math.floor((i * around.length) / Math.max(1, n)) % around.length];
+    out[g.key] = { col, row, scale: 1 };
   });
+}
+
+/** 가운데에서 체비쇼프 거리 3인 24칸을 입구 쪽 가운데부터 시계 방향으로. */
+function bossRing(fromBottom: boolean): [number, number][] {
+  const cells: [number, number][] = [];
+  const c = FIELD_CENTER.col;
+  const r = FIELD_CENTER.row;
+  for (let row = r - 3; row <= r + 3; row += 1) {
+    for (let col = c - 3; col <= c + 3; col += 1) {
+      if (Math.max(Math.abs(col - c), Math.abs(row - r)) === 3) cells.push([col, row]);
+    }
+  }
+  const startAngle = fromBottom ? Math.PI / 2 : -Math.PI / 2;
+  const angleOf = ([col, row]: [number, number]) => {
+    let a = Math.atan2(row - r, col - c) - startAngle;
+    while (a < 0) a += Math.PI * 2;
+    return a;
+  };
+  return cells.sort((x, y) => angleOf(x) - angleOf(y));
 }
 
 function round3(v: number): number {
@@ -175,7 +192,7 @@ function round3(v: number): number {
  * 방어하면 가운데를 지키고 적이 위 입구로 들어온다.
  */
 export function layoutField(
-  timeline: Pick<ReplayTimeline, 'groups' | 'leftSide'>,
+  timeline: { groups: readonly LayoutGroup[]; leftSide: ReplayTimeline['leftSide'] },
   mode: FieldMode,
 ): FieldLayout {
   const attackFrom: 'bottom' | 'top' = timeline.leftSide === 'attacker' ? 'bottom' : 'top';

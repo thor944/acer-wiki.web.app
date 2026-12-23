@@ -34,15 +34,23 @@ function neighborIndex(state: GameState): number {
 }
 
 describe('사거리와 진형', () => {
-  it('사거리 밖 근접 유닛은 때리지 못하고 전진한다', () => {
+  it('사거리 밖 근접 유닛은 때리지 못하고 칸을 한 칸씩 걸어 다가간다', () => {
+    // 칸 전장: 수비 궁병은 가운데 밀집(4,5), 공격 창병은 아래 입구(4,7) — 2칸 떨어져 있다.
+    const bow = makeUnit('longbow', 1, 'defender', 'd0', { pos: 0 });
+    const melee = makeUnit('long_spear', 1, 'attacker', 'a2', { pos: 0 });
+    const meleeReport = simulateBattle([melee], [bow], specs.battle, rng());
+    const first = meleeReport.lines.find((l) => l.attacker === 'long_spear#a2')!;
+    expect(first.action).toBe('move');
+    // 한 칸씩(위아래·옆) 걷고, 사거리(1칸)에 닿는 첫 칸에서 멈춘다.
+    const path = first.path!;
+    expect(path.length).toBe(2);
+    expect([path[0], path[1]]).toEqual([4, 6]);
+    // 원거리는 사거리 안이면 걷지 않고 바로 쏜다.
     const front = makeUnit('long_spear', 1, 'defender', 'd0', { pos: 0 });
-    const backMelee = makeUnit('long_spear', 1, 'attacker', 'a2', { pos: 2 });
     const backBow = makeUnit('longbow', 1, 'attacker', 'b2', { pos: 2 });
-    expect(backBow.attackRange).toBeGreaterThanOrEqual(4);
-    const meleeReport = simulateBattle([backMelee], [front], specs.battle, rng());
-    expect(meleeReport.lines[0].action).toBe('move');
+    expect(backBow.attackRange).toBe(5);
     const bowReport = simulateBattle([backBow], [front], specs.battle, rng());
-    expect(bowReport.lines[0].action).not.toBe('move');
+    expect(bowReport.lines.find((l) => l.attacker === 'longbow#b2')?.action).not.toBe('move');
   });
 
   it('원거리 유닛은 앞줄이 무너진 뒤에도 전진 없이 뒷줄을 노린다', () => {

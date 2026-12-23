@@ -267,6 +267,8 @@ export function buildReplayArena(
 
   const mode = fieldModeOf(report, timeline.groups);
   const layout = layoutField(timeline, mode);
+  // 칸 전장 보고: 전투 계산이 정한 시작 칸을 그대로 쓴다(화면과 계산이 같은 칸).
+  if (timeline.cells) layout.cells = { ...layout.cells, ...timeline.cells };
   const targets = {
     attacker: sideTarget(layout, timeline.groups, 'attacker'),
     defender: sideTarget(layout, timeline.groups, 'defender'),
@@ -330,6 +332,8 @@ export function buildReplayArena(
   const posOf = (group: ReplayGroup, s: ReplayGroupState | undefined) => {
     const node = nodes.get(group.key);
     const base = node?.cell ?? layout.cells[group.key] ?? { col: 4, row: 4, scale: 1 };
+    // 칸 전장: 지금 서 있는 칸 가운데(칸 중간에 멈추지 않는다).
+    if (s?.col !== undefined && s.row !== undefined) return cellPercent({ col: s.col, row: s.row });
     // 가운데 보스는 제자리에 있고, 나머지는 맞은편 쪽으로 걸음만큼 다가간다.
     if (base.scale > 1) return cellPercent(base);
     return cellPercent(advancedCell(base, advanceTarget(layout, base, targets[group.side]), s?.advance ?? 0, ADVANCE_CELLS, layout.mode === 'boss' ? 2 : 1));
