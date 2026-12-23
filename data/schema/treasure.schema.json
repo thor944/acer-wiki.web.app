@@ -46,6 +46,17 @@
         "additionalProperties": { "type": "array", "items": { "$ref": "#/definitions/drop" } }
       }
     },
+    "plotLevelDrops": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "array",
+        "items": {
+          "allOf": [{ "$ref": "#/definitions/drop" }],
+          "required": ["minLevel"],
+          "properties": { "minLevel": { "type": "integer", "minimum": 1 }, "maxLevel": { "type": "integer", "minimum": 1 } }
+        }
+      }
+    },
     "specialChancePerLevelPct": { "type": "number", "minimum": 0 },
     "specialChanceMax": { "type": "number", "minimum": 0, "maximum": 1 },
     "items": { "type": "object", "required": ["scroll", "levelUp", "fixer"] },

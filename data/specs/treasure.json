@@ -28,12 +28,10 @@
   "specialDrops": {
     "stone": {
       "mid": [
-        { "item": "iron", "chance": 0.35, "amount": [8, 15] },
-        { "item": "fixer", "chance": 0.15, "amount": [1, 1] }
+        { "item": "iron", "chance": 0.35, "amount": [8, 15] }
       ],
       "high": [
-        { "item": "iron", "chance": 0.6, "amount": [15, 30] },
-        { "item": "fixer", "chance": 0.4, "amount": [1, 3] }
+        { "item": "iron", "chance": 0.6, "amount": [15, 30] }
       ]
     },
     "wood": {
@@ -43,6 +41,12 @@
       ]
     }
   },
+  "plotLevelDrops": {
+    "stone": [
+      { "item": "fixer", "minLevel": 4, "maxLevel": 4, "chance": 0.15, "amount": [1, 1] },
+      { "item": "fixer", "minLevel": 5, "chance": 0.5, "amount": [1, 2] }
+    ]
+  },
   "specialChancePerLevelPct": 3,
   "specialChanceMax": 0.95,
   "harvestIntervalMinutes": 60,
@@ -50,7 +54,7 @@
   "items": {
     "scroll": { "name": "경험치 두루마리", "use": "병종 훈련 비용을 자원 대신 두루마리로 낸다. 목표 레벨 L 에 management.json scrollTraining.scrollsPerLevel × (L-1) 개." },
     "levelUp": { "name": "승급패", "use": "훈련 없이 병종 레벨을 1 올린다(군영·마구간 상한까지). 1개 소모." },
-    "fixer": { "name": "고정기", "use": "장비 제련 때 철 대신 고정기 1개를 쓴다(동전 비용은 그대로)." }
+    "fixer": { "name": "고정기", "use": "장비 제련 때 철 대신 고정기 1개를 쓴다(동전 비용은 그대로). 전용 무기 옵션을 1개 잠글 때 1개를 쓴다. 석재 자원지 Lv.4(드물게)·Lv.5 에서 나온다(plotLevelDrops, 영토 레벨과 무관)." }
   },
   "territoryScore": {
     "pointsPerTier": [2, 4, 6, 8, 10],

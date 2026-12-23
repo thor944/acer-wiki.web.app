@@ -850,6 +850,13 @@ export interface TreasureDrop {
   amount: [number, number];
 }
 
+/** 자원지 레벨로만 정해지는 보상: 그 자원지 레벨이 minLevel~maxLevel 이면 chance 확률로 나온다(영토 레벨·상자 등급 무관). */
+export interface PlotLevelDrop extends TreasureDrop {
+  minLevel: number;
+  /** 없으면 상한 없음 */
+  maxLevel?: number;
+}
+
 /** treasure.json — 영토 점령 보물상자(설계값). */
 export interface TreasureSpec {
   specVersion: string;
@@ -867,6 +874,8 @@ export interface TreasureSpec {
   plotResourceMul: number;
   /** 자원지 종류 → 등급 → 특수 보상 */
   specialDrops: Record<string, Partial<Record<ChestGradeId, TreasureDrop[]>>>;
+  /** 자원지 종류 → 자원지 레벨 조건 보상(영토 레벨·상자 등급과 무관) */
+  plotLevelDrops?: Record<string, PlotLevelDrop[]>;
   /** 영토 레벨 1 당 특수 보상 확률 +% (곱) */
   specialChancePerLevelPct: number;
   specialChanceMax: number;
