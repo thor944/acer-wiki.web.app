@@ -1,7 +1,9 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { resolveBattle } from '../src/core/combat';
-import { DISPATCH_MAX, MAIN_ARMY_ID } from '../src/core/dispatch';
+import { DISPATCH_MAX, squadCardId } from '../src/core/dispatch';
+
+const MAIN_ARMY_ID = squadCardId('long_spear');
 import { chooseStart, createGame } from '../src/core/game';
 import { BrowserStorage, saveGame } from '../src/core/save';
 import { capitalIndex, tileLevel } from '../src/core/territory';
@@ -81,7 +83,8 @@ describe('군대 화면 모델', () => {
     const index = capitalIndex(state);
     const def = localArmyModel(skin, state, index, 'defense');
     expect(def.ribbon).toBe('수비군');
-    expect(def.cards).toHaveLength(1);
+    // 본성에 있는 팀마다 1장(부대 1개 = 1팀).
+    expect(def.cards).toHaveLength(state.army.length);
     expect(def.cards[0].corner).toMatch(/칸\/시간$/);
     expect(def.cards[0].status).toBe('대기 중');
     const empty = localArmyModel(skin, state, index, 'attack');
@@ -95,7 +98,7 @@ describe('군대 화면 모델', () => {
   it('모든 군대 · 영지 · 전투 보고 모델', () => {
     const state = playing();
     const all = allArmiesModel(skin, state);
-    expect(all.count).toBe(1);
+    expect(all.count).toBe(state.army.length);
     expect(all.cards[0].cornerIndex).toBe(capitalIndex(state));
     const terr = territoryTabModel(skin, state);
     expect(terr.rows).toHaveLength(specs.territory.tileLevel.tiers.length);

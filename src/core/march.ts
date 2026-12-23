@@ -5,6 +5,8 @@ import { canClaim, claimTile } from './game';
 import { rewardText } from './treasure';
 import { neighbors } from './mapgen';
 import { allyStepSpeedMul } from './embassy';
+import { teamRoom, teamRoomReason } from './tile-teams';
+import { idleSquads, liveSquads, marchCarries, squadAway, withSquads } from './squads';
 import {
   addStack,
   capitalIndex,
@@ -19,7 +21,7 @@ import {
   returnToReserve,
   takeFromReserve,
 } from './territory';
-import type { BattleReport, GameState, MarchKind, MarchRecord, MarchState, MarchWaypoint, TroopStack } from './types';
+import type { BattleReport, GameState, MarchKind, MarchRecord, MarchState, MarchWaypoint, SquadUnit, TroopStack } from './types';
 
 /**
  * 행군(v6).
@@ -67,13 +69,14 @@ export function secondsPerTileFor(soldierIds: string[]): number {
   return Math.max(...soldierIds.map(soldierSecondsPerTile));
 }
 
-export function armySecondsPerTile(state: GameState): number {
-  return secondsPerTileFor(state.army.filter((s) => s.count > 0).map((s) => s.soldierId));
+/** 팀들이 함께 움직일 때(가장 느린 병종) 1칸 이동시간. ids 가 없으면 행군 중이 아닌 팀 전부. */
+export function armySecondsPerTile(state: GameState, ids?: readonly string[]): number {
+  return secondsPerTileFor(ids ? [...ids] : idleSquads(state).map((s) => s.soldierId));
 }
 
-/** 출전 부대가 행군 중인가(공격·귀환·이동). */
+/** 모든 팀이 행군 중인가(출정할 수 있는 팀이 하나도 없다). */
 export function armyAway(state: GameState): boolean {
-  return state.marches.some((m) => m.usesArmy);
+  return liveSquads(state).length > 0 && idleSquads(state).length === 0;
 }
 
 /** 주둔 칸으로 쓸 수 있는가: 내 땅이고 본성이 아닌 칸. */
@@ -81,19 +84,30 @@ function validStation(state: GameState, index: number | null | undefined): index
   return typeof index === 'number' && state.tiles[index]?.owner === state.playerId && index !== capitalIndex(state);
 }
 
-/** 출전 부대가 지금 서 있는 칸: 주둔 칸, 없으면 본성. 다음 출정은 여기서 떠난다. */
+/** 이 팀이 지금 서 있는 칸: 주둔 칸, 없으면 본성. 다음 출정은 여기서 떠난다. */
+export function squadBase(state: GameState, squad: SquadUnit): number {
+  return validStation(state, squad.at) ? squad.at : capitalIndex(state);
+}
+
+/** 행군 중이 아닌 첫 팀이 서 있는 칸(없으면 본성). */
 export function armyBase(state: GameState): number {
-  return validStation(state, state.armyAt) ? state.armyAt : capitalIndex(state);
+  const first = idleSquads(state)[0];
+  return first ? squadBase(state, first) : capitalIndex(state);
 }
 
-/** 출전 부대가 본성 밖 칸에 주둔 중인가(행군 중이면 false). */
+/** 본성 밖 칸에 주둔 중인 팀이 있는가(행군 중인 팀은 빼고). */
 export function armyGarrisoned(state: GameState): boolean {
-  return !armyAway(state) && validStation(state, state.armyAt) && state.army.some((s) => s.count > 0);
+  return idleSquads(state).some((s) => validStation(state, s.at));
 }
 
-/** 주둔 칸 index 에 출전 부대가 머물고 있는가. */
+/** 이 칸에 머물고 있는 팀들(행군 중인 팀은 빼고). 본성이면 본성에 있는 팀. */
+export function squadsAt(state: GameState, index: number): SquadUnit[] {
+  return idleSquads(state).filter((s) => squadBase(state, s) === index);
+}
+
+/** 주둔 칸 index 에 팀이 머물고 있는가. */
 export function isArmyStationedAt(state: GameState, index: number): boolean {
-  return armyGarrisoned(state) && state.armyAt === index;
+  return validStation(state, index) && squadsAt(state, index).length > 0;
 }
 
 // ── 경로 ──────────────────────────────────────────────────────────────────
@@ -290,6 +304,7 @@ function pushMarch(
   departAt: number,
   usesArmy: boolean,
   troops: TroopStack[],
+  team: { squad?: string; group?: number } = {},
 ): MarchState {
   const march: MarchState = {
     id: state.marchSeq,
@@ -305,6 +320,8 @@ function pushMarch(
     speedMul: plan.speedMul,
     baseSeconds: plan.baseSeconds,
     usesArmy,
+    ...(team.squad !== undefined ? { squad: team.squad } : {}),
+    ...(team.group !== undefined ? { group: team.group } : {}),
     troops: troops.map((s) => ({ ...s })),
     path: waypoints(plan, departAt),
   };
@@ -321,156 +338,269 @@ export interface MarchCheck {
   plan: RoutePlan | null;
 }
 
+/** 여러 팀을 한꺼번에 보낸 결과: march = 첫 팀 행군, marches = 팀마다 1건. */
+export type MarchStart = MarchCheck & { march: MarchState | null; marches: MarchState[] };
+
 function adjacentToMine(state: GameState, index: number): boolean {
   const { mvpWidth, mvpHeight } = state.mapSpec.grid;
   return neighbors(index, mvpWidth, mvpHeight).some((nb) => state.tiles[nb]?.owner === state.playerId);
 }
 
-/** 적 영지로 출전 부대를 보낼 수 있는가(도착 시 전투). */
-export function canMarchAttack(state: GameState, index: number): MarchCheck {
-  const tile = state.tiles[index];
-  const capital = capitalIndex(state);
-  if (!tile) return { ok: false, reason: '없는 타일', plan: null };
-  if (state.phase !== 'playing') return { ok: false, reason: '대전 중이 아닙니다', plan: null };
-  if (capital < 0) return { ok: false, reason: '거점이 없습니다', plan: null };
-  if (tile.owner === null || tile.owner === state.playerId) return { ok: false, reason: '적 영지가 아닙니다', plan: null };
-  if (tile.protectionUntil > state.clockMinutes) return { ok: false, reason: '휴전 중', plan: null };
-  if (state.army.every((s) => s.count <= 0)) return { ok: false, reason: '출전 부대 없음', plan: null };
-  if (armyAway(state)) return { ok: false, reason: '부대가 행군 중', plan: null };
-  if (!adjacentToMine(state, index)) return { ok: false, reason: '내 영지와 맞닿아 있지 않음', plan: null };
-  const plan = planRoute(state, armyBase(state), index, armySecondsPerTile(state));
-  if (!plan.ok) return { ok: false, reason: plan.reason, plan };
-  return { ok: true, reason: null, plan };
+/**
+ * 보낼 팀 고르기. ids 를 주면 그 팀들(행군 중이면 실패), 없으면 행군 중이 아닌 팀 중 filter 를 지나는 팀을 room 개까지.
+ */
+function chooseSquads(
+  state: GameState,
+  ids: readonly string[] | undefined,
+  room: number,
+  filter: (s: SquadUnit) => boolean = () => true,
+): { squads: SquadUnit[]; reason: string | null } {
+  const live = liveSquads(state);
+  if (live.length === 0) return { squads: [], reason: '출전 부대 없음' };
+  if (ids) {
+    const squads = live.filter((s) => ids.includes(s.soldierId));
+    if (squads.length === 0) return { squads, reason: '보낼 팀을 고르세요' };
+    if (squads.some((s) => squadAway(state, s.soldierId))) return { squads: [], reason: '부대가 행군 중' };
+    return { squads, reason: null };
+  }
+  const idle = idleSquads(state);
+  if (idle.length === 0) return { squads: [], reason: '부대가 행군 중' };
+  const squads = idle.filter(filter).slice(0, Math.max(0, room));
+  return { squads, reason: null };
 }
 
-export function startAttackMarch(state: GameState, index: number): MarchCheck & { march: MarchState | null } {
-  const check = canMarchAttack(state, index);
-  if (!check.ok || !check.plan) return { ...check, march: null };
-  const march = pushMarch(state, 'attack', check.plan, nowSec(state), true, []);
+/** 팀마다 경로를 잡고, 가장 늦게 닿는 팀에 맞춰 함께 도착하게 한다(빠른 팀은 늦게 떠난다). */
+function groupPlans(state: GameState, squads: SquadUnit[], to: number): { plans: RoutePlan[]; reason: string | null } {
+  const spt = armySecondsPerTile(state, squads.map((s) => s.soldierId));
+  const plans: RoutePlan[] = [];
+  for (const squad of squads) {
+    const plan = planRoute(state, squadBase(state, squad), to, spt);
+    if (!plan.ok) return { plans: [], reason: plan.reason };
+    plans.push(plan);
+  }
+  return { plans, reason: null };
+}
+
+/** 적 영지·빈 땅 공통: 고른 팀들의 경로를 확인한다. */
+function strikeCheck(state: GameState, index: number, ids: readonly string[] | undefined): MarchCheck & { squads: SquadUnit[]; plans: RoutePlan[] } {
+  const fail = (reason: string | null) => ({ ok: false, reason, plan: null, squads: [], plans: [] });
+  const room = teamRoom(state, index, 'attack');
+  const chosen = chooseSquads(state, ids, room);
+  if (chosen.reason) return fail(chosen.reason);
+  if (chosen.squads.length === 0 || room <= 0) return fail(teamRoomReason(state, index, 'attack'));
+  const full = teamRoomReason(state, index, 'attack', chosen.squads.length);
+  if (full) return fail(full);
+  const { plans, reason } = groupPlans(state, chosen.squads, index);
+  if (reason) return { ok: false, reason, plan: null, squads: [], plans: [] };
+  const slowest = plans.reduce((a, b) => (b.seconds > a.seconds ? b : a));
+  return { ok: true, reason: null, plan: slowest, squads: chosen.squads, plans };
+}
+
+/** 적 영지로 팀을 보낼 수 있는가(도착 시 전투). ids 가 없으면 행군 중이 아닌 팀 전부(빈 자리만큼). */
+export function canMarchAttack(state: GameState, index: number, ids?: readonly string[]): MarchCheck {
+  const { ok, reason, plan } = attackCheck(state, index, ids);
+  return { ok, reason, plan };
+}
+
+function attackCheck(state: GameState, index: number, ids?: readonly string[]) {
   const tile = state.tiles[index];
-  state.armyAt = null;
+  const capital = capitalIndex(state);
+  const fail = (reason: string) => ({ ok: false, reason, plan: null, squads: [] as SquadUnit[], plans: [] as RoutePlan[] });
+  if (!tile) return fail('없는 타일');
+  if (state.phase !== 'playing') return fail('대전 중이 아닙니다');
+  if (capital < 0) return fail('거점이 없습니다');
+  if (tile.owner === null || tile.owner === state.playerId) return fail('적 영지가 아닙니다');
+  if (tile.protectionUntil > state.clockMinutes) return fail('휴전 중');
+  if (!adjacentToMine(state, index)) return fail('내 영지와 맞닿아 있지 않음');
+  return strikeCheck(state, index, ids);
+}
+
+function launch(state: GameState, kind: 'attack' | 'claim', check: ReturnType<typeof strikeCheck>): MarchState[] {
+  const now = nowSec(state);
+  const arrive = now + Math.max(...check.plans.map((p) => p.seconds));
+  const group = state.marchSeq;
+  return check.squads.map((squad, k) => {
+    const plan = check.plans[k];
+    squad.at = null;
+    return pushMarch(state, kind, plan, arrive - plan.seconds, true, [], { squad: squad.soldierId, group });
+  });
+}
+
+function teamNames(state: GameState, squads: readonly SquadUnit[]): string {
+  return squads.map((s) => `${state.army.indexOf(s) + 1}팀`).join('·');
+}
+
+export function startAttackMarch(state: GameState, index: number, ids?: readonly string[]): MarchStart {
+  const check = attackCheck(state, index, ids);
+  if (!check.ok || !check.plan) return { ok: check.ok, reason: check.reason, plan: check.plan, march: null, marches: [] };
+  const names = teamNames(state, check.squads);
+  const marches = launch(state, 'attack', check);
+  const tile = state.tiles[index];
   state.log.push({
     at: state.clockMinutes,
-    text: `부대가 ${fromText(state, check.plan.from)}(${tile.x},${tile.y})로 출정했습니다 — ${check.plan.tiles}칸 · ${fmtDuration(check.plan.seconds)}${check.plan.via !== null ? ' · 초소 경유' : ''}.`,
+    text: `${names}이 (${tile.x},${tile.y})로 출정했습니다 — ${check.plan.tiles}칸 · ${fmtDuration(marches[0].arriveAt - nowSec(state))}${check.plan.via !== null ? ' · 초소 경유' : ''}.`,
     kind: 'battle',
   });
-  return { ...check, march };
+  return { ok: true, reason: null, plan: check.plan, march: marches[0], marches };
 }
 
-/** 빈 땅으로 출전 부대를 보낼 수 있는가(도착하면 점령: 수비군·야수가 있으면 전투). */
-export function canMarchClaim(state: GameState, index: number): MarchCheck {
+/** 빈 땅으로 팀을 보낼 수 있는가(도착하면 점령: 수비군·야수가 있으면 전투). */
+export function canMarchClaim(state: GameState, index: number, ids?: readonly string[]): MarchCheck {
+  const { ok, reason, plan } = claimCheck(state, index, ids);
+  return { ok, reason, plan };
+}
+
+function claimCheck(state: GameState, index: number, ids?: readonly string[]) {
   const tile = state.tiles[index];
   const capital = capitalIndex(state);
-  if (!tile) return { ok: false, reason: '없는 타일', plan: null };
-  if (state.phase !== 'playing') return { ok: false, reason: '대전 중이 아닙니다', plan: null };
-  if (capital < 0) return { ok: false, reason: '거점이 없습니다', plan: null };
+  const fail = (reason: string | null) => ({ ok: false, reason, plan: null, squads: [] as SquadUnit[], plans: [] as RoutePlan[] });
+  if (!tile) return fail('없는 타일');
+  if (state.phase !== 'playing') return fail('대전 중이 아닙니다');
+  if (capital < 0) return fail('거점이 없습니다');
   const claim = canClaim(state, index);
-  if (!claim.ok) return { ok: false, reason: claim.reason, plan: null };
-  if (state.army.every((s) => s.count <= 0)) return { ok: false, reason: '출전 부대 없음', plan: null };
-  if (armyAway(state)) return { ok: false, reason: '부대가 행군 중', plan: null };
-  const plan = planRoute(state, armyBase(state), index, armySecondsPerTile(state));
-  if (!plan.ok) return { ok: false, reason: plan.reason, plan };
-  return { ok: true, reason: null, plan };
+  if (!claim.ok) return fail(claim.reason);
+  return strikeCheck(state, index, ids);
 }
 
-export function startClaimMarch(state: GameState, index: number): MarchCheck & { march: MarchState | null } {
-  const check = canMarchClaim(state, index);
-  if (!check.ok || !check.plan) return { ...check, march: null };
-  const march = pushMarch(state, 'claim', check.plan, nowSec(state), true, []);
+export function startClaimMarch(state: GameState, index: number, ids?: readonly string[]): MarchStart {
+  const check = claimCheck(state, index, ids);
+  if (!check.ok || !check.plan) return { ok: check.ok, reason: check.reason, plan: check.plan, march: null, marches: [] };
+  const names = teamNames(state, check.squads);
+  const marches = launch(state, 'claim', check);
   const tile = state.tiles[index];
-  state.armyAt = null;
   state.log.push({
     at: state.clockMinutes,
-    text: `부대가 ${fromText(state, check.plan.from)}(${tile.x},${tile.y}) 점령에 나섰습니다 — ${check.plan.tiles}칸 · ${fmtDuration(check.plan.seconds)}.`,
+    text: `${names}이 (${tile.x},${tile.y}) 점령에 나섰습니다 — ${check.plan.tiles}칸 · ${fmtDuration(marches[0].arriveAt - nowSec(state))}.`,
     kind: 'capture',
   });
-  return { ...check, march };
+  return { ok: true, reason: null, plan: check.plan, march: marches[0], marches };
 }
 
-function fromText(state: GameState, from: number): string {
-  if (from === capitalIndex(state)) return '';
-  const t = state.tiles[from];
-  return t ? `주둔지 (${t.x},${t.y})에서 ` : '';
+// ── 주둔 팀 이동·귀환 ─────────────────────────────────────────────────────
+
+/** 팀을 다른 내 땅으로 옮겨 주둔시킬 수 있는가(본성으로 가는 것은 canReturnArmy). ids 가 없으면 그 칸에 없는 팀 전부(빈 자리만큼). */
+export function canStationMarch(state: GameState, index: number, ids?: readonly string[]): MarchCheck {
+  const { ok, reason, plan } = stationCheck(state, index, ids);
+  return { ok, reason, plan };
 }
 
-// ── 주둔 부대 이동·귀환 ───────────────────────────────────────────────────
-
-/** 출전 부대를 다른 내 땅으로 옮겨 주둔시킬 수 있는가(본성으로 가는 것은 canReturnArmy). */
-export function canStationMarch(state: GameState, index: number): MarchCheck {
+function stationCheck(state: GameState, index: number, ids?: readonly string[]) {
   const tile = state.tiles[index];
-  if (!tile) return { ok: false, reason: '없는 타일', plan: null };
-  if (state.phase !== 'playing') return { ok: false, reason: '대전 중이 아닙니다', plan: null };
-  if (capitalIndex(state) < 0) return { ok: false, reason: '거점이 없습니다', plan: null };
-  if (!validStation(state, index)) return { ok: false, reason: '본성이 아닌 내 영토로만 옮깁니다', plan: null };
-  if (state.army.every((s) => s.count <= 0)) return { ok: false, reason: '출전 부대 없음', plan: null };
-  if (armyAway(state)) return { ok: false, reason: '부대가 행군 중', plan: null };
-  if (armyBase(state) === index) return { ok: false, reason: '이미 이곳에 주둔 중', plan: null };
-  const plan = planRoute(state, armyBase(state), index, armySecondsPerTile(state));
-  if (!plan.ok) return { ok: false, reason: plan.reason, plan };
-  return { ok: true, reason: null, plan };
+  const fail = (reason: string | null) => ({ ok: false, reason, plan: null, squads: [] as SquadUnit[], plans: [] as RoutePlan[] });
+  if (!tile) return fail('없는 타일');
+  if (state.phase !== 'playing') return fail('대전 중이 아닙니다');
+  if (capitalIndex(state) < 0) return fail('거점이 없습니다');
+  if (!validStation(state, index)) return fail('본성이 아닌 내 영토로만 옮깁니다');
+  const room = teamRoom(state, index, 'defense');
+  const chosen = chooseSquads(state, ids, room, (s) => squadBase(state, s) !== index);
+  if (chosen.reason) return fail(chosen.reason);
+  if (chosen.squads.length === 0) {
+    if (room <= 0) return fail(teamRoomReason(state, index, 'defense'));
+    return fail('이미 이곳에 주둔 중');
+  }
+  if (chosen.squads.some((s) => squadBase(state, s) === index)) return fail('이미 이곳에 주둔 중');
+  const full = teamRoomReason(state, index, 'defense', chosen.squads.length);
+  if (full) return fail(full);
+  const plans: RoutePlan[] = [];
+  for (const squad of chosen.squads) {
+    const plan = planRoute(state, squadBase(state, squad), index, soldierSecondsPerTile(squad.soldierId));
+    if (!plan.ok) return { ok: false, reason: plan.reason, plan, squads: [] as SquadUnit[], plans: [] as RoutePlan[] };
+    plans.push(plan);
+  }
+  return { ok: true, reason: null, plan: plans[0], squads: chosen.squads, plans };
 }
 
-export function startStationMarch(state: GameState, index: number): MarchCheck & { march: MarchState | null } {
-  const check = canStationMarch(state, index);
-  if (!check.ok || !check.plan) return { ...check, march: null };
-  const march = pushMarch(state, 'station', check.plan, nowSec(state), true, []);
+export function startStationMarch(state: GameState, index: number, ids?: readonly string[]): MarchStart {
+  const check = stationCheck(state, index, ids);
+  if (!check.ok || !check.plan) return { ok: check.ok, reason: check.reason, plan: check.plan, march: null, marches: [] };
+  const now = nowSec(state);
+  const names = teamNames(state, check.squads);
+  const marches = check.squads.map((squad, k) => {
+    squad.at = null;
+    return pushMarch(state, 'station', check.plans[k], now, true, [], { squad: squad.soldierId });
+  });
   const tile = state.tiles[index];
-  state.armyAt = null;
   state.log.push({
     at: state.clockMinutes,
-    text: `부대가 ${fromText(state, check.plan.from)}(${tile.x},${tile.y})로 이동합니다 — ${check.plan.tiles}칸 · ${fmtDuration(check.plan.seconds)}.`,
+    text: `${names}이 (${tile.x},${tile.y})로 이동합니다 — ${check.plan.tiles}칸 · ${fmtDuration(check.plan.seconds)}.`,
     kind: 'info',
   });
-  return { ...check, march };
+  return { ok: true, reason: null, plan: check.plan, march: marches[0], marches };
 }
 
-/** 주둔지에서 바로 출정할 수 있는 맞닿은 칸(공격할 적 영지·점령할 빈 땅). 주둔 중이 아니면 빈 배열. */
+/** 주둔지에서 바로 출정할 수 있는 맞닿은 칸(공격할 적 영지·점령할 빈 땅). 주둔 중인 팀이 없으면 빈 배열. */
 export function sortieTargets(state: GameState): number[] {
-  if (!armyGarrisoned(state)) return [];
   const { mvpWidth, mvpHeight } = state.mapSpec.grid;
-  return neighbors(armyBase(state), mvpWidth, mvpHeight).filter((nb) => {
-    const tile = state.tiles[nb];
-    if (!tile || tile.owner === state.playerId) return false;
-    return tile.owner !== null ? canMarchAttack(state, nb).ok : canMarchClaim(state, nb).ok;
-  });
+  const out = new Set<number>();
+  for (const squad of idleSquads(state)) {
+    if (!validStation(state, squad.at)) continue;
+    for (const nb of neighbors(squad.at, mvpWidth, mvpHeight)) {
+      const tile = state.tiles[nb];
+      if (!tile || tile.owner === state.playerId || out.has(nb)) continue;
+      if (tile.owner !== null ? canMarchAttack(state, nb).ok : canMarchClaim(state, nb).ok) out.add(nb);
+    }
+  }
+  return [...out];
 }
 
-/** 주둔 중인 출전 부대를 본성으로 돌려보낼 수 있는가. */
-export function canReturnArmy(state: GameState): MarchCheck {
+/** 주둔 중인 팀을 본성으로 돌려보낼 수 있는가. ids 가 없으면 주둔 중인 팀 전부. */
+export function canReturnArmy(state: GameState, ids?: readonly string[]): MarchCheck {
+  const { ok, reason, plan } = returnCheck(state, ids);
+  return { ok, reason, plan };
+}
+
+function returnCheck(state: GameState, ids?: readonly string[]) {
   const capital = capitalIndex(state);
-  if (state.phase !== 'playing') return { ok: false, reason: '대전 중이 아닙니다', plan: null };
-  if (capital < 0) return { ok: false, reason: '거점이 없습니다', plan: null };
-  if (armyAway(state)) return { ok: false, reason: '부대가 행군 중', plan: null };
-  if (!armyGarrisoned(state)) return { ok: false, reason: '부대가 이미 본성에 있습니다', plan: null };
-  const plan = planRoute(state, armyBase(state), capital, armySecondsPerTile(state));
-  if (!plan.ok) return { ok: false, reason: plan.reason, plan };
-  return { ok: true, reason: null, plan };
+  const fail = (reason: string | null) => ({ ok: false, reason, plan: null, squads: [] as SquadUnit[], plans: [] as RoutePlan[] });
+  if (state.phase !== 'playing') return fail('대전 중이 아닙니다');
+  if (capital < 0) return fail('거점이 없습니다');
+  const chosen = chooseSquads(state, ids, Infinity, (s) => validStation(state, s.at));
+  if (chosen.reason) return fail(chosen.reason);
+  const squads = chosen.squads.filter((s) => validStation(state, s.at));
+  if (squads.length === 0) return fail('부대가 이미 본성에 있습니다');
+  const plans: RoutePlan[] = [];
+  for (const squad of squads) {
+    const plan = planRoute(state, squadBase(state, squad), capital, soldierSecondsPerTile(squad.soldierId));
+    if (!plan.ok) return { ok: false, reason: plan.reason, plan, squads: [] as SquadUnit[], plans: [] as RoutePlan[] };
+    plans.push(plan);
+  }
+  return { ok: true, reason: null, plan: plans[0], squads, plans };
 }
 
-export function startReturnArmy(state: GameState): MarchCheck & { march: MarchState | null } {
-  const check = canReturnArmy(state);
-  if (!check.ok || !check.plan) return { ...check, march: null };
-  const march = pushMarch(state, 'return', check.plan, nowSec(state), true, []);
-  state.armyAt = null;
-  state.log.push({ at: state.clockMinutes, text: `주둔 부대가 본성으로 돌아갑니다 — ${fmtDuration(check.plan.seconds)}.`, kind: 'info' });
-  return { ...check, march };
+export function startReturnArmy(state: GameState, ids?: readonly string[]): MarchStart {
+  const check = returnCheck(state, ids);
+  if (!check.ok || !check.plan) return { ok: check.ok, reason: check.reason, plan: check.plan, march: null, marches: [] };
+  const now = nowSec(state);
+  const names = teamNames(state, check.squads);
+  const marches = check.squads.map((squad, k) => {
+    squad.at = null;
+    return pushMarch(state, 'return', check.plans[k], now, true, [], { squad: squad.soldierId });
+  });
+  state.log.push({ at: state.clockMinutes, text: `주둔 중인 ${names}이 본성으로 돌아갑니다 — ${fmtDuration(check.plan.seconds)}.`, kind: 'info' });
+  return { ok: true, reason: null, plan: check.plan, march: marches[0], marches };
 }
 
 /**
- * 주둔지를 잃었으면(적에게 빼앗김 등) 출전 부대를 그 칸에서 본성으로 물러나게 한다.
+ * 주둔지를 잃었으면(적에게 빼앗김 등) 그 칸의 팀을 본성으로 물러나게 한다.
  * 돌아갈 길이 없으면 곧장 본성에 있는 것으로 둔다.
  */
 function checkStation(state: GameState): void {
-  const at = state.armyAt;
-  if (at === null || at === undefined) return;
-  if (validStation(state, at) && !armyAway(state)) return;
-  state.armyAt = null;
-  if (armyAway(state) || state.phase !== 'playing' || state.army.every((s) => s.count <= 0)) return;
   const capital = capitalIndex(state);
-  const plan = capital >= 0 && at !== capital ? planRoute(state, at, capital, armySecondsPerTile(state)) : null;
-  const tile = state.tiles[at];
-  if (plan?.ok) pushMarch(state, 'return', plan, nowSec(state), true, []);
-  state.log.push({ at: state.clockMinutes, text: `주둔지 (${tile?.x ?? 0},${tile?.y ?? 0})를 잃어 부대가 본성으로 물러납니다.`, kind: 'battle' });
+  for (const squad of liveSquads(state)) {
+    const at = squad.at;
+    if (at === null || at === undefined) continue;
+    if (squadAway(state, squad.soldierId)) {
+      squad.at = null;
+      continue;
+    }
+    if (validStation(state, at)) continue;
+    squad.at = null;
+    if (state.phase !== 'playing') continue;
+    const plan = capital >= 0 && at !== capital ? planRoute(state, at, capital, soldierSecondsPerTile(squad.soldierId)) : null;
+    const tile = state.tiles[at];
+    if (plan?.ok) pushMarch(state, 'return', plan, nowSec(state), true, [], { squad: squad.soldierId });
+    state.log.push({ at: state.clockMinutes, text: `주둔지 (${tile?.x ?? 0},${tile?.y ?? 0})를 잃어 ${teamNames(state, [squad])}이 본성으로 물러납니다.`, kind: 'battle' });
+  }
 }
 
 // ── 병력 이동(본성 ↔ 외부 영토) ───────────────────────────────────────────
@@ -486,6 +616,8 @@ export function canTransfer(state: GameState, index: number, soldierId: string, 
   const holding = holdingAt(state, index);
   const cap = garrisonCap(holding);
   if (garrisonCount(holding) + incomingTroops(state, index) + count > cap) return { ok: false, reason: `주둔 상한 ${cap}기 초과`, plan: null };
+  const full = teamRoomReason(state, index, 'defense');
+  if (full) return { ok: false, reason: full, plan: null };
   const plan = planRoute(state, capital, index, soldierSecondsPerTile(soldierId));
   if (!plan.ok) return { ok: false, reason: plan.reason, plan };
   return { ok: true, reason: null, plan };
@@ -534,32 +666,44 @@ function record(state: GameState, march: MarchState, text: string, extra: Partia
   state.marchLog = state.marchLog.slice(0, 12);
 }
 
-function sendBack(state: GameState, march: MarchState, kind: MarchKind, usesArmy: boolean, troops: TroopStack[]): void {
+function sendBack(state: GameState, march: MarchState, kind: MarchKind, usesArmy: boolean, troops: TroopStack[], squad?: string): void {
   const capital = capitalIndex(state);
   if (capital < 0) {
     if (!usesArmy) returnToReserve(state, troops);
     return;
   }
-  const spt = usesArmy ? armySecondsPerTile(state) : secondsPerTileFor(troops.map((s) => s.soldierId));
+  const spt = usesArmy ? (squad ? soldierSecondsPerTile(squad) : armySecondsPerTile(state)) : secondsPerTileFor(troops.map((s) => s.soldierId));
   const plan = planRoute(state, march.to, capital, spt);
   if (!plan.ok) {
     // 돌아갈 길이 없으면 바로 합류시킨다(지형은 바뀌지 않으므로 사실상 일어나지 않는다).
     if (!usesArmy) returnToReserve(state, troops);
     return;
   }
-  pushMarch(state, kind, plan, march.arriveAt, usesArmy, troops);
+  pushMarch(state, kind, plan, march.arriveAt, usesArmy, troops, squad ? { squad } : {});
 }
 
-/** 공격·점령 행군 도착 뒤: 점령했으면 그 칸에 주둔, 아니면(패배·취소) 본성으로 귀환. */
-function settleArmy(state: GameState, due: MarchState, captured: boolean, where: string): void {
-  const alive = state.army.some((s) => s.count > 0);
-  if (captured && alive && validStation(state, due.to)) {
-    state.armyAt = due.to;
-    state.log.push({ at: state.clockMinutes, text: `부대가 ${where}에 남아 주둔합니다.`, kind: 'info' });
-    return;
+/** 행군들이 옮기는 팀 id. 팀이 안 적힌 옛 행군이면 모든 팀. */
+function teamIds(state: GameState, marches: readonly MarchState[]): string[] {
+  return liveSquads(state)
+    .filter((s) => marches.some((m) => marchCarries(m, s.soldierId)))
+    .map((s) => s.soldierId);
+}
+
+/** 공격·점령 행군 도착 뒤: 점령했으면 살아남은 팀이 그 칸에 주둔, 아니면(패배·취소) 팀마다 본성으로 귀환. */
+function settleArmy(state: GameState, due: MarchState, ids: readonly string[], captured: boolean, where: string): void {
+  const alive = liveSquads(state).filter((s) => ids.includes(s.soldierId));
+  if (alive.length === 0) return;
+  if (captured && validStation(state, due.to)) {
+    const room = teamRoom(state, due.to, 'defense');
+    const stay = alive.slice(0, room);
+    for (const squad of stay) squad.at = due.to;
+    if (stay.length > 0) state.log.push({ at: state.clockMinutes, text: `${teamNames(state, stay)}이 ${where}에 남아 주둔합니다.`, kind: 'info' });
+    alive.splice(0, stay.length);
   }
-  state.armyAt = null;
-  if (alive && state.phase === 'playing') sendBack(state, due, 'return', true, []);
+  for (const squad of alive) {
+    squad.at = null;
+    if (state.phase === 'playing') sendBack(state, due, 'return', true, [], squad.soldierId);
+  }
 }
 
 export interface MarchArrival {
@@ -582,12 +726,22 @@ export function resolveMarches(state: GameState): MarchArrival[] {
       continue;
     }
     if (!due) break;
-    state.marches = state.marches.filter((m) => m !== due);
+    // 같은 묶음(함께 보낸 팀)은 같은 시각에 닿아 함께 싸운다.
+    const batch =
+      due.usesArmy && due.group !== undefined && (due.kind === 'attack' || due.kind === 'claim')
+        ? state.marches.filter((m) => m.usesArmy && m.group === due.group && m.kind === due.kind && m.to === due.to && m.arriveAt <= now)
+        : [due];
+    state.marches = state.marches.filter((m) => !batch.includes(m));
+    const ids = due.usesArmy ? teamIds(state, batch) : [];
     const tile = state.tiles[due.to];
     const where = `(${tile?.x ?? 0},${tile?.y ?? 0})`;
     let report: BattleReport | null = null;
-    if (due.kind === 'attack') {
-      const result = attackTile(state, due.to);
+    if ((due.kind === 'attack' || due.kind === 'claim') && tile?.owner === state.playerId) {
+      // 먼저 닿은 팀이 이미 차지한 칸: 싸우지 않고 주둔한다.
+      record(state, due, `${where} 도착 — 이미 내 땅`);
+      settleArmy(state, due, ids, true, where);
+    } else if (due.kind === 'attack') {
+      const result = withSquads(ids, () => attackTile(state, due.to));
       report = result.report;
       if (!result.ok) {
         record(state, due, `${where} 도착 — 공격 취소: ${result.reason ?? ''}`);
@@ -595,7 +749,7 @@ export function resolveMarches(state: GameState): MarchArrival[] {
       } else {
         record(state, due, `${where} ${result.captured ? '점령 · 주둔' : '공격 실패'}`, { won: !!report?.won, captured: result.captured });
       }
-      settleArmy(state, due, result.ok && result.captured, where);
+      settleArmy(state, due, ids, result.ok && result.captured, where);
     } else if (due.kind === 'claim') {
       let captured = false;
       const check = canClaim(state, due.to);
@@ -603,27 +757,30 @@ export function resolveMarches(state: GameState): MarchArrival[] {
         record(state, due, `${where} 도착 — 점령 취소: ${check.reason ?? ''}`);
         state.log.push({ at: state.clockMinutes, text: `${where}에 도착했지만 점령하지 못했습니다: ${check.reason ?? ''}`, kind: 'capture' });
       } else {
-        const result = claimTile(state, due.to);
+        const result = withSquads(ids, () => claimTile(state, due.to));
         report = result.report;
         if (report) state.lastReport = report;
         const bonus = result.chest ? ` · ${result.chest.name}: ${rewardText(result.chest.rewards)}` : '';
         record(state, due, `${where} ${result.claimed ? `점령 · 주둔${bonus}` : '점령 실패'}`, { won: report ? report.won : result.claimed, captured: result.claimed });
         captured = result.claimed;
       }
-      settleArmy(state, due, captured, where);
+      settleArmy(state, due, ids, captured, where);
     } else if (due.kind === 'station') {
-      if (validStation(state, due.to) && state.army.some((s) => s.count > 0)) {
-        state.armyAt = due.to;
-        record(state, due, `${where}에 부대가 주둔합니다`);
-        state.log.push({ at: state.clockMinutes, text: `부대가 ${where}에 도착해 주둔합니다.`, kind: 'info' });
+      const alive = liveSquads(state).filter((s) => ids.includes(s.soldierId));
+      if (validStation(state, due.to) && alive.length > 0) {
+        for (const squad of alive) squad.at = due.to;
+        record(state, due, `${where}에 ${teamNames(state, alive)}이 주둔합니다`);
+        state.log.push({ at: state.clockMinutes, text: `${teamNames(state, alive)}이 ${where}에 도착해 주둔합니다.`, kind: 'info' });
       } else {
         record(state, due, `${where}을(를) 잃어 부대가 돌아갑니다`);
-        if (state.army.some((s) => s.count > 0) && state.phase === 'playing') sendBack(state, due, 'return', true, []);
+        if (state.phase === 'playing') for (const squad of alive) sendBack(state, due, 'return', true, [], squad.soldierId);
       }
     } else if (due.kind === 'return') {
-      state.armyAt = null;
-      record(state, due, '부대가 본성으로 돌아왔습니다');
-      state.log.push({ at: state.clockMinutes, text: '출정 부대가 본성으로 돌아왔습니다.', kind: 'info' });
+      const alive = liveSquads(state).filter((s) => ids.includes(s.soldierId));
+      for (const squad of alive) squad.at = null;
+      const names = alive.length > 0 ? teamNames(state, alive) : '부대';
+      record(state, due, `${names}이 본성으로 돌아왔습니다`);
+      state.log.push({ at: state.clockMinutes, text: `${names}이 본성으로 돌아왔습니다.`, kind: 'info' });
     } else if (due.kind === 'transfer') {
       if (isHoldingTile(state, due.to)) {
         const holding = ensureHolding(state, due.to);

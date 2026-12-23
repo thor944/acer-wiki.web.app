@@ -1,6 +1,6 @@
 import { specs } from '../spec';
 import { advanceTime, canClaim, chooseStart, createGame } from './game';
-import { armyAway, startAttackMarch, startClaimMarch } from './march';
+import { startAttackMarch, startClaimMarch } from './march';
 import { tileGuards, tileLevel } from './territory';
 
 /** 봇이 영토 레벨을 얼마나 꺼리는가(점수 = 유적까지 거리×10 + 레벨×이 값). */
@@ -143,8 +143,8 @@ export function autoplayStep(state: GameState, skill: number): void {
   });
   // ④ 병력
   strengthenArmy(state);
-  // ③ 확장·공격: v7 부터 빈 땅 점령도 행군이라, 부대가 돌아와 있을 때 한 곳씩 보낸다.
-  if (armyAway(state)) return;
+  // ③ 확장·공격: v7 부터 빈 땅 점령도 행군이라, 모든 팀이 돌아와 있을 때 한 곳씩 함께 보낸다.
+  if (state.marches.some((m) => m.usesArmy)) return;
   const next = frontierToward(state);
   if (!next) return;
   if (next.enemy) {

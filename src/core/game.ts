@@ -14,7 +14,8 @@ import {
   storageCapFor,
 } from './management';
 import { completeHoldingBuilds, emptyCastle, startSquare, syncCastleLayout, tileGuards, tileLevel, tileLevelLabel } from './territory';
-import { armyAway, resolveMarches } from './march';
+import { resolveMarches } from './march';
+import { fightingSquads } from './squads';
 import { pruneJointAttacks } from './joint-attack';
 import { grantCaptureChest, harvestChests } from './treasure';
 import { aiInterval } from './pace';
@@ -376,7 +377,6 @@ export function createGame(
     marches: [],
     marchLog: [],
     marchSeq: 1,
-    armyAt: null,
     chests: [],
     chestSeq: 1,
     battleLog: [],
@@ -470,7 +470,7 @@ export function claimTile(state: GameState, index: number, seed = state.seed): C
   // 영토 레벨 2 이상 무주지는 토착 수비군을 이겨야 얻는다.
   const guards = tileGuards(state, index);
   if (guards) {
-    if (armyAway(state)) {
+    if (fightingSquads(state).length === 0 && state.army.length > 0) {
       state.log.push({ at: state.clockMinutes, text: '부대가 행군 중이라 수비군과 싸울 수 없습니다.', kind: 'error' });
       return { state, report: null, claimed: false };
     }
@@ -488,7 +488,7 @@ export function claimTile(state: GameState, index: number, seed = state.seed): C
 
   if (tile.beast) {
     const beastName = tile.beast.name;
-    if (armyAway(state)) {
+    if (fightingSquads(state).length === 0 && state.army.length > 0) {
       state.log.push({ at: state.clockMinutes, text: '부대가 행군 중이라 야수와 싸울 수 없습니다.', kind: 'error' });
       return { state, report: null, claimed: false };
     }

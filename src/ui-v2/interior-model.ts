@@ -12,13 +12,13 @@ import { allianceSlotsForLevel } from '../core/embassy';
 import { dailyTradeLimit, marketFeePct } from '../core/market';
 import { specs } from '../spec';
 import { activeBuilds, armyCap, buildTimeReductionPct, buildingDef, buildingLevel, canBuild, recruitQueueLimit, storageCapFor, territoryCount } from '../core/management';
-import { armyAway, armyGarrisoned, nowSec } from '../core/march';
+import { nowSec, squadsAt } from '../core/march';
 import { buildListEntries, costLines, type CostLine } from '../core/recruit-view';
 import { openSlotIndex } from '../core/governance';
 import { canResearchAny } from '../core/policy-research';
 import { HOSPITAL_ID, hospitalTimeReductionPct, woundChanceFor } from '../core/hospital';
-import { castleBuildingAt, castleCellCount, isKeepCell, syncCastleLayout } from '../core/territory';
-import type { GameState } from '../core/types';
+import { capitalIndex, castleBuildingAt, castleCellCount, isKeepCell, syncCastleLayout } from '../core/territory';
+import type { GameState, MarchState } from '../core/types';
 import { buildingName, t, type Skin } from '../skins';
 import type { HudItem } from './world-model';
 import { econInt } from '../core/economy';
@@ -110,9 +110,8 @@ export function castleSceneModel(skin: Skin, state: GameState): CastleSceneModel
     const lot = lotOf.get(cell) ?? null;
     cells.push({ cell, col, row, kind: lot ? 'lot' : 'empty', id: lot, name: lot ? nameOfBuilding(skin, lot) : '', level: 0, timer: null });
   }
-  const armyHome = !armyAway(state) && !armyGarrisoned(state);
   const camp: { soldierId: string; level: number }[] = [];
-  for (const squad of [...(armyHome ? state.army : []), ...state.reserve]) {
+  for (const squad of [...squadsAt(state, capitalIndex(state)), ...state.reserve]) {
     if (squad.count <= 0 || camp.some((c) => c.soldierId === squad.soldierId)) continue;
     camp.push({ soldierId: squad.soldierId, level: squad.level });
   }
@@ -526,6 +525,12 @@ export interface MarchRowModel {
   time: string;
 }
 
+/** 출전 부대 행군의 팀 이름(팀 N, 옛 행군은 팀 1). */
+function teamLabelOf(state: GameState, m: MarchState): string {
+  const i = m.squad !== undefined ? state.army.findIndex((q) => q.soldierId === m.squad) : 0;
+  return `팀 ${Math.max(0, i) + 1}`;
+}
+
 export function marchListModel(skin: Skin, state: GameState, terrainName: (index: number) => string): MarchRowModel[] {
   const now = nowSec(state);
   return [...state.marches]
@@ -534,7 +539,7 @@ export function marchListModel(skin: Skin, state: GameState, terrainName: (index
       const to = state.tiles[m.to];
       return {
         id: m.id,
-        team: m.usesArmy ? t(skin, 'team1', '팀 1') : t(skin, 'convoy', '수송대'),
+        team: m.usesArmy ? teamLabelOf(state, m) : t(skin, 'convoy', '수송대'),
         kind: t(skin, `v2MarchKind_${m.kind}`, KIND_TEXT[m.kind] ?? m.kind),
         kindId: m.kind,
         target: `${terrainName(m.to)}(${to?.x ?? 0},${to?.y ?? 0})`,

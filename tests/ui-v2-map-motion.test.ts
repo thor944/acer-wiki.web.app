@@ -80,11 +80,11 @@ describe('망치질(건설 모션)', () => {
 });
 
 describe('행군 병사 대열', () => {
-  it('병력에 따라 줄 수가 늘고 범위 안에 머문다', () => {
+  it('팀 1개 = 대열 1줄: 병력과 상관없이 1줄, 병력 0 이면 없음', () => {
     expect(columnRows(0)).toBe(0);
-    expect(columnRows(1)).toBe(COLUMN.minRows);
-    expect(columnRows(COLUMN.troopsPerRow * 6)).toBe(6);
-    expect(columnRows(100_000)).toBe(COLUMN.maxRows);
+    expect(columnRows(1)).toBe(1);
+    expect(columnRows(COLUMN.troopsPerRow * 6)).toBe(1);
+    expect(columnRows(100_000)).toBe(1);
   });
 
   it('pointBehind: 꺾인 길을 거슬러 따라간다', () => {
@@ -110,23 +110,21 @@ describe('행군 병사 대열', () => {
     expect(col.head).toEqual({ x: 5, y: 7 });
     expect(col.dir.x).toBeCloseTo(0);
     expect(col.dir.y).toBeCloseTo(-1);
-    expect(col.soldiers).toHaveLength(4 * COLUMN.perRow);
+    expect(col.soldiers).toHaveLength(COLUMN.perRow);
     for (const s of col.soldiers) expect(s.y).toBeGreaterThan(7); // 모두 선두 뒤(아래)
     const row0 = col.soldiers.filter((s) => s.row === 0);
     expect(new Set(row0.map((s) => s.y.toFixed(6))).size).toBe(1); // 한 줄은 같은 높이(가로로 벌림)
-    // 막 출발: 지나온 길이 짧으면 앞줄 몇 개만 나와 있다
-    const leaving = marchColumn([{ x: 5, y: 10 }, { x: 5, y: 9.4 }], [{ x: 5, y: 2 }], COLUMN.troopsPerRow * 8, 0);
-    expect(leaving.soldiers.length).toBeGreaterThan(0);
-    expect(leaving.soldiers.length).toBeLessThan(8 * COLUMN.perRow);
+    // 막 출발: 지나온 길이 선두 간격보다 짧으면 줄이 아직 성문 안이다
+    const leaving = marchColumn([{ x: 5, y: 10 }, { x: 5, y: 9.8 }], [{ x: 5, y: 2 }], COLUMN.troopsPerRow * 8, 0);
+    expect(leaving.soldiers).toHaveLength(0);
   });
 
-  it('걸음: 반 걸음마다 줄의 들썩임이 바뀌고 이웃 줄은 엇갈린다', () => {
+  it('걸음: 반 걸음마다 줄의 들썩임이 바뀐다', () => {
     const trail = [{ x: 0, y: 5 }, { x: 0, y: 0 }];
     const a = marchColumn(trail, [], 100, 0);
     const b = marchColumn(trail, [], 100, COLUMN.stepMs / 2);
     const lift = (c: typeof a, row: number) => c.soldiers.find((s) => s.row === row)!.lift;
     expect(lift(a, 0)).not.toBe(lift(b, 0));
-    expect(lift(a, 0)).not.toBe(lift(a, 1));
   });
 });
 

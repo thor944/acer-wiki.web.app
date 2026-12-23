@@ -16,7 +16,9 @@ import {
   isArmyStationedAt,
   marchSpeedOptions,
   nowSec,
+  squadsAt,
 } from '../core/march';
+import { idleSquads } from '../core/squads';
 import type { GameState, Tile } from '../core/types';
 import { plotYield, tileGuards, tileLevel, tileLevelLabel, tileLevelTier } from '../core/territory';
 import {
@@ -509,28 +511,28 @@ export function tileInfo(skin: Skin, state: GameState, index: number | null): Ti
   const levelAccent = levelNum > 0 ? tileLevelTier(levelNum).tier.color : undefined;
   const truceMinutes = Math.max(0, tile.protectionUntil - state.clockMinutes);
   const ownerFaction = tile.owner ? state.factions.find((f) => f.id === tile.owner) : null;
-  const armyText = () =>
-    state.army
-      .filter((squad) => squad.count > 0)
+  const armyText = (squads = squadsAt(state, tile.index)) =>
+    squads
       .map((squad) => {
         const soldier = specs.soldiers.soldiers.find((s) => s.id === squad.soldierId);
         return `${soldier ? soldierName(skin, soldier) : squad.soldierId} ×${squad.count}`;
       })
       .join(', ');
-  // 출전 부대는 본성 또는 점령한 칸(주둔지)에 머문다.
+  // 출전 부대의 팀은 저마다 본성 또는 점령한 칸(주둔지)에 머문다.
   const stationedHere = isArmyStationedAt(state, tile.index);
-  const armyElsewhere = armyAway(state) || armyGarrisoned(state);
+  const homeSquads = isCapital ? squadsAt(state, tile.index) : [];
+  const firstStation = idleSquads(state).find((s) => s.at !== null && s.at !== undefined)?.at;
   const garrison = stationedHere
     ? armyText()
     : isCapital
       ? capitalFaction?.kind === 'player'
-        ? state.army.length > 0 && !armyElsewhere
-          ? armyText()
-          : armyElsewhere && state.army.length > 0
-            ? armyAway(state)
-              ? t(skin, 'armyMarching', '출전 부대 행군 중')
-              : `${t(skin, 'armyStationedAt', '출전 부대 주둔지')} (${state.tiles[state.armyAt ?? 0]?.x},${state.tiles[state.armyAt ?? 0]?.y})`
-            : t(skin, 'noGarrison', '주둔 부대 없음')
+        ? homeSquads.length > 0
+          ? armyText(homeSquads)
+          : state.army.length > 0 && armyAway(state)
+            ? t(skin, 'armyMarching', '출전 부대 행군 중')
+            : state.army.length > 0 && armyGarrisoned(state) && typeof firstStation === 'number'
+              ? `${t(skin, 'armyStationedAt', '출전 부대 주둔지')} (${state.tiles[firstStation]?.x},${state.tiles[firstStation]?.y})`
+              : t(skin, 'noGarrison', '주둔 부대 없음')
         : t(skin, 'noGarrison', '주둔 부대 없음')
       : guardText(skin, state, tile);
 
@@ -595,7 +597,7 @@ export function tileInfo(skin: Skin, state: GameState, index: number | null): Ti
   // 주둔지: [이 위치에서 출정] · [본성 귀환]. 다른 내 땅: [부대 이동](주둔지 옮기기).
   if (stationedHere) {
     actions.push({ id: 'sortie', label: t(skin, 'sortieHere', '출정'), primary: true, detail: t(skin, 'sortieHint', '이 위치에서 인접 칸') });
-    const back = canReturnArmy(state);
+    const back = canReturnArmy(state, squadsAt(state, tile.index).map((s) => s.soldierId));
     actions.push({
       id: 'return-army',
       label: t(skin, 'returnArmy', '귀환'),

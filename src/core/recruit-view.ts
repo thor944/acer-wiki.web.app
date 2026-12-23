@@ -14,7 +14,7 @@ import {
   squadCap,
   type Cost,
 } from './management';
-import { armyAway } from './march';
+import { squadAway } from './squads';
 import { capitalIndex, castleCellOf, tileLevel, tileLevelTier, yardBuildingIds } from './territory';
 import { territoryPointsPerLand, territoryScoreBonus, type TerritoryScoreBonus } from './territory-score';
 import type { GameState } from './types';
@@ -56,14 +56,13 @@ export interface ArmyTab {
 /** 부대(팀)별 탭: 아이콘(병종)·인원·외출/가득 참. */
 export function armyTabs(state: GameState): ArmyTab[] {
   const cap = squadCap(state);
-  const away = armyAway(state);
   return state.army.map((squad, index) => ({
     index,
     soldierId: squad.soldierId,
     level: squad.level,
     count: squad.count,
     cap,
-    status: away ? 'out' : squad.count >= cap ? 'full' : 'ready',
+    status: squadAway(state, squad.soldierId) ? 'out' : squad.count >= cap ? 'full' : 'ready',
   }));
 }
 

@@ -21,7 +21,7 @@ import {
   tileLevelLabel,
   outpostSpeedMul,
 } from '../core/territory';
-import { armyAway, armyGarrisoned, canRecall, canTransfer, fmtDuration, type RoutePlan } from '../core/march';
+import { squadsAt, canRecall, canTransfer, fmtDuration, type RoutePlan } from '../core/march';
 import type { GameState, Tile } from '../core/types';
 import { defenderSide } from '../core/combat';
 import type { PixelArt } from '../skins/assets/pixel';
@@ -287,9 +287,8 @@ export function buildCastleView(skin: Skin, state: GameState, sel: YardSelection
 export const CAMP_PER_SIDE = 4;
 export function castleCamp(skin: Skin, state: GameState): HTMLElement[] {
   // 출전 부대가 행군 중이거나 다른 칸에 주둔 중이면 본성 대기 병력만 센다.
-  const armyHome = !armyAway(state) && !armyGarrisoned(state);
   const merged = new Map<string, TroopGroup>();
-  for (const squad of [...(armyHome ? state.army : []), ...state.reserve]) {
+  for (const squad of [...squadsAt(state, capitalIndex(state)), ...state.reserve]) {
     const key = `${squad.soldierId}:${squad.level}`;
     const prev = merged.get(key);
     if (prev) prev.count += squad.count;

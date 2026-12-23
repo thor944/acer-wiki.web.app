@@ -7,7 +7,7 @@ import { armyUpkeepPerHour, addReserve, storageCapFor } from '../src/core/manage
 import { capitalIndex, ensureHolding, tileGuards, tileLevel, tileLevelTier } from '../src/core/territory';
 import {
   DISPATCH_MAX,
-  MAIN_ARMY_ID,
+  squadCardId,
   defaultSelection,
   difficultyBadge,
   dispatchArmies,
@@ -19,6 +19,9 @@ import {
   troopCards,
   type DispatchArmyCard,
 } from '../src/core/dispatch';
+
+/** 시작 부대(장창병)의 팀 카드 id. */
+const MAIN_ARMY_ID = squadCardId('long_spear');
 import { BATTLE_LOG_LIMIT, battleCard, battleDurationMs, battleLog, FALLBACK_ROUND_MS, recordBattle } from '../src/core/battle-log';
 import { buildReplayTimeline } from '../src/core/battle-replay';
 import { productionInfo, PRODUCTION_TABS } from '../src/core/production';
@@ -244,7 +247,7 @@ describe('화면: 군대 창 · 보물상자 · 생산량 · 출정 모달 (스�
       const result = panelFor('troops', ctxOf(state, acts, skinId));
       expect(result.tabs.map((t) => t.label)).toEqual(['모든 군대', '영지', '전투 보고']);
       expect(result.activeTab).toBe('armies');
-      const card = result.body.querySelector('.troop-card[data-troop="army"]') as HTMLElement;
+      const card = result.body.querySelector(`.troop-card[data-troop="${MAIN_ARMY_ID}"]`) as HTMLElement;
       expect(card.querySelector('.troop-name')?.textContent).toBe('1팀');
       expect(card.querySelectorAll('.troop-unit').length).toBe(state.army.length);
       const link = card.querySelector('.chest-link') as HTMLButtonElement;
@@ -312,7 +315,7 @@ describe('화면: 군대 창 · 보물상자 · 생산량 · 출정 모달 (스�
     (node.querySelector('[data-action="dispatch-confirm"]') as HTMLButtonElement).click();
     const box = node.querySelector('.dispatch-check') as HTMLInputElement;
     box.dispatchEvent(new Event('change'));
-    expect(calls).toEqual(['predict', 'confirm', 'toggle:army']);
+    expect(calls).toEqual(['predict', 'confirm', `toggle:${MAIN_ARMY_ID}`]);
     // 아무것도 안 고르면 [확인] 비활성
     const none = buildDispatchModal(getSkin('korea'), state, { index: enemy, selected: [], prediction: predictBattle(state, enemy) }, {
       toggle: () => {},

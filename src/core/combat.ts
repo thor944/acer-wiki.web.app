@@ -12,6 +12,7 @@ import { activeJointOn, jointCapturedByAlly, limitDefenders, notePlayerJointBatt
 import { isLeader, victoryTick } from './victory';
 import { guardSoldierLevel, holdingAt, holdingLevel, outpostDefense, tileGuards, tileLevel, wallDefense } from './territory';
 import { aiOutpostDefense } from './ai-outpost';
+import { fightingSquads } from './squads';
 import {
   buildingLevel,
   policyValueByKind,
@@ -26,7 +27,7 @@ import { econ } from './economy';
 /**
  * 전투 결판(전장).
  *
- * - 공격 측: `state.army` 의 부대를 유닛으로 펼친다(영웅·장비·정책 보정 포함).
+ * - 공격 측: 싸우는 팀(`fightingSquads`)의 부대를 유닛으로 펼친다(영웅·장비·정책 보정 포함).
  * - 수비 측: 야수는 타일의 야수 1개체, AI 세력은 영지 규모·난이도 배율로 만든 수비대.
  * - 지형·구조물 방어는 `map.json`·`management.json` 값으로 계산한다.
  * - 결과(손실·보상·점령)는 이 모듈이 상태에 반영하고 `BattleReport` 로 돌려준다.
@@ -48,7 +49,7 @@ export function playerArmySide(
   const units: Unit[] = [];
   const squads: BattleSummaryUnit[] = [];
   let slot = 0;
-  for (const squad of state.army) {
+  for (const squad of fightingSquads(state)) {
     const mods = squadBattleMods(state, squad, side);
     const effects = squadCombatEffects(state, squad);
     squads.push(squadSummary(state, squad, nameOf));
@@ -288,7 +289,7 @@ export function resolveBattle(
 export function applyAttackerLosses(state: GameState, losses: number): void {
   let remaining = losses;
   const lost: TroopStack[] = [];
-  for (const squad of state.army) {
+  for (const squad of fightingSquads(state)) {
     if (remaining <= 0) break;
     const take = Math.min(squad.count, remaining);
     squad.count -= take;
@@ -324,7 +325,7 @@ export interface AttackResult {
 export function attackTile(state: GameState, index: number, seed = state.seed): AttackResult {
   const tile = state.tiles[index];
   if (!tile) return { ok: false, reason: '없는 타일', report: null, captured: false, rewards: null };
-  if (state.army.length === 0) return { ok: false, reason: '출전 부대가 없습니다', report: null, captured: false, rewards: null };
+  if (fightingSquads(state).length === 0) return { ok: false, reason: '출전 부대가 없습니다', report: null, captured: false, rewards: null };
   if (tile.owner === state.playerId) return { ok: false, reason: '내 영지입니다', report: null, captured: false, rewards: null };
   if (tile.owner === null) return { ok: false, reason: '무주지는 확장으로 점령합니다', report: null, captured: false, rewards: null };
   // 공동 공격으로 동맹이 먼저 차지한 땅: 동맹과 싸우지 않고(배신 아님) 돌아간다.

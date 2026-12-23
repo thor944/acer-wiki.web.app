@@ -15,6 +15,7 @@ import {
   marchSpeedOptions,
   nowSec,
   sortieTargets,
+  squadsAt,
   startAttackMarch,
   startClaimMarch,
   startRecall,
@@ -22,6 +23,7 @@ import {
   startStationMarch,
   startTransfer,
 } from '../core/march';
+import { idleSquads, marchCarries } from '../core/squads';
 import { capitalIndex, outposts, startHoldingBuild, syncCastleLayout, tileLevel, tileLevelTier } from '../core/territory';
 import { buildCastleView, buildScoutView, buildHoldingView, type YardSelection } from './territory-view';
 import {
@@ -96,7 +98,7 @@ import type { BattleReport } from '../core/types';
 import { buildDispatchModal, type DispatchViewState } from './dispatch-view';
 import { buildProductionPopup } from './production-view';
 import { buildChestPopup } from './troops-panel';
-import { defaultSelection, dispatchArmies, dispatchKind, predictBattle, toggleSelection } from '../core/dispatch';
+import { defaultSelection, dispatchArmies, dispatchKind, launchDispatch, predictBattle, toggleSelection } from '../core/dispatch';
 import { battleEntry } from '../core/battle-log';
 import { claimOpenedChests, openPendingChests, rewardText } from '../core/treasure';
 import type { ProductionResource } from '../core/production';
@@ -1078,7 +1080,9 @@ export class App {
       return;
     }
     if (id === 'return-army') {
-      const result = startReturnArmy(state);
+      // 주둔지에서 누르면 그 칸의 팀, 본성에서 누르면 주둔 중인 팀 전부를 불러들인다.
+      const here = squadsAt(state, index).map((q) => q.soldierId);
+      const result = startReturnArmy(state, index !== capitalIndex(state) && here.length > 0 ? here : undefined);
       if (!result.ok || !result.march) {
         this.showToast(`귀환할 수 없습니다: ${result.reason ?? ''}`);
         return;
@@ -1134,7 +1138,7 @@ export class App {
       },
       predict: () => {
         if (!this.dispatch) return;
-        this.dispatch.prediction = predictBattle(state, view.index);
+        this.dispatch.prediction = predictBattle(state, view.index, undefined, this.dispatch.selected);
         this.renderGame();
       },
       closePrediction: () => {
@@ -1150,7 +1154,7 @@ export class App {
     });
   }
 
-  /** [확인]: 고른 군대(지금 규칙상 출전 부대)를 공격·점령 행군으로 보낸다. */
+  /** [확인]: 고른 팀들을 공격·점령 행군으로 보낸다(같은 시각에 닿아 함께 싸운다). */
   protected confirmDispatch(): void {
     const state = this.state;
     const view = this.dispatch;
@@ -1161,16 +1165,16 @@ export class App {
     }
     this.dispatch = null;
     const index = view.index;
-    if (dispatchKind(state, index) === 'attack') this.launchAttack(index);
-    else this.launchClaim(index);
+    if (dispatchKind(state, index) === 'attack') this.launchAttack(index, view.selected);
+    else this.launchClaim(index, view.selected);
     if (this.viewMode === 'interior' && state.marches.length > 0) this.setView('field');
   }
 
-  protected launchAttack(index: number): void {
+  protected launchAttack(index: number, selected?: readonly string[]): void {
     const state = this.state;
     if (!state) return;
     // v6: 점령 = 출정. 도착하면 전투가 벌어지고, 이기면 그 칸에 주둔한다(지면 본성으로 돌아온다).
-    const result = startAttackMarch(state, index);
+    const result = selected ? launchDispatch(state, index, selected) : startAttackMarch(state, index);
     this.sortieMode = false;
     if (!result.ok || !result.march) {
       this.showToast(`출정할 수 없습니다: ${result.reason ?? ''}`);
@@ -1210,11 +1214,11 @@ export class App {
     this.openDispatch(idx);
   }
 
-  protected launchClaim(idx: number): void {
+  protected launchClaim(idx: number, selected?: readonly string[]): void {
     const state = this.state;
     if (!state) return;
     // 빈 땅 점령도 출전 부대가 행군해 도착해야 이뤄진다(거점 4칸 이내는 빠르다).
-    const result = startClaimMarch(state, idx);
+    const result = selected ? launchDispatch(state, idx, selected) : startClaimMarch(state, idx);
     this.sortieMode = false;
     if (!result.ok || !result.march) {
       this.showToast(`점령할 수 없습니다: ${result.reason ?? ''}`);
@@ -1636,14 +1640,17 @@ export class App {
       season,
       sprites,
       outposts: outposts(state).map((h) => h.index),
-      stationed:
-        state.phase === 'playing' && armyGarrisoned(state) && state.armyAt !== null && state.armyAt !== undefined
+      stationed: (() => {
+        // 주둔 중인 팀 표식: 첫 주둔 칸(그 칸의 팀 병력 합).
+        const first = state.phase === 'playing' && armyGarrisoned(state) ? idleSquads(state).find((q) => typeof q.at === 'number')?.at : undefined;
+        return typeof first === 'number'
           ? {
-              index: state.armyAt,
-              troops: state.army.reduce((n, q) => n + q.count, 0),
+              index: first,
+              troops: squadsAt(state, first).reduce((n, q) => n + q.count, 0),
               color: state.factions.find((f) => f.id === state.playerId)?.color,
             }
-          : null,
+          : null;
+      })(),
       sortieTargets: this.sortieMode ? sortieTargets(state) : [],
       tierOverlay:
         this.settings.levelOverlay && state.phase === 'playing'
@@ -1766,7 +1773,7 @@ export class App {
       const fromCapital = m.from === capital;
       const fast = m.speedMul > 1 && (fromCapital ? step < m.fastTiles : step >= m.tiles - m.fastTiles);
       // 출정·귀환은 출전 부대(army)가 움직이고, 주둔 이동·소환은 싣고 가는 병력(troops)이다.
-      const troops = m.usesArmy && m.troops.length === 0 ? state.army : m.troops;
+      const troops = m.usesArmy && m.troops.length === 0 ? state.army.filter((q) => marchCarries(m, q.soldierId)) : m.troops;
       return {
         id: m.id,
         // 지도 렌더러는 점령 출정을 출정과 같은 모양으로 그린다.

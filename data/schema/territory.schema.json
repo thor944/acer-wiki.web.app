@@ -181,7 +181,18 @@
     "march": {
       "type": "object",
       "required": ["speedOptions"],
-      "properties": { "speedOptions": { "type": "array", "minItems": 1, "items": { "type": "number", "minimum": 1 } } }
+      "properties": {
+        "speedOptions": { "type": "array", "minItems": 1, "items": { "type": "number", "minimum": 1 } },
+        "teamsPerTile": {
+          "type": "object",
+          "required": ["attack", "defense"],
+          "properties": {
+            "attack": { "type": "integer", "minimum": 1 },
+            "defense": { "type": "integer", "minimum": 1 },
+            "note": { "type": "string" }
+          }
+        }
+      }
     }
   }
 }
