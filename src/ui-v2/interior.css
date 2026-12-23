@@ -130,10 +130,10 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* 건설 남은 시간(흰 글씨 + 검은 테두리) */
+/* 건설 남은 시간(초록 글씨 + 검은 테두리 — 월드맵 건설 현장과 같은 표기) */
 .v2-build-timer {
   transform: translate(-50%, -100%);
-  color: #fff;
+  color: #4ef05a;
   font-size: calc(var(--u) * 12);
   font-weight: 800;
   line-height: 1;
@@ -1057,4 +1057,90 @@
   width: calc(var(--u) * 39);
   height: calc(var(--u) * 39);
   bottom: calc(var(--u) * 2);
+}
+
+/* 건설 모션: 짓는 중 건물 오른쪽에서 망치가 들렸다 내려찍기(≈0.76초 주기) + 찍을 때 먼지 */
+.v2-build-motion {
+  position: absolute;
+  left: 50%;
+  bottom: calc(var(--u) * 2);
+  width: calc(var(--u) * 38);
+  height: calc(var(--u) * 38);
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.v2-build-hammer {
+  position: absolute;
+  /* 손잡이 아래 끝 = 건물 오른쪽 가운데 */
+  left: calc(var(--u) * 27);
+  top: calc(var(--u) * 2);
+  width: calc(var(--u) * 11);
+  height: calc(var(--u) * 20);
+  transform-origin: 50% 96%;
+  transform: rotate(18deg);
+  animation: v2-hammer-swing 760ms linear infinite;
+}
+
+.v2-build-hammer > svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.v2-build-dust {
+  position: absolute;
+  left: calc(var(--u) * 8);
+  top: calc(var(--u) * 10);
+  width: calc(var(--u) * 3);
+  height: calc(var(--u) * 3);
+  background: #f4efe2;
+  box-shadow:
+    calc(var(--u) * 5) calc(var(--u) * -2) 0 #f4efe2,
+    calc(var(--u) * 10) 0 0 #f4efe2;
+  opacity: 0;
+  animation: v2-hammer-dust 760ms linear infinite;
+}
+
+/* build-motion.ts hammerAngle() 와 같은 구간: 들고 멈춤 0~26% · 내려찍기 26~38% · 멈춤 38~62% · 다시 들기 62~100% */
+@keyframes v2-hammer-swing {
+  0%,
+  26% {
+    transform: rotate(18deg);
+    animation-timing-function: ease-in;
+  }
+  38%,
+  62% {
+    transform: rotate(-78deg);
+    animation-timing-function: ease-in-out;
+  }
+  100% {
+    transform: rotate(18deg);
+  }
+}
+
+@keyframes v2-hammer-dust {
+  0%,
+  37% {
+    opacity: 0;
+    transform: translateY(0) scale(0.6);
+  }
+  39% {
+    opacity: 0.9;
+    transform: translateY(0) scale(1);
+  }
+  62% {
+    opacity: 0;
+    transform: translateY(calc(var(--u) * -4)) scale(1.5);
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .v2-build-hammer,
+  .v2-build-dust {
+    animation: none;
+  }
 }

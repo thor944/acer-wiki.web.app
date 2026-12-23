@@ -1806,11 +1806,16 @@ export class App {
   }
 
   /** 행군이 보일 때만 애니메이션 루프를 돌리고, 없으면 멈춘다(동작 줄이기면 돌리지 않는다). */
+  /** 지도 위에 계속 움직이는 것(행군·동맹 행군 등)이 있으면 애니메이션 루프를 돈다. */
+  protected hasMapMotion(state: GameState): boolean {
+    return state.marches.length > 0 || marchingJoints(state).length > 0;
+  }
+
   protected syncMarchAnim(): void {
     const state = this.state;
     const want =
       !!state &&
-      (state.marches.length > 0 || marchingJoints(state).length > 0) &&
+      this.hasMapMotion(state) &&
       this.viewMode === 'field' &&
       !!this.marchCanvas?.isConnected &&
       typeof window !== 'undefined' &&

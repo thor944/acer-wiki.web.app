@@ -12,6 +12,9 @@ import { Grid, OUTLINE, type Pattern } from './pixel-grid';
 import { monsterPattern } from './monster-art';
 import { LORD_CASTLE_ROWS, OUTPOST_COLORS, OUTPOST_ROWS } from './outpost-art';
 import { specs } from '../spec';
+import { drawConstructionSite, type ConstructionSite } from './build-motion';
+import { marchColumn, type ColumnPoint } from './march-column';
+import { drawClash } from './battle-mark';
 
 export interface WorldRenderOptions {
   camera: Camera;
@@ -918,6 +921,32 @@ export interface MarchLine {
   timer: string;
   /** 'ally' = 공동 공격으로 가는 동맹 군대(파란색). 없으면 내 군대(초록). */
   tone?: 'own' | 'ally';
+  /** 출발 칸 → … → 지금 위치(지나온 길). 있으면 그 길을 따라 병사 대열을 그린다. */
+  trail?: ColumnPoint[];
+  /** 대열 병력(줄 수를 정한다). 0·없음이면 대열 없이 선두 표식만. */
+  troops?: number;
+  /** 도착 칸에서 싸운다(공격·점령·공동 공격): 도착 표시 대신 칼·도끼가 맞부딪친다. */
+  battle?: boolean;
+}
+
+/** 대열 투구(5×4): 위가 둥근 투구 + 검은 테두리. c = 몸색, C = 밝은 줄. */
+const HELMET_ROWS = ['.kkk.', 'kCcCk', 'kcccc', 'kkkkk'];
+
+function helmetColors(tone: MarchLine['tone']): { c: string; C: string } {
+  return tone === 'ally' ? { c: '#5d9be0', C: '#a9d1ff' } : { c: '#8fcf3e', C: '#d7f27a' };
+}
+
+function drawHelmet(ctx: CanvasRenderingContext2D, x: number, y: number, u: number, colors: { c: string; C: string }): void {
+  const x0 = Math.round(x - (5 * u) / 2);
+  const y0 = Math.round(y - 4 * u);
+  HELMET_ROWS.forEach((row, ry) => {
+    for (let rx = 0; rx < row.length; rx += 1) {
+      const ch = row[rx];
+      if (ch === '.') continue;
+      ctx.fillStyle = ch === 'k' ? V2_TOKENS.ink : ch === 'C' ? colors.C : colors.c;
+      ctx.fillRect(x0 + rx * u, y0 + ry * u, Math.ceil(u), Math.ceil(u));
+    }
+  });
 }
 
 /** 행군 선·표식 색: 내 군대 초록, 동맹 군대 파랑(동맹 땅 테두리와 같은 색). */
@@ -954,12 +983,28 @@ export function renderMarches(
     ctx.restore();
     // 도착 칸 표시
     const goal = scr(end.x, end.y);
-    ctx.strokeStyle = color;
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.arc(goal.x, goal.y, 6, 0, Math.PI * 2);
-    ctx.stroke();
-    // 행군 부대 표식
+    if (m.battle) drawClash(ctx, goal.x, goal.y, tilePx * camera.zoom * 0.62, opts.timeMs);
+    else {
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(goal.x, goal.y, 6, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    // 병사 대열: 지나온 길을 따라 투구 줄이 이어 걷는다(뒤쪽 줄부터 그려 앞줄이 위에 온다).
+    let lead: ColumnPoint | null = null;
+    if (m.trail && m.trail.length > 0 && (m.troops ?? 0) > 0) {
+      const col = marchColumn(m.trail, m.ahead, m.troops ?? 0, opts.timeMs);
+      lead = col.dir;
+      const u = Math.max(1, (tilePx * camera.zoom) / 30);
+      const hc = helmetColors(m.tone);
+      const sorted = [...col.soldiers].sort((a, b) => a.y - b.y);
+      for (const sd of sorted) {
+        const p = scr(sd.x, sd.y);
+        drawHelmet(ctx, p.x, p.y + u * 2 - sd.lift * u, u, hc);
+      }
+    }
+    // 행군 부대 표식(선두)
     ctx.fillStyle = color;
     ctx.strokeStyle = V2_TOKENS.ink;
     ctx.lineWidth = 2;
@@ -971,7 +1016,10 @@ export function renderMarches(
     ctx.fillRect(here.x - 1, here.y - 4, 2, 8);
     ctx.fillRect(here.x + 1, here.y - 4, 4, 3);
     // 이동 타이머 알약
-    drawTimer(ctx, m.timer, here.x, here.y + 11, color);
+    // 대열이 있으면 줄을 가리지 않게 진행 방향 쪽(앞)에 띄운다.
+    if (lead && lead.y > 0.3) drawTimer(ctx, m.timer, here.x, here.y + 11, color);
+    else if (lead) drawTimer(ctx, m.timer, here.x + (Math.abs(lead.x) > 0.7 ? lead.x * 30 : 0), here.y - 29, color);
+    else drawTimer(ctx, m.timer, here.x, here.y + 11, color);
   }
 }
 
@@ -1016,5 +1064,26 @@ export function drawPlotIcon(ctx: CanvasRenderingContext2D, kind: string, level:
     }
     const art = PLOT_ART[piece.art];
     drawPattern(ctx, art, px, bottom, (s * piece.scale) / art.rows[0].length, piece.art === 'rice' && piece.dx < 0);
+  }
+}
+
+// ── 건설 현장: 나무 상자 + 망치질 + 초록 남은 시간 ──
+
+export function renderConstructionSites(
+  ctx: CanvasRenderingContext2D,
+  state: GameState,
+  sites: ConstructionSite[],
+  opts: { camera: Camera; viewport: Viewport; tilePx: number; timeMs: number },
+): void {
+  const { camera, viewport } = opts;
+  const tilePx = opts.tilePx * camera.zoom;
+  for (const site of sites) {
+    const tile = state.tiles[site.index];
+    if (!tile) continue;
+    const p = tileToScreen(tile.x, tile.y, camera, viewport, opts.tilePx);
+    if (p.x < -tilePx || p.y < -tilePx || p.x > viewport.width + tilePx || p.y > viewport.height + tilePx) continue;
+    // 칸 오른쪽 아래에 작게(초소 그림을 가리지 않게), 시간은 칸 위쪽.
+    const size = tilePx * 0.56;
+    drawConstructionSite(ctx, p.x + tilePx * 0.2, p.y + tilePx * 0.46, size, opts.timeMs + site.index * 97, site.timer);
   }
 }
