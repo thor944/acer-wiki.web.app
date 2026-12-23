@@ -1,0 +1,530 @@
+/*
+ * 전장 리플레이 모션(공격·이동·버프·궁수) — 기존 style.css 의 리플레이 규칙 위에 덮어쓴다.
+ * 스킨과 무관하게 같은 몸짓을 쓴다(그림만 스킨별). 모든 시간은 배속(--replay-speed)으로 나눈다.
+ * 클래스 선택은 battle-motion.ts 의 actorMotion() 이 정한다.
+ */
+
+/* ── 칸 이동: 다음 칸으로 깡충(좌표 이동 260ms 와 같은 박자) ── */
+.battle-arena .replay-body.step {
+  animation: motion-step calc(280ms / var(--replay-speed)) ease-out;
+  transform-origin: 50% 100%;
+}
+@keyframes motion-step {
+  0% { transform: translateY(0) scale(1, 1); }
+  20% { transform: translateY(0) scale(1.06, 0.92); }
+  50% { transform: translateY(-14%) scale(0.96, 1.06); }
+  85% { transform: translateY(0) scale(1.06, 0.94); }
+  100% { transform: translateY(0) scale(1, 1); }
+}
+
+/* ── 병사 근접: 뒤로 물러섰다 → 찌르기 → 제자리 ── */
+.battle-arena .replay-body.lunge {
+  animation: motion-lunge calc(480ms / var(--replay-speed)) ease-in-out;
+  transform-origin: 50% 100%;
+}
+@keyframes motion-lunge {
+  0% { transform: translate(0, 0); }
+  28% { transform: translate(var(--back-x, 0), var(--back-y, 0)) scale(0.96, 1.04); }
+  46% { transform: translate(var(--lunge-x, 0), var(--lunge-y, 0)) scale(1.08, 0.94); }
+  60% { transform: translate(var(--lunge-x, 0), var(--lunge-y, 0)); }
+  100% { transform: translate(0, 0); }
+}
+
+/* ── 쌍창: 두 번 연달아 찌르기 ── */
+.battle-arena .replay-body.lunge-double {
+  animation: motion-lunge-double calc(520ms / var(--replay-speed)) ease-in-out;
+  transform-origin: 50% 100%;
+}
+@keyframes motion-lunge-double {
+  0% { transform: translate(0, 0); }
+  18% { transform: translate(var(--back-x, 0), var(--back-y, 0)); }
+  30% { transform: translate(var(--lunge-x, 0), var(--lunge-y, 0)) scale(1.06, 0.95); }
+  40% { transform: translate(calc(var(--lunge-x, 0px) * 0.4), calc(var(--lunge-y, 0px) * 0.4)); }
+  52% { transform: translate(var(--lunge-x, 0), var(--lunge-y, 0)) scale(1.06, 0.95); }
+  64% { transform: translate(var(--lunge-x, 0), var(--lunge-y, 0)); }
+  100% { transform: translate(0, 0); }
+}
+
+/* ── 장과·맥도·장검·대검: 몸을 크게 젖혔다 휘두르기 ── */
+.battle-arena .replay-body.swing {
+  animation: motion-swing calc(540ms / var(--replay-speed)) ease-in-out;
+  transform-origin: 50% 100%;
+}
+@keyframes motion-swing {
+  0% { transform: translate(0, 0) rotate(0deg); }
+  32% { transform: translate(var(--back-x, 0), var(--back-y, 0)) rotate(-14deg); }
+  48% { transform: translate(var(--lunge-x, 0), var(--lunge-y, 0)) rotate(12deg) scale(1.06, 0.96); }
+  62% { transform: translate(var(--lunge-x, 0), var(--lunge-y, 0)) rotate(5deg); }
+  100% { transform: translate(0, 0) rotate(0deg); }
+}
+
+/* ── 도끼·망치: 머리 위로 들었다 내려찍기 ── */
+.battle-arena .replay-body.chop {
+  animation: motion-chop calc(540ms / var(--replay-speed)) ease-in;
+  transform-origin: 50% 100%;
+}
+@keyframes motion-chop {
+  0% { transform: translate(0, 0) scale(1, 1); }
+  34% { transform: translate(var(--back-x, 0), calc(var(--back-y, 0px) - 14%)) scale(0.92, 1.12); }
+  48% { transform: translate(var(--lunge-x, 0), var(--lunge-y, 0)) scale(1.14, 0.86); }
+  62% { transform: translate(var(--lunge-x, 0), var(--lunge-y, 0)) scale(1.04, 0.96); }
+  100% { transform: translate(0, 0) scale(1, 1); }
+}
+
+/* ── 방패: 방패로 짧고 세게 밀어붙이기 ── */
+.battle-arena .replay-body.shove {
+  animation: motion-shove calc(440ms / var(--replay-speed)) ease-out;
+  transform-origin: 50% 100%;
+}
+@keyframes motion-shove {
+  0% { transform: translate(0, 0); }
+  26% { transform: translate(var(--back-x, 0), var(--back-y, 0)) scale(0.94, 1.05); }
+  40% { transform: translate(var(--lunge-x, 0), var(--lunge-y, 0)) scale(1.12, 0.92); }
+  52% { transform: translate(calc(var(--lunge-x, 0px) * 0.8), calc(var(--lunge-y, 0px) * 0.8)) scale(1, 1); }
+  100% { transform: translate(0, 0); }
+}
+
+/* ── 기병: 말이 깡충깡충 달려 멀리 돌진 ── */
+.battle-arena .replay-body.charge {
+  animation: motion-charge calc(600ms / var(--replay-speed)) linear;
+  transform-origin: 50% 100%;
+}
+@keyframes motion-charge {
+  0% { transform: translate(0, 0); }
+  12% { transform: translate(var(--back-x, 0), var(--back-y, 0)) scale(0.95, 1.04); }
+  24% { transform: translate(calc(var(--lunge-x, 0px) * 0.3), calc(var(--lunge-y, 0px) * 0.3 - 10%)); }
+  34% { transform: translate(calc(var(--lunge-x, 0px) * 0.6), calc(var(--lunge-y, 0px) * 0.6)); }
+  42% { transform: translate(calc(var(--lunge-x, 0px) * 0.85), calc(var(--lunge-y, 0px) * 0.85 - 8%)); }
+  50% { transform: translate(var(--lunge-x, 0), var(--lunge-y, 0)) scale(1.1, 0.92); }
+  62% { transform: translate(var(--lunge-x, 0), var(--lunge-y, 0)); }
+  100% { transform: translate(0, 0); }
+}
+
+/* ── 짐승: 뒷발로 일어섰다가 덮친다 ── */
+.battle-arena .replay-body.lunge-beast {
+  animation: motion-beast calc(600ms / var(--replay-speed)) ease-in-out;
+  transform-origin: 50% 100%;
+}
+@keyframes motion-beast {
+  0% { transform: translate(0, 0) scale(1, 1); }
+  30% { transform: translate(var(--back-x, 0), var(--back-y, 0)) scale(0.84, 1.22); }
+  40% { transform: translate(var(--back-x, 0), var(--back-y, 0)) scale(0.84, 1.24); }
+  56% { transform: translate(var(--lunge-x, 0), var(--lunge-y, 0)) scale(1.14, 0.88); }
+  70% { transform: translate(var(--lunge-x, 0), var(--lunge-y, 0)) scale(1, 1); }
+  100% { transform: translate(0, 0) scale(1, 1); }
+}
+
+/* ── 궁수·원거리: 화살 메기고 당기며 뒤로 움찔 → 놓고 제자리 (길이 = 장전 모션 --nock-ms) ── */
+.battle-arena .replay-body.shoot {
+  animation: motion-shoot calc(var(--nock-ms, 420ms) / var(--replay-speed)) ease-out;
+  transform-origin: 50% 100%;
+}
+@keyframes motion-shoot {
+  0%, 18% { transform: translate(0, 0); }
+  42% { transform: translate(var(--back-x, 0), var(--back-y, 0)) scale(0.95, 1.04); }
+  50% { transform: translate(0, 0) scale(1.05, 0.96); }
+  62%, 100% { transform: translate(0, 0) scale(1, 1); }
+}
+
+/*
+ * 장전: 몸통 가운데에 대상 방향으로 기운 손 화살.
+ *   0~20% 화살통(어깨 뒤)에서 꺼내 시위에 메김 → 20~44% 당김 → 45% 놓음(투사체가 떠남)
+ *   → 62~86% 다음 화살을 다시 메김 → 100% 사라짐
+ */
+.battle-arena .replay-nock {
+  position: absolute;
+  left: 50%;
+  top: 46%;
+  width: 0;
+  height: 0;
+  transform: rotate(var(--shot-rot, 0deg));
+  pointer-events: none;
+  z-index: 3;
+}
+.battle-arena .replay-unit.right .replay-nock { z-index: 3; }
+.replay-nock .nock-arrow {
+  position: absolute;
+  left: -5px;
+  top: -1px;
+  width: 15px;
+  height: 2px;
+  border-radius: 1px;
+  background: linear-gradient(90deg, #f5efe0 0 3px, #6b4e38 3px 78%, #e9e4d6 78%);
+  filter: drop-shadow(0 0 1px rgba(40, 25, 15, 0.9));
+  opacity: 0;
+  animation: motion-nock calc(var(--nock-ms, 420ms) / var(--replay-speed)) linear forwards;
+}
+.replay-nock.poison .nock-arrow { background: linear-gradient(90deg, #f5efe0 0 3px, #4c7a2c 3px 78%, #8fe05a 78%); }
+.replay-nock.fire .nock-arrow { background: linear-gradient(90deg, #f5efe0 0 3px, #6b4e38 3px 70%, #ffb347 70%, #ff5a1f); box-shadow: 0 0 4px #ff7a2a; }
+.replay-nock.bolt .nock-arrow { width: 10px; height: 3px; background: linear-gradient(90deg, #3e3229 0 75%, #c9c2b0 75%); }
+@keyframes motion-nock {
+  0% { opacity: 0; transform: translate(-9px, -9px) rotate(-70deg); }
+  8% { opacity: 1; transform: translate(-9px, -9px) rotate(-70deg); }
+  20% { opacity: 1; transform: translate(0, 0) rotate(0deg); }
+  44% { opacity: 1; transform: translate(-5px, 0) rotate(0deg); }
+  45%, 60% { opacity: 0; transform: translate(-9px, -9px) rotate(-70deg); }
+  64% { opacity: 1; transform: translate(-9px, -9px) rotate(-70deg); }
+  86% { opacity: 1; transform: translate(0, 0) rotate(0deg); }
+  100% { opacity: 0; transform: translate(0, 0) rotate(0deg); }
+}
+/* 시위: 화살 꼬리와 함께 뒤로 휘었다가 놓으면 튕긴다 */
+.replay-nock .nock-string {
+  position: absolute;
+  left: -4px;
+  top: -6px;
+  width: 1px;
+  height: 12px;
+  background: rgba(250, 245, 230, 0.85);
+  opacity: 0;
+  animation: motion-string calc(var(--nock-ms, 420ms) / var(--replay-speed)) linear forwards;
+}
+@keyframes motion-string {
+  0%, 16% { opacity: 0; transform: translateX(0) scaleY(1); }
+  20% { opacity: 1; transform: translateX(0) scaleY(1); }
+  44% { opacity: 1; transform: translateX(-5px) scaleY(0.8); }
+  47% { opacity: 1; transform: translateX(2px) scaleY(1); }
+  52% { opacity: 1; transform: translateX(-1px) scaleY(1); }
+  58%, 100% { opacity: 0; transform: translateX(0) scaleY(1); }
+}
+/* 장전한 화살은 시위를 놓는 순간 떠난다(적중 시각은 그대로, 나는 시간만 짧다) */
+.battle-arena .replay-shot.nocked {
+  animation-delay: calc(var(--launch-ms, 0ms) / var(--replay-speed));
+  animation-duration: calc((var(--fly-ms, 380ms) - var(--launch-ms, 0ms)) / var(--replay-speed));
+  animation-fill-mode: both;
+}
+.battle-arena .replay-shot.straight.nocked .shot-core {
+  animation: motion-launch 1ms linear both;
+  animation-delay: calc(var(--launch-ms, 0ms) / var(--replay-speed));
+}
+@keyframes motion-launch {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+/* 기병 활: 말 위에서 출렁이며 쏘기 */
+.battle-arena .replay-body.shoot-horse {
+  animation: motion-shoot-horse calc(var(--nock-ms, 420ms) / var(--replay-speed)) linear;
+  transform-origin: 50% 100%;
+}
+@keyframes motion-shoot-horse {
+  0% { transform: translate(0, 0); }
+  14% { transform: translate(0, -7%); }
+  28% { transform: translate(0, 0); }
+  42% { transform: translate(var(--back-x, 0), calc(var(--back-y, 0px) - 5%)); }
+  50% { transform: translate(0, 0) scale(1.04, 0.96); }
+  66% { transform: translate(0, -7%); }
+  82%, 100% { transform: translate(0, 0); }
+}
+
+/* 쇠뇌: 겨눴다가 쏘는 순간 반동, 이어서 시위를 감아 다시 건다 */
+.battle-arena .replay-body.crank {
+  animation: motion-crank calc(var(--nock-ms, 420ms) / var(--replay-speed)) ease-out;
+  transform-origin: 50% 100%;
+}
+@keyframes motion-crank {
+  0%, 20% { transform: translate(0, 0); }
+  42% { transform: translate(calc(var(--back-x, 0px) * 0.5), calc(var(--back-y, 0px) * 0.5)); }
+  48% { transform: translate(calc(var(--back-x, 0px) * 2), calc(var(--back-y, 0px) * 2)) scale(1.04, 0.96); }
+  58% { transform: translate(0, 0); }
+  66% { transform: scale(1.03, 0.95); }
+  74% { transform: scale(1, 1); }
+  82% { transform: scale(1.03, 0.95); }
+  90%, 100% { transform: scale(1, 1); }
+}
+
+/* 쇠뇌차: 크게 뒤로 밀리는 반동 */
+.battle-arena .replay-body.recoil {
+  animation: motion-recoil calc(var(--nock-ms, 420ms) / var(--replay-speed)) ease-out;
+  transform-origin: 50% 100%;
+}
+@keyframes motion-recoil {
+  0%, 40% { transform: translate(0, 0); }
+  48% { transform: translate(calc(var(--back-x, 0px) * 3), calc(var(--back-y, 0px) * 3)) scale(1.05, 0.94); }
+  70% { transform: translate(var(--back-x, 0), var(--back-y, 0)); }
+  100% { transform: translate(0, 0); }
+}
+
+/* 투석: 몸을 웅크렸다 던진다 */
+.battle-arena .replay-body.lob {
+  animation: motion-lob calc(480ms / var(--replay-speed)) ease-out;
+  transform-origin: 50% 100%;
+}
+@keyframes motion-lob {
+  0% { transform: scale(1, 1); }
+  40% { transform: translate(var(--back-x, 0), var(--back-y, 0)) scale(1.08, 0.88); }
+  55% { transform: translate(0, -6%) scale(0.94, 1.08); }
+  100% { transform: scale(1, 1); }
+}
+
+/* 시전(회복·버프): 살짝 떠오르며 커진다 */
+.battle-arena .replay-body.cast {
+  animation: motion-cast calc(520ms / var(--replay-speed)) ease-out;
+  transform-origin: 50% 100%;
+}
+@keyframes motion-cast {
+  0%, 100% { transform: translateY(0) scale(1); }
+  40% { transform: translateY(-10%) scale(1.06); }
+}
+
+/* ── 피격: 그림이 하얗게 번쩍 + 흔들림 ── */
+.battle-arena .replay-body.hit .replay-sprite,
+.battle-arena .replay-body.hit .replay-token {
+  animation: motion-white calc(240ms / var(--replay-speed)) steps(1, end);
+}
+@keyframes motion-white {
+  0%, 50% { filter: brightness(0) invert(1); }
+  51%, 100% { filter: none; }
+}
+/* 예전 붉은 원형 번쩍임은 그림 번쩍임으로 대신한다 */
+.battle-replay .battle-arena .replay-body.hit::after {
+  display: none;
+}
+
+/* ── 붉은 데미지 숫자: 톡 튀어나와 잠깐 머물다 위로 사라진다 ── */
+.battle-replay .battle-arena .replay-float.melee,
+.battle-replay .battle-arena .replay-float.ranged,
+.battle-replay .battle-arena .replay-float.skill {
+  font-size: 12px;
+  font-weight: 900;
+  letter-spacing: -0.5px;
+  animation: motion-dmg calc(1000ms / var(--replay-speed)) ease-out forwards;
+}
+@keyframes motion-dmg {
+  0% { opacity: 0; scale: 0.4; margin-top: 4px; }
+  12% { opacity: 1; scale: 1.35; margin-top: -2px; }
+  26% { scale: 1; margin-top: 0; }
+  70% { opacity: 1; margin-top: -6px; }
+  100% { opacity: 0; scale: 1; margin-top: -16px; }
+}
+
+/* ── 화살: 대상 쪽으로 기울여 곧게 날린다(돌만 포물선) ── */
+.battle-arena .replay-shot.straight .shot-core {
+  animation: none;
+  transform: rotate(var(--shot-rot, 0deg));
+}
+.battle-arena .replay-shot.straight .shot-core::after {
+  content: '';
+  position: absolute;
+  right: -3px;
+  top: -2px;
+  border-left: 4px solid #e9e4d6;
+  border-top: 3px solid transparent;
+  border-bottom: 3px solid transparent;
+}
+.battle-arena .replay-shot.poison .shot-core::after { border-left-color: #8fe05a; }
+.battle-arena .replay-shot.fire .shot-core::after { border-left-color: #ffb347; }
+.battle-arena .replay-shot.bolt .shot-core::after { border-left-color: #c9c2b0; }
+/* 깃털(꼬리) */
+.battle-arena .replay-shot.arrow .shot-core::before,
+.battle-arena .replay-shot.poison .shot-core::before,
+.battle-arena .replay-shot.fire .shot-core::before {
+  content: '';
+  position: absolute;
+  left: -1px;
+  top: -2px;
+  width: 4px;
+  height: 6px;
+  background: linear-gradient(180deg, #f5efe0 0 35%, transparent 35% 65%, #f5efe0 65%);
+}
+
+/* ── 버프: 시전자 발밑 반짝이 + 대상에게 위로 솟는 빛줄기 ── */
+.replay-buff {
+  position: absolute;
+  width: calc(100% / 9 * var(--unit-scale, 1));
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  z-index: 5;
+  color: #ffe23a;
+}
+.replay-buff.heal { color: #a6f05a; }
+.replay-buff .buff-ray {
+  position: absolute;
+  bottom: 8%;
+  width: 2px;
+  margin-left: -1px;
+  background: linear-gradient(0deg, transparent, currentColor 30%, #fffbe0 85%, transparent);
+  box-shadow: 0 0 3px currentColor;
+  transform-origin: 50% 100%;
+  opacity: 0;
+  animation: motion-ray calc(760ms / var(--replay-speed)) ease-out forwards;
+  animation-delay: calc(var(--ray-delay, 0ms) / var(--replay-speed));
+}
+@keyframes motion-ray {
+  0% { opacity: 0; transform: translateY(10%) scaleY(0.2); }
+  25% { opacity: 1; transform: translateY(0) scaleY(1); }
+  100% { opacity: 0; transform: translateY(-70%) scaleY(0.6); }
+}
+.replay-buff .buff-spark {
+  position: absolute;
+  left: calc(22% + var(--spark-i, 0) * 14%);
+  bottom: 6%;
+  width: 3px;
+  height: 3px;
+  background: currentColor;
+  box-shadow: 0 0 3px currentColor, 0 0 0 1px rgba(255, 255, 240, 0.6);
+  opacity: 0;
+  animation: motion-spark calc(640ms / var(--replay-speed)) ease-out forwards;
+  animation-delay: calc(var(--spark-i, 0) * 60ms / var(--replay-speed));
+}
+.replay-buff .buff-spark:nth-child(even) { width: 2px; height: 2px; }
+@keyframes motion-spark {
+  0% { opacity: 0; transform: translateY(0) scale(0.5); }
+  25% { opacity: 1; transform: translateY(-20%) scale(1.2); }
+  100% { opacity: 0; transform: translateY(-700%) scale(0.6); }
+}
+
+/* 쇠뇌 장전: 살을 홈에 밀어 넣고(앞으로 미끄러짐) 쏜 뒤 다시 밀어 넣는다 */
+.replay-nock.load .nock-string { display: none; }
+.replay-nock.load .nock-arrow { animation-name: motion-load; }
+@keyframes motion-load {
+  0% { opacity: 0; transform: translate(-11px, 0); }
+  8% { opacity: 1; transform: translate(-11px, 0); }
+  22%, 44% { opacity: 1; transform: translate(-2px, 0); }
+  45%, 62% { opacity: 0; transform: translate(-11px, 0); }
+  66% { opacity: 1; transform: translate(-11px, 0); }
+  86% { opacity: 1; transform: translate(-2px, 0); }
+  100% { opacity: 0; transform: translate(-2px, 0); }
+}
+
+/* ── 근접 적중 자국(병종별) ── */
+/* 찌르기: 날아드는 쪽에서 곧은 빛줄기 */
+.battle-arena .replay-slash.mark-thrust::before,
+.battle-arena .replay-slash.mark-double::before,
+.battle-arena .replay-slash.mark-smash::before,
+.battle-arena .replay-slash.mark-claw::before { display: none; }
+.battle-arena .replay-slash.mark-thrust::after,
+.battle-arena .replay-slash.mark-double .mark-piece {
+  content: '';
+  position: absolute;
+  left: -10%;
+  top: calc(50% - 1px);
+  width: 70%;
+  height: 3px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, transparent, rgba(255, 251, 232, 0.6) 40%, #fffbe8 85%, #fff);
+  box-shadow: 0 0 4px rgba(255, 230, 160, 0.9);
+  transform-origin: 100% 50%;
+  opacity: 0;
+  animation: motion-thrust calc(260ms / var(--replay-speed)) ease-out forwards;
+}
+.battle-arena .replay-slash.mark-double .mark-piece {
+  top: calc(50% - 5px + var(--i, 0) * 8px);
+  animation-delay: calc(var(--i, 0) * 120ms / var(--replay-speed));
+}
+@keyframes motion-thrust {
+  0% { opacity: 0; transform: translateX(-30%) scaleX(0.3); }
+  30% { opacity: 1; transform: translateX(0) scaleX(1); }
+  100% { opacity: 0; transform: translateX(20%) scaleX(0.6); }
+}
+/* 휘두르기: 더 넓은 초승달 */
+.battle-arena .replay-slash.mark-cleave { width: calc(100% / 9 * 1.4 * var(--unit-scale, 1)); }
+.battle-arena .replay-slash.mark-cleave::before { border-right-width: 4px; }
+/* 들이받기: 짧은 호 */
+.battle-arena .replay-slash.mark-shove::before { clip-path: inset(25% 0 25% 55%); border-right-width: 4px; }
+/* 내려찍기: 사방으로 튀는 충격 별 + 고리 */
+.battle-arena .replay-slash.mark-smash .mark-piece {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 34%;
+  height: 3px;
+  margin-top: -1px;
+  background: linear-gradient(90deg, #fffbe8, rgba(255, 220, 140, 0));
+  transform-origin: 0 50%;
+  transform: rotate(calc(var(--i, 0) * 60deg + 15deg)) scaleX(0.2);
+  opacity: 0;
+  animation: motion-burst calc(320ms / var(--replay-speed)) ease-out forwards;
+}
+@keyframes motion-burst {
+  0% { opacity: 0; transform: rotate(calc(var(--i, 0) * 60deg + 15deg)) translateX(0) scaleX(0.2); }
+  30% { opacity: 1; transform: rotate(calc(var(--i, 0) * 60deg + 15deg)) translateX(10%) scaleX(1); }
+  100% { opacity: 0; transform: rotate(calc(var(--i, 0) * 60deg + 15deg)) translateX(40%) scaleX(0.5); }
+}
+.battle-arena .replay-slash.mark-smash::after {
+  content: '';
+  position: absolute;
+  inset: 25%;
+  border-radius: 50%;
+  border: 2px solid #fffbe8;
+  opacity: 0;
+  animation: motion-smash-ring calc(320ms / var(--replay-speed)) ease-out forwards;
+}
+@keyframes motion-smash-ring {
+  0% { opacity: 1; transform: scale(0.3); }
+  100% { opacity: 0; transform: scale(1.4); }
+}
+/* 짐승 발톱: 비스듬한 세 줄 자국 */
+.battle-arena .replay-slash.mark-claw .mark-piece {
+  position: absolute;
+  left: calc(30% + var(--i, 0) * 14%);
+  top: 18%;
+  width: 3px;
+  height: 64%;
+  border-radius: 2px;
+  background: linear-gradient(180deg, transparent, #fffbe8 30%, #fff 70%, transparent);
+  box-shadow: 0 0 3px rgba(255, 230, 160, 0.9);
+  transform: rotate(28deg) scaleY(0);
+  transform-origin: 50% 0;
+  opacity: 0;
+  animation: motion-claw calc(300ms / var(--replay-speed)) ease-out forwards;
+  animation-delay: calc(var(--i, 0) * 30ms / var(--replay-speed));
+}
+@keyframes motion-claw {
+  0% { opacity: 1; transform: rotate(28deg) scaleY(0); }
+  45% { opacity: 1; transform: rotate(28deg) scaleY(1); }
+  100% { opacity: 0; transform: rotate(28deg) scaleY(1); }
+}
+
+/* 돌진 먼지(기병·무거운 방패) */
+.replay-dust {
+  position: absolute;
+  width: calc(100% / 9 * var(--unit-scale, 1));
+  height: calc(100% / 9 * 0.3 * var(--unit-scale, 1));
+  transform: translate(-50%, 90%);
+  pointer-events: none;
+  z-index: 0;
+}
+.replay-dust i {
+  position: absolute;
+  bottom: 0;
+  width: 30%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: rgba(214, 190, 140, 0.85);
+  opacity: 0;
+  animation: motion-dust calc(520ms / var(--replay-speed)) ease-out forwards;
+}
+.replay-dust i:nth-child(1) { left: 5%; }
+.replay-dust i:nth-child(2) { left: 35%; animation-delay: calc(60ms / var(--replay-speed)); }
+.replay-dust i:nth-child(3) { left: 65%; animation-delay: calc(120ms / var(--replay-speed)); }
+@keyframes motion-dust {
+  0% { opacity: 0.9; transform: scale(0.4) translateY(0); }
+  100% { opacity: 0; transform: scale(1.3) translateY(-60%); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .battle-arena .replay-body.step,
+  .battle-arena .replay-body.lunge,
+  .battle-arena .replay-body.lunge-beast,
+  .battle-arena .replay-body.lunge-double,
+  .battle-arena .replay-body.swing,
+  .battle-arena .replay-body.chop,
+  .battle-arena .replay-body.shove,
+  .battle-arena .replay-body.charge,
+  .battle-arena .replay-body.shoot-horse,
+  .battle-arena .replay-body.crank,
+  .battle-arena .replay-body.recoil,
+  .battle-arena .replay-body.shoot,
+  .battle-arena .replay-body.lob,
+  .battle-arena .replay-body.cast,
+  .battle-arena .replay-body.hit .replay-sprite,
+  .replay-nock .nock-arrow,
+  .replay-nock .nock-string,
+  .replay-buff .buff-ray,
+  .replay-buff .buff-spark { animation: none; }
+  .replay-buff,
+  .replay-dust { display: none; }
+  .battle-arena .replay-slash .mark-piece,
+  .battle-arena .replay-slash::after { animation: none; opacity: 0; }
+}
