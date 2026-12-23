@@ -2,6 +2,7 @@ import { buildingRule, soldierById, specs } from '../spec';
 import { addReserve, buildingDef, buildingLevel, missingCost, pay, policyValueByKind, type ActionResult, type Cost } from './management';
 import { hashSeed, mulberry32 } from './rng';
 import type { GameState, HealOrder, HospitalState, TroopStack } from './types';
+import { econCost } from './economy';
 
 /**
  * 병원(부상병·치료).
@@ -92,7 +93,7 @@ export function healCost(count: number, level = 1): Cost {
   const mul = Math.pow(RULES.levelCostMul, Math.max(0, level - 1));
   const out: Cost = {};
   for (const [key, value] of Object.entries(RULES.costPerSoldier)) out[key] = Math.ceil(value * count * mul);
-  return out;
+  return econCost(out);
 }
 
 export function healMinutes(state: GameState, count: number): number {

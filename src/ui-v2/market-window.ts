@@ -18,6 +18,7 @@
  * 규칙은 `core/market.ts`(견적·거래)에서 읽는다(이 파일은 화면만).
  */
 import { ensureDiplomacy, isPlayerAlly } from '../core/embassy';
+import { ECON_RESOURCES } from '../core/economy';
 import { allyStockLeft, dailyTradeLimit, itemName, itemValue, marketFeePct, marketLevel, marketOf, quoteAllyTrade, tradeableItems, type TradeQuote } from '../core/market';
 import { resourceOf } from '../core/management';
 import { playerAllies } from '../core/diplomacy';
@@ -89,11 +90,10 @@ export interface MarketWindowModel {
 
 /** 내는 품목 가치에 맞춘 −/+ 단위: 자원 100, 철 50, 동전 20, 아이템 1. */
 export function marketStep(item: string): number {
-  const v = itemValue(item);
-  if (v >= 50) return 1;
-  if (v >= 5) return 20;
-  if (v >= 4) return 50;
-  return 100;
+  // 자원(경제 배율 1/10)은 10 단위, 철처럼 비싼 자원은 5, 동전은 20, 아이템은 1.
+  if (ECON_RESOURCES.includes(item)) return itemValue(item) >= 4 ? 5 : 10;
+  if (item === 'coin') return 20;
+  return 1;
 }
 
 const BLOCKING = new Set(['가진 양이 부족합니다', '오늘 거래량을 넘었습니다', '상대 재고가 부족합니다', '창고가 부족합니다']);

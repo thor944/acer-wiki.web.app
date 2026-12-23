@@ -14,7 +14,8 @@ describe('경제 틱', () => {
     const state = createGame('easy', 1);
     const base = specs.map.economy.startResources;
     const bonus = specs.difficulty.difficulties[0].playerBonus;
-    expect(state.resources.food).toBe(base.food);
+    // 경제 규모 배율(territory.production.costScale)을 받는다.
+    expect(state.resources.food).toBe(Math.round(base.food * specs.territory.production.costScale));
     expect('rewardPoint' in state.resources).toBe(false);
     expect(state.resources).toMatchObject({ scroll: 0, levelUp: 0, fixer: 0 });
     expect(state.army[0]).toMatchObject({ soldierId: 'long_spear', count: bonus.startSoldiers });
@@ -22,12 +23,14 @@ describe('경제 틱', () => {
 
   it('식량 소비는 부대의 병종별 foodUpkeep 합이다', () => {
     const state = createGame('normal', 2);
-    // 장창 foodUpkeep 2 × 2마리
-    expect(armyUpkeepPerHour(state)).toBe(4);
+    // 장창 foodUpkeep 2 × 2마리 × 경제 배율
+    expect(armyUpkeepPerHour(state)).toBeCloseTo(4 * specs.territory.production.costScale, 9);
   });
 
   it('시간이 흐르면 식량이 소비되고 저장 상한을 넘지 않는다', () => {
     const state = started();
+    // 일반 영토도 식량을 내므로, 병사 소비가 더 크게 병사를 늘려 본다.
+    state.reserve.push({ soldierId: 'long_spear', level: 1, count: 200, heroId: null, equipmentIds: [] });
     state.resources.food = 100;
     advanceTime(state, 60);
     expect(state.resources.food).toBeLessThan(100);
@@ -36,12 +39,13 @@ describe('경제 틱', () => {
     expect(state.resources.wood).toBeLessThanOrEqual(storageCap(specs.map));
   });
 
-  it('자원 생산은 점령한 자원지에만 붙는다', () => {
+  it('자원지가 없어도 일반 영토는 식량·목재·석재를 칸마다 +1/시간 낸다', () => {
     const state = started();
     const noPlot = { ...state, tiles: state.tiles.map((t) => ({ ...t, plot: null })) };
-    const before = noPlot.resources.wood;
+    const mine = noPlot.tiles.filter((t) => t.owner === noPlot.playerId).length;
+    noPlot.resources.wood = 0;
     advanceTime(noPlot, 60);
-    expect(noPlot.resources.wood).toBe(before);
+    expect(noPlot.resources.wood).toBeCloseTo(mine * specs.territory.production.generalTile.wood, 6);
   });
 });
 

@@ -1,6 +1,7 @@
 import { policyEffect, specs } from '../spec';
 import type { DiplomacyRulesSpec } from '../spec/types';
 import { hashSeed } from './rng';
+import { econPrice } from './economy';
 
 /**
  * 외교·동맹 코어 (순수 함수 + 결정론적).
@@ -339,7 +340,7 @@ export function sendGift(
 ): GiftResult {
   const rel = state.relations[factionId];
   if (!rel || rel.lastGiftDay === dayKey) {
-    return { state, gained: 0, effective: false, resource, cost: R.giftCost };
+    return { state, gained: 0, effective: false, resource, cost: econPrice(R.giftCost) };
   }
   const gain = Math.round(
     R.giftRelationGain * PERSONALITY_MODS[rel.personality].gift * (1 + (modsOf(state).giftGainPct ?? 0) / 100),
@@ -355,7 +356,7 @@ export function sendGift(
     gained: next.relations[factionId].relation - before,
     effective: true,
     resource,
-    cost: R.giftCost,
+    cost: econPrice(R.giftCost),
   };
 }
 

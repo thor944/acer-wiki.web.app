@@ -5,6 +5,7 @@ import { hashSeed, mulberry32, rint, type Rng } from './rng';
 import { tileLevel, tileLevelTier } from './territory';
 import { policyValueByKind } from './management';
 import { territoryScore, territoryScoreBonus } from './territory-score';
+import { econ } from './economy';
 
 /**
  * 영토 점령 보물상자(treasure.json, 설계값).
@@ -88,7 +89,8 @@ export function rollChest(state: GameState, index: number, rng: Rng): ChestResul
   const bias = tile ? plotResource(tile) : null;
   for (const [key, [min, max]] of Object.entries(TR().resources[grade] ?? {})) {
     const plotMul = bias === key ? TR().plotResourceMul : 1;
-    add(key, Math.round(rint(rng, min, max) * levelMul * plotMul * policyMul * scoreMul));
+    // 자원 보상은 경제 규모 배율을 받는다(최소 1).
+    add(key, Math.max(1, Math.round(econ(rint(rng, min, max) * levelMul * plotMul * policyMul * scoreMul))));
   }
 
   for (const drop of specialDropsFor(tile?.plot?.kind, grade)) {

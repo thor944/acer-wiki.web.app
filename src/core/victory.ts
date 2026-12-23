@@ -13,6 +13,7 @@ import type {
   VictoryReason,
   VictoryState,
 } from './types';
+import { econCost } from './economy';
 
 /**
  * M5 승리·패배 조건 (나무위키 §7.2 유적 건설 · §7.3 최후 혈전, 수치는 victory.json).
@@ -146,7 +147,7 @@ export function ruinsOf(state: GameState, factionId: string): RuinState[] {
 export function ruinBuildCost(level: number): Record<string, number> {
   const out: Record<string, number> = {};
   for (const [res, [base, per]] of Object.entries(V().ruins.build.cost)) out[res] = Math.round(base + per * level);
-  return out;
+  return econCost(out);
 }
 
 export function ruinBuildMinutes(level: number): number {

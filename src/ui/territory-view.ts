@@ -17,7 +17,6 @@ import {
   isKeepCell,
   resourceBuildingCount,
   resourceBuildingIds,
-  resourceBuildingLimit,
   tileLevel,
   tileLevelLabel,
   outpostSpeedMul,
@@ -523,8 +522,8 @@ function holdingBuildPopup(skin: Skin, state: GameState, index: number, tab: Hol
   return popupShell(skin, {
     scope: 'holding-build',
     status: `${resourceBuildingIds()
-      .map((id) => `${nameOf(skin, id)} ${resourceBuildingCount(state, id)}/${resourceBuildingLimit()}`)
-      .join(' · ')} · ${tileLevelLabel(tileLevel(state, index))} ${t(skin, 'tileLevelBonus', '생산')} +${Math.round(specs.territory.holding.resourceYieldPerTileLevel * (tileLevel(state, index) - 1) * 100)}%`,
+      .map((id) => `${nameOf(skin, id)} ${resourceBuildingCount(state, id)}`)
+      .join(' · ')} · ${tileLevelLabel(tileLevel(state, index))}`,
     tabs: HOLDING_TABS,
     tab,
     onTab: (id) => handlers.select({ kind: 'buildMenu', tab: id as HoldingTab }),

@@ -55,9 +55,10 @@ function ais(state: GameState) {
 function withBuildings(state: GameState, embassy: number, market = 0): GameState {
   ensureBuilding(state, 'embassy').level = embassy;
   ensureBuilding(state, 'unionMarket').level = market;
-  state.resources.food = 2000;
-  state.resources.wood = 2000;
-  state.resources.stone = 2000;
+  // 창고 상한(경제 배율 1/10)보다 적게
+  state.resources.food = 200;
+  state.resources.wood = 200;
+  state.resources.stone = 200;
   return state;
 }
 
@@ -111,7 +112,7 @@ describe('예조', () => {
     const id = ais(state)[0].id;
     const food = state.resources.food;
     expect(giftToFaction(state, id, 'food').ok).toBe(true);
-    expect(state.resources.food).toBe(food - DIPLOMACY_RULES.giftCost);
+    expect(state.resources.food).toBe(food - Math.ceil(DIPLOMACY_RULES.giftCost * specs.territory.production.costScale));
     expect(ensureDiplomacy(state).relations[id].relation).toBeGreaterThan(0);
     expect(giftToFaction(state, id, 'wood')).toEqual({ ok: false, reason: '오늘은 이미 선물했습니다' });
     expect(giftToFaction(state, ais(state)[1].id, 'wood').ok).toBe(true);
@@ -277,20 +278,21 @@ describe('저잣거리 규칙', () => {
     expect(marketFeePct(20, 'merchant')).toBe(6);
   });
 
-  it('하루 거래량 = 레벨 × 1000 (내는 쪽 가치)', () => {
-    expect(dailyTradeLimit(1)).toBe(1000);
-    expect(dailyTradeLimit(7)).toBe(7000);
-    expect(quoteTrade({ level: 1, giveItem: 'food', giveAmount: 1000, wantItem: 'wood' }).ok).toBe(true);
-    expect(quoteTrade({ level: 1, giveItem: 'food', giveAmount: 1001, wantItem: 'wood' }).reason).toBe('오늘 거래량을 넘었습니다');
-    expect(quoteTrade({ level: 1, giveItem: 'food', giveAmount: 500, wantItem: 'wood', usedValue: 600 }).ok).toBe(false);
+  it('하루 거래량 = 레벨 × 1000 × 경제 배율(1/10) (내는 쪽 가치)', () => {
+    expect(dailyTradeLimit(1)).toBeCloseTo(100, 9);
+    expect(dailyTradeLimit(7)).toBeCloseTo(700, 9);
+    expect(quoteTrade({ level: 1, giveItem: 'food', giveAmount: 100, wantItem: 'wood' }).ok).toBe(true);
+    expect(quoteTrade({ level: 1, giveItem: 'food', giveAmount: 101, wantItem: 'wood' }).reason).toBe('오늘 거래량을 넘었습니다');
+    expect(quoteTrade({ level: 1, giveItem: 'food', giveAmount: 50, wantItem: 'wood', usedValue: 60 }).ok).toBe(false);
   });
 
   it('받는 양 = ⌊내는 양 × 내는 가치 × (1-수수료) ÷ 받는 가치⌋', () => {
     const q = quoteTrade({ level: 1, giveItem: 'stone', giveAmount: 100, wantItem: 'iron' });
     expect(q.receive).toBe(Math.floor((100 * 1.7 * 0.7) / 4)); // 29
     expect(q.valueOut).toBeCloseTo(170);
-    const scroll = quoteTrade({ level: 5, giveItem: 'food', giveAmount: 1000, wantItem: 'scroll' });
-    expect(scroll.receive).toBe(Math.floor((1000 * 0.74) / 320)); // 2
+    // 아이템 가치도 경제 배율을 받는다(두루마리 320 → 32)
+    const scroll = quoteTrade({ level: 5, giveItem: 'food', giveAmount: 100, wantItem: 'scroll' });
+    expect(scroll.receive).toBe(Math.floor((100 * 0.74) / 32)); // 2
     expect(quoteTrade({ level: 1, giveItem: 'food', giveAmount: 10, wantItem: 'levelUp' }).reason).toBe('받을 수 있는 양이 1 미만입니다');
     expect(quoteTrade({ level: 1, giveItem: 'ingot', giveAmount: 1, wantItem: 'food' }).ok).toBe(false);
     expect(quoteTrade({ level: 1, giveItem: 'food', giveAmount: 1, wantItem: 'food' }).ok).toBe(false);
@@ -339,13 +341,15 @@ describe('저잣거리 규칙', () => {
 
   it('상대 재고: 영지 수 비례(자원)·N칸당 1개(아이템)', () => {
     const stock = factionDailyStock(60);
-    expect(stock.food).toBe(60 * MK.stockPerTile.food);
+    const k = specs.territory.production.costScale;
+    expect(stock.food).toBe(Math.floor(60 * MK.stockPerTile.food * k));
+    expect(stock.coin).toBe(60 * MK.stockPerTile.coin);
     expect(stock.scroll).toBe(Math.floor(60 / MK.tilesPerItem.scroll));
     expect(stock.fixer).toBe(Math.floor(60 / MK.tilesPerItem.fixer));
     expect(stock.levelUp).toBe(Math.floor(60 / MK.tilesPerItem.levelUp));
     expect(factionDailyStock(0).food).toBe(0);
     // 작은 세력도 최소 stockMinTiles 칸으로 센다
-    expect(factionDailyStock(4).food).toBe(MK.stockMinTiles * MK.stockPerTile.food);
+    expect(factionDailyStock(4).food).toBe(Math.floor(MK.stockMinTiles * MK.stockPerTile.food * k));
   });
 });
 
@@ -365,11 +369,11 @@ describe('저잣거리 게임 연결', () => {
     const iron = state.resources.iron;
     const stockBefore = allyStockLeft(state, ally.id).iron;
     const fee = marketFeePct(3, ensureDiplomacy(state).relations[ally.id].personality)!;
-    expect(tradeWithAlly(state, ally.id, 'food', 400, 'iron').ok).toBe(true);
-    const got = Math.floor((400 * (1 - fee / 100)) / 4);
-    expect(state.resources.food).toBe(food - 400);
+    expect(tradeWithAlly(state, ally.id, 'food', 40, 'iron').ok).toBe(true);
+    const got = Math.floor((40 * (1 - fee / 100)) / 4);
+    expect(state.resources.food).toBe(food - 40);
     expect(state.resources.iron).toBe(iron + got);
-    expect(marketOf(state).usedValue).toBe(400);
+    expect(marketOf(state).usedValue).toBe(40);
     expect(allyStockLeft(state, ally.id).iron).toBe(stockBefore - got);
   });
 
@@ -377,7 +381,7 @@ describe('저잣거리 게임 연결', () => {
     const { state, ally } = tradingState();
     ensureBuilding(state, 'unionMarket').level = 10;
     const before = state.resources.scroll;
-    expect(tradeWithAlly(state, ally.id, 'stone', 500, 'scroll')).toEqual({ ok: true, reason: null });
+    expect(tradeWithAlly(state, ally.id, 'stone', 50, 'scroll')).toEqual({ ok: true, reason: null });
     expect(state.resources.scroll).toBeGreaterThan(before);
     state.resources.fixer = 3;
     expect(tradeWithAlly(state, ally.id, 'fixer', 3, 'stone')).toEqual({ ok: true, reason: null });
@@ -386,22 +390,22 @@ describe('저잣거리 게임 연결', () => {
 
   it('하루 거래량을 넘으면 막히고, 날이 바뀌면 다시 열린다', () => {
     const { state, ally } = tradingState();
-    expect(tradeWithAlly(state, ally.id, 'food', 1500, 'wood')).toEqual({ ok: true, reason: null });
-    expect(tradeWithAlly(state, ally.id, 'food', 1600, 'wood').reason).toBe('오늘 거래량을 넘었습니다');
+    expect(tradeWithAlly(state, ally.id, 'food', 150, 'wood')).toEqual({ ok: true, reason: null });
+    expect(tradeWithAlly(state, ally.id, 'food', 160, 'wood').reason).toBe('오늘 거래량을 넘었습니다');
     const day = dayKeyOf(state.clockMinutes);
     advanceTime(state, specs.diplomacy.game.dayMinutes);
     expect(marketOf(state).day).not.toBe(day);
     expect(marketOf(state).usedValue).toBe(0);
-    state.resources.food = 2000;
+    state.resources.food = 200;
     state.resources.wood = 0;
-    expect(tradeWithAlly(state, ally.id, 'food', 1000, 'wood')).toEqual({ ok: true, reason: null });
+    expect(tradeWithAlly(state, ally.id, 'food', 100, 'wood')).toEqual({ ok: true, reason: null });
   });
 
   it('거래마다 우호도 +1, 하루 +3 까지', () => {
     const { state, ally } = tradingState();
     const rel = () => ensureDiplomacy(state).relations[ally.id].relation;
     const start = rel();
-    for (let i = 0; i < 5; i++) expect(tradeWithAlly(state, ally.id, 'food', 200, 'wood').ok).toBe(true);
+    for (let i = 0; i < 5; i++) expect(tradeWithAlly(state, ally.id, 'food', 20, 'wood').ok).toBe(true);
     expect(rel()).toBe(Math.min(100, start + 3));
   });
 
@@ -425,11 +429,11 @@ describe('세이브', () => {
     const state = withBuildings(started(), 1, 1);
     const id = ais(state)[0].id;
     makeAlly(state, id);
-    tradeWithAlly(state, id, 'food', 200, 'wood');
+    tradeWithAlly(state, id, 'food', 20, 'wood');
     const loaded = migrate(deserializeState(serializeState(state))!)!;
     expect(loaded.diplomacy!.relations[id].allied).toBe(true);
     expect(loaded.diplomacy!.relations[id].relation).toBe(state.diplomacy!.relations[id].relation);
-    expect(loaded.market!.usedValue).toBe(200);
+    expect(loaded.market!.usedValue).toBe(20);
 
     const old = JSON.parse(serializeState(state));
     delete old.diplomacy;

@@ -15,6 +15,7 @@ import { releaseView, soldierDetail, soldierScore } from '../core/recruit-view';
 import type { GameState } from '../core/types';
 import type { Soldier } from '../spec/types';
 import { classLabel, resourceName, soldierName, t, type Skin } from '../skins';
+import { econ } from '../core/economy';
 
 export function soldierById(id: string): Soldier | undefined {
   return specs.soldiers.soldiers.find((s) => s.id === id);
@@ -44,7 +45,7 @@ export function statCells(skin: Skin, soldier: Soldier, level: number): StatCell
     { key: 'move', label: t(skin, 'statMove', '이동'), value: `${s.moveRange ?? 0}${tiles}` },
     { key: 'atk', label: t(skin, 'statAtk', '공격력'), value: String(d.atk) },
     { key: 'range', label: t(skin, 'statRange', '사거리'), value: `${s.attackRange ?? 1}${tiles}` },
-    { key: 'upkeep', label: t(skin, 'statUpkeep', '식량 유지비'), value: String(s.foodUpkeep ?? 0) },
+    { key: 'upkeep', label: t(skin, 'statUpkeep', '식량 유지비'), value: String(Math.round(econ(s.foodUpkeep ?? 0) * 100) / 100) },
   ];
 }
 

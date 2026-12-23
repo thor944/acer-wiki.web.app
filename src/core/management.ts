@@ -1,4 +1,4 @@
-import { resourceBuildingProduction } from './territory';
+import { tileYield } from './territory';
 import { buildingRule, classById, equipmentEffectEntry, policyEffect, policyLevelValue, soldierById, specs } from '../spec';
 import type { BuildingDef, Equipment, Hero, Policy, Soldier } from '../spec/types';
 import { mergeMods, type UnitMods } from './battle';
@@ -17,6 +17,7 @@ import type {
   SquadUnit,
   TrainingOrder,
 } from './types';
+import { econ, econCost, econInt } from './economy';
 
 /**
  * 영지 경영(M2) — 건물·생산·저장·징집·영웅·장비·정책.
@@ -140,7 +141,7 @@ export function buildTargetLevel(state: GameState, id: string): number {
 export function buildCost(state: GameState, id: string, targetLevel = buildTargetLevel(state, id)): Cost {
   const def = buildingDef(id);
   if (!def) return {};
-  return scaleCost(def.cost as Cost, Math.pow(MGMT.build.costPerLevelMul, Math.max(0, targetLevel - 1)));
+  return econCost(scaleCost(def.cost as Cost, Math.pow(MGMT.build.costPerLevelMul, Math.max(0, targetLevel - 1))));
 }
 
 export function buildMinutes(state: GameState, targetLevel: number): number {
@@ -236,8 +237,8 @@ export function storageCapFor(state: GameState, resource: string): number {
   const def = specs.map.resources.find((r) => r.id === resource);
   const capBuildingId = (def as { capBuilding?: string } | undefined)?.capBuilding;
   const level = capBuildingId ? buildingLevel(state, capBuildingId) : 0;
-  const base = specs.map.economy.storage.baseCap + specs.map.economy.storage.capPerBuildingLevel * level;
-  return base + policyValue(state, 'policy_006');
+  const base = econInt(specs.map.economy.storage.baseCap + specs.map.economy.storage.capPerBuildingLevel * level);
+  return base + econInt(policyValue(state, 'policy_006'));
 }
 
 export function storageCaps(state: GameState): Record<string, number> {
@@ -257,18 +258,16 @@ export interface ProductionRates {
 
 export function baseProduction(state: GameState): ProductionRates {
   const rates: ProductionRates = { food: 0, wood: 0, stone: 0, iron: 0 };
+  // 내 땅 칸마다: 일반 영토 +식량·목재·석재, 자원지 +그 자원(자원 건물이 있으면 건물 몫 포함). territory.production 참고.
   for (const tile of playerTiles(state)) {
-    if (!tile.plot) continue;
-    const def = specs.map.plots.find((p) => p.id === tile.plot?.kind);
-    if (!def) continue;
-    const scale = specs.map.plotLevelScale[String(tile.plot.level)] ?? 1;
-    const key = def.resource as keyof ProductionRates;
-    if (!(key in rates)) continue;
-    rates[key] += def.yieldPerHour * scale;
+    const y = tileYield(state, tile.index);
+    for (const key of Object.keys(rates) as (keyof ProductionRates)[]) rates[key] += y[key];
   }
-  // v6: 본성 자원 건물(현재 없음) + 외부 영토 자원 건물(농장·벌목장·채석장, 영토 레벨 보너스)
-  const extra = resourceBuildingProduction(state);
-  for (const key of Object.keys(rates) as (keyof ProductionRates)[]) rates[key] += extra[key];
+  // 본성 자원 건물(지금 스펙엔 없음)
+  for (const def of specs.territory.castle.resourceBuildings) {
+    if (!def.resource) continue;
+    rates[def.resource] += (def.yieldPerLevel ?? 0) * buildingLevel(state, def.id);
+  }
   return rates;
 }
 
@@ -276,7 +275,7 @@ export function baseProduction(state: GameState): ProductionRates {
 export function hourlyProduction(state: GameState): ProductionRates {
   const rates = baseProduction(state);
   for (const resource of Object.keys(rates) as (keyof ProductionRates)[]) {
-    rates[resource] += policyValueByKind(state, 'productionFlat', resource);
+    rates[resource] += econ(policyValueByKind(state, 'productionFlat', resource));
     rates[resource] *= 1 + policyValueByKind(state, 'productionPct', resource) / 100;
   }
   // M4 대체 효과: 넘치는 자원(보유량 임계 초과 시 +%), 농사·채석 달인(자원지 부산물 기댓값)
@@ -292,7 +291,7 @@ export function hourlyProduction(state: GameState): ProductionRates {
       const plots = playerTiles(state).filter(
         (tile) => tile.plot && specs.map.plots.find((p) => p.id === tile.plot?.kind)?.resource === effect.sourceResource,
       ).length;
-      rates[key] += plots * (value / 100) * (specs.policyEffects.byproductUnit ?? 0);
+      rates[key] += plots * (value / 100) * econ(specs.policyEffects.byproductUnit ?? 0);
     }
   }
   return rates;
@@ -301,7 +300,7 @@ export function hourlyProduction(state: GameState): ProductionRates {
 export function armyUpkeepPerHour(state: GameState): number {
   return [...state.army, ...state.reserve].reduce((sum, squad) => {
     const soldier = specs.soldiers.soldiers.find((s) => s.id === squad.soldierId);
-    return sum + (soldier?.stats.foodUpkeep ?? 2) * squad.count;
+    return sum + econ(soldier?.stats.foodUpkeep ?? 2) * squad.count;
   }, 0);
 }
 
@@ -366,7 +365,7 @@ export function recruitCost(_soldierId: string, count: number, level = 1): Cost 
   const mul = Math.pow(MGMT.recruit.levelCostMul, Math.max(0, level - 1));
   const out: Cost = {};
   for (const [key, value] of Object.entries(MGMT.recruit.costPerSoldier)) out[key] = Math.ceil(value * count * mul);
-  return out;
+  return econCost(out);
 }
 
 export function recruitMinutes(count: number): number {
@@ -803,7 +802,7 @@ export function craftableEquipment(state: GameState): Equipment[] {
 
 export function craftCost(item: Equipment): Cost {
   const mul = MGMT.craft.costMulByKind[item.kind] ?? 1;
-  return scaleCost(MGMT.craft.baseCost, mul);
+  return econCost(scaleCost(MGMT.craft.baseCost, mul));
 }
 
 export function canCraft(state: GameState, itemId: string): { ok: boolean; reason: string | null; cost: Cost; free: boolean } {
@@ -902,7 +901,7 @@ export function canRecraft(state: GameState, instId: string): { ok: boolean; rea
   if (!inst) return { ok: false, reason: '알 수 없는 장비', cost: {}, free };
   const item = equipmentDef(inst.itemId);
   if (!item) return { ok: false, reason: '알 수 없는 장비', cost: {}, free };
-  const cost = free ? {} : { ...MGMT.craft.recraftCost };
+  const cost = free ? {} : econCost({ ...MGMT.craft.recraftCost });
   if (item.kind === 'exclusive') return { ok: false, reason: '전용 무기는 재제작하지 않습니다', cost, free };
   if (smithyLevel(state) < equipmentUnlockLevel(item)) return { ok: false, reason: `대장간 Lv.${equipmentUnlockLevel(item)} 필요`, cost, free };
   if (isGrowthItem(inst.itemId) && inst.recrafts >= MGMT.craft.growthMaxRecrafts) {
@@ -991,7 +990,7 @@ export function canRefine(state: GameState, instId: string): { ok: boolean; reas
     const nextLv = Object.keys(MGMT.craft.exclusiveRefineCaps).map(Number).sort((a, b) => a - b).find((lv) => smithyLevel(state) < lv);
     return { ok: false, reason: nextLv ? `전용 무기 제련은 대장간 Lv.${nextLv} 필요` : `제련 최대 Lv.${cap}`, cost: {}, refine: inst.refine };
   }
-  const cost: Cost = { iron: MGMT.refine.ironPerLevel * next, coin: MGMT.refine.coinPerLevel * next };
+  const cost: Cost = econCost({ iron: MGMT.refine.ironPerLevel * next, coin: MGMT.refine.coinPerLevel * next });
   const lack = missingCost(state, cost);
   if (Object.keys(lack).length > 0) return { ok: false, reason: `자원 부족: ${Object.keys(lack).join('·')}`, cost, refine: inst.refine };
   return { ok: true, reason: null, cost, refine: inst.refine };

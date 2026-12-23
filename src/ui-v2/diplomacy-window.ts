@@ -50,6 +50,7 @@ import { resourceName, t, type Skin } from '../skins';
 import { el, span } from '../ui/dom';
 import { icon } from '../ui/icons';
 import { shell, type BuildingWindowHandlers } from './building-window';
+import { econPrice } from '../core/economy';
 
 export type DipFilter = 'all' | 'ally' | 'pact' | 'near' | 'hostile';
 export const DIP_FILTERS: readonly DipFilter[] = ['all', 'ally', 'pact', 'near', 'hostile'];
@@ -281,7 +282,7 @@ function detailOf(skin: Skin, state: GameState, row: DipRow): DipDetail {
 
   const gifts = GIFT_RESOURCES.map((res) => {
     const check = canGift(state, row.id, res);
-    return action(`gift-${res}`, `${resourceName(skin, res, res)} ${R.giftCost}`, `dip:gift:${res}:${row.id}`, check.ok ? null : check.reason, 'gold');
+    return action(`gift-${res}`, `${resourceName(skin, res, res)} ${econPrice(R.giftCost)}`, `dip:gift:${res}:${row.id}`, check.ok ? null : check.reason, 'gold');
   });
   const gifted = rel.lastGiftDay !== null && gifts.every((g) => g.reason === '오늘은 이미 선물했습니다');
   const giftNote = gifted ? '오늘은 이미 선물했습니다(세력마다 하루 1번).' : `우호도 +${Math.round(R.giftRelationGain * specs.diplomacy.personalities[rel.personality].gift)} · 세력마다 하루 1번`;
