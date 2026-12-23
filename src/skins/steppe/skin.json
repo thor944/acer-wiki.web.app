@@ -120,5 +120,158 @@
     "sword_shield": "방패 수비병",
     "hero_001": "카간",
     "policy_001": "풍요로운 목초지"
+  },
+  "assets": {
+    "id": "steppe-nomad",
+    "basePath": "sprites/steppe",
+    "sprites": {
+      "soldier.long_spear": {
+        "src": "units/soldier_long_spear.png",
+        "anchor": "bottom"
+      },
+      "soldier.long_pike": {
+        "src": "units/soldier_long_pike.png",
+        "anchor": "bottom"
+      },
+      "soldier.ji_halberd": {
+        "src": "units/soldier_ji_halberd.png",
+        "anchor": "bottom"
+      },
+      "soldier.mo_dao": {
+        "src": "units/soldier_mo_dao.png",
+        "scale": 0.8,
+        "anchor": "bottom"
+      },
+      "soldier.long_sword": {
+        "src": "units/soldier_long_sword.png",
+        "scale": 0.8,
+        "anchor": "bottom"
+      },
+      "soldier.twin_spear": {
+        "src": "units/soldier_twin_spear.png",
+        "scale": 0.8,
+        "anchor": "bottom"
+      },
+      "soldier.sword_shield": {
+        "src": "units/soldier_sword_shield.png",
+        "scale": 0.8,
+        "anchor": "bottom"
+      },
+      "soldier.heavy_shield": {
+        "src": "units/soldier_heavy_shield.png",
+        "scale": 0.8,
+        "anchor": "bottom"
+      },
+      "soldier.spear_shield": {
+        "src": "units/soldier_spear_shield.png",
+        "scale": 0.8,
+        "anchor": "bottom"
+      },
+      "soldier.mace_shield": {
+        "src": "units/soldier_mace_shield.png",
+        "scale": 0.8,
+        "anchor": "bottom"
+      },
+      "soldier.greatsword_shield": {
+        "src": "units/soldier_greatsword_shield.png",
+        "scale": 0.8,
+        "anchor": "bottom"
+      },
+      "soldier.axe_shield": {
+        "src": "units/soldier_axe_shield.png",
+        "scale": 0.8,
+        "anchor": "bottom"
+      },
+      "soldier.longbow": {
+        "src": "units/soldier_longbow.png",
+        "scale": 0.8,
+        "anchor": "bottom"
+      },
+      "soldier.crossbow": {
+        "src": "units/soldier_crossbow.png",
+        "scale": 0.8,
+        "anchor": "bottom"
+      },
+      "soldier.poison_bow": {
+        "src": "units/soldier_poison_bow.png",
+        "scale": 0.8,
+        "anchor": "bottom"
+      },
+      "soldier.hunter": {
+        "src": "units/soldier_hunter.png",
+        "scale": 0.8,
+        "anchor": "bottom"
+      },
+      "soldier.heavy_crossbow": {
+        "src": "units/soldier_heavy_crossbow.png",
+        "scale": 0.8,
+        "anchor": "bottom"
+      },
+      "soldier.fire_bow": {
+        "src": "units/soldier_fire_bow.png",
+        "scale": 0.8,
+        "anchor": "bottom"
+      },
+      "soldier.cavalry_sword": {
+        "src": "units/soldier_cavalry_sword.png",
+        "anchor": "bottom"
+      },
+      "soldier.cavalry_spear": {
+        "src": "units/soldier_cavalry_spear.png",
+        "scale": 1.1,
+        "anchor": "bottom"
+      },
+      "soldier.cavalry_saber": {
+        "src": "units/soldier_cavalry_saber.png",
+        "anchor": "bottom"
+      },
+      "soldier.heavy_cavalry": {
+        "src": "units/soldier_heavy_cavalry.png",
+        "anchor": "bottom"
+      },
+      "soldier.cavalry_bow": {
+        "src": "units/soldier_cavalry_bow.png",
+        "anchor": "bottom"
+      },
+      "soldier.cavalry_axe": {
+        "src": "units/soldier_cavalry_axe.png",
+        "anchor": "bottom"
+      },
+      "soldier.catapult": {
+        "src": "units/soldier_catapult.png",
+        "anchor": "bottom"
+      },
+      "soldier.ballista_cart": {
+        "src": "units/soldier_ballista_cart.png",
+        "anchor": "bottom"
+      },
+      "monster.boar": {
+        "src": "units/monster_boar.png",
+        "scale": 0.7,
+        "anchor": "bottom"
+      },
+      "monster.bear": {
+        "src": "units/monster_bear.png",
+        "scale": 0.95,
+        "anchor": "bottom"
+      },
+      "enemy.bandit_chief": {
+        "src": "units/enemy_bandit_chief.png",
+        "scale": 0.85,
+        "anchor": "bottom"
+      },
+      "hero.general": {
+        "src": "units/hero_general.png",
+        "anchor": "bottom"
+      },
+      "hero.strategist": {
+        "src": "units/hero_strategist.png",
+        "anchor": "bottom"
+      },
+      "hero.archer": {
+        "src": "units/hero_archer.png",
+        "anchor": "bottom"
+      }
+    }
   }
 }
