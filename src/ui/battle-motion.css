@@ -44,16 +44,91 @@
   100% { transform: translate(0, 0) scale(1, 1); }
 }
 
-/* ── 궁수·원거리: 시위 당기며 뒤로 움찔 → 쏘고 제자리 ── */
+/* ── 궁수·원거리: 화살 메기고 당기며 뒤로 움찔 → 놓고 제자리 (길이 = 장전 모션 --nock-ms) ── */
 .battle-arena .replay-body.shoot {
-  animation: motion-shoot calc(420ms / var(--replay-speed)) ease-out;
+  animation: motion-shoot calc(var(--nock-ms, 420ms) / var(--replay-speed)) ease-out;
   transform-origin: 50% 100%;
 }
 @keyframes motion-shoot {
-  0% { transform: translate(0, 0); }
-  40% { transform: translate(var(--back-x, 0), var(--back-y, 0)) scale(0.95, 1.04); }
-  52% { transform: translate(0, 0) scale(1.05, 0.96); }
-  100% { transform: translate(0, 0) scale(1, 1); }
+  0%, 18% { transform: translate(0, 0); }
+  42% { transform: translate(var(--back-x, 0), var(--back-y, 0)) scale(0.95, 1.04); }
+  50% { transform: translate(0, 0) scale(1.05, 0.96); }
+  62%, 100% { transform: translate(0, 0) scale(1, 1); }
+}
+
+/*
+ * 장전: 몸통 가운데에 대상 방향으로 기운 손 화살.
+ *   0~20% 화살통(어깨 뒤)에서 꺼내 시위에 메김 → 20~44% 당김 → 45% 놓음(투사체가 떠남)
+ *   → 62~86% 다음 화살을 다시 메김 → 100% 사라짐
+ */
+.battle-arena .replay-nock {
+  position: absolute;
+  left: 50%;
+  top: 46%;
+  width: 0;
+  height: 0;
+  transform: rotate(var(--shot-rot, 0deg));
+  pointer-events: none;
+  z-index: 3;
+}
+.battle-arena .replay-unit.right .replay-nock { z-index: 3; }
+.replay-nock .nock-arrow {
+  position: absolute;
+  left: -5px;
+  top: -1px;
+  width: 15px;
+  height: 2px;
+  border-radius: 1px;
+  background: linear-gradient(90deg, #f5efe0 0 3px, #6b4e38 3px 78%, #e9e4d6 78%);
+  filter: drop-shadow(0 0 1px rgba(40, 25, 15, 0.9));
+  opacity: 0;
+  animation: motion-nock calc(var(--nock-ms, 420ms) / var(--replay-speed)) linear forwards;
+}
+.replay-nock.poison .nock-arrow { background: linear-gradient(90deg, #f5efe0 0 3px, #4c7a2c 3px 78%, #8fe05a 78%); }
+.replay-nock.fire .nock-arrow { background: linear-gradient(90deg, #f5efe0 0 3px, #6b4e38 3px 70%, #ffb347 70%, #ff5a1f); box-shadow: 0 0 4px #ff7a2a; }
+.replay-nock.bolt .nock-arrow { width: 10px; height: 3px; background: linear-gradient(90deg, #3e3229 0 75%, #c9c2b0 75%); }
+@keyframes motion-nock {
+  0% { opacity: 0; transform: translate(-9px, -9px) rotate(-70deg); }
+  8% { opacity: 1; transform: translate(-9px, -9px) rotate(-70deg); }
+  20% { opacity: 1; transform: translate(0, 0) rotate(0deg); }
+  44% { opacity: 1; transform: translate(-5px, 0) rotate(0deg); }
+  45%, 60% { opacity: 0; transform: translate(-9px, -9px) rotate(-70deg); }
+  64% { opacity: 1; transform: translate(-9px, -9px) rotate(-70deg); }
+  86% { opacity: 1; transform: translate(0, 0) rotate(0deg); }
+  100% { opacity: 0; transform: translate(0, 0) rotate(0deg); }
+}
+/* 시위: 화살 꼬리와 함께 뒤로 휘었다가 놓으면 튕긴다 */
+.replay-nock .nock-string {
+  position: absolute;
+  left: -4px;
+  top: -6px;
+  width: 1px;
+  height: 12px;
+  background: rgba(250, 245, 230, 0.85);
+  opacity: 0;
+  animation: motion-string calc(var(--nock-ms, 420ms) / var(--replay-speed)) linear forwards;
+}
+@keyframes motion-string {
+  0%, 16% { opacity: 0; transform: translateX(0) scaleY(1); }
+  20% { opacity: 1; transform: translateX(0) scaleY(1); }
+  44% { opacity: 1; transform: translateX(-5px) scaleY(0.8); }
+  47% { opacity: 1; transform: translateX(2px) scaleY(1); }
+  52% { opacity: 1; transform: translateX(-1px) scaleY(1); }
+  58%, 100% { opacity: 0; transform: translateX(0) scaleY(1); }
+}
+/* 장전한 화살은 시위를 놓는 순간 떠난다(적중 시각은 그대로, 나는 시간만 짧다) */
+.battle-arena .replay-shot.nocked {
+  animation-delay: calc(var(--launch-ms, 0ms) / var(--replay-speed));
+  animation-duration: calc((var(--fly-ms, 380ms) - var(--launch-ms, 0ms)) / var(--replay-speed));
+  animation-fill-mode: both;
+}
+.battle-arena .replay-shot.straight.nocked .shot-core {
+  animation: motion-launch 1ms linear both;
+  animation-delay: calc(var(--launch-ms, 0ms) / var(--replay-speed));
+}
+@keyframes motion-launch {
+  from { opacity: 0; }
+  to { opacity: 1; }
 }
 
 /* 투석: 몸을 웅크렸다 던진다 */
@@ -194,6 +269,8 @@
   .battle-arena .replay-body.lob,
   .battle-arena .replay-body.cast,
   .battle-arena .replay-body.hit .replay-sprite,
+  .replay-nock .nock-arrow,
+  .replay-nock .nock-string,
   .replay-buff .buff-ray,
   .replay-buff .buff-spark { animation: none; }
   .replay-buff { display: none; }

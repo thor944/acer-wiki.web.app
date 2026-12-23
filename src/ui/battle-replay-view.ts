@@ -29,7 +29,7 @@ import {
   type ReplayTimeline,
 } from '../core/battle-replay';
 import type { BattleReport } from '../core/types';
-import { actorMotion, buffRays, buffTone, lungeOffset, shotAngle, shotArcs } from './battle-motion';
+import { actorMotion, buffRays, buffTone, lungeOffset, nockTiming, nocks, shotAngle, shotArcs } from './battle-motion';
 import './battle-motion.css';
 
 /**
@@ -482,10 +482,29 @@ export function buildReplayArena(
     shot.style.setProperty('--fy', `${a.y - 3}%`);
     shot.style.setProperty('--tx', `${b.x}%`);
     shot.style.setProperty('--ty', `${b.y - 3}%`);
-    shot.style.setProperty('--fly-ms', `${Math.round(impactDelay(event))}ms`);
+    const impactMs = Math.round(impactDelay(event));
+    shot.style.setProperty('--fly-ms', `${impactMs}ms`);
+    if (nocks(event.projectile)) {
+      // 장전: 활에 메긴 화살을 당겼다가 놓는 순간 떠난다(적중 시각은 그대로).
+      const timing = nockTiming(impactMs);
+      shot.classList.add('nocked');
+      shot.style.setProperty('--launch-ms', `${timing.launch}ms`);
+      nock(from, a, b, timing.total, event.projectile);
+    }
     shot.append(el('i', { className: 'shot-core' }));
     fx.append(shot);
     removeLater(shot, 2400);
+  };
+
+  /** 궁수 손의 화살: 화살통에서 꺼내 시위에 메기고 당겼다 놓고, 다음 화살을 다시 메긴다. */
+  const nock = (from: GroupNode, a: { x: number; y: number }, b: { x: number; y: number }, totalMs: number, kind: string) => {
+    from.body.querySelector('.replay-nock')?.remove();
+    const hand = el('div', { className: `replay-nock ${kind}` }, [el('i', { className: 'nock-string' }), el('i', { className: 'nock-arrow' })]);
+    hand.style.setProperty('--shot-rot', `${shotAngle(a, b)}deg`);
+    hand.style.setProperty('--nock-ms', `${totalMs}ms`);
+    from.body.style.setProperty('--nock-ms', `${totalMs}ms`);
+    from.body.append(hand);
+    removeLater(hand, Math.ceil(totalMs * 4) + 200);
   };
 
   const lunge = (event: ReplayEvent) => {
@@ -785,6 +804,7 @@ export function buildReplayArena(
     cursor = 0;
     progress.time = 0;
     fx.replaceChildren();
+    for (const n of nodes.values()) n.body.querySelector('.replay-nock')?.remove();
     heroCharge.clear();
     for (const n of nodes.values()) if (n.heroFill) n.heroFill.style.width = '0%';
     roundBadge.textContent = '';

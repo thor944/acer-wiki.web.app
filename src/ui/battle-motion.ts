@@ -4,7 +4,8 @@
  *
  * - 짐승 공격: 뒷발로 일어섰다가(몸을 세움) 앞으로 덮친다 → `lunge-beast`
  * - 병사 근접: 뒤로 살짝 물러섰다가 찌르고 돌아온다 → `lunge`
- * - 궁수·원거리: 시위를 당기듯 뒤로 움찔 → `shoot`, 화살은 대상 쪽으로 기울여 곧게 날린다
+ * - 궁수·원거리: 화살을 꺼내 시위에 메기고 당기며 뒤로 움찔 → `shoot`, 놓으면 화살이 대상 쪽으로 곧게 난다.
+ *   쏜 뒤에는 다음 화살을 다시 메긴다(장전). 적중 시각은 그대로다(날아가는 시간만 짧아진다).
  * - 투석(돌): 포물선으로 던진다 → `lob`
  * - 칸 이동: 다음 칸으로 깡충 걷는다 → `step`
  * - 버프(스킬·회복): 시전자 발밑에서 노란 반짝이, 대상에게 위로 솟는 빛줄기
@@ -76,4 +77,25 @@ export function buffRays(count = 6): { x: number; delay: number; h: number }[] {
     out.push({ x: Math.round(Math.max(18, Math.min(82, x))), delay: ((i * 7) % count) * 70, h: 34 + ((i * 13) % 4) * 8 });
   }
   return out;
+}
+
+/** 장전(화살 메기기·당기기)을 보여 주는 투사체 — 곧게 나는 화살·불화살·독화살·쇠뇌살. 돌은 없다. */
+export function nocks(projectile: ReplayProjectile | null): boolean {
+  return projectile !== null && !shotArcs(projectile);
+}
+
+/** 장전 비율: 적중까지 시간 중 이만큼은 메기고 당기고, 나머지는 날아간다. */
+export const NOCK_DRAW_SHARE = 0.55;
+/** 장전 모션 전체 중 시위를 놓는 지점(0~1). CSS `motion-nock` 의 45% 와 같다. */
+export const NOCK_RELEASE_AT = 0.45;
+
+/**
+ * 장전 타이밍(1× ms). `impactMs` = 행동 시작 → 적중(기존 값 그대로).
+ * - launch: 시위를 놓고 화살이 떠나는 시각
+ * - total: 장전 모션 전체 길이(놓은 뒤 다음 화살을 다시 메기는 데까지)
+ */
+export function nockTiming(impactMs: number): { launch: number; total: number } {
+  const safe = Math.max(0, impactMs);
+  const launch = Math.round(safe * NOCK_DRAW_SHARE);
+  return { launch, total: Math.round(launch / NOCK_RELEASE_AT) };
 }

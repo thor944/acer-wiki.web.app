@@ -5,7 +5,7 @@ import { makeBeastUnit, makeUnit, simulateBattle, type Unit } from '../src/core/
 import { mulberry32 } from '../src/core/rng';
 import { attachRoster } from '../src/core/battle-replay';
 import { buildReplayArena, replayControllerOf } from '../src/ui/battle-replay-view';
-import { actorMotion, buffRays, buffTone, lungeOffset, shotAngle, shotArcs } from '../src/ui/battle-motion';
+import { actorMotion, buffRays, buffTone, lungeOffset, NOCK_RELEASE_AT, nockTiming, nocks, shotAngle, shotArcs } from '../src/ui/battle-motion';
 import { getSkin } from '../src/skins';
 import type { BattleReport, BattleReportLine, BattleRosterUnit } from '../src/core/types';
 
@@ -33,6 +33,22 @@ describe('모션 선택 (순수 함수)', () => {
     expect(shotArcs('bolt')).toBe(false);
     expect(shotArcs('fire')).toBe(false);
     expect(shotArcs('stone')).toBe(true);
+  });
+
+  it('장전: 화살류만 메기고, 시위를 놓는 시각은 적중 전이며 적중 시각은 그대로다', () => {
+    expect(nocks('arrow')).toBe(true);
+    expect(nocks('poison')).toBe(true);
+    expect(nocks('fire')).toBe(true);
+    expect(nocks('bolt')).toBe(true);
+    expect(nocks('stone')).toBe(false);
+    expect(nocks(null)).toBe(false);
+    // 원거리 640ms × 0.6 = 384ms 에 적중
+    const t = nockTiming(384);
+    expect(t.launch).toBe(211);
+    expect(t.launch).toBeLessThan(384);
+    expect(t.total).toBe(Math.round(211 / NOCK_RELEASE_AT));
+    expect(t.total).toBeGreaterThan(384);
+    expect(nockTiming(-5)).toEqual({ launch: 0, total: 0 });
   });
 
   it('화살 각도: 오른쪽 0°, 아래 90°, 위 -90°, 왼쪽 180°', () => {
@@ -79,13 +95,15 @@ function battle(attackers: Unit[], defenders: Unit[], seed: number): BattleRepor
 }
 
 /** 아주 잘게 재생하며 몸통·효과 클래스를 모은다. */
-function playAndCollect(report: BattleReport): { body: Set<string>; fx: Set<string>; shots: string[] } {
+function playAndCollect(report: BattleReport): { body: Set<string>; fx: Set<string>; shots: string[]; nocks: number; launches: [number, number][] } {
   const arena = buildReplayArena(getSkin('korea'), report, (_id, fb) => fb, { autoplay: false, restart: true })!;
   document.body.append(arena);
   const ctl = replayControllerOf(arena)!;
   const body = new Set<string>();
   const fx = new Set<string>();
   const shots: string[] = [];
+  const launches: [number, number][] = [];
+  let nockCount = 0;
   ctl.setSpeed(1);
   ctl.play();
   let guard = 0;
@@ -96,12 +114,16 @@ function playAndCollect(report: BattleReport): { body: Set<string>; fx: Set<stri
     arena.querySelectorAll<HTMLElement>('.arena-fx > *').forEach((n) => {
       const buff = n.classList.contains('replay-buff');
       n.classList.forEach((c) => fx.add(buff ? `buff:${c}` : c));
-      if (n.classList.contains('replay-shot')) shots.push(n.style.getPropertyValue('--shot-rot'));
+      if (n.classList.contains('replay-shot')) {
+        shots.push(n.style.getPropertyValue('--shot-rot'));
+        if (n.classList.contains('nocked')) launches.push([parseInt(n.style.getPropertyValue('--launch-ms'), 10), parseInt(n.style.getPropertyValue('--fly-ms'), 10)]);
+      }
     });
+    nockCount += arena.querySelectorAll('.replay-body > .replay-nock .nock-arrow').length;
   }
   expect(ctl.finished).toBe(true);
   arena.remove();
-  return { body, fx, shots };
+  return { body, fx, shots, nocks: nockCount, launches };
 }
 
 describe('전장 모션 (DOM)', () => {
@@ -124,7 +146,14 @@ describe('전장 모션 (DOM)', () => {
       makeUnit('long_spear', 3, 'attacker', '0-0', { pos: 0 }),
     ];
     const defenders = [0, 1].map((i) => makeUnit('sword_shield', 2, 'defender', `g0-${i}`, { pos: 0 }));
-    const { body, fx, shots } = playAndCollect(battle(attackers, defenders, 7));
+    const { body, fx, shots, nocks: nockCount, launches } = playAndCollect(battle(attackers, defenders, 7));
+    // 장전: 궁수 몸통에 손 화살이 붙고, 화살은 시위를 놓은 뒤(적중 전) 떠난다.
+    expect(nockCount).toBeGreaterThan(0);
+    expect(fx.has('nocked')).toBe(true);
+    for (const [launch, fly] of launches) {
+      expect(launch).toBeGreaterThan(0);
+      expect(launch).toBeLessThan(fly);
+    }
     expect(body.has('shoot')).toBe(true);
     expect(fx.has('straight')).toBe(true);
     expect(shots.length).toBeGreaterThan(0);
