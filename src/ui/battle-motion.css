@@ -268,6 +268,7 @@
 
 /* ── 피격: 그림이 하얗게 번쩍 + 흔들림 ── */
 .battle-arena .replay-body.hit .replay-sprite,
+.battle-arena .replay-body.hit .replay-poses,
 .battle-arena .replay-body.hit .replay-token {
   animation: motion-white calc(240ms / var(--replay-speed)) steps(1, end);
 }
@@ -519,6 +520,7 @@
   .battle-arena .replay-body.lob,
   .battle-arena .replay-body.cast,
   .battle-arena .replay-body.hit .replay-sprite,
+  .battle-arena .replay-body.hit .replay-poses,
   .replay-nock .nock-arrow,
   .replay-nock .nock-string,
   .replay-buff .buff-ray,
@@ -527,4 +529,72 @@
   .replay-dust { display: none; }
   .battle-arena .replay-slash .mark-piece,
   .battle-arena .replay-slash::after { animation: none; opacity: 0; }
+}
+
+/* ─── 동작 그림(포즈) ─────────────────────────────────────────────
+ * 스킨의 poses.json 이 있는 병종만(.has-poses). 서기 그림이 기본 그림 자리를 대신하고,
+ * 몸짓이 걸리면 같은 길이(--pose-ms)로 준비 → 타격(원거리 당기기 → 겨누기 → 놓기)·걷기·버프 그림으로 바뀐다.
+ * 캔버스 384×288 = 기본 상자 192×192 를 가운데 아래에 둔 크기 → 상자의 200%×150%.
+ * 몸짓(위치·기울기)은 .replay-body 에 걸리므로 그림을 바꿔도 지금 모션이 그대로 같이 움직인다. */
+.replay-body.has-poses > .replay-sprite { visibility: hidden; }
+.replay-poses {
+  position: absolute;
+  left: -50%;
+  bottom: 0;
+  width: 200%;
+  height: 150%;
+  pointer-events: none;
+  transform: scale(var(--sprite-scale, 1));
+  transform-origin: 50% 100%;
+}
+.replay-poses.flip { transform: scaleX(-1) scale(var(--sprite-scale, 1)); }
+.replay-poses .pose {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  visibility: hidden;
+  filter: drop-shadow(0 2px 0 rgba(0, 0, 0, 0.25));
+  image-rendering: auto;
+}
+.replay-poses .pose.idle { visibility: visible; }
+
+.replay-body.has-poses { --pose-dur: calc(var(--pose-ms, 480ms) / var(--replay-speed, 1)); }
+/* 걷기·버프: 한 장 */
+.replay-body.pose-walk .pose.idle,
+.replay-body.pose-buff .pose.idle { animation: pose-hide var(--pose-dur) linear; }
+.replay-body.pose-walk .pose.walk,
+.replay-body.pose-buff .pose.buff { animation: pose-show var(--pose-dur) linear; }
+/* 공격·스킬 2장: 준비 0~40%, 타격 40~88%(몸통이 가장 멀리 나가는 46% 에 맞춘다) */
+.replay-body.pose-attack.seq2 .pose.idle,
+.replay-body.pose-skill.seq2 .pose.idle { animation: pose-idle-2 var(--pose-dur) linear; }
+.replay-body.pose-attack.seq2 .pose.attack-0,
+.replay-body.pose-skill.seq2 .pose.skill-0 { animation: pose-2a var(--pose-dur) linear; }
+.replay-body.pose-attack.seq2 .pose.attack-1,
+.replay-body.pose-skill.seq2 .pose.skill-1 { animation: pose-2b var(--pose-dur) linear; }
+/* 원거리 3장: 당기기 0~25%, 겨누기 25~45%, 놓기 45~80%(화살이 떠나는 순간 = 45%) */
+.replay-body.pose-attack.seq3 .pose.idle,
+.replay-body.pose-skill.seq3 .pose.idle { animation: pose-idle-3 var(--pose-dur) linear; }
+.replay-body.pose-attack.seq3 .pose.attack-0,
+.replay-body.pose-skill.seq3 .pose.skill-0 { animation: pose-3a var(--pose-dur) linear; }
+.replay-body.pose-attack.seq3 .pose.attack-1,
+.replay-body.pose-skill.seq3 .pose.skill-1 { animation: pose-3b var(--pose-dur) linear; }
+.replay-body.pose-attack.seq3 .pose.attack-2,
+.replay-body.pose-skill.seq3 .pose.skill-2 { animation: pose-3c var(--pose-dur) linear; }
+
+@keyframes pose-hide { 0%, 100% { visibility: hidden; } }
+@keyframes pose-show { 0%, 100% { visibility: visible; } }
+@keyframes pose-idle-2 { 0%, 87.99% { visibility: hidden; } 88%, 100% { visibility: visible; } }
+@keyframes pose-2a { 0%, 39.99% { visibility: visible; } 40%, 100% { visibility: hidden; } }
+@keyframes pose-2b { 0%, 39.99% { visibility: hidden; } 40%, 87.99% { visibility: visible; } 88%, 100% { visibility: hidden; } }
+@keyframes pose-idle-3 { 0%, 79.99% { visibility: hidden; } 80%, 100% { visibility: visible; } }
+@keyframes pose-3a { 0%, 24.99% { visibility: visible; } 25%, 100% { visibility: hidden; } }
+@keyframes pose-3b { 0%, 24.99% { visibility: hidden; } 25%, 44.99% { visibility: visible; } 45%, 100% { visibility: hidden; } }
+@keyframes pose-3c { 0%, 44.99% { visibility: hidden; } 45%, 79.99% { visibility: visible; } 80%, 100% { visibility: hidden; } }
+
+/* 메겨 쏘는 몸짓은 활에 붙은 코드 화살(.replay-nock)이 그림의 활과 겹치지 않게 숨긴다 — 그림이 당기고 놓는다. */
+.replay-body.has-poses .replay-nock { display: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .replay-body.has-poses .pose { animation: none !important; }
 }
