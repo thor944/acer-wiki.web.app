@@ -1315,6 +1315,7 @@ function damageTo(
 ): DamageResult {
   const targetClass = classOf(target);
   // 병과 압도(classCounter.ts): 우위 +40%·피해 감소 20% 무시 / 열세 -40% / 투석차 건물 +2 — 한 판정에 한 번만.
+  // 고정 피해(고정 전환·확률 고정·현재/최대 HP %·첫 타격·스킬 추가)도 같은 배율을 받는다(피해 감소는 무시).
   const counter = getCounterModifiers(attacker, target, { rules, vsBuilding: ctx.vsBuilding });
 
   let mul = 1 + counter.atkModPct / 100;
@@ -1381,7 +1382,8 @@ function damageTo(
     const perAlly = ke(attacker, 'skillExtraPerAllyLevel');
     if (perAlly) bonusDamage += Math.min(perAlly.extra || 40, ctx.alliesAlive) * perAlly.value * attacker.level;
   }
-  bonusDamage = Math.round(bonusDamage);
+  // 추가 고정 피해도 병과 압도 배율(우위 +40%·열세 -40%·기병 활 ±20%)을 받는다 — 고정 전환분과 같은 규칙.
+  bonusDamage = Math.round(bonusDamage * Math.max(0, 1 + counter.atkModPct / 100));
 
   // 즉시 처치(황충) — 대상 HP 가 임계 이하면 확률로 남은 HP 를 날린다.
   const execute = attacker.heroRig?.effects.find((e) => e.kind === 'executeBelow');

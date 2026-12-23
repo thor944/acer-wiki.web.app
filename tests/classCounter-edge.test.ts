@@ -117,18 +117,40 @@ describe('보호막', () => {
   });
 });
 
-describe('고정 피해와 상성 — 현행 동작 고정(규칙 결정 대기)', () => {
-  it('추가 고정 피해(확률 고정)는 상성 배율을 받지 않는다', () => {
+describe('고정 피해와 상성 — 모두 적용(B안 확정)', () => {
+  it('추가 고정 피해(확률 고정)도 상성 배율을 받는다: 우위 ×1.4·무관 ×1·열세 ×0.6', () => {
     const proc: CombatEffect[] = [{ kind: 'procFixedAtkPct', value: 100, chancePct: 100, scope: 'unit' }];
     const adv = spearVsCav({ atk: 100 });
     const advProc = spearVsCav({ atk: 100, atkEffects: proc });
     const neu = duel('long_spear', 'sword_shield', { atk: 100 });
     const neuProc = duel('long_spear', 'sword_shield', { atk: 100, atkEffects: proc });
-    expect(advProc.damage - adv.damage).toBe(100);
+    const dis = duel('cavalry_sword', 'long_spear', { atk: 100 });
+    const disProc = duel('cavalry_sword', 'long_spear', { atk: 100, atkEffects: proc });
+    expect(advProc.damage - adv.damage).toBe(140);
     expect(neuProc.damage - neu.damage).toBe(100);
+    expect(disProc.damage - dis.damage).toBe(60);
   });
 
-  it('고정 전환(fixedConvertPct) 부분은 피해 감소를 무시하지만 상성 배율은 받는다', () => {
+  it('최대 HP % 고정 피해도 상성 배율을 받고 피해 감소는 무시한다', () => {
+    const maxHp: CombatEffect[] = [{ kind: 'maxHpFixedPct', value: 10, chancePct: 100, scope: 'unit' }];
+    const extra = (atkId: string, defId: string) => {
+      const plain = duel(atkId, defId, { atk: 100, defHp: 1000, defReduction: 0.5 });
+      const withFx = duel(atkId, defId, { atk: 100, defHp: 1000, defReduction: 0.5, atkEffects: maxHp });
+      return withFx.damage - plain.damage;
+    };
+    expect(extra('long_spear', 'cavalry_sword')).toBe(140);
+    expect(extra('long_spear', 'sword_shield')).toBe(100);
+    expect(extra('cavalry_sword', 'long_spear')).toBe(60);
+  });
+
+  it('기병 활 → 방패병: 추가 고정 피해 ×1.2', () => {
+    const proc: CombatEffect[] = [{ kind: 'procFixedAtkPct', value: 100, chancePct: 100, scope: 'unit' }];
+    const plain = duel('cavalry_bow', 'sword_shield', { atk: 100 });
+    const withFx = duel('cavalry_bow', 'sword_shield', { atk: 100, atkEffects: proc });
+    expect(withFx.damage - plain.damage).toBe(120);
+  });
+
+  it('고정 전환(fixedConvertPct) 부분도 피해 감소는 무시하고 상성 배율은 받는다', () => {
     const conv: CombatEffect[] = [{ kind: 'fixedConvertPct', value: 100, scope: 'unit' }];
     const adv = spearVsCav({ atk: 100, defReduction: 0.5, atkEffects: conv });
     expect(adv.damage).toBe(140);
