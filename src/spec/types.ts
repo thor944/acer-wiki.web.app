@@ -196,7 +196,8 @@ export interface MapSpec {
   /** 자원지 수비 짐승: 레벨별 후보(kinds 가 있으면 그 자원지에서만). 짐승은 자원지에만 있다. */
   plotBeasts?: {
     chance: number;
-    byLevel: Record<string, { name: string; kinds?: string[] }[]>;
+    /** power: 같은 레벨 다른 짐승 대비 HP·공격력 배율(없으면 1) */
+    byLevel: Record<string, { name: string; kinds?: string[]; power?: number }[]>;
     note?: string;
   };
   levelDistanceScale: number;

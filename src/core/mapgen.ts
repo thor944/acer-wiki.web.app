@@ -112,6 +112,21 @@ export function plotBeastNames(spec: MapSpec, plot: Plot, fallback: string[] = [
   return fallback;
 }
 
+/** 그 자원지 레벨 표에서 짐승의 HP·공격력 배율(map.json plotBeasts power, 없으면 1). */
+export function plotBeastPower(spec: MapSpec, plot: Plot, name: string): number {
+  const table = spec.plotBeasts?.byLevel;
+  if (!table) return 1;
+  const levels = Object.keys(table)
+    .map(Number)
+    .filter((l) => l <= plot.level)
+    .sort((a, b) => b - a);
+  for (const l of levels) {
+    const row = table[String(l)] ?? [];
+    if (row.some((e) => !e.kinds || e.kinds.includes(plot.kind))) return row.find((e) => e.name === name)?.power ?? 1;
+  }
+  return 1;
+}
+
 /** 자원지 수비 짐승. 종류는 자원지 레벨 표(plotBeastNames)에서, 수치는 레벨·중앙 거리로 정한다. */
 export function beastFor(rng: Rng, spec: MapSpec, plot: Plot, distanceRatio: number, names: string[]): Beast {
   const levelScale = spec.plotLevelScale[String(plot.level)] ?? 1;
@@ -120,11 +135,13 @@ export function beastFor(rng: Rng, spec: MapSpec, plot: Plot, distanceRatio: num
   const hp = Math.round(base * dist * (0.9 + rng() * 0.2));
   const atk = Math.round((6 + plot.level * 3) * dist * (0.9 + rng() * 0.2));
   const candidates = plotBeastNames(spec, plot, names);
+  const name = pick(rng, candidates.length > 0 ? candidates : names);
+  const power = plotBeastPower(spec, plot, name);
   return {
-    name: pick(rng, candidates.length > 0 ? candidates : names),
+    name,
     level: plot.level,
-    hp,
-    atk,
+    hp: Math.round(hp * power),
+    atk: Math.round(atk * power),
     moveRange: 3,
     attackRange: 1,
   };
