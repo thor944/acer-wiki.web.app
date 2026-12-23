@@ -16,6 +16,9 @@ import type { AiOutpost, Faction, GameState } from './types';
 
 const O = () => specs.territory.outpost;
 
+/** 새 초소 자리를 못 찾았을 때의 영지 칸 수(같으면 다시 찾지 않는다). */
+const noSiteAt = new WeakMap<Faction, number>();
+
 function outpostDef() {
   return specs.territory.holding.buildings.find((b) => b.id === 'outpost');
 }
@@ -91,10 +94,10 @@ export function aiOutpostTarget(state: GameState, faction: Faction): number {
 }
 
 /**
- * 시간 경과 1회분. `aiTick` 이 성장·확장 뒤에 부른다.
+ * 시간 경과 1회분. `aiTick` 이 성장·확장 뒤에 부른다(tileCount: 미리 센 영지 칸 수, 없으면 센다).
  * 잃은 땅의 초소 정리 → 완공 → 자재 수입 → (짓는 중이 아니면) 새로 짓거나 올리기.
  */
-export function aiOutpostTick(state: GameState, faction: Faction, minutes: number): void {
+export function aiOutpostTick(state: GameState, faction: Faction, minutes: number, tileCount?: number): void {
   const rule = O().ai;
   if (!rule || faction.kind !== 'ai') return;
   if (faction.capital < 0 || state.tiles[faction.capital]?.owner !== faction.id) {
@@ -112,16 +115,22 @@ export function aiOutpostTick(state: GameState, faction: Faction, minutes: numbe
     }
   }
   faction.outposts = list;
-  const tiles = territoryCount(state, faction.id);
+  const tiles = tileCount ?? territoryCount(state, faction.id);
   faction.materials = (faction.materials ?? 0) + rule.materialsPerHourPerTile * tiles * (Math.max(0, minutes) / 60);
   if (list.some((o) => o.buildEndsAt !== null)) return;
+  if (tiles < (rule.tilesPerOutpost ?? 6) && list.length === 0) return;
 
   // 목표보다 적고 자리가 있으면 새로 짓는다(자리가 없으면 있는 초소를 올린다).
-  const site = list.length < aiOutpostTarget(state, faction) ? pickAiOutpostSite(state, faction) : null;
+  // 자리 찾기는 칸을 다 훑으므로 자재가 모였을 때만 한다.
+  const newCost = aiOutpostCost(1);
+  const wantNew = list.length < Math.min(O().limit, Math.floor(tiles / (rule.tilesPerOutpost || 6)));
+  // 자리가 없었으면 영지 칸 수가 바뀔 때까지 다시 찾지 않는다(세이브에 남기지 않는 캐시).
+  const noSite = wantNew && noSiteAt.get(faction) === tiles;
+  if (wantNew && !noSite && faction.materials < newCost) return;
+  const site = wantNew && !noSite ? pickAiOutpostSite(state, faction) : null;
+  if (wantNew && site === null) noSiteAt.set(faction, tiles);
   if (site !== null) {
-    const cost = aiOutpostCost(1);
-    if (faction.materials < cost) return;
-    faction.materials -= cost;
+    faction.materials -= newCost;
     list.push({ index: site, level: 0, buildEndsAt: state.clockMinutes + holdingBuildMinutes(1) });
     return;
   }
