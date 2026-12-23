@@ -469,6 +469,7 @@ export function buildReplayArena(
     removeLater(r, 1400);
   };
 
+  const shotsInFlight = new Map<ReplayEvent, HTMLElement>();
   const projectile = (event: ReplayEvent) => {
     const from = event.actor ? nodes.get(event.actor) : undefined;
     const to = event.target ? nodes.get(event.target) : undefined;
@@ -493,7 +494,16 @@ export function buildReplayArena(
     }
     shot.append(el('i', { className: 'shot-core' }));
     fx.append(shot);
+    shotsInFlight.set(event, shot);
     removeLater(shot, 2400);
+  };
+
+  /** 투사체는 맞는 순간 바로 지운다(대상 위에 남지 않게). */
+  const landShot = (event: ReplayEvent) => {
+    const shot = shotsInFlight.get(event);
+    if (!shot) return;
+    shotsInFlight.delete(event);
+    shot.remove();
   };
 
   /** 궁수 손의 화살: 화살통에서 꺼내 시위에 메기고 당겼다 놓고, 다음 화살을 다시 메긴다. */
@@ -646,6 +656,7 @@ export function buildReplayArena(
 
   const onImpact = (event: ReplayEvent, visual: boolean) => {
     if (event.kind === 'move') return;
+    landShot(event);
     for (const [key, s] of Object.entries(event.after)) renderGroup(key, s);
     renderTotals();
     if (!visual) return;
@@ -804,6 +815,7 @@ export function buildReplayArena(
     cursor = 0;
     progress.time = 0;
     fx.replaceChildren();
+    shotsInFlight.clear();
     for (const n of nodes.values()) n.body.querySelector('.replay-nock')?.remove();
     heroCharge.clear();
     for (const n of nodes.values()) if (n.heroFill) n.heroFill.style.width = '0%';
@@ -873,6 +885,7 @@ export function buildReplayArena(
       progress.playing = false;
       runUntil(timeline.duration, false);
       fx.replaceChildren();
+      shotsInFlight.clear();
       renderAll(timeline.final);
       const lastEvent = timeline.events[timeline.events.length - 1];
       if (lastEvent) setRound(lastEvent.round);

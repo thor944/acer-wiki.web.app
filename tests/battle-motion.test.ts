@@ -95,7 +95,7 @@ function battle(attackers: Unit[], defenders: Unit[], seed: number): BattleRepor
 }
 
 /** 아주 잘게 재생하며 몸통·효과 클래스를 모은다. */
-function playAndCollect(report: BattleReport): { body: Set<string>; fx: Set<string>; shots: string[]; nocks: number; launches: [number, number][] } {
+function playAndCollect(report: BattleReport): { body: Set<string>; fx: Set<string>; shots: string[]; nocks: number; launches: [number, number][]; maxShots: number; leftShots: number } {
   const arena = buildReplayArena(getSkin('korea'), report, (_id, fb) => fb, { autoplay: false, restart: true })!;
   document.body.append(arena);
   const ctl = replayControllerOf(arena)!;
@@ -104,6 +104,7 @@ function playAndCollect(report: BattleReport): { body: Set<string>; fx: Set<stri
   const shots: string[] = [];
   const launches: [number, number][] = [];
   let nockCount = 0;
+  let maxShots = 0;
   ctl.setSpeed(1);
   ctl.play();
   let guard = 0;
@@ -119,11 +120,13 @@ function playAndCollect(report: BattleReport): { body: Set<string>; fx: Set<stri
         if (n.classList.contains('nocked')) launches.push([parseInt(n.style.getPropertyValue('--launch-ms'), 10), parseInt(n.style.getPropertyValue('--fly-ms'), 10)]);
       }
     });
+    maxShots = Math.max(maxShots, arena.querySelectorAll('.replay-shot').length);
     nockCount += arena.querySelectorAll('.replay-body > .replay-nock .nock-arrow').length;
   }
   expect(ctl.finished).toBe(true);
+  const leftShots = arena.querySelectorAll('.replay-shot').length;
   arena.remove();
-  return { body, fx, shots, nocks: nockCount, launches };
+  return { body, fx, shots, nocks: nockCount, launches, maxShots, leftShots };
 }
 
 describe('전장 모션 (DOM)', () => {
@@ -146,7 +149,10 @@ describe('전장 모션 (DOM)', () => {
       makeUnit('long_spear', 3, 'attacker', '0-0', { pos: 0 }),
     ];
     const defenders = [0, 1].map((i) => makeUnit('sword_shield', 2, 'defender', `g0-${i}`, { pos: 0 }));
-    const { body, fx, shots, nocks: nockCount, launches } = playAndCollect(battle(attackers, defenders, 7));
+    const { body, fx, shots, nocks: nockCount, launches, maxShots, leftShots } = playAndCollect(battle(attackers, defenders, 7));
+    // 맞은 화살은 바로 지운다: 전장에 남는 화살은 날고 있는 것뿐(동시에 2~3발 이하), 끝나면 하나도 없다.
+    expect(leftShots).toBe(0);
+    expect(maxShots).toBeLessThanOrEqual(3);
     // 장전: 궁수 몸통에 손 화살이 붙고, 화살은 시위를 놓은 뒤(적중 전) 떠난다.
     expect(nockCount).toBeGreaterThan(0);
     expect(fx.has('nocked')).toBe(true);
