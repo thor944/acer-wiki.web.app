@@ -19,6 +19,7 @@ import { soldierSpriteKey, soldierSpriteUrl, spriteScale, t, type Skin } from '.
 import { el, span } from '../ui/dom';
 import { unitThumb } from '../ui/sprites';
 import { buildingPicture } from './building-window';
+import { buildHammer } from './build-motion';
 import { CASTLE, LOT_ART, SCAFFOLD_ART, TAG_ART, castleArt } from './castle-art';
 import { cellBox } from './interior-view';
 import type { HoldingSceneModel } from './holding-model';
@@ -98,6 +99,7 @@ export function buildHoldingScene(skin: Skin, m: HoldingSceneModel, handlers: Ho
   else if (m.core.kind === 'outpost' && m.core.level > 0) core.append(pixel(outpostPixelArt(), 'v2-bld-art'));
   else if (m.core.timer) core.append(pixel(SCAFFOLD_ART, 'v2-bld-art is-scaffold'));
   else core.append(pixel(LOT_ART, 'v2-lot-art'));
+  if (m.core.timer) core.append(buildHammer());
   core.addEventListener('click', () => handlers.open(m.index));
   castle.append(place(core, kb));
   const coreTop = { left: kb.left + kb.width / 2, top: kb.top + kb.height - 36 };
@@ -123,6 +125,7 @@ export function buildHoldingScene(skin: Skin, m: HoldingSceneModel, handlers: Ho
     node.dataset.cell = String(c.cell);
     node.setAttribute('aria-label', `${c.name} ${c.timer ? `${t(skin, 'buildingNow', '건설 중')} ${c.timer}` : `Lv.${c.level}`}`);
     node.append(c.timer && c.level === 0 ? pixel(SCAFFOLD_ART, 'v2-bld-art is-scaffold') : buildingPicture(id, 'v2-bld-art'));
+    if (c.timer) node.append(buildHammer());
     node.addEventListener('click', () => handlers.open(m.index));
     castle.append(place(node, box));
     const top = { left: box.left + box.width / 2, top: box.top + box.height - 36 };

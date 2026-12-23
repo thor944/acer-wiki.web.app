@@ -9,7 +9,7 @@
  *   wall → castleWall(성벽) · warehouse → warehouse(창고) · arsenal → factory(화기청) · barracks → barracks(군영)
  *   beacon → watchtower(봉수대) · blacksmith → smithy(대장간) · garrison → frontier(진·관) · granary → barn(곡창)
  *   hospital → hospital(혜민서) · market → unionMarket(저잣거리) · ministry_rites → embassy(예조)
- *   farm · lumber · quarry 는 영지 안 건물이 아니라(자원 영지 건물) 쓰지 않는다.
+ *   farm · lumber · quarry 는 영지 안 건물이 아니라 외부 영토 자원 건물이라 `holdingImageUrl` 로 따로 쓴다.
  */
 export const BUILDING_IMAGE_SIZE = 192;
 
@@ -21,6 +21,13 @@ export const BUILDING_IMAGE_IDS: readonly string[] = [
 /** 건물 이미지 경로(없는 id 는 null). 거점은 성 그림(`capital-*.png`)을 따로 쓴다. */
 export function buildingImageUrl(id: string): string | null {
   return BUILDING_IMAGE_IDS.includes(id) ? `sprites/v2/buildings/${id}.png` : null;
+}
+
+/** 외부 영토 자원 건물 이미지(192×192 투명 PNG, `public/sprites/v2/holding/<id>.png`). 농장 = 목장 그림. */
+export const HOLDING_IMAGE_IDS: readonly string[] = ['farm', 'lumberMill', 'quarry'];
+
+export function holdingImageUrl(id: string): string | null {
+  return HOLDING_IMAGE_IDS.includes(id) ? `sprites/v2/holding/${id}.png` : null;
 }
 
 /**

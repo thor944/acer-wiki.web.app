@@ -53,7 +53,8 @@ import { buildBuildQueuePopup, buildMarchListPopup } from './queue-popups';
 import { buildRecruitWindow } from './recruit-window';
 import { buildTileCard } from './tile-card';
 import { garrisonTeams, tileCardModel, worldHudModel, type TileCardButton, type WorldHudModel } from './world-model';
-import { renderMarches, renderWorld, type MarchLine } from './world-renderer';
+import { renderConstructionSites, renderMarches, renderWorld, type MarchLine } from './world-renderer';
+import { constructionSites } from './build-motion';
 import { worldMapModel } from './world-map-model';
 import { buildWorldMapWindow } from './world-map-window';
 
@@ -812,18 +813,34 @@ export class AppV2 extends App {
     if (!canvas || !ctx) return;
     const view = this.viewport(canvas);
     if (typeof ctx.clearRect === 'function') ctx.clearRect(0, 0, view.width, view.height);
-    if (!state || (state.marches.length === 0 && marchingJoints(state).length === 0)) return;
-    renderMarches(ctx, this.marchLines(state), { camera: this.camera, viewport: view, tilePx: specs.map.grid.tilePx, timeMs });
+    if (!state) return;
+    const opts = { camera: this.camera, viewport: view, tilePx: specs.map.grid.tilePx, timeMs };
+    // 건설 현장(망치질)은 행군 대열 아래에 그린다.
+    const sites = constructionSites(state);
+    if (sites.length > 0) renderConstructionSites(ctx, state, sites, opts);
+    if (state.marches.length === 0 && marchingJoints(state).length === 0) return;
+    renderMarches(ctx, this.marchLines(state), opts);
+  }
+
+  /** v2 월드맵은 짓는 중인 칸의 망치질도 움직인다. */
+  protected override hasMapMotion(state: GameState): boolean {
+    if (!this.isField()) return super.hasMapMotion(state);
+    return super.hasMapMotion(state) || constructionSites(state).length > 0;
   }
 
   private marchLines(state: GameState): MarchLine[] {
     const now = nowSec(state);
     const own: MarchLine[] = state.marches.map((m) => {
       const pos = marchPosition(state, m);
+      const tileXY = (i: number) => ({ x: state.tiles[i].x, y: state.tiles[i].y });
+      const troops = (m.usesArmy ? state.army : m.troops).reduce((n, s) => n + s.count, 0);
       return {
         id: m.id,
         pos: { x: pos.x, y: pos.y },
-        ahead: m.path.filter((wp) => wp.at > now).map((wp) => ({ x: state.tiles[wp.index].x, y: state.tiles[wp.index].y })),
+        ahead: m.path.filter((wp) => wp.at > now).map((wp) => tileXY(wp.index)),
+        trail: [...m.path.filter((wp) => wp.at <= now).map((wp) => tileXY(wp.index)), { x: pos.x, y: pos.y }],
+        troops,
+        battle: m.kind === 'attack' || m.kind === 'claim',
         timer: fmtDuration(Math.max(0, m.arriveAt - now)),
       };
     });
@@ -834,7 +851,8 @@ export class AppV2 extends App {
       const goal = state.tiles[j.targetIndex];
       if (!pos) continue;
       const ally = state.factions.find((f) => f.id === j.allyId)?.name ?? j.allyId;
-      allies.push({ id: -j.id, pos: { x: pos.x, y: pos.y }, ahead: [{ x: goal.x, y: goal.y }], timer: `${ally} ${fmtDuration(Math.max(0, j.arriveAt - now))}`, tone: 'ally' });
+      const from = state.tiles[j.fromIndex ?? j.targetIndex] ?? goal;
+      allies.push({ id: -j.id, pos: { x: pos.x, y: pos.y }, ahead: [{ x: goal.x, y: goal.y }], trail: [{ x: from.x, y: from.y }, { x: pos.x, y: pos.y }], troops: j.troops, battle: true, timer: `${ally} ${fmtDuration(Math.max(0, j.arriveAt - now))}`, tone: 'ally' });
     }
     return [...own, ...allies];
   }
