@@ -5,6 +5,7 @@ import { adjustAiRelation, canRequestJointAttack, getJointAttackAcceptChance } f
 import { embassyLevel, ensureDiplomacy, isPlayerAlly } from './embassy';
 import type { ActionResult } from './management';
 import { hashSeed, mulberry32 } from './rng';
+import { teamRoomReason } from './tile-teams';
 import type { Faction, GameState, JointAttack } from './types';
 
 /**
@@ -72,6 +73,8 @@ export function canRequestJoint(state: GameState, allyId: string, targetIndex: n
   const until = state.jointCooldowns?.[allyId] ?? 0;
   if (state.clockMinutes < until) return fail(`${Math.ceil((until - state.clockMinutes) / 60)}시간 뒤에 다시 요청할 수 있습니다`);
   if (jointAttacksOf(state).some((j) => j.allyId === allyId && j.marching)) return fail('이미 공동 공격 중입니다');
+  const full = teamRoomReason(state, targetIndex, 'attack');
+  if (full) return fail(full);
   const troops = jointTroopsFor(ally);
   if (troops < 1) return fail('동맹의 병력이 부족합니다');
   return { ok: true, reason: null, chance: getJointAttackAcceptChance(d.relations[allyId], owner!, d), troops };

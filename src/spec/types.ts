@@ -823,6 +823,8 @@ export interface TerritorySpec {
     tilesPerHourByClass?: Record<string, number>;
     /** 거점 주변 가속 구역: 체비쇼프 radius 칸 이내는 speedMul 배 빠르다 */
     nearCapital?: { radius: number; speedMul: number };
+    /** 거점이 아닌 한 영토에 동시에 들어갈 수 있는 공격·수비 팀 수(거점은 무제한) */
+    teamsPerTile?: { attack: number; defense: number; note?: string };
     note?: string;
   };
 }

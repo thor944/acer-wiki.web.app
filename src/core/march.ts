@@ -5,6 +5,7 @@ import { canClaim, claimTile } from './game';
 import { rewardText } from './treasure';
 import { neighbors } from './mapgen';
 import { allyStepSpeedMul } from './embassy';
+import { teamRoomReason } from './tile-teams';
 import {
   addStack,
   capitalIndex,
@@ -338,6 +339,8 @@ export function canMarchAttack(state: GameState, index: number): MarchCheck {
   if (state.army.every((s) => s.count <= 0)) return { ok: false, reason: '출전 부대 없음', plan: null };
   if (armyAway(state)) return { ok: false, reason: '부대가 행군 중', plan: null };
   if (!adjacentToMine(state, index)) return { ok: false, reason: '내 영지와 맞닿아 있지 않음', plan: null };
+  const full = teamRoomReason(state, index, 'attack');
+  if (full) return { ok: false, reason: full, plan: null };
   const plan = planRoute(state, armyBase(state), index, armySecondsPerTile(state));
   if (!plan.ok) return { ok: false, reason: plan.reason, plan };
   return { ok: true, reason: null, plan };
@@ -368,6 +371,8 @@ export function canMarchClaim(state: GameState, index: number): MarchCheck {
   if (!claim.ok) return { ok: false, reason: claim.reason, plan: null };
   if (state.army.every((s) => s.count <= 0)) return { ok: false, reason: '출전 부대 없음', plan: null };
   if (armyAway(state)) return { ok: false, reason: '부대가 행군 중', plan: null };
+  const full = teamRoomReason(state, index, 'attack');
+  if (full) return { ok: false, reason: full, plan: null };
   const plan = planRoute(state, armyBase(state), index, armySecondsPerTile(state));
   if (!plan.ok) return { ok: false, reason: plan.reason, plan };
   return { ok: true, reason: null, plan };
@@ -405,6 +410,8 @@ export function canStationMarch(state: GameState, index: number): MarchCheck {
   if (state.army.every((s) => s.count <= 0)) return { ok: false, reason: '출전 부대 없음', plan: null };
   if (armyAway(state)) return { ok: false, reason: '부대가 행군 중', plan: null };
   if (armyBase(state) === index) return { ok: false, reason: '이미 이곳에 주둔 중', plan: null };
+  const full = teamRoomReason(state, index, 'defense');
+  if (full) return { ok: false, reason: full, plan: null };
   const plan = planRoute(state, armyBase(state), index, armySecondsPerTile(state));
   if (!plan.ok) return { ok: false, reason: plan.reason, plan };
   return { ok: true, reason: null, plan };
@@ -486,6 +493,8 @@ export function canTransfer(state: GameState, index: number, soldierId: string, 
   const holding = holdingAt(state, index);
   const cap = garrisonCap(holding);
   if (garrisonCount(holding) + incomingTroops(state, index) + count > cap) return { ok: false, reason: `주둔 상한 ${cap}기 초과`, plan: null };
+  const full = teamRoomReason(state, index, 'defense');
+  if (full) return { ok: false, reason: full, plan: null };
   const plan = planRoute(state, capital, index, soldierSecondsPerTile(soldierId));
   if (!plan.ok) return { ok: false, reason: plan.reason, plan };
   return { ok: true, reason: null, plan };
