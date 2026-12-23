@@ -552,9 +552,9 @@ export function completeTrainings(state: GameState): void {
   }
 }
 
-/** 두루마리 훈련 비용: 목표 레벨 L 에 scrollsPerLevel × (L-1) 개(management.json scrollTraining). */
-export function scrollTrainCost(targetLevel: number): number {
-  return MGMT.scrollTraining.scrollsPerLevel * Math.max(1, targetLevel - 1);
+/** 두루마리 레벨업 비용: 1레벨 올릴 때마다 scrollsPerLevel 개(management.json scrollTraining, 기본 1개). */
+export function scrollTrainCost(_targetLevel: number): number {
+  return MGMT.scrollTraining.scrollsPerLevel;
 }
 
 type ItemLevelCheck = { ok: boolean; reason: string | null; cost: Cost; level: number; cap: number };
@@ -569,7 +569,7 @@ function itemLevelBase(state: GameState, soldierId: string): ItemLevelCheck | { 
   return { squad, cap };
 }
 
-/** 경험치 두루마리로 훈련(자원 대신 두루마리를 낸다). */
+/** 경험치 두루마리로 바로 레벨업(자원·훈련 시간 없이 두루마리만 낸다). */
 export function canTrainWithScroll(state: GameState, soldierId: string): ItemLevelCheck {
   const base = itemLevelBase(state, soldierId);
   if ('ok' in base) return base;
@@ -591,7 +591,8 @@ export function trainSquadWithScroll(state: GameState, soldierId: string): Actio
   const check = canTrainWithScroll(state, soldierId);
   if (!check.ok) return { ok: false, reason: check.reason };
   pay(state, check.cost);
-  startTraining(state, soldierId, check.level, '경험치 두루마리 훈련');
+  setSoldierLevel(state, soldierId, check.level + 1);
+  state.log.push({ at: state.clockMinutes, text: `${soldierById(soldierId).name}을(를) 경험치 두루마리로 Lv.${check.level + 1}로 올렸습니다.`, kind: 'info' });
   return { ok: true, reason: null };
 }
 

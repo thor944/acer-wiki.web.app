@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { specs } from '../src/spec';
-import { advanceTime, chooseStart, claimTile, createGame, isAdjacentToFaction } from '../src/core/game';
+import { chooseStart, claimTile, createGame, isAdjacentToFaction } from '../src/core/game';
 import { tileGuards, tileLevel } from '../src/core/territory';
 import {
   canPromote,
@@ -10,7 +10,6 @@ import {
   promoteSquad,
   refineEquipmentWithFixer,
   scrollTrainCost,
-  trainMinutes,
   trainSquadWithScroll,
 } from '../src/core/management';
 import {
@@ -162,7 +161,7 @@ describe('보물상자 굴리기', () => {
 });
 
 describe('보물상자 아이템 사용', () => {
-  it('경험치 두루마리로 자원 없이 훈련한다', () => {
+  it('경험치 두루마리로 자원·훈련 시간 없이 바로 레벨업한다', () => {
     const state = started();
     const soldierId = state.army[0].soldierId;
     const level = state.army[0].level;
@@ -172,11 +171,10 @@ describe('보물상자 아이템 사용', () => {
     state.resources.scroll = need;
     const food = state.resources.food;
     expect(trainSquadWithScroll(state, soldierId).ok).toBe(true);
-    // 두루마리 훈련도 훈련 시간이 걸린다.
-    expect(state.army[0].level).toBe(level);
-    expect(state.resources.food).toBe(food);
-    advanceTime(state, trainMinutes(state, level + 1));
+    // 훈련 대기 없이 바로 오른다.
     expect(state.army[0].level).toBe(level + 1);
+    expect(state.resources.food).toBe(food);
+    expect(state.trainings ?? []).toHaveLength(0);
     expect(state.resources.scroll).toBe(0);
   });
 
@@ -252,7 +250,9 @@ describe('자원지 정기 수확 보물상자', () => {
     }
   });
 
-  it('두루마리 훈련 비용은 management.json scrollTraining 을 따른다', () => {
-    expect(scrollTrainCost(6)).toBe(specs.management.scrollTraining.scrollsPerLevel * 5);
+  it('두루마리는 1개당 1레벨(management.json scrollTraining), 목표 레벨과 상관없다', () => {
+    expect(specs.management.scrollTraining.scrollsPerLevel).toBe(1);
+    expect(scrollTrainCost(2)).toBe(1);
+    expect(scrollTrainCost(6)).toBe(1);
   });
 });
