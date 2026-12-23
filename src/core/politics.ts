@@ -1,0 +1,386 @@
+import { heroById, specs } from '../spec';
+import type { PoliticalFactionId, PoliticsSpec } from '../spec/types';
+import type { GameState, Tile } from './types';
+
+/**
+ * 정치 1단계 — 영주 분봉 (아사달 연대기 전용 확장, 원작 《9만 에이커》에는 없음).
+ * 기준: asadal_politics_diplomacy_spec.md · 수치는 `data/specs/politics.json` 이 단일 원천.
+ *
+ * - 신하 = 내 영웅. 영웅이 이끈 부대가 땅을 얻거나 지키면 공적(merit)이 쌓인다.
+ * - 직할 한도 = 12 + 본성 레벨 × 4. 영주에게 나눠 준 땅(영지)은 직할에서 빠진다.
+ *   한도를 넘긴 칸마다 생산(세수) −2%(최대 −40%), 왕권 −0.3/턴(최대 −3/턴).
+ * - 공적 100 이상 신하가 있고 (빈 영지가 있거나 초과 3칸 이상)이면 임명 건의가 올라온다 → 수락·보류·거부.
+ * - 턴은 외교 턴(diplomacy.json game.turnMinutes)과 같다.
+ *
+ * 순수 계산 함수는 state 를 바꾸지 않는다. `ensurePolitics`·`awardMerit`·`resolveAppointment`·`politicsTick` 만
+ * state.politics 를 고친다. 난수는 쓰지 않는다(결정론).
+ */
+
+export const POLITICS_RULES: Readonly<PoliticsSpec> = specs.politics;
+
+/** 아직 영주가 아닌 신하(영웅)의 정치 기록. */
+export interface RetainerState {
+  heroId: string;
+  merit: number;
+  loyalty: number;
+  ambition: number;
+  factionId: PoliticalFactionId;
+  /** 보류 뒤 다시 건의할 수 있는 턴 */
+  nextEligibleTurn: number;
+}
+
+/** 영주 1명. 기획서 필드 그대로(혼인·인질은 4단계에서 쓴다). */
+export interface LordState {
+  id: string;
+  heroId: string;
+  name: string;
+  familyId: string;
+  /** 영지 = 나눠 준 내 땅 칸 번호 */
+  estateIds: number[];
+  troopCount: number;
+  loyalty: number;
+  ambition: number;
+  merit: number;
+  factionId: PoliticalFactionId;
+  marriageLink: string | null;
+  hostageAtCapital: boolean;
+  appointedAt: number;
+}
+
+/** 임명 건의(모달). */
+export interface AppointmentProposal {
+  heroId: string;
+  estateIds: number[];
+  /** 건의가 올라온 이유 */
+  reason: 'vacant' | 'overflow';
+  turn: number;
+}
+
+export interface PoliticsState {
+  authority: number;
+  retainers: Record<string, RetainerState>;
+  lords: LordState[];
+  pending: AppointmentProposal | null;
+  lordSeq: number;
+  lastTurn?: number;
+}
+
+export type MeritSource = keyof PoliticsSpec['merit'];
+export type AppointmentChoice = 'accept' | 'defer' | 'reject';
+
+const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
+const pct = (v: number) => clamp(Math.round(v * 100) / 100, 0, 100);
+
+/* ── 순수 계산 ── */
+
+/** 직할 한도 = baseCap + 본성 레벨 × capPerCapitalLevel. */
+export function directCap(capitalLevel: number, rules: PoliticsSpec = POLITICS_RULES): number {
+  return rules.direct.baseCap + Math.max(0, capitalLevel) * rules.direct.capPerCapitalLevel;
+}
+
+export function overflowOf(directTiles: number, cap: number): number {
+  return Math.max(0, directTiles - cap);
+}
+
+/** 초과 칸에 따른 세수(생산) 감소 % (최대 40). */
+export function taxPenaltyPct(overflow: number, rules: PoliticsSpec = POLITICS_RULES): number {
+  return Math.min(rules.direct.taxPenaltyPctMax, overflow * rules.direct.taxPenaltyPctPerTile);
+}
+
+/** 초과 칸에 따른 턴당 왕권 감소(최대 3). */
+export function authorityDrainPerTurn(overflow: number, rules: PoliticsSpec = POLITICS_RULES): number {
+  return Math.min(rules.direct.authorityDrainMax, Math.round(overflow * rules.direct.authorityDrainPerTile * 100) / 100);
+}
+
+/** 영지(땅 칸)의 공적 종류. 적 거점·적 영토·산적(야수)·자원지 레벨 순으로 본다. */
+export function meritSourceForTile(
+  tile: Pick<Tile, 'plot'>,
+  opts: { previousOwner: string | null; wasCapital: boolean; fought: 'beast' | 'guards' | null },
+  rules: PoliticsSpec = POLITICS_RULES,
+): MeritSource {
+  if (opts.previousOwner) return opts.wasCapital ? 'enemyCapital' : 'enemyTile';
+  if (opts.fought === 'beast') return 'bandit';
+  if (tile.plot) return tile.plot.level >= rules.merit.plotHighMinLevel ? 'plotHigh' : 'plotLow';
+  return 'wild';
+}
+
+/* ── 상태 ── */
+
+export function newPolitics(rules: PoliticsSpec = POLITICS_RULES): PoliticsState {
+  return { authority: rules.authority.initial, retainers: {}, lords: [], pending: null, lordSeq: 0 };
+}
+
+export function ensurePolitics(state: GameState): PoliticsState {
+  if (!state.politics) state.politics = newPolitics();
+  const p = state.politics;
+  p.retainers ??= {};
+  p.lords ??= [];
+  p.pending ??= null;
+  p.lordSeq ??= p.lords.length;
+  if (typeof p.authority !== 'number') p.authority = POLITICS_RULES.authority.initial;
+  return p;
+}
+
+export function politicsTurnOf(clockMinutes: number): number {
+  return Math.floor(Math.max(0, clockMinutes) / specs.diplomacy.game.turnMinutes);
+}
+
+function playerCapital(state: GameState): number | null {
+  return state.factions.find((f) => f.id === state.playerId)?.capital ?? null;
+}
+
+/** 본성 레벨(management.capitalLevel 과 같은 값 — 순환 import 를 피하려고 직접 읽는다). */
+function capitalLevelOf(state: GameState): number {
+  return state.buildings.find((b) => b.id === 'capital')?.level ?? 1;
+}
+
+/** 영주에게 나눠 준 땅 칸. */
+export function estateTiles(state: GameState): Set<number> {
+  const out = new Set<number>();
+  for (const lord of state.politics?.lords ?? []) for (const i of lord.estateIds) out.add(i);
+  return out;
+}
+
+export interface DirectSummary {
+  /** 직할 칸 수(본성 포함, 영지 제외) */
+  direct: number;
+  cap: number;
+  overflow: number;
+  taxPenaltyPct: number;
+  authorityDrain: number;
+  /** 영주에게 나눠 준 칸 수 */
+  estates: number;
+}
+
+export function directSummary(state: GameState): DirectSummary {
+  const estates = estateTiles(state);
+  let direct = 0;
+  let estateCount = 0;
+  for (const t of state.tiles) {
+    if (t.owner !== state.playerId) continue;
+    if (estates.has(t.index)) estateCount += 1;
+    else direct += 1;
+  }
+  const cap = directCap(capitalLevelOf(state));
+  const overflow = overflowOf(direct, cap);
+  return {
+    direct,
+    cap,
+    overflow,
+    taxPenaltyPct: taxPenaltyPct(overflow),
+    authorityDrain: authorityDrainPerTurn(overflow),
+    estates: estateCount,
+  };
+}
+
+/** 영주가 없는 외부 영토(빈 영지) 칸 — 본성 제외, 내 땅인 것만. */
+export function vacantEstates(state: GameState): number[] {
+  const estates = estateTiles(state);
+  const capital = playerCapital(state);
+  return (state.holdings ?? [])
+    .map((h) => h.index)
+    .filter((i) => i !== capital && state.tiles[i]?.owner === state.playerId && !estates.has(i))
+    .sort((a, b) => a - b);
+}
+
+/** 생산 배율: 직할 초과 세수 감소 × (영지 칸이면 +10%). management.hourlyProduction 이 칸별로 쓴다. */
+export function estateProductionMul(state: GameState, tileIndex: number): number {
+  return estateTiles(state).has(tileIndex) ? 1 + POLITICS_RULES.appointment.accept.estateProductionPct / 100 : 1;
+}
+
+export function taxMultiplier(state: GameState): number {
+  if (!state.politics) return 1;
+  return 1 - directSummary(state).taxPenaltyPct / 100;
+}
+
+function retainerOf(p: PoliticsState, heroId: string): RetainerState {
+  const a = POLITICS_RULES.appointment;
+  p.retainers[heroId] ??= {
+    heroId,
+    merit: 0,
+    loyalty: a.retainerLoyalty,
+    ambition: a.retainerAmbition,
+    factionId: 'loyalist',
+    nextEligibleTurn: 0,
+  };
+  return p.retainers[heroId];
+}
+
+/** 영웅들에게 공적을 준다(영주가 된 영웅은 영주 공적으로 쌓인다). */
+export function awardMerit(state: GameState, heroIds: readonly (string | null | undefined)[], source: MeritSource): number {
+  const amount = POLITICS_RULES.merit[source];
+  const ids = [...new Set(heroIds.filter((id): id is string => !!id))];
+  if (ids.length === 0 || amount <= 0) return 0;
+  const p = ensurePolitics(state);
+  for (const id of ids) {
+    const lord = p.lords.find((l) => l.heroId === id);
+    if (lord) lord.merit += amount;
+    else retainerOf(p, id).merit += amount;
+  }
+  return amount;
+}
+
+/** 직할 칸 중 본성에서 가장 먼 칸부터(같으면 번호순) n 칸. */
+function farthestDirectTiles(state: GameState, n: number): number[] {
+  const estates = estateTiles(state);
+  const capital = playerCapital(state);
+  const c = capital === null ? null : state.tiles[capital];
+  return state.tiles
+    .filter((t) => t.owner === state.playerId && t.index !== capital && !estates.has(t.index))
+    .map((t) => ({ i: t.index, d: c ? Math.abs(t.x - c.x) + Math.abs(t.y - c.y) : 0 }))
+    .sort((a, b) => b.d - a.d || a.i - b.i)
+    .slice(0, n)
+    .map((e) => e.i);
+}
+
+/**
+ * 임명 건의를 찾는다(상태는 바꾸지 않는다). 공적이 가장 높은 미임명 신하(같으면 id 순),
+ * 영지는 빈 영지 1칸, 없으면 직할 초과분(최대 maxEstateTiles 칸)을 본성에서 먼 칸부터.
+ */
+export function findAppointment(state: GameState, turn: number): AppointmentProposal | null {
+  const a = POLITICS_RULES.appointment;
+  const p = state.politics;
+  if (!p) return null;
+  const heroIds = new Set(state.heroes.map((h) => h.id));
+  const lordHeroes = new Set(p.lords.map((l) => l.heroId));
+  const candidates = Object.values(p.retainers)
+    .filter((r) => heroIds.has(r.heroId) && !lordHeroes.has(r.heroId) && r.merit >= a.meritThreshold && r.nextEligibleTurn <= turn)
+    .sort((x, y) => y.merit - x.merit || x.heroId.localeCompare(y.heroId));
+  if (candidates.length === 0) return null;
+  const vacant = vacantEstates(state);
+  if (vacant.length > 0) return { heroId: candidates[0].heroId, estateIds: [vacant[0]], reason: 'vacant', turn };
+  const { overflow } = directSummary(state);
+  if (overflow >= a.overflowTrigger) {
+    const tiles = farthestDirectTiles(state, Math.min(overflow, a.maxEstateTiles));
+    if (tiles.length > 0) return { heroId: candidates[0].heroId, estateIds: tiles, reason: 'overflow', turn };
+  }
+  return null;
+}
+
+export interface AppointmentResult {
+  ok: boolean;
+  reason: string | null;
+  lord?: LordState;
+}
+
+/** 임명 건의에 답한다. 거부(reject)는 '다른 사람을 임명'한 경우에도 같은 반응이다. */
+export function resolveAppointment(state: GameState, choice: AppointmentChoice): AppointmentResult {
+  const p = ensurePolitics(state);
+  const pending = p.pending;
+  if (!pending) return { ok: false, reason: '임명 건의가 없습니다' };
+  const a = POLITICS_RULES.appointment;
+  const r = retainerOf(p, pending.heroId);
+  const name = heroName(pending.heroId);
+  p.pending = null;
+  if (choice === 'accept') {
+    const estates = estateTiles(state);
+    const estateIds = pending.estateIds.filter((i) => state.tiles[i]?.owner === state.playerId && !estates.has(i));
+    if (estateIds.length === 0) return { ok: false, reason: '나눠 줄 영지가 없습니다' };
+    p.lordSeq += 1;
+    const lord: LordState = {
+      id: `lord-${p.lordSeq}`,
+      heroId: r.heroId,
+      name,
+      familyId: `family-${r.heroId}`,
+      estateIds,
+      troopCount: 0,
+      loyalty: pct(r.loyalty + a.accept.loyalty),
+      ambition: pct(r.ambition),
+      merit: Math.max(0, r.merit + a.accept.merit),
+      factionId: r.factionId,
+      marriageLink: null,
+      hostageAtCapital: false,
+      appointedAt: state.clockMinutes,
+    };
+    p.lords.push(lord);
+    delete p.retainers[r.heroId];
+    p.authority = pct(p.authority + a.accept.authority);
+    state.log.push({ at: state.clockMinutes, text: `${name}을(를) 영주로 임명했습니다(영지 ${estateIds.length}칸).`, kind: 'info' });
+    return { ok: true, reason: null, lord };
+  }
+  if (choice === 'defer') {
+    r.loyalty = pct(r.loyalty + a.defer.loyalty);
+    r.ambition = pct(r.ambition + a.defer.ambition);
+    r.nextEligibleTurn = pending.turn + a.deferCooldownTurns;
+    state.log.push({ at: state.clockMinutes, text: `${name}의 영주 임명을 보류했습니다.`, kind: 'info' });
+    return { ok: true, reason: null };
+  }
+  r.loyalty = pct(r.loyalty + a.reject.loyalty);
+  r.ambition = pct(r.ambition + a.reject.ambition);
+  if (r.loyalty < a.reject.factionJoinBelowLoyalty) r.factionId = a.reject.joinFaction;
+  r.nextEligibleTurn = pending.turn + a.deferCooldownTurns;
+  state.log.push({ at: state.clockMinutes, text: `${name}의 영주 임명을 거부했습니다.`, kind: 'info' });
+  return { ok: true, reason: null };
+}
+
+function heroName(heroId: string): string {
+  try {
+    return heroById(heroId).name;
+  } catch {
+    return heroId;
+  }
+}
+
+/** 잃은 땅은 영지에서 빼고, 영지가 모두 사라진 영주는 남겨 둔다(2단계 왕권에서 다룬다). */
+function pruneEstates(state: GameState, p: PoliticsState): void {
+  for (const lord of p.lords) lord.estateIds = lord.estateIds.filter((i) => state.tiles[i]?.owner === state.playerId);
+}
+
+/** advanceTime 끝에 부른다: 지난 턴마다 직할 초과 왕권 감소, 마지막에 임명 건의 확인. */
+export function politicsTick(state: GameState): void {
+  if (state.phase !== 'playing') return;
+  const p = ensurePolitics(state);
+  pruneEstates(state, p);
+  const turn = politicsTurnOf(state.clockMinutes);
+  const last = p.lastTurn ?? turn;
+  if (turn > last) {
+    const drain = directSummary(state).authorityDrain;
+    const turns = Math.min(turn - last, specs.diplomacy.game.maxTurnsPerTick);
+    if (drain > 0) p.authority = pct(p.authority - drain * turns);
+  }
+  p.lastTurn = turn;
+  if (!p.pending) {
+    const proposal = findAppointment(state, turn);
+    if (proposal) {
+      p.pending = proposal;
+      state.log.push({
+        at: state.clockMinutes,
+        text: `${heroName(proposal.heroId)}이(가) 영주 임명을 건의합니다(공적 ${p.retainers[proposal.heroId]?.merit ?? 0}).`,
+        kind: 'info',
+      });
+    }
+  }
+}
+
+/** 이 칸을 영지로 가진 영주(없으면 null). */
+export function lordOfTile(state: GameState, index: number): LordState | null {
+  return state.politics?.lords.find((l) => l.estateIds.includes(index)) ?? null;
+}
+
+/** 임명할 수 있는 신하 중 공적 1위(없으면 null)와, 아무도 없을 때 보여 줄 최고 공적. */
+export function topRetainer(state: GameState): { eligible: RetainerState | null; bestMerit: number } {
+  const p = state.politics;
+  if (!p) return { eligible: null, bestMerit: 0 };
+  const turn = politicsTurnOf(state.clockMinutes);
+  const heroIds = new Set(state.heroes.map((h) => h.id));
+  const lordHeroes = new Set(p.lords.map((l) => l.heroId));
+  const list = Object.values(p.retainers)
+    .filter((r) => heroIds.has(r.heroId) && !lordHeroes.has(r.heroId))
+    .sort((x, y) => y.merit - x.merit || x.heroId.localeCompare(y.heroId));
+  const eligible = list.find((r) => r.merit >= POLITICS_RULES.appointment.meritThreshold && r.nextEligibleTurn <= turn) ?? null;
+  return { eligible, bestMerit: list[0]?.merit ?? 0 };
+}
+
+/** 칸 카드 [영주 임명]: 이 칸을 영지로 하는 임명 건의를 바로 올린다(공적 1위 신하). */
+export function proposeAppointment(state: GameState, index: number): AppointmentResult {
+  const p = ensurePolitics(state);
+  if (p.pending) return { ok: false, reason: '먼저 올라온 임명 건의에 답하세요' };
+  const tile = state.tiles[index];
+  if (!tile || tile.owner !== state.playerId) return { ok: false, reason: '내 땅이 아닙니다' };
+  if (playerCapital(state) === index) return { ok: false, reason: '본성은 나눠 줄 수 없습니다' };
+  if (lordOfTile(state, index)) return { ok: false, reason: '이미 영주가 있는 영지입니다' };
+  const { eligible } = topRetainer(state);
+  if (!eligible) return { ok: false, reason: `공적 ${POLITICS_RULES.appointment.meritThreshold} 이상인 신하가 없습니다` };
+  p.pending = { heroId: eligible.heroId, estateIds: [index], reason: 'vacant', turn: politicsTurnOf(state.clockMinutes) };
+  return { ok: true, reason: null };
+}

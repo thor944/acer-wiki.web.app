@@ -1,4 +1,5 @@
 import { tileYield } from './territory';
+import { estateProductionMul, taxMultiplier } from './politics';
 import { buildingRule, classById, equipmentEffectEntry, policyEffect, policyLevelValue, soldierById, specs } from '../spec';
 import type { BuildingDef, Equipment, Hero, Policy, Soldier } from '../spec/types';
 import { mergeMods, type UnitMods } from './battle';
@@ -261,7 +262,9 @@ export function baseProduction(state: GameState): ProductionRates {
   // 내 땅 칸마다: 일반 영토 +식량·목재·석재, 자원지 +그 자원(자원 건물이 있으면 건물 몫 포함). territory.production 참고.
   for (const tile of playerTiles(state)) {
     const y = tileYield(state, tile.index);
-    for (const key of Object.keys(rates) as (keyof ProductionRates)[]) rates[key] += y[key];
+    // 정치: 영주 영지 칸은 생산 +10%
+    const estateMul = estateProductionMul(state, tile.index);
+    for (const key of Object.keys(rates) as (keyof ProductionRates)[]) rates[key] += y[key] * estateMul;
   }
   // 본성 자원 건물(지금 스펙엔 없음)
   for (const def of specs.territory.castle.resourceBuildings) {
@@ -274,9 +277,12 @@ export function baseProduction(state: GameState): ProductionRates {
 /** 시간당 생산량. 자원지 산출 + 정책(기본 생산 +N, 생산 +N%). */
 export function hourlyProduction(state: GameState): ProductionRates {
   const rates = baseProduction(state);
+  // 정치: 직할 한도 초과 칸마다 세수 −2%(최대 −40%)
+  const tax = taxMultiplier(state);
   for (const resource of Object.keys(rates) as (keyof ProductionRates)[]) {
     rates[resource] += econ(policyValueByKind(state, 'productionFlat', resource));
     rates[resource] *= 1 + policyValueByKind(state, 'productionPct', resource) / 100;
+    rates[resource] *= tax;
   }
   // M4 대체 효과: 넘치는 자원(보유량 임계 초과 시 +%), 농사·채석 달인(자원지 부산물 기댓값)
   for (const id of activePolicyIds(state)) {

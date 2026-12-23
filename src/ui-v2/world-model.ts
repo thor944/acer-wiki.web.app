@@ -5,6 +5,9 @@
 import { betrayalMultiplier, casusBelliFactor, isAttackForbidden } from '../core/diplomacy';
 import { hasCasusBelli } from '../core/embassy';
 import { canClaim } from '../core/game';
+import { directSummary, ensurePolitics, lordOfTile, POLITICS_RULES, topRetainer } from '../core/politics';
+import { heroById } from '../spec';
+import { heroName } from '../skins';
 import { specs } from '../spec';
 import { nowSec, fmtDuration, squadBase } from '../core/march';
 import { squadAway } from '../core/squads';
@@ -54,7 +57,7 @@ export function garrisonTeams(state: GameState): GarrisonTeam[] {
 export type TileCardKind = 'my-capital' | 'mine' | 'bandit' | 'enemy' | 'neutral';
 
 export interface TileCardButton {
-  id: 'enter' | 'claim' | 'march' | 'diplo';
+  id: 'enter' | 'claim' | 'march' | 'diplo' | 'lord';
   label: string;
   /** App 의 타일 액션 id(`enter`·`expand`·`attack`·`sortie`·`return-army`·`station`) 또는 HUD 액션(`open:troops`) */
   action: string;
@@ -223,6 +226,32 @@ export function tileCardButtons(skin: Skin, state: GameState, info: TileInfoMode
   return diplo ? [enter, claim, diplo] : [enter, claim];
 }
 
+/** 내 땅 카드 [영주 임명](공적 게이지) — 이미 영지면 영주 이름을 보여 준다. */
+export function lordButton(skin: Skin, state: GameState, index: number): TileCardButton {
+  const lord = lordOfTile(state, index);
+  if (lord) {
+    let name = lord.name;
+    try {
+      name = heroName(skin, heroById(lord.heroId));
+    } catch {
+      /* 스펙에 없는 영웅이면 저장된 이름 */
+    }
+    return { id: 'lord', label: `${t(skin, 'polLord', '영주')} ${name}`, action: 'v2:politics', disabled: false, tone: 'blue', detail: `${t(skin, 'polLoyalty', '충성')} ${Math.round(lord.loyalty)}` };
+  }
+  const threshold = POLITICS_RULES.appointment.meritThreshold;
+  const { eligible, bestMerit } = topRetainer(state);
+  const merit = eligible?.merit ?? bestMerit;
+  return {
+    id: 'lord',
+    label: t(skin, 'polAppoint', '영주 임명'),
+    action: `pol:appoint:${index}`,
+    disabled: !eligible || !!state.politics?.pending,
+    tone: 'blue',
+    detail: `${t(skin, 'polMerit', '공적')} ${Math.min(merit, threshold)}/${threshold}`,
+    ...(eligible ? {} : { reason: `${t(skin, 'polNeedMerit', '공적')} ${threshold} ${t(skin, 'polNeedMeritTail', '이상 신하가 필요합니다')}` }),
+  };
+}
+
 export function tileCardModel(skin: Skin, state: GameState, index: number | null): TileCardModel | null {
   const info = tileInfo(skin, state, index);
   if (!info) return null;
@@ -252,7 +281,7 @@ export function tileCardModel(skin: Skin, state: GameState, index: number | null
     claimCost: kind === 'neutral' || kind === 'bandit' ? canClaim(state, info.index).foodCost : null,
     teams,
     buttons: tileCardButtons(skin, state, info),
-    extra: ruin ? fromAction('march', ruin.detail ?? ruin.label, ruin, 'gold') : null,
+    extra: ruin ? fromAction('march', ruin.detail ?? ruin.label, ruin, 'gold') : kind === 'mine' ? lordButton(skin, state, info.index) : null,
   };
 }
 
@@ -270,6 +299,8 @@ export interface HudItem {
 
 export interface WorldHudModel {
   resources: { id: 'food' | 'wood' | 'stone'; label: string; amount: number; perHour: number; full: boolean; fraction: number; action: string }[];
+  /** 정치: 직할/한도 알약(누르면 정치 창). 초과면 over, 임명 건의가 있으면 pending */
+  politics: { label: string; direct: number; cap: number; over: boolean; authority: number; pending: boolean; action: string };
   /** 우측 2개: 엽전(금화) · 선물(보물상자) */
   extras: { id: 'coin' | 'gift'; label: string; value: number; action: string | null }[];
   /** 2×2 메뉴 드롭다운 */
@@ -299,6 +330,9 @@ export function worldHudModel(skin: Skin, state: GameState, hud: HudModel): Worl
   const queue: HudItem[] = [{ id: 'reward', label: t(skin, 'v2QueueReward', '보상'), action: 'chest:popup', count: chests }];
   if (recruits > 0) queue.push({ id: 'recruit', label: t(skin, 'v2QueueRecruit', '모집'), action: 'v2:recruit', count: recruits });
   if (hud.buildCount > 0) queue.push({ id: 'build', label: t(skin, 'v2QueueBuild', '건설'), action: 'v2:builds', count: hud.buildCount });
+  const politics = ensurePolitics(state);
+  const direct = directSummary(state);
+  if (politics.pending) queue.push({ id: 'politics', label: t(skin, 'polQueue', '임명'), action: 'v2:politics', count: 1 });
   return {
     resources: hud.resources.map((r) => ({
       id: r.id,
@@ -309,6 +343,15 @@ export function worldHudModel(skin: Skin, state: GameState, hud: HudModel): Worl
       fraction: r.fraction,
       action: `production:${r.id}`,
     })),
+    politics: {
+      label: t(skin, 'polDirect', '직할'),
+      direct: direct.direct,
+      cap: direct.cap,
+      over: direct.overflow > 0,
+      authority: Math.round(politics.authority),
+      pending: !!politics.pending,
+      action: 'v2:politics',
+    },
     extras: [
       { id: 'coin', label: t(skin, 'v2Coin', t(skin, 'gold', '엽전')), value: Math.round(state.resources.coin), action: null },
       { id: 'gift', label: t(skin, 'v2Gift', '선물'), value: chests, action: 'chest:popup' },

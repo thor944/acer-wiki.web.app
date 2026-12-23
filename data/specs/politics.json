@@ -1,0 +1,38 @@
+{
+  "specVersion": "1.0.0",
+  "provenance": "design",
+  "source": {
+    "rules": "asadal_politics_diplomacy_spec.md (아사달 연대기 전용 확장 — 원작 《9만 에이커》에는 없음) 1단계 영주 분봉",
+    "note": "턴은 외교 턴(diplomacy.json game.turnMinutes)과 같다."
+  },
+  "authority": { "initial": 65, "min": 0, "max": 100 },
+  "direct": {
+    "baseCap": 12,
+    "capPerCapitalLevel": 4,
+    "taxPenaltyPctPerTile": 2,
+    "taxPenaltyPctMax": 40,
+    "authorityDrainPerTile": 0.3,
+    "authorityDrainMax": 3
+  },
+  "merit": {
+    "wild": 10,
+    "plotLow": 10,
+    "plotHigh": 20,
+    "plotHighMinLevel": 3,
+    "bandit": 30,
+    "defense": 35,
+    "enemyTile": 50,
+    "enemyCapital": 100
+  },
+  "appointment": {
+    "meritThreshold": 100,
+    "overflowTrigger": 3,
+    "maxEstateTiles": 4,
+    "deferCooldownTurns": 3,
+    "retainerLoyalty": 50,
+    "retainerAmbition": 30,
+    "accept": { "loyalty": 30, "authority": 4, "merit": -100, "estateProductionPct": 10 },
+    "defer": { "loyalty": -10, "ambition": 10 },
+    "reject": { "loyalty": -25, "ambition": 25, "factionJoinBelowLoyalty": 40, "joinFaction": "reformer" }
+  }
+}
