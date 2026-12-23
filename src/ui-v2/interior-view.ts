@@ -21,6 +21,7 @@ import { el, span } from '../ui/dom';
 import { icon, type IconId } from '../ui/icons';
 import { unitThumb } from '../ui/sprites';
 import { buildingPicture } from './building-window';
+import { buildHammer } from './build-motion';
 import { INNER_PALACE_URL } from './building-images';
 import { CASTLE, LOT_ART, SCAFFOLD_ART, TAG_ART, castleArt } from './castle-art';
 import type { CastleSceneModel, InteriorHudModel } from './interior-model';
@@ -164,6 +165,7 @@ export function buildCastleScene(skin: Skin, m: CastleSceneModel, handlers: Inte
     node.dataset.cell = String(c.cell);
     node.setAttribute('aria-label', `${c.name} ${c.timer ? `${t(skin, 'buildingNow', '건설 중')} ${c.timer}` : `Lv.${c.level}`}`);
     node.append(c.timer && c.level === 0 ? pixel(SCAFFOLD_ART, 'v2-bld-art is-scaffold') : buildingPicture(id, 'v2-bld-art'));
+    if (c.timer) node.append(buildHammer());
     node.addEventListener('click', () => handlers.building(id));
     castle.append(place(node, box));
     const top = { left: box.left + box.width / 2, top: box.top + box.height - (c.timer && c.level === 0 ? 32 : 36) };

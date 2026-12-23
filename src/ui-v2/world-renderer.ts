@@ -12,6 +12,10 @@ import { Grid, OUTLINE, type Pattern } from './pixel-grid';
 import { monsterPattern } from './monster-art';
 import { LORD_CASTLE_ROWS, OUTPOST_COLORS, OUTPOST_ROWS } from './outpost-art';
 import { specs } from '../spec';
+import { constructionSites, drawConstructionSite, type ConstructionSite } from './build-motion';
+import { HOLDING_IMAGE_IDS, holdingImageUrl } from './building-images';
+import { marchColumn, type ColumnPoint } from './march-column';
+import { drawClash } from './battle-mark';
 
 export interface WorldRenderOptions {
   camera: Camera;
@@ -158,6 +162,23 @@ export function outpostLevels(state: GameState): Map<number, number> {
     for (const o of f.outposts ?? []) {
       if (o.level > 0 && state.tiles[o.index]?.owner === f.id) out.set(o.index, o.level);
     }
+  }
+  return out;
+}
+
+/**
+ * 내 외부 영토 칸 → 다 지은 자원 건물 id(농장·벌목장·채석장, 레벨 1 이상, 칸 번호 순).
+ * 월드맵에서 그 칸에 건물 그림(`sprites/v2/holding/<id>.png`)을 앉힌다. 짓는 중(Lv.0)은 건설 현장이 대신 보인다.
+ */
+export function holdingResourceBuildings(state: GameState): Map<number, string[]> {
+  const out = new Map<number, string[]>();
+  for (const h of state.holdings ?? []) {
+    if (state.tiles[h.index]?.owner !== state.playerId) continue;
+    const ids = h.buildings
+      .filter((b) => b.level > 0 && HOLDING_IMAGE_IDS.includes(b.id))
+      .sort((a, b) => a.cell - b.cell)
+      .map((b) => b.id);
+    if (ids.length > 0) out.set(h.index, ids);
   }
   return out;
 }
@@ -542,6 +563,50 @@ function capitalImage(size: number): HTMLImageElement | null {
   return null;
 }
 
+// ── 외부 영토 자원 건물 그림(농장·벌목장·채석장 PNG) ──
+const holdingImages = new Map<string, HTMLImageElement | null>();
+
+function holdingImage(id: string): HTMLImageElement | null {
+  if (holdingImages.has(id)) {
+    const img = holdingImages.get(id) ?? null;
+    return img && img.complete && img.naturalWidth > 0 ? img : null;
+  }
+  const url = holdingImageUrl(id);
+  if (!url || typeof Image === 'undefined') {
+    holdingImages.set(id, null);
+    return null;
+  }
+  const img = new Image();
+  img.decoding = 'async';
+  img.addEventListener('load', () => artReady?.());
+  img.addEventListener('error', () => holdingImages.set(id, null));
+  img.src = url;
+  holdingImages.set(id, img);
+  return null;
+}
+
+/**
+ * 거점이 아닌 건물(초소·성주성·농장·벌목장·채석장)은 월드맵에서 딱 1칸 안에 그 칸을 채워 그린다.
+ * 한 칸에 건물이 하나면 칸을 꽉 채우고, 둘이면 좌우 반씩, 셋·넷이면 2×2 로 나눠 채운다(넷까지).
+ * dx = 칸 가운데 기준 가로 오프셋, dy = 칸 위 기준 바닥선, size = 폭(모두 칸 크기 비율).
+ */
+export function holdingBuildingSlots(count: number): { dx: number; dy: number; size: number }[] {
+  if (count <= 0) return [];
+  if (count === 1) return [{ dx: 0, dy: 0.97, size: 0.94 }];
+  if (count === 2)
+    return [
+      { dx: -0.245, dy: 0.74, size: 0.48 },
+      { dx: 0.245, dy: 0.74, size: 0.48 },
+    ];
+  const cells = [
+    { dx: -0.245, dy: 0.49, size: 0.47 },
+    { dx: 0.245, dy: 0.49, size: 0.47 },
+    { dx: -0.245, dy: 0.98, size: 0.47 },
+    { dx: 0.245, dy: 0.98, size: 0.47 },
+  ];
+  return cells.slice(0, Math.min(4, count));
+}
+
 /**
  * 화면 폭 targetCss(px)에 가장 가까운, 기기 픽셀 기준 정수 배율로 찍을 수 있는 그림을 고른다
  * (줄여도 도트가 뭉개지지 않게 한 도트 = 정확히 k 기기 픽셀).
@@ -727,6 +792,24 @@ export function renderWorld(ctx: CanvasRenderingContext2D, state: GameState, opt
   const y1 = Math.min(mapH - 1, range.y1 + pad + 1);
   const small = s / 16;
   const posts = outpostLevels(state);
+  const resourceBlds = holdingResourceBuildings(state);
+  if (opts.onArtReady) artReady = opts.onArtReady;
+  // 짓는 중인 칸은 건설 현장(행군 캔버스, 칸 크기)이 대신 차지한다.
+  const building = new Set(constructionSites(state).map((c) => c.index));
+  const buildingSprites: Sprite[] = [];
+  const pushImage = (id: string, x: number, bottom: number, w: number) => {
+    const img = holdingImage(id);
+    if (!img) return;
+    buildingSprites.push({
+      bottom,
+      draw: () => {
+        ctx.save();
+        ctx.imageSmoothingEnabled = false;
+        ctx.drawImage(img, Math.round(x - w / 2), Math.round(bottom - w), Math.round(w), Math.round(w));
+        ctx.restore();
+      },
+    });
+  };
   const castleAt = specs.territory.outpost.lordCastle.level;
   if (detail) {
     for (let y = y0; y <= y1; y += 1) {
@@ -736,11 +819,22 @@ export function renderWorld(ctx: CanvasRenderingContext2D, state: GameState, opt
         const { cx, left, top } = corner(x, y);
         const r = hash(x, y, seed + 3);
         const r2 = hash(x, y, seed + 4);
+        // 짓는 중인 칸은 비워 둔다(건설 현장이 행군 캔버스에서 칸을 채운다).
+        if (building.has(tile.index)) continue;
+        // 초소·성주성·자원 건물: 1칸 안에 칸을 채워 그린다(여럿이면 나눠 채움).
         const post = posts.get(tile.index);
-        if (post !== undefined) {
-          // 초소는 작은 나무 망루, 성주성(Lv.5)은 칸을 꽉 채우는 돌 성
-          if (post >= castleAt) push(LORD_CASTLE_P, cx, top + s * 0.96, (s * 1.08) / LORD_CASTLE_P.rows[0].length);
-          else push(OUTPOST_P, cx, top + s * 0.92, (s * 0.78) / OUTPOST_P.rows[0].length);
+        const items: string[] = [...(post === undefined ? [] : [post >= castleAt ? 'castle' : 'outpost']), ...(resourceBlds.get(tile.index) ?? [])];
+        if (items.length > 0) {
+          const slots = holdingBuildingSlots(items.length);
+          slots.forEach((slot, i) => {
+            const id = items[i];
+            const x = cx + s * slot.dx;
+            const bottom = top + s * slot.dy;
+            const w = s * slot.size;
+            const pattern = id === 'castle' ? LORD_CASTLE_P : id === 'outpost' ? OUTPOST_P : null;
+            if (pattern) buildingSprites.push({ bottom, draw: () => drawPattern(ctx, pattern, x, bottom, w / pattern.rows[0].length) });
+            else pushImage(id, x, bottom, w);
+          });
           continue;
         }
         if (tile.structure) {
@@ -808,7 +902,6 @@ export function renderWorld(ctx: CanvasRenderingContext2D, state: GameState, opt
     }
   }
   // 거점 성: 시작 2×2 영지가 있으면 그 네 칸 가운데에 앉히고, 없으면 거점 칸에 맞춘다. 이름표·깃발로 세력 구분.
-  if (opts.onArtReady) artReady = opts.onArtReady;
   const dpr = typeof ctx.getTransform === 'function' ? ctx.getTransform().a || 1 : 1;
   for (const [index, capital] of capitals) {
     const tile = state.tiles[index];
@@ -848,6 +941,9 @@ export function renderWorld(ctx: CanvasRenderingContext2D, state: GameState, opt
   }
   sprites.sort((a, b) => a.bottom - b.bottom);
   for (const sp of sprites) sp.draw();
+  // 거점 밖 건물은 자기 칸 하나를 온전히 차지한다: 이웃 칸 장식(산·나무)이 넘어와도 그 위에 다시 그린다.
+  buildingSprites.sort((a, b) => a.bottom - b.bottom);
+  for (const sp of buildingSprites) sp.draw();
 
   // 4) 시작 후보 · 출정 가능 칸
   const outline = (index: number, color: string, dash: number[]) => {
@@ -918,6 +1014,32 @@ export interface MarchLine {
   timer: string;
   /** 'ally' = 공동 공격으로 가는 동맹 군대(파란색). 없으면 내 군대(초록). */
   tone?: 'own' | 'ally';
+  /** 출발 칸 → … → 지금 위치(지나온 길). 있으면 그 길을 따라 병사 대열을 그린다. */
+  trail?: ColumnPoint[];
+  /** 대열 병력(줄 수를 정한다). 0·없음이면 대열 없이 선두 표식만. */
+  troops?: number;
+  /** 도착 칸에서 싸운다(공격·점령·공동 공격): 도착 표시 대신 칼·도끼가 맞부딪친다. */
+  battle?: boolean;
+}
+
+/** 대열 투구(5×4): 위가 둥근 투구 + 검은 테두리. c = 몸색, C = 밝은 줄. */
+const HELMET_ROWS = ['.kkk.', 'kCcCk', 'kcccc', 'kkkkk'];
+
+function helmetColors(tone: MarchLine['tone']): { c: string; C: string } {
+  return tone === 'ally' ? { c: '#5d9be0', C: '#a9d1ff' } : { c: '#8fcf3e', C: '#d7f27a' };
+}
+
+function drawHelmet(ctx: CanvasRenderingContext2D, x: number, y: number, u: number, colors: { c: string; C: string }): void {
+  const x0 = Math.round(x - (5 * u) / 2);
+  const y0 = Math.round(y - 4 * u);
+  HELMET_ROWS.forEach((row, ry) => {
+    for (let rx = 0; rx < row.length; rx += 1) {
+      const ch = row[rx];
+      if (ch === '.') continue;
+      ctx.fillStyle = ch === 'k' ? V2_TOKENS.ink : ch === 'C' ? colors.C : colors.c;
+      ctx.fillRect(x0 + rx * u, y0 + ry * u, Math.ceil(u), Math.ceil(u));
+    }
+  });
 }
 
 /** 행군 선·표식 색: 내 군대 초록, 동맹 군대 파랑(동맹 땅 테두리와 같은 색). */
@@ -954,12 +1076,28 @@ export function renderMarches(
     ctx.restore();
     // 도착 칸 표시
     const goal = scr(end.x, end.y);
-    ctx.strokeStyle = color;
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.arc(goal.x, goal.y, 6, 0, Math.PI * 2);
-    ctx.stroke();
-    // 행군 부대 표식
+    if (m.battle) drawClash(ctx, goal.x, goal.y, tilePx * camera.zoom * 0.62, opts.timeMs);
+    else {
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(goal.x, goal.y, 6, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    // 병사 대열: 지나온 길을 따라 투구 줄이 이어 걷는다(뒤쪽 줄부터 그려 앞줄이 위에 온다).
+    let lead: ColumnPoint | null = null;
+    if (m.trail && m.trail.length > 0 && (m.troops ?? 0) > 0) {
+      const col = marchColumn(m.trail, m.ahead, m.troops ?? 0, opts.timeMs);
+      lead = col.dir;
+      const u = Math.max(1, (tilePx * camera.zoom) / 30);
+      const hc = helmetColors(m.tone);
+      const sorted = [...col.soldiers].sort((a, b) => a.y - b.y);
+      for (const sd of sorted) {
+        const p = scr(sd.x, sd.y);
+        drawHelmet(ctx, p.x, p.y + u * 2 - sd.lift * u, u, hc);
+      }
+    }
+    // 행군 부대 표식(선두)
     ctx.fillStyle = color;
     ctx.strokeStyle = V2_TOKENS.ink;
     ctx.lineWidth = 2;
@@ -971,7 +1109,10 @@ export function renderMarches(
     ctx.fillRect(here.x - 1, here.y - 4, 2, 8);
     ctx.fillRect(here.x + 1, here.y - 4, 4, 3);
     // 이동 타이머 알약
-    drawTimer(ctx, m.timer, here.x, here.y + 11, color);
+    // 대열이 있으면 줄을 가리지 않게 진행 방향 쪽(앞)에 띄운다.
+    if (lead && lead.y > 0.3) drawTimer(ctx, m.timer, here.x, here.y + 11, color);
+    else if (lead) drawTimer(ctx, m.timer, here.x + (Math.abs(lead.x) > 0.7 ? lead.x * 30 : 0), here.y - 29, color);
+    else drawTimer(ctx, m.timer, here.x, here.y + 11, color);
   }
 }
 
@@ -1016,5 +1157,26 @@ export function drawPlotIcon(ctx: CanvasRenderingContext2D, kind: string, level:
     }
     const art = PLOT_ART[piece.art];
     drawPattern(ctx, art, px, bottom, (s * piece.scale) / art.rows[0].length, piece.art === 'rice' && piece.dx < 0);
+  }
+}
+
+// ── 건설 현장: 나무 상자 + 망치질 + 초록 남은 시간 ──
+
+export function renderConstructionSites(
+  ctx: CanvasRenderingContext2D,
+  state: GameState,
+  sites: ConstructionSite[],
+  opts: { camera: Camera; viewport: Viewport; tilePx: number; timeMs: number },
+): void {
+  const { camera, viewport } = opts;
+  const tilePx = opts.tilePx * camera.zoom;
+  for (const site of sites) {
+    const tile = state.tiles[site.index];
+    if (!tile) continue;
+    const p = tileToScreen(tile.x, tile.y, camera, viewport, opts.tilePx);
+    if (p.x < -tilePx || p.y < -tilePx || p.x > viewport.width + tilePx || p.y > viewport.height + tilePx) continue;
+    // 건물 그림과 같은 크기: 칸 하나를 채운다(그 칸의 건물·자원지 그림은 짓는 동안 그리지 않는다).
+    const size = tilePx * 0.94;
+    drawConstructionSite(ctx, p.x, p.y + tilePx * 0.47, size, opts.timeMs + site.index * 97, site.timer);
   }
 }

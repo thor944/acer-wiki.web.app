@@ -20,7 +20,7 @@ import { el, span } from '../ui/dom';
 import { hasIcon, icon, type IconId } from '../ui/icons';
 import { buildingArt } from '../ui/territory-scene';
 import { v2BuildingArt } from './building-art';
-import { buildingImageUrl } from './building-images';
+import { buildingImageUrl, holdingImageUrl } from './building-images';
 import type { BuildListCard, BuildingInfoModel } from './interior-model';
 
 const UNLOCK_ICON: Record<string, IconId> = { soldier: 'helmet', policy: 'scroll', hero: 'heroes', gear: 'ingot' };
@@ -60,7 +60,7 @@ export function buildingIcon(id: string, className: string): HTMLElement {
 
 /** 건물 그림: 사용자 제공 이미지가 있으면 그것을, 없거나 못 불러오면 도트를 쓴다. */
 export function buildingPicture(id: string, className: string): HTMLElement {
-  const url = buildingImageUrl(id);
+  const url = buildingImageUrl(id) ?? holdingImageUrl(id);
   const fallback = pixel(v2BuildingArt(id) ?? buildingArt(id), className);
   if (!url) return fallback;
   const box = el('span', { className: `${className} is-image` });
