@@ -19,6 +19,7 @@ import {
   harvestChests,
   openPendingChests,
   pendingChests,
+  plotLevelDropsFor,
   rollChest,
   specialDropChance,
   specialDropsFor,
@@ -45,9 +46,8 @@ function openNeighbor(state: GameState): number {
 }
 
 /** 지정한 자원지 종류로 바꾼 칸을 여러 번 굴려 나온 보상 키를 모은다. */
-function rolledKeys(state: GameState, plotKind: string | null, rolls = 600): Map<string, Set<string>> {
-  const idx = state.tiles.findIndex((t) => t.owner === null);
-  state.tiles[idx].plot = plotKind ? { kind: plotKind as never, level: 1 } : null;
+function rolledKeys(state: GameState, plotKind: string | null, rolls = 600, plotLevel = 1, idx = state.tiles.findIndex((t) => t.owner === null)): Map<string, Set<string>> {
+  state.tiles[idx].plot = plotKind ? { kind: plotKind as never, level: plotLevel } : null;
   const byGrade = new Map<string, Set<string>>();
   const rng = mulberry32(99);
   for (let i = 0; i < rolls; i += 1) {
@@ -68,10 +68,10 @@ describe('보물상자 스펙', () => {
     expect(chestGradeChances(1)[0]).toBeGreaterThan(chestGradeChances(25)[0]);
   });
 
-  it('특수 보상은 석재 자원지(중급부터 철·고정기)와 목재 자원지(상급만 두루마리·승급패)에 묶인다', () => {
+  it('특수 보상은 석재 자원지(중급부터 철)와 목재 자원지(상급만 두루마리·승급패)에 묶인다', () => {
     expect(specialDropsFor('stone', 'low')).toEqual([]);
-    expect(specialDropsFor('stone', 'mid').map((d) => d.item).sort()).toEqual(['fixer', 'iron']);
-    expect(specialDropsFor('stone', 'high').map((d) => d.item).sort()).toEqual(['fixer', 'iron']);
+    expect(specialDropsFor('stone', 'mid').map((d) => d.item)).toEqual(['iron']);
+    expect(specialDropsFor('stone', 'high').map((d) => d.item)).toEqual(['iron']);
     expect(specialDropsFor('wood', 'mid')).toEqual([]);
     expect(specialDropsFor('wood', 'high').map((d) => d.item).sort()).toEqual(['levelUp', 'scroll']);
     expect(specialDropsFor('crop', 'high')).toEqual([]);
@@ -254,5 +254,42 @@ describe('자원지 정기 수확 보물상자', () => {
     expect(specs.management.scrollTraining.scrollsPerLevel).toBe(1);
     expect(scrollTrainCost(2)).toBe(1);
     expect(scrollTrainCost(6)).toBe(1);
+  });
+});
+
+describe('고정기: 자원지 레벨 보상(영토 레벨과 무관)', () => {
+  const all = (m: Map<string, Set<string>>) => new Set([...m.values()].flatMap((x) => [...x]));
+
+  it('석재 자원지 Lv.5 에서만 고정기가 나오고, 다른 자원지·낮은 레벨에서는 나오지 않는다', () => {
+    expect(plotLevelDropsFor('stone', 5).map((d) => d.item)).toEqual(['fixer']);
+    for (const lv of [1, 2, 3, 4]) expect(plotLevelDropsFor('stone', lv)).toEqual([]);
+    expect(plotLevelDropsFor('wood', 5)).toEqual([]);
+    expect(plotLevelDropsFor(null, 5)).toEqual([]);
+    for (const lv of [1, 2, 3, 4]) expect(all(rolledKeys(started(), 'stone', 300, lv)).has('fixer')).toBe(false);
+    expect(all(rolledKeys(started(), 'stone', 300, 5)).has('fixer')).toBe(true);
+    expect(all(rolledKeys(started(), 'wood', 300, 5)).has('fixer')).toBe(false);
+  });
+
+  it('석재 Lv.5 고정기는 하급 상자에서도 나온다(상자 등급과 무관)', () => {
+    expect(rolledKeys(started(), 'stone', 600, 5).get('low')?.has('fixer')).toBe(true);
+  });
+
+  it('영토 레벨이 낮은 칸과 높은 칸에서 고정기 확률이 같다', () => {
+    const state = started();
+    const free = state.tiles.filter((t) => t.owner === null);
+    const low = free.reduce((a, b) => (tileLevel(state, b.index) < tileLevel(state, a.index) ? b : a));
+    const high = free.reduce((a, b) => (tileLevel(state, b.index) > tileLevel(state, a.index) ? b : a));
+    expect(tileLevel(state, high.index)).toBeGreaterThan(tileLevel(state, low.index));
+    const rate = (index: number) => {
+      state.tiles[index].plot = { kind: 'stone', level: 5 };
+      const rng = mulberry32(7);
+      let hits = 0;
+      const n = 2000;
+      for (let i = 0; i < n; i += 1) if ((rollChest(state, index, rng).rewards.fixer ?? 0) > 0) hits += 1;
+      return hits / n;
+    };
+    const chance = plotLevelDropsFor('stone', 5)[0].chance;
+    expect(rate(low.index)).toBeCloseTo(chance, 1);
+    expect(rate(high.index)).toBeCloseTo(chance, 1);
   });
 });
