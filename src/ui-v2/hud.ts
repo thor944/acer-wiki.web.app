@@ -28,6 +28,7 @@ const ITEM_ICON: Record<string, IconId> = {
   home: 'capital',
   march: 'march',
   army: 'army',
+  map: 'minimap',
 };
 
 function iconButton(item: HudItem, handlers: V2HudHandlers, className: string): HTMLButtonElement {
@@ -89,7 +90,7 @@ export function buildTopHud(model: WorldHudModel, handlers: V2HudHandlers, menuO
   menuBtn.setAttribute('aria-expanded', menuOpen ? 'true' : 'false');
   menuBtn.append(el('span', { className: 'v2-grid4' }, [el('i'), el('i'), el('i'), el('i')]));
   menuBtn.addEventListener('click', () => handlers.action('v2:menu'));
-  side.append(menuBtn, iconButton(model.profile, handlers, 'v2-square v2-profile'));
+  side.append(menuBtn, iconButton(model.profile, handlers, 'v2-square v2-profile'), iconButton(model.map, handlers, 'v2-square v2-map-btn'));
   if (menuOpen) {
     const drop = el('div', { className: 'v2-dropdown' });
     drop.setAttribute('role', 'menu');
