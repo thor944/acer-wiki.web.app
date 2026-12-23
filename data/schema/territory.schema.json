@@ -151,6 +151,16 @@
             "defenseBonus": { "type": "number", "minimum": 0, "maximum": 1 },
             "garrisonBonus": { "type": "integer", "minimum": 0 }
           }
+        },
+        "linkSpeedMul": { "type": "number", "minimum": 1 },
+        "ai": {
+          "type": "object",
+          "required": ["materialsPerHourPerTile", "tilesPerOutpost", "minSpacing"],
+          "properties": {
+            "materialsPerHourPerTile": { "type": "number", "minimum": 0 },
+            "tilesPerOutpost": { "type": "number", "minimum": 1 },
+            "minSpacing": { "type": "integer", "minimum": 1 }
+          }
         }
       }
     },

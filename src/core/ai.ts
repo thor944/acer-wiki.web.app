@@ -7,6 +7,7 @@ import { garrisonSide, playerArmySide, playerDefenseBonus } from './combat';
 import { applyGarrisonLosses, holdingAt } from './territory';
 import { buildingLevel, soldierNameOf, territoryCount } from './management';
 import { neighbors } from './mapgen';
+import { aiOutpostTick } from './ai-outpost';
 import { aiElapsed, aiInterval } from './pace';
 import { mulberry32 } from './rng';
 import type { BattleReport, DefenseRecord, Faction, GameState, InvasionState, PendingInvasion, Tile, TroopStack } from './types';
@@ -405,6 +406,7 @@ export function aiTick(state: GameState, minutes: number): void {
   for (const faction of aiFactions) {
     aiGrowth(state, faction, minutes);
     aiExpand(state, faction, minutes);
+    aiOutpostTick(state, faction, minutes);
     planInvasion(state, faction);
   }
   logDetections(state);

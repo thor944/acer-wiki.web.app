@@ -804,6 +804,10 @@ export interface TerritorySpec {
     limit: number;
     /** 초소가 이 레벨에 이르면 성주성: 수비 피해 감소·주둔 상한 추가 */
     lordCastle: { level: number; name: string; defenseBonus: number; garrisonBonus: number };
+    /** 같은 세력의 거점·초소·성주성 사이 구간 배율(일반 영토 대비) */
+    linkSpeedMul?: number;
+    /** AI 세력 초소: 자재 수입(칸당/시간), 초소 1곳당 영지 칸 수, 초소 간 최소 거리(체비쇼프) */
+    ai?: { materialsPerHourPerTile: number; tilesPerOutpost: number; minSpacing: number };
     note?: string;
   };
   march: {
