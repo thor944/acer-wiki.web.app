@@ -1,6 +1,7 @@
 import { heroEffectEntry } from '../spec';
 import type { HeroEffectDef } from '../spec/types';
 import type { UnitMods } from './battle';
+import { stackReduction } from './classCounter';
 
 /**
  * 영웅 스킬 수치 효과 해석(M3).
@@ -70,7 +71,7 @@ export function heroStaticMods(rig: HeroRig | null): Partial<UnitMods> {
         mods.hpFlat = (mods.hpFlat ?? 0) + value;
         break;
       case 'damageReductionPct':
-        mods.damageReduction = (mods.damageReduction ?? 0) + value / 100;
+        mods.damageReduction = stackReduction(mods.damageReduction ?? 0, value / 100);
         break;
       case 'lifestealPct':
         mods.lifesteal = (mods.lifesteal ?? 0) + value / 100;
