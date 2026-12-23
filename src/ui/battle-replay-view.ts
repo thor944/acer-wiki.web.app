@@ -29,6 +29,8 @@ import {
   type ReplayTimeline,
 } from '../core/battle-replay';
 import type { BattleReport } from '../core/types';
+import { actorMotion, buffRays, buffTone, lungeOffset, shotAngle, shotArcs } from './battle-motion';
+import './battle-motion.css';
 
 /**
  * 전장 리플레이(오버레이 상단) — 9×9 칸 격자 전장. 기준 문서: docs/battle-layout.md
@@ -200,6 +202,9 @@ function restartClass(node: HTMLElement, className: string): void {
   void node.offsetWidth;
   node.classList.add(className);
 }
+
+/** 몸통에 거는 모션 클래스 — 새 모션을 걸기 전에 지난 것을 지운다. */
+const MOTION_CLASSES = ['lunge', 'lunge-beast', 'shoot', 'lob', 'cast', 'step'] as const;
 
 function removeLater(node: HTMLElement, ms: number): void {
   setTimeout(() => node.remove(), ms);
@@ -470,7 +475,9 @@ export function buildReplayArena(
     if (!from || !to || !event.projectile) return;
     const a = posOf(from.group, current[from.group.key]);
     const b = posOf(to.group, current[to.group.key]);
-    const shot = el('div', { className: `replay-shot ${event.projectile}${b.x < a.x ? ' leftward' : ''}` });
+    const shot = el('div', { className: `replay-shot ${event.projectile}${b.x < a.x ? ' leftward' : ''} ${shotArcs(event.projectile) ? 'arcing' : 'straight'}` });
+    // 화살촉이 대상 쪽을 보도록 기울인다(위·아래로 쏘아도 곧게 난다).
+    shot.style.setProperty('--shot-rot', `${shotAngle(a, b)}deg`);
     shot.style.setProperty('--fx', `${a.x}%`);
     shot.style.setProperty('--fy', `${a.y - 3}%`);
     shot.style.setProperty('--tx', `${b.x}%`);
@@ -487,14 +494,69 @@ export function buildReplayArena(
     if (!from || !to || from === to) return;
     const a = posOf(from.group, current[from.group.key]);
     const b = posOf(to.group, current[to.group.key]);
-    // 상자 크기 기준 이동(아레나 16:9, 유닛 폭 12% → 높이 약 21.3%)
-    // 상자 크기 = 칸 크기(전장의 1/9) × 배율. 거리의 45% 만큼 돌진한다.
-    const box = (100 / 9) * from.cell.scale;
-    const dx = ((b.x - a.x) * 0.45) / box;
-    const dy = ((b.y - a.y) * 0.45) / box;
-    from.body.style.setProperty('--lunge-x', `${Math.round(dx * 1000) / 10}%`);
-    from.body.style.setProperty('--lunge-y', `${Math.round(dy * 1000) / 10}%`);
-    restartClass(from.body, 'lunge');
+    // 상자 크기 = 칸 크기(전장의 1/9) × 배율. 거리의 45% 만큼 돌진하고, 준비 동작에서 조금 물러선다.
+    const off = lungeOffset(a, b, (100 / 9) * from.cell.scale);
+    from.body.style.setProperty('--lunge-x', `${off.x}%`);
+    from.body.style.setProperty('--lunge-y', `${off.y}%`);
+    from.body.style.setProperty('--back-x', `${off.backX}%`);
+    from.body.style.setProperty('--back-y', `${off.backY}%`);
+    const motion = actorMotion(event.kind, from.group.beast, event.projectile);
+    for (const c of MOTION_CLASSES) from.body.classList.remove(c);
+    restartClass(from.body, motion === 'lunge-beast' ? 'lunge-beast' : 'lunge');
+  };
+
+  /** 원거리·시전: 제자리에서 뒤로 움찔(활 당기기)·몸을 웅크렸다 펴기. */
+  const windUp = (event: ReplayEvent) => {
+    const from = event.actor ? nodes.get(event.actor) : undefined;
+    if (!from) return;
+    const motion = actorMotion(event.kind, from.group.beast, event.projectile);
+    if (motion !== 'shoot' && motion !== 'lob' && motion !== 'cast') return;
+    const to = event.target ? nodes.get(event.target) : undefined;
+    if (to && to !== from) {
+      const off = lungeOffset(posOf(from.group, current[from.group.key]), posOf(to.group, current[to.group.key]), (100 / 9) * from.cell.scale, 0.45, 0.25);
+      from.body.style.setProperty('--back-x', `${off.backX}%`);
+      from.body.style.setProperty('--back-y', `${off.backY}%`);
+    } else {
+      from.body.style.setProperty('--back-x', '0%');
+      from.body.style.setProperty('--back-y', '0%');
+    }
+    for (const c of MOTION_CLASSES) from.body.classList.remove(c);
+    restartClass(from.body, motion);
+  };
+
+  /** 버프: 시전자 발밑 노란 반짝이(cast) / 대상에게 위로 솟는 빛줄기(aura). */
+  const buff = (key: string | null, tone: 'gold' | 'heal', part: 'cast' | 'aura') => {
+    const node = key ? nodes.get(key) : undefined;
+    if (!node || !key) return;
+    const pos = posOf(node.group, current[key]);
+    const box = el('div', { className: `replay-buff ${part} ${tone}` });
+    box.style.left = `${pos.x}%`;
+    box.style.top = `${pos.y}%`;
+    box.style.setProperty('--unit-scale', String(node.cell.scale));
+    if (part === 'aura') {
+      for (const r of buffRays()) {
+        const ray = el('i', { className: 'buff-ray' });
+        ray.style.left = `${r.x}%`;
+        ray.style.height = `${r.h}%`;
+        ray.style.setProperty('--ray-delay', `${r.delay}ms`);
+        box.append(ray);
+      }
+    } else {
+      for (let i = 0; i < 5; i += 1) {
+        const spark = el('i', { className: 'buff-spark' });
+        spark.style.setProperty('--spark-i', String(i));
+        box.append(spark);
+      }
+    }
+    fx.append(box);
+    removeLater(box, 1300);
+  };
+
+  /** 칸 이동: 걸음이 바뀐 부대가 다음 칸으로 깡충 걷는다. */
+  const step = (key: string, before: ReplayGroupState | undefined, after: ReplayGroupState) => {
+    const node = nodes.get(key);
+    if (!node || !before || before.advance === after.advance || after.alive === 0) return;
+    restartClass(node.body, 'step');
   };
 
   const chargeHero = (key: string | null, reset: boolean) => {
@@ -528,7 +590,11 @@ export function buildReplayArena(
     setRound(event.round);
     if (event.kind !== 'move') chargeHero(event.actor, event.kind === 'skill');
     if (event.kind === 'move') {
-      for (const [key, s] of Object.entries(event.after)) renderGroup(key, s);
+      for (const [key, s] of Object.entries(event.after)) {
+        const before = current[key];
+        renderGroup(key, s);
+        if (visual) step(key, before, s);
+      }
       return;
     }
     if (!visual) return;
@@ -537,13 +603,22 @@ export function buildReplayArena(
         lunge(event);
         break;
       case 'ranged':
+        windUp(event);
         projectile(event);
         break;
       case 'skill':
-        ring(event.actor, 'skill');
+        // 영웅 스킬 = 버프 연출: 발밑 반짝이 + 위로 솟는 금빛 줄기
+        buff(event.actor, 'gold', 'cast');
+        buff(event.actor, buffTone(event.kind) ?? 'gold', 'aura');
         if (event.skill) floatText(event.actor, event.skill, 'skill-name');
-        if (event.projectile) projectile(event);
-        else lunge(event);
+        if (event.projectile) {
+          windUp(event);
+          projectile(event);
+        } else lunge(event);
+        break;
+      case 'heal':
+        windUp(event);
+        buff(event.actor, 'heal', 'cast');
         break;
       default:
         break;
@@ -565,7 +640,7 @@ export function buildReplayArena(
         if (event.projectile === 'fire' || event.projectile === 'stone') ring(event.target, event.projectile);
         break;
       case 'heal':
-        ring(event.target, 'heal');
+        buff(event.target, buffTone(event.kind) ?? 'heal', 'aura');
         break;
       case 'evade':
         if (target) restartClass(target.body, 'dodge');

@@ -1,0 +1,200 @@
+/*
+ * 전장 리플레이 모션(공격·이동·버프·궁수) — 기존 style.css 의 리플레이 규칙 위에 덮어쓴다.
+ * 스킨과 무관하게 같은 몸짓을 쓴다(그림만 스킨별). 모든 시간은 배속(--replay-speed)으로 나눈다.
+ * 클래스 선택은 battle-motion.ts 의 actorMotion() 이 정한다.
+ */
+
+/* ── 칸 이동: 다음 칸으로 깡충(좌표 이동 260ms 와 같은 박자) ── */
+.battle-arena .replay-body.step {
+  animation: motion-step calc(280ms / var(--replay-speed)) ease-out;
+  transform-origin: 50% 100%;
+}
+@keyframes motion-step {
+  0% { transform: translateY(0) scale(1, 1); }
+  20% { transform: translateY(0) scale(1.06, 0.92); }
+  50% { transform: translateY(-14%) scale(0.96, 1.06); }
+  85% { transform: translateY(0) scale(1.06, 0.94); }
+  100% { transform: translateY(0) scale(1, 1); }
+}
+
+/* ── 병사 근접: 뒤로 물러섰다 → 찌르기 → 제자리 ── */
+.battle-arena .replay-body.lunge {
+  animation: motion-lunge calc(480ms / var(--replay-speed)) ease-in-out;
+  transform-origin: 50% 100%;
+}
+@keyframes motion-lunge {
+  0% { transform: translate(0, 0); }
+  28% { transform: translate(var(--back-x, 0), var(--back-y, 0)) scale(0.96, 1.04); }
+  46% { transform: translate(var(--lunge-x, 0), var(--lunge-y, 0)) scale(1.08, 0.94); }
+  60% { transform: translate(var(--lunge-x, 0), var(--lunge-y, 0)); }
+  100% { transform: translate(0, 0); }
+}
+
+/* ── 짐승: 뒷발로 일어섰다가 덮친다 ── */
+.battle-arena .replay-body.lunge-beast {
+  animation: motion-beast calc(600ms / var(--replay-speed)) ease-in-out;
+  transform-origin: 50% 100%;
+}
+@keyframes motion-beast {
+  0% { transform: translate(0, 0) scale(1, 1); }
+  30% { transform: translate(var(--back-x, 0), var(--back-y, 0)) scale(0.84, 1.22); }
+  40% { transform: translate(var(--back-x, 0), var(--back-y, 0)) scale(0.84, 1.24); }
+  56% { transform: translate(var(--lunge-x, 0), var(--lunge-y, 0)) scale(1.14, 0.88); }
+  70% { transform: translate(var(--lunge-x, 0), var(--lunge-y, 0)) scale(1, 1); }
+  100% { transform: translate(0, 0) scale(1, 1); }
+}
+
+/* ── 궁수·원거리: 시위 당기며 뒤로 움찔 → 쏘고 제자리 ── */
+.battle-arena .replay-body.shoot {
+  animation: motion-shoot calc(420ms / var(--replay-speed)) ease-out;
+  transform-origin: 50% 100%;
+}
+@keyframes motion-shoot {
+  0% { transform: translate(0, 0); }
+  40% { transform: translate(var(--back-x, 0), var(--back-y, 0)) scale(0.95, 1.04); }
+  52% { transform: translate(0, 0) scale(1.05, 0.96); }
+  100% { transform: translate(0, 0) scale(1, 1); }
+}
+
+/* 투석: 몸을 웅크렸다 던진다 */
+.battle-arena .replay-body.lob {
+  animation: motion-lob calc(480ms / var(--replay-speed)) ease-out;
+  transform-origin: 50% 100%;
+}
+@keyframes motion-lob {
+  0% { transform: scale(1, 1); }
+  40% { transform: translate(var(--back-x, 0), var(--back-y, 0)) scale(1.08, 0.88); }
+  55% { transform: translate(0, -6%) scale(0.94, 1.08); }
+  100% { transform: scale(1, 1); }
+}
+
+/* 시전(회복·버프): 살짝 떠오르며 커진다 */
+.battle-arena .replay-body.cast {
+  animation: motion-cast calc(520ms / var(--replay-speed)) ease-out;
+  transform-origin: 50% 100%;
+}
+@keyframes motion-cast {
+  0%, 100% { transform: translateY(0) scale(1); }
+  40% { transform: translateY(-10%) scale(1.06); }
+}
+
+/* ── 피격: 그림이 하얗게 번쩍 + 흔들림 ── */
+.battle-arena .replay-body.hit .replay-sprite,
+.battle-arena .replay-body.hit .replay-token {
+  animation: motion-white calc(240ms / var(--replay-speed)) steps(1, end);
+}
+@keyframes motion-white {
+  0%, 50% { filter: brightness(0) invert(1); }
+  51%, 100% { filter: none; }
+}
+/* 예전 붉은 원형 번쩍임은 그림 번쩍임으로 대신한다 */
+.battle-replay .battle-arena .replay-body.hit::after {
+  display: none;
+}
+
+/* ── 붉은 데미지 숫자: 톡 튀어나와 잠깐 머물다 위로 사라진다 ── */
+.battle-replay .battle-arena .replay-float.melee,
+.battle-replay .battle-arena .replay-float.ranged,
+.battle-replay .battle-arena .replay-float.skill {
+  font-size: 12px;
+  font-weight: 900;
+  letter-spacing: -0.5px;
+  animation: motion-dmg calc(1000ms / var(--replay-speed)) ease-out forwards;
+}
+@keyframes motion-dmg {
+  0% { opacity: 0; scale: 0.4; margin-top: 4px; }
+  12% { opacity: 1; scale: 1.35; margin-top: -2px; }
+  26% { scale: 1; margin-top: 0; }
+  70% { opacity: 1; margin-top: -6px; }
+  100% { opacity: 0; scale: 1; margin-top: -16px; }
+}
+
+/* ── 화살: 대상 쪽으로 기울여 곧게 날린다(돌만 포물선) ── */
+.battle-arena .replay-shot.straight .shot-core {
+  animation: none;
+  transform: rotate(var(--shot-rot, 0deg));
+}
+.battle-arena .replay-shot.straight .shot-core::after {
+  content: '';
+  position: absolute;
+  right: -3px;
+  top: -2px;
+  border-left: 4px solid #e9e4d6;
+  border-top: 3px solid transparent;
+  border-bottom: 3px solid transparent;
+}
+.battle-arena .replay-shot.poison .shot-core::after { border-left-color: #8fe05a; }
+.battle-arena .replay-shot.fire .shot-core::after { border-left-color: #ffb347; }
+.battle-arena .replay-shot.bolt .shot-core::after { border-left-color: #c9c2b0; }
+/* 깃털(꼬리) */
+.battle-arena .replay-shot.arrow .shot-core::before,
+.battle-arena .replay-shot.poison .shot-core::before,
+.battle-arena .replay-shot.fire .shot-core::before {
+  content: '';
+  position: absolute;
+  left: -1px;
+  top: -2px;
+  width: 4px;
+  height: 6px;
+  background: linear-gradient(180deg, #f5efe0 0 35%, transparent 35% 65%, #f5efe0 65%);
+}
+
+/* ── 버프: 시전자 발밑 반짝이 + 대상에게 위로 솟는 빛줄기 ── */
+.replay-buff {
+  position: absolute;
+  width: calc(100% / 9 * var(--unit-scale, 1));
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  z-index: 5;
+  color: #ffe23a;
+}
+.replay-buff.heal { color: #a6f05a; }
+.replay-buff .buff-ray {
+  position: absolute;
+  bottom: 8%;
+  width: 2px;
+  margin-left: -1px;
+  background: linear-gradient(0deg, transparent, currentColor 30%, #fffbe0 85%, transparent);
+  box-shadow: 0 0 3px currentColor;
+  transform-origin: 50% 100%;
+  opacity: 0;
+  animation: motion-ray calc(760ms / var(--replay-speed)) ease-out forwards;
+  animation-delay: calc(var(--ray-delay, 0ms) / var(--replay-speed));
+}
+@keyframes motion-ray {
+  0% { opacity: 0; transform: translateY(10%) scaleY(0.2); }
+  25% { opacity: 1; transform: translateY(0) scaleY(1); }
+  100% { opacity: 0; transform: translateY(-70%) scaleY(0.6); }
+}
+.replay-buff .buff-spark {
+  position: absolute;
+  left: calc(22% + var(--spark-i, 0) * 14%);
+  bottom: 6%;
+  width: 3px;
+  height: 3px;
+  background: currentColor;
+  box-shadow: 0 0 3px currentColor, 0 0 0 1px rgba(255, 255, 240, 0.6);
+  opacity: 0;
+  animation: motion-spark calc(640ms / var(--replay-speed)) ease-out forwards;
+  animation-delay: calc(var(--spark-i, 0) * 60ms / var(--replay-speed));
+}
+.replay-buff .buff-spark:nth-child(even) { width: 2px; height: 2px; }
+@keyframes motion-spark {
+  0% { opacity: 0; transform: translateY(0) scale(0.5); }
+  25% { opacity: 1; transform: translateY(-20%) scale(1.2); }
+  100% { opacity: 0; transform: translateY(-700%) scale(0.6); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .battle-arena .replay-body.step,
+  .battle-arena .replay-body.lunge,
+  .battle-arena .replay-body.lunge-beast,
+  .battle-arena .replay-body.shoot,
+  .battle-arena .replay-body.lob,
+  .battle-arena .replay-body.cast,
+  .battle-arena .replay-body.hit .replay-sprite,
+  .replay-buff .buff-ray,
+  .replay-buff .buff-spark { animation: none; }
+  .replay-buff { display: none; }
+}
