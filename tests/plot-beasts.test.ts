@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { specs } from '../src/spec';
-import { generateMap, plotBeastNames, settlePlotBeasts } from '../src/core/mapgen';
+import { beastFor, generateMap, plotBeastNames, plotBeastPower, settlePlotBeasts } from '../src/core/mapgen';
 import { createGame } from '../src/core/game';
 import { migrate } from '../src/core/save';
 import type { Tile } from '../src/core/types';
@@ -30,23 +30,42 @@ describe('자원지 수비 짐승', () => {
     expect(plots.some((t) => t.plot!.level >= 4)).toBe(true);
   });
 
-  it('레벨이 높을수록 강한 짐승 표: 레벨마다 후보가 겹치지 않고, 자원지 종류 전용 짐승을 지킨다', () => {
+  it('레벨이 높을수록 강한 짐승 표: 쥐·염소·도마뱀은 낮은 레벨, 호랑이·곰은 4~5, 사자는 5레벨', () => {
     const table = specs.map.plotBeasts!.byLevel;
-    const seen = new Set<string>();
-    for (const level of Object.keys(table)) {
-      for (const e of table[level]) {
-        expect(beastNames, e.name).toContain(e.name);
-        expect(seen.has(e.name), e.name).toBe(false);
-        seen.add(e.name);
-      }
-    }
+    for (const level of Object.keys(table)) for (const e of table[level]) expect(beastNames, e.name).toContain(e.name);
+    const levelsOf = (name: string) => Object.keys(table).filter((l) => table[l].some((e) => e.name === name)).map(Number);
+    for (const name of ['쥐', '염소', '도마뱀']) expect(Math.max(...levelsOf(name)), name).toBeLessThanOrEqual(2);
+    for (const name of ['호랑이', '곰']) expect(Math.min(...levelsOf(name)), name).toBeGreaterThanOrEqual(4);
+    expect(levelsOf('사자')).toEqual([5]);
+    expect(plotBeastNames(specs.map, { kind: 'crop', level: 1 })).toContain('쥐');
+    expect(plotBeastNames(specs.map, { kind: 'wood', level: 1 })).not.toContain('쥐');
+    expect(plotBeastNames(specs.map, { kind: 'stone', level: 2 })).toContain('도마뱀');
     expect(plotBeastNames(specs.map, { kind: 'crop', level: 3 })).toContain('들소');
-    expect(plotBeastNames(specs.map, { kind: 'crop', level: 3 })).not.toContain('호랑이');
-    expect(plotBeastNames(specs.map, { kind: 'wood', level: 4 })).toContain('곰');
-    expect(plotBeastNames(specs.map, { kind: 'stone', level: 5 })).toEqual(['염소', '도적 두목']);
+    expect(plotBeastNames(specs.map, { kind: 'crop', level: 3 })).not.toContain('고릴라');
+    expect(plotBeastNames(specs.map, { kind: 'wood', level: 4 })).toEqual(['곰', '호랑이', '멧돼지 기사']);
+    expect(plotBeastNames(specs.map, { kind: 'stone', level: 5 })).toEqual(['사자', '곰', '호랑이', '도적 두목']);
     expect(plotBeastNames(specs.map, { kind: 'iron', level: 1 })).toEqual(['멧돼지', '늑대', '졸개']);
     // 표보다 높은 레벨은 가장 높은 줄
-    expect(plotBeastNames(specs.map, { kind: 'iron', level: 9 })).toEqual(['도적 두목']);
+    expect(plotBeastNames(specs.map, { kind: 'iron', level: 9 })).toContain('사자');
+  });
+
+  it('같은 레벨이어도 사자가 다른 짐승보다 세다(power 배율)', () => {
+    const plot = { kind: 'stone' as const, level: 5 };
+    expect(plotBeastPower(specs.map, plot, '사자')).toBeGreaterThan(1);
+    expect(plotBeastPower(specs.map, plot, '곰')).toBe(1);
+    // 같은 난수로 뽑으면 사자는 HP·공격력이 배율만큼 크다
+    const seq = (first: number) => {
+      const xs = [0.5, 0.5, first];
+      let i = 0;
+      return () => xs[i++ % xs.length];
+    };
+    const lion = beastFor(seq(0), specs.map, plot, 0.5, beastNames);
+    const bear = beastFor(seq(0.3), specs.map, plot, 0.5, beastNames);
+    expect(lion.name).toBe('사자');
+    expect(bear.name).toBe('곰');
+    expect(lion.hp).toBeGreaterThan(bear.hp);
+    expect(lion.atk).toBeGreaterThan(bear.atk);
+    expect(lion.hp / bear.hp).toBeCloseTo(plotBeastPower(specs.map, plot, '사자'), 1);
   });
 
   it('같은 자원지 레벨이면 HP·공격력은 레벨이 오를수록 커진다', () => {
