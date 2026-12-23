@@ -9,6 +9,7 @@ import './research.css';
 import './army.css';
 import './holding.css';
 import './soldier.css';
+import './world-map.css';
 import './battle.css';
 
 export { AppV2 } from './app-v2';

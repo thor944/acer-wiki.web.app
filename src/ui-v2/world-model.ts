@@ -278,6 +278,8 @@ export interface WorldHudModel {
   march: HudItem | null;
   /** 하단 오른쪽 위 퀘스트 한 줄(없으면 null) */
   quest: HudItem | null;
+  /** 우상단 세로 줄: 전체 지도 */
+  map: HudItem;
   /** 좌하단: 영지로 */
   bottomLeft: HudItem[];
   /** 우하단: 군대 */
@@ -323,6 +325,7 @@ export function worldHudModel(skin: Skin, state: GameState, hud: HudModel): Worl
       state.marches.length > 0
         ? { id: 'march', label: t(skin, 'marching', '행군'), action: 'toggle-march', count: state.marches.length, sub: hud.marchNext }
         : null,
+    map: { id: 'map', label: t(skin, 'worldMap', '전체 지도'), action: 'v2:worldmap', count: null },
     quest: quest ? { id: 'quest', label: quest.text, action: 'open:quest', count: null } : null,
     bottomLeft: [{ id: 'home', label: t(skin, 'v2Home', '영지로'), action: 'toggle-view', count: null }],
     bottomRight: [{ id: 'army', label: t(skin, 'troops', '군대'), action: 'open:troops', count: null }],

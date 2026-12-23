@@ -54,6 +54,8 @@ import { buildRecruitWindow } from './recruit-window';
 import { buildTileCard } from './tile-card';
 import { garrisonTeams, tileCardModel, worldHudModel, type TileCardButton, type WorldHudModel } from './world-model';
 import { renderMarches, renderWorld, type MarchLine } from './world-renderer';
+import { worldMapModel } from './world-map-model';
+import { buildWorldMapWindow } from './world-map-window';
 
 const storage = new BrowserStorage();
 
@@ -67,6 +69,8 @@ export type V2Sheet =
   | { kind: 'garrison'; index: number }
   | { kind: 'marches' }
   | { kind: 'builds' }
+  /** 전체 지도(양피지): 노란 핀 좌표 */
+  | { kind: 'worldmap'; x: number; y: number }
   /** 병사 상태 창(영지 안 군영 병사 · 군대 창 병사 그림을 눌렀을 때) */
   | { kind: 'soldier'; id: string; popup?: SoldierPopup }
   | null;
@@ -722,6 +726,27 @@ export class AppV2 extends App {
         );
       case 'builds':
         return skinDom(this.skin, buildBuildQueuePopup(this.skin, buildQueueModel(this.skin, state), h));
+      case 'worldmap':
+        return skinDom(
+          this.skin,
+          buildWorldMapWindow(
+            this.skin,
+            worldMapModel(this.skin, state),
+            { pin: { x: sheet.x, y: sheet.y }, camera: this.camera, terrain: state.tiles.map((tile) => tile.terrain) },
+            {
+              pin: (x, y) => {
+                if (this.sheet?.kind === 'worldmap') this.sheet = { kind: 'worldmap', x, y };
+              },
+              view: (x, y) => {
+                this.sheet = null;
+                this.camera = { ...this.camera, x, y };
+                if (state.phase !== 'choose-start') state.selectedTile = null;
+                this.renderGame();
+              },
+              close: () => this.openSheet(null),
+            },
+          ),
+        );
       case 'soldier': {
         const node = this.buildSoldierSheet(state, sheet);
         return node ? skinDom(this.skin, node) : null;
@@ -1049,6 +1074,11 @@ export class AppV2 extends App {
         return;
       }
       this.openSheet(this.sheet?.kind === 'marches' ? null : { kind: 'marches' });
+      return;
+    }
+    if (action === 'v2:worldmap') {
+      const cam = this.camera;
+      this.openSheet(this.sheet?.kind === 'worldmap' ? null : { kind: 'worldmap', x: Math.round(cam.x), y: Math.round(cam.y) });
       return;
     }
     if (action === 'v2:builds') {
