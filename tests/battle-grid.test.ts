@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { specs } from '../src/spec';
 import { makeBeastUnit, makeUnit, simulateBattle, type Unit } from '../src/core/battle';
 import { mulberry32 } from '../src/core/rng';
-import { gridGap, groupKeyOf, insideField, planMove, startSpots } from '../src/core/battle-grid';
+import { attackGap, gridGap, groupKeyOf, inLine, insideField, planMove, startSpots, stepsToStrike } from '../src/core/battle-grid';
 import { soldierById } from '../src/spec';
 import type { BattleReport } from '../src/core/types';
 
@@ -44,6 +44,39 @@ describe('칸 거리·이동 (순수 함수)', () => {
     const bow = planMove({ col: 4, row: 8, r: 0 }, [foe], [], 2, 4);
     expect(bow.path.length).toBe(2);
     expect(gridGap({ ...bow.path[1], r: 0 }, foe)).toBe(4);
+  });
+
+  it('공격은 같은 가로줄·세로줄(앞뒤·양옆)만: 대각선은 사거리 안이어도 못 친다', () => {
+    const me = { col: 4, row: 4, r: 0 };
+    expect(inLine(me, { col: 4, row: 1, r: 0 })).toBe(true);
+    expect(inLine(me, { col: 7, row: 4, r: 0 })).toBe(true);
+    expect(inLine(me, { col: 5, row: 5, r: 0 })).toBe(false);
+    expect(attackGap(me, { col: 5, row: 5, r: 0 })).toBe(Infinity);
+    expect(attackGap(me, { col: 5, row: 5, r: 0 }, false)).toBe(2);
+    // 3×3 보스는 차지한 세 줄 어디서든 맞는다
+    const boss = { col: 4, row: 4, r: 1 };
+    expect(inLine({ col: 5, row: 7, r: 0 }, boss)).toBe(true);
+    expect(inLine({ col: 6, row: 6, r: 0 }, boss)).toBe(false);
+    // 칠 수 있는 칸까지 남은 걸음: 줄 맞추기 + 사거리까지
+    expect(stepsToStrike(me, { col: 4, row: 3, r: 0 }, 1)).toBe(0);
+    expect(stepsToStrike(me, { col: 5, row: 3, r: 0 }, 1)).toBe(1);
+    expect(stepsToStrike(me, { col: 6, row: 1, r: 0 }, 4)).toBe(2);
+    expect(stepsToStrike(me, { col: 6, row: 1, r: 0 }, 1)).toBe(4);
+  });
+
+  it('대각선 적에게는 줄이 맞는 칸으로 걸어가서 친다', () => {
+    // 근접: 대각선 바로 옆 적 → 한 칸 옆으로 가서 앞뒤로 붙는다
+    const melee = planMove({ col: 4, row: 4, r: 0 }, [{ col: 5, row: 3, r: 0 }], [], 3, 1);
+    expect(melee.path.length).toBe(1);
+    expect(inLine({ ...melee.path[0], r: 0 }, { col: 5, row: 3, r: 0 })).toBe(true);
+    // 궁병(사거리 4): 비스듬한 적 → 줄만 맞추고 거리는 유지
+    const foe = { col: 2, row: 2, r: 0 };
+    const bow = planMove({ col: 4, row: 4, r: 0 }, [foe], [], 3, 4);
+    const end = { ...bow.path[bow.path.length - 1], r: 0 };
+    expect(attackGap(end, foe)).toBeLessThanOrEqual(4);
+    expect(bow.path.length).toBe(2);
+    // 이미 줄이 맞고 사거리 안이면 움직이지 않는다
+    expect(planMove({ col: 2, row: 6, r: 0 }, [foe], [], 3, 4).path).toEqual([]);
   });
 
   it('한 걸음은 위아래·옆 한 칸이고 전장 밖으로 나가지 않는다', () => {
@@ -117,6 +150,8 @@ function checkReport(report: BattleReport, units: Unit[]): { moves: number; atta
       const gap = gridGap(pos.get(keyOf(l.attacker))!, pos.get(keyOf(l.target))!);
       // 일반 공격·스킬은 사거리 안에서만(주기 광역 효과 등 영웅 효과 줄은 skill 이름이 영웅 스킬이라 제외하지 않는다 — 이 전투엔 영웅이 없다)
       expect(gap).toBeLessThanOrEqual(a.attackRange);
+      // 대각선·비스듬한 적은 못 친다 — 같은 가로줄·세로줄만
+      expect(inLine(pos.get(keyOf(l.attacker))!, pos.get(keyOf(l.target))!)).toBe(true);
     }
     if (l.killed && l.target) dead.add(l.target);
   }

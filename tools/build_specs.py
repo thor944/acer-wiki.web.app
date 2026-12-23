@@ -569,7 +569,9 @@ def build_battle():
         "design": {
             "gridMovement": {
                 "metric": "manhattan",
-                "blockedByTerrain": ["water", "mountain"]
+                "blockedByTerrain": ["water", "mountain"],
+                "attackLine": "orthogonal",
+                "note": "기본 공격은 같은 가로줄·세로줄(앞뒤·양옆)의 적만 칠 수 있다(대각선 불가, 근접·원거리 모두). 스킬·범위 피해·회복은 칸 수 거리 그대로."
             },
             "damage": {
                 "formula": "max(1, round(atk * skillCoef * (1 - damageReduction) * terrainMod * affinityMod))",

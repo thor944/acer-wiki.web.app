@@ -144,7 +144,7 @@ export interface BattleSpec {
     unitsWithoutRage: string[];
   };
   design: {
-    gridMovement: { metric: string; blockedByTerrain: string[] };
+    gridMovement: { metric: string; blockedByTerrain: string[]; attackLine?: 'orthogonal' | 'any'; note?: string };
     damage: { formula: string; critable: boolean; minDamage: number };
     turnOrder: { by: string; tieBreak: string };
     affinity: Record<string, { atkMul?: number; ignoreDamageReduction?: number; incomingAtkMul?: number; damageReduction?: number }>;

@@ -4,8 +4,10 @@
  * - 부대(같은 편·병종·슬롯의 병사 묶음) 하나가 칸 하나를 차지한다. 가운데 보스 짐승은 3×3칸.
  * - 거리는 칸 수(맨해튼, battle.json design.gridMovement.metric): 위아래·옆으로 붙은 칸이 1칸, 대각선은 2칸.
  *   몸집이 큰 부대는 가장 가까운 칸끼리 잰다.
+ * - 공격은 같은 가로줄·세로줄(앞뒤·양옆)에 있는 적만(battle.json gridMovement.attackLine = "orthogonal").
+ *   대각선·비스듬한 자리의 적은 사거리 안이어도 못 친다. 큰 몸집은 차지한 줄 어디든 맞으면 된다.
  * - 이동은 칸에서 칸으로만 한 칸씩, 이동 범위만큼. 다른 부대가 있는 칸은 지나가지도 멈추지도 못한다.
- *   사거리 안에 적이 들어오는 첫 칸에서 멈춘다(그보다 더 다가가지 않는다).
+ *   칠 수 있는 칸(줄이 맞고 사거리 안)에 닿는 첫 칸에서 멈춘다(그보다 더 다가가지 않는다).
  * - 시작 칸은 리플레이 화면과 같은 배치표(battle-field.layoutField)를 쓴다. 화면 아래 = 공격 편.
  */
 import { FIELD_COLS, FIELD_ROWS, layoutField, type FieldMode } from './battle-field';
@@ -35,6 +37,28 @@ export function gridGap(a: GridSpot, b: GridSpot): number {
   return dx + dy;
 }
 
+/** 같은 세로줄(열이 겹침)이나 가로줄(행이 겹침)에 있는가 — 앞뒤·양옆. */
+export function inLine(a: GridSpot, b: GridSpot): boolean {
+  return Math.abs(a.col - b.col) <= a.r + b.r || Math.abs(a.row - b.row) <= a.r + b.r;
+}
+
+/** 공격 거리: 줄이 맞으면 칸 수, 대각선·비스듬하면 칠 수 없다(Infinity). `lineOnly` 가 false 면 칸 수 그대로. */
+export function attackGap(a: GridSpot, b: GridSpot, lineOnly = true): number {
+  if (lineOnly && !inLine(a, b)) return Infinity;
+  return gridGap(a, b);
+}
+
+/**
+ * `spot` 에서 `foe` 를 칠 수 있는 칸까지 더 걸어야 하는 칸 수(막힌 칸은 무시한 어림값).
+ * 0 이면 지금 칠 수 있다. 줄만 맞추면(옆으로 dx 칸) 세로로 dy-range 칸, 또는 그 반대 중 짧은 쪽.
+ */
+export function stepsToStrike(spot: GridSpot, foe: GridSpot, range: number, lineOnly = true): number {
+  const dx = Math.max(0, Math.abs(spot.col - foe.col) - spot.r - foe.r);
+  const dy = Math.max(0, Math.abs(spot.row - foe.row) - spot.r - foe.r);
+  if (!lineOnly) return Math.max(0, dx + dy - range);
+  return Math.min(dx + Math.max(0, dy - range), dy + Math.max(0, dx - range));
+}
+
 /** 몸집이 칸 안(가장자리 포함)에 들어가는가. */
 export function insideField(spot: GridSpot): boolean {
   return spot.col - spot.r >= 0 && spot.row - spot.r >= 0 && spot.col + spot.r < FIELD_COLS && spot.row + spot.r < FIELD_ROWS;
@@ -58,19 +82,28 @@ export interface GridMove {
 
 /**
  * 한 번의 이동: `from` 에서 최대 `moveRange` 칸(한 칸씩, 위아래·옆), 막힌 칸(`blocked`)은 못 지난다.
- * 1) 사거리(`range`) 안에 적이 들어오는 칸이 있으면 가장 적게 걸어서 닿는 칸에서 멈춘다.
- * 2) 없으면 가장 가까운 적까지 거리가 가장 짧아지는 칸으로 간다(같으면 덜 걷는 칸).
- * 지금 칸보다 가까워지지 않으면 움직이지 않는다. 같은 조건이면 위→아래→왼→오 순서로 정한다(결정적).
+ * 1) 칠 수 있는 칸(줄이 맞고 사거리 `range` 안)이 있으면 가장 적게 걸어서 닿는 칸에서 멈춘다
+ *    (같은 걸음이면 적과 더 먼 칸 — 원거리는 뒤에 남는다).
+ * 2) 없으면 칠 수 있는 칸까지 남은 걸음(stepsToStrike)이 가장 짧아지는 칸으로 간다(같으면 덜 걷는 칸).
+ * 남은 걸음이 줄지 않으면 움직이지 않는다. 같은 조건이면 위→아래→왼→오 순서로 정한다(결정적).
  */
-export function planMove(from: GridSpot, foes: readonly GridSpot[], blocked: readonly GridSpot[], moveRange: number, range: number): GridMove {
+export function planMove(
+  from: GridSpot,
+  foes: readonly GridSpot[],
+  blocked: readonly GridSpot[],
+  moveRange: number,
+  range: number,
+  lineOnly = true,
+): GridMove {
   if (foes.length === 0 || moveRange <= 0) return { path: [] };
-  const nearest = (spot: GridSpot) => foes.reduce((m, f) => Math.min(m, gridGap(spot, f)), Infinity);
-  const startDist = nearest(from);
-  if (startDist <= range) return { path: [] };
+  const need = (spot: GridSpot) => foes.reduce((m, f) => Math.min(m, stepsToStrike(spot, f, range, lineOnly)), Infinity);
+  const gap = (spot: GridSpot) => foes.reduce((m, f) => Math.min(m, attackGap(spot, f, lineOnly)), Infinity);
+  const startNeed = need(from);
+  if (startNeed === 0) return { path: [] };
   const key = (c: number, r: number) => r * FIELD_COLS + c;
   const prev = new Map<number, number | null>([[key(from.col, from.row), null]]);
   let frontier: GridSpot[] = [from];
-  let best = null as { spot: GridSpot; dist: number; steps: number } | null;
+  let best = null as { spot: GridSpot; need: number; gap: number; steps: number } | null;
   for (let step = 1; step <= moveRange && frontier.length > 0; step += 1) {
     const next: GridSpot[] = [];
     for (const cur of frontier) {
@@ -81,22 +114,21 @@ export function planMove(from: GridSpot, foes: readonly GridSpot[], blocked: rea
         if (blocked.some((b) => overlaps(spot, b)) || foes.some((f) => overlaps(spot, f))) continue;
         prev.set(k, key(cur.col, cur.row));
         next.push(spot);
-        const dist = nearest(spot);
-        // 사거리 안 칸: 같은 걸음이면 적과 더 먼 칸(원거리는 뒤에 남는다). 사거리 밖: 더 가까운 칸.
-        const inRange = dist <= range;
+        const n = need(spot);
+        // 칠 수 있는 칸: 같은 걸음이면 적과 더 먼 칸. 아직 못 치는 칸: 남은 걸음이 더 짧은 칸.
         const better =
           !best ||
-          (inRange && best.dist > range) ||
-          (inRange && best.dist <= range && best.steps === step && dist > best.dist) ||
-          (!inRange && best.dist > range && dist < best.dist);
-        if (better) best = { spot, dist, steps: step };
+          (n === 0 && best.need > 0) ||
+          (n === 0 && best.need === 0 && best.steps === step && gap(spot) > best.gap) ||
+          (n > 0 && best.need > 0 && n < best.need);
+        if (better) best = { spot, need: n, gap: n === 0 ? gap(spot) : Infinity, steps: step };
       }
     }
-    // 사거리에 닿는 칸을 찾았으면 더 걷지 않는다.
-    if (best && best.dist <= range) break;
+    // 칠 수 있는 칸을 찾았으면 더 걷지 않는다.
+    if (best && best.need === 0) break;
     frontier = next;
   }
-  if (!best || best.dist >= startDist) return { path: [] };
+  if (!best || best.need >= startNeed) return { path: [] };
   const path: { col: number; row: number }[] = [];
   let k: number | null | undefined = key(best.spot.col, best.spot.row);
   const startKey = key(from.col, from.row);

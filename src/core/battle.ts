@@ -12,7 +12,7 @@ import {
 import type { BattleSpec, HeroEffectDef, Monster, Soldier } from '../spec/types';
 import type { BattleReport, BattleReportLine, BattleSummaryUnit } from './types';
 import type { Rng } from './rng';
-import { gridGap, groupKeyOf, planMove, startSpots, type GridSpot } from './battle-grid';
+import { attackGap, gridGap, groupKeyOf, planMove, startSpots, type GridSpot } from './battle-grid';
 import {
   compileHeroRig,
   heroRegenPctMaxHp,
@@ -397,6 +397,12 @@ function distanceBetween(a: Unit, b: Unit, frontDistance: number, spacing: numbe
   if (a.spot && b.spot) return gridGap(a.spot, b.spot);
   const raw = frontDistance + (a.pos + b.pos - a.advance - b.advance) * spacing;
   return Math.max(frontDistance, raw);
+}
+
+/** 기본 공격 거리: 칸 전장에선 같은 줄(앞뒤·양옆)만, 대각선·비스듬하면 Infinity(못 친다). */
+function strikeDistance(a: Unit, b: Unit, frontDistance: number, spacing: number, lineOnly: boolean): number {
+  if (a.spot && b.spot) return attackGap(a.spot, b.spot, lineOnly);
+  return distanceBetween(a, b, frontDistance, spacing);
 }
 
 /** 가까운 순서 정렬용 거리: 전장 칸이 있으면 칸 수, 없으면 진형 줄 차이. */
@@ -927,6 +933,7 @@ export function simulateBattle(
   const maxRounds = options.maxRounds ?? rules.design.battleTimeoutTurns;
   const frontDistance = specs.management.battle.frontDistance;
   const spacing = specs.management.battle.rowSpacing;
+  const lineOnly = rules.design.gridMovement.attackLine === 'orthogonal';
   const defenseCap = specs.management.battle.defenseLayers.totalCap;
   const defenderDefense = Math.min(defenseCap, Math.max(0, options.defenderDefense ?? 0));
   const attackerDefense = Math.min(defenseCap, Math.max(0, options.attackerDefense ?? 0));
@@ -952,8 +959,11 @@ export function simulateBattle(
     if (enemies.length === 0) return true;
 
     const inRange = enemies
-      .filter((e) => distanceBetween(unit, e, frontDistance, spacing) <= unit.attackRange)
-      .sort((a, b) => distanceBetween(unit, a, frontDistance, spacing) - distanceBetween(unit, b, frontDistance, spacing));
+      .filter((e) => strikeDistance(unit, e, frontDistance, spacing, lineOnly) <= unit.attackRange)
+      .sort(
+        (a, b) =>
+          strikeDistance(unit, a, frontDistance, spacing, lineOnly) - strikeDistance(unit, b, frontDistance, spacing, lineOnly),
+      );
 
     if (inRange.length === 0) {
       // 사거리 밖 — 부대가 이번 라운드에 아직 안 움직였으면 한 칸씩 걸어 사거리에 닿는 칸까지 간다.
@@ -964,7 +974,7 @@ export function simulateBattle(
         .filter(([key, us]) => key !== squad && us[0].side === unit.side && squadAlive(key))
         .map(([, us]) => us[0].spot)
         .filter((p): p is GridSpot => !!p);
-      const move = planMove(unit.spot, foeSpots, blocked, Math.max(1, unit.moveRange), unit.attackRange);
+      const move = planMove(unit.spot, foeSpots, blocked, Math.max(1, unit.moveRange), unit.attackRange, lineOnly);
       if (move.path.length === 0) return false;
       squadMoved.set(squad, round);
       const end = move.path[move.path.length - 1];
