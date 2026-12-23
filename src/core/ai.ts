@@ -7,6 +7,7 @@ import { garrisonSide, playerArmySide, playerDefenseBonus } from './combat';
 import { applyGarrisonLosses, holdingAt } from './territory';
 import { buildingLevel, soldierNameOf, territoryCount } from './management';
 import { neighbors } from './mapgen';
+import { aiOutpostTick } from './ai-outpost';
 import { aiElapsed, aiInterval } from './pace';
 import { mulberry32 } from './rng';
 import type { BattleReport, DefenseRecord, Faction, GameState, InvasionState, PendingInvasion, Tile, TroopStack } from './types';
@@ -402,9 +403,13 @@ function aiSkirmish(state: GameState, faction: Faction): void {
  */
 export function aiTick(state: GameState, minutes: number): void {
   const aiFactions = state.factions.filter((f) => f.kind === 'ai');
+  // 초소 자재 수입용 영지 칸 수: 세력마다 다시 세지 않게 틱 처음에 한 번 센다.
+  const owned = new Map<string, number>();
+  for (const tile of state.tiles) if (tile.owner) owned.set(tile.owner, (owned.get(tile.owner) ?? 0) + 1);
   for (const faction of aiFactions) {
     aiGrowth(state, faction, minutes);
     aiExpand(state, faction, minutes);
+    aiOutpostTick(state, faction, minutes, owned.get(faction.id) ?? 0);
     planInvasion(state, faction);
   }
   logDetections(state);

@@ -11,6 +11,7 @@ import { onPlayerAttackFaction } from './embassy';
 import { activeJointOn, jointCapturedByAlly, limitDefenders, notePlayerJointBattle } from './joint-attack';
 import { isLeader, victoryTick } from './victory';
 import { guardSoldierLevel, holdingAt, holdingLevel, outpostDefense, tileGuards, tileLevel, wallDefense } from './territory';
+import { aiOutpostDefense } from './ai-outpost';
 import {
   buildingLevel,
   policyValueByKind,
@@ -173,7 +174,8 @@ export function defenderSide(state: GameState, tile: Tile, nameOf?: (soldierId: 
       },
     ],
     label: faction.name,
-    defense,
+    // AI 초소·성주성: 플레이어 초소와 같은 수비 피해 감소
+    defense: defense + aiOutpostDefense(state, tile.index),
   };
 }
 

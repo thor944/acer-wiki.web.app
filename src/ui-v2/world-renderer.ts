@@ -145,13 +145,19 @@ const TOWER: Pattern = {
 const OUTPOST_P: Pattern = { rows: [...OUTPOST_ROWS], colors: OUTPOST_COLORS };
 const LORD_CASTLE_P: Pattern = { rows: [...LORD_CASTLE_ROWS], colors: OUTPOST_COLORS };
 
-/** 내 초소 칸 → 초소 레벨(짓는 중인 Lv.0 은 빼고). */
+/** 초소 칸 → 초소 레벨(내 초소와 다른 세력 초소, 짓는 중인 Lv.0 은 빼고). */
 export function outpostLevels(state: GameState): Map<number, number> {
   const out = new Map<number, number>();
   for (const h of state.holdings ?? []) {
     if (state.tiles[h.index]?.owner !== state.playerId) continue;
     const level = h.buildings.find((b) => b.id === 'outpost')?.level ?? 0;
     if (level > 0) out.set(h.index, level);
+  }
+  // 다른 세력(AI) 초소·성주성
+  for (const f of state.factions) {
+    for (const o of f.outposts ?? []) {
+      if (o.level > 0 && state.tiles[o.index]?.owner === f.id) out.set(o.index, o.level);
+    }
   }
   return out;
 }

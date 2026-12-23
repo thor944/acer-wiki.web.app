@@ -60,6 +60,17 @@ export interface Faction {
   leaderId?: string | null;
   /** M5: 맹주 거점 함락 등으로 대전에서 이탈한 시각 */
   eliminatedAt?: number | null;
+  /** AI 초소·성주성(플레이어는 state.holdings). 짓는 중이면 buildEndsAt */
+  outposts?: AiOutpost[];
+  /** AI 초소 자재(목재+석재 합) */
+  materials?: number;
+}
+
+/** AI 세력 초소 한 곳. level 0 + buildEndsAt = 새로 짓는 중. */
+export interface AiOutpost {
+  index: number;
+  level: number;
+  buildEndsAt: number | null;
 }
 
 /** 공동 공격 한 건(diplomacy.json jointAttack). 시각은 게임 초(clockMinutes × 60 + subSeconds). */

@@ -170,10 +170,16 @@ function failPlan(from: number, to: number, spt: number, reason: string): RouteP
   return { ok: false, reason, from, to, via: null, path: [], tiles: 0, fastTiles: 0, speedMul: 1, secondsPerTile: spt, seconds: 0, baseSeconds: 0, nearTiles: 0, stepSeconds: [] };
 }
 
+/** 거점·초소·성주성 사이 연결 배율(일반 영토 대비). 본성 ↔ 초소는 초소 레벨 배율과 큰 쪽. */
+export function baseLinkSpeedMul(): number {
+  return specs.territory.outpost.linkSpeedMul ?? 1;
+}
+
 /**
- * from → to 경로와 시간. 한쪽 끝이 본성이면 초소 가속을 고려한다.
- * - 다른 끝이 초소 자체면 전 구간이 가속된다.
- * - 아니면 '본성 ↔ 초소(가속) ↔ 목표(보통)' 중 가장 빠른 길을 고른다.
+ * from → to 경로와 시간. 한쪽 끝이 거점(본성)·초소·성주성이면 그 사이 구간 가속을 고려한다.
+ * - 두 끝이 모두 거점·초소면 전 구간이 가속된다(본성 ↔ 초소: 초소 레벨 배율과 linkSpeedMul 중 큰 쪽, 초소 ↔ 초소: linkSpeedMul).
+ * - 아니면 '거점·초소 끝 ↔ 경유 초소(가속) ↔ 목표(보통)' 중 가장 빠른 길을 고른다.
+ * - 칸마다 거점 가속 구역(nearCapital)과 겹치면 큰 쪽.
  */
 export function planRoute(state: GameState, from: number, to: number, spt: number): RoutePlan {
   if (from === to) return failPlan(from, to, spt, '같은 칸입니다');
@@ -181,16 +187,29 @@ export function planRoute(state: GameState, from: number, to: number, spt: numbe
   const fromSearch = bfs(state, from);
   if (fromSearch.dist[to] < 0) return failPlan(from, to, spt, '갈 수 있는 길이 없습니다');
   const capital = capitalIndex(state);
-  const leavingCapital = from === capital;
+  const posts = outposts(state);
+  const postAt = new Map(posts.map((p) => [p.index, p]));
+  const isBase = (i: number) => i === capital || postAt.has(i);
+  // 가속 구간이 붙는 끝: 출발 쪽이 거점·초소면 출발, 아니면 도착 쪽.
+  const baseEnd = isBase(from) ? from : isBase(to) ? to : null;
+  const leavingBase = baseEnd === from;
+  const link = baseLinkSpeedMul();
+  /** baseEnd ↔ post 구간 배율 */
+  const segmentMul = (post: number) => {
+    const levelMul = baseEnd === capital ? outpostSpeedMul(postAt.get(post)) : 1;
+    // 초소 → 본성 쪽도 같은 배율(초소 끝이 baseEnd 이고 반대 끝이 본성일 때)
+    const other = post === capital ? outpostSpeedMul(postAt.get(baseEnd ?? -1)) : 1;
+    return Math.max(link, levelMul, other);
+  };
 
-  /** 경로의 칸별 시간: 초소 가속 구간(본성 쪽 끝 fastTiles 칸)과 거점 가속 구역 중 큰 배율을 쓴다. */
+  /** 경로의 칸별 시간: 가속 구간(거점·초소 쪽 끝 fastTiles 칸)과 거점 가속 구역 중 큰 배율을 쓴다. */
   const timed = (path: number[], fastTiles: number, outpostMul: number) => {
     const tiles = path.length - 1;
     const steps: number[] = [];
     let near = 0;
     for (let i = 1; i < path.length; i += 1) {
       const step = i - 1;
-      const fast = outpostMul > 1 && (leavingCapital ? step < fastTiles : step >= tiles - fastTiles);
+      const fast = outpostMul > 1 && (leavingBase ? step < fastTiles : step >= tiles - fastTiles);
       const nearMul = nearCapitalMul(state, path[i]);
       if (nearMul > 1) near += 1;
       // 원교근공: 동맹 영지를 지나는 칸은 더 빠르다(정책 없거나 동맹 영지가 아니면 1)
@@ -218,30 +237,32 @@ export function planRoute(state: GameState, from: number, to: number, spt: numbe
     nearTiles: direct.near,
     stepSeconds: direct.steps,
   };
-  if (from === capital || to === capital) {
-    const far = from === capital ? to : from;
+  if (baseEnd !== null) {
+    const far = baseEnd === from ? to : from;
     const toSearch = bfs(state, to);
-    for (const post of outposts(state)) {
-      const mul = outpostSpeedMul(post);
+    // 경유 후보: 초소·성주성, 그리고 출발 끝이 초소면 본성도
+    const vias = [...posts.map((p) => p.index), ...(baseEnd !== capital && capital >= 0 ? [capital] : [])].filter((i) => i !== baseEnd);
+    for (const via of vias) {
+      const mul = segmentMul(via);
       if (mul <= 1) continue;
       let path: number[];
       let fastTiles: number;
-      if (post.index === far) {
+      if (via === far) {
         path = directPath;
         fastTiles = directTiles;
       } else {
-        const a = fromSearch.dist[post.index];
-        const b = toSearch.dist[post.index];
+        const a = fromSearch.dist[via];
+        const b = toSearch.dist[via];
         if (a < 0 || b < 0) continue;
-        // 본성에서 나갈 때는 앞 구간(본성 → 초소)이, 본성으로 올 때는 뒤 구간(초소 → 본성)이 빠르다.
-        fastTiles = from === capital ? a : b;
-        const first = pathFrom(fromSearch, post.index);
-        const second = pathFrom(toSearch, post.index).reverse();
+        // 거점·초소에서 나갈 때는 앞 구간(→ 경유 초소)이, 들어올 때는 뒤 구간(경유 초소 →)이 빠르다.
+        fastTiles = leavingBase ? a : b;
+        const first = pathFrom(fromSearch, via);
+        const second = pathFrom(toSearch, via).reverse();
         path = [...first, ...second.slice(1)];
       }
       const plan = timed(path, fastTiles, mul);
       if (plan.seconds < best.seconds) {
-        best = { ...best, via: post.index, path, tiles: path.length - 1, fastTiles, speedMul: mul, seconds: plan.seconds, nearTiles: plan.near, stepSeconds: plan.steps };
+        best = { ...best, via, path, tiles: path.length - 1, fastTiles, speedMul: mul, seconds: plan.seconds, nearTiles: plan.near, stepSeconds: plan.steps };
       }
     }
   }
