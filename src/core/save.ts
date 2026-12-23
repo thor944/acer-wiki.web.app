@@ -14,6 +14,7 @@ import { normalizePolicyResearch } from './policy-research';
 import { normalizeDiplomacy } from './embassy';
 import { normalizeMarket } from './market';
 import { normalizeJointAttacks } from './joint-attack';
+import { settlePlotBeasts } from './mapgen';
 
 const specsInvasion = specs.invasion;
 
@@ -198,6 +199,8 @@ function normalize(state: GameState): GameState {
   state.chests = Array.isArray(state.chests) ? state.chests : [];
   state.chestSeq = typeof state.chestSeq === 'number' ? state.chestSeq : state.chests.reduce((m, c) => Math.max(m, c.id + 1), 1);
   state.battleLog = Array.isArray(state.battleLog) ? state.battleLog : [];
+  // 짐승·산적은 자원지 안에만 둔다: 따로 있던 짐승 칸·산적 소굴은 일반 땅이 된다.
+  settlePlotBeasts(specs.map, state.tiles ?? []);
   state.battleSeq = typeof state.battleSeq === 'number' ? state.battleSeq : state.battleLog.reduce((m, e) => Math.max(m, e.id + 1), 1);
   state.castle = state.castle ?? emptyCastle();
   syncCastleLayout(state);

@@ -70,7 +70,7 @@ export interface TileCardConfirm {
   no: string;
 }
 
-/** 짐승·산적 칸 팝업 그림: 스킨 PNG 가 있으면 url, 없으면 자체 도트 svg. */
+/** 자원지를 지키는 짐승·산적 팝업 그림: 스킨 PNG 가 있으면 url, 없으면 자체 도트 svg. */
 export type TileCardPortrait = { url: string; alt: string } | { svg: string; alt: string };
 
 /** 짐승 이름 → 팝업 그림. */
@@ -91,7 +91,7 @@ export interface TileCardModel {
   index: number;
   kind: TileCardKind;
   name: string;
-  /** 짐승·산적 칸이면 그 그림 */
+  /** 짐승·산적이 지키는 자원지면 그 그림 */
   portrait: TileCardPortrait | null;
   coords: string;
   /** `황야 (26,24)` */
@@ -198,7 +198,7 @@ export function betrayalConfirm(skin: Skin, state: GameState, index: number): Ti
 /**
  * 타일 카드 버튼 분기.
  * - 내 거점·내 영토: [진입] + [행군]
- * - 산적 소굴(야수 칸): [점령]만
+ * - 짐승·산적이 지키는 자원지: [점령]만
  * - 무주지: [진입] + [점령]
  * - 다른 세력 영토: [진입] + [점령] + [외교]
  */

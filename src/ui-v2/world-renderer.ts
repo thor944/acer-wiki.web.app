@@ -1,7 +1,7 @@
 /**
  * v2 월드맵 캔버스 렌더러.
  * 따뜻한 주황 황토 바탕(칸보다 잘게 번지는 얼룩) 위에 호수·큰 바위산·가을 숲 무리·돌무더기·건초·
- * 여러 칸 크기의 거점 성·산적 소굴을 도트로 그린다.
+ * 여러 칸 크기의 거점 성을 도트로 그린다. 자원지를 지키는 짐승은 고른 칸에만 띄운다.
  * 지형 데이터는 읽기만 하고, 같은 지형이 넓게 이어져도 바둑판처럼 보이지 않게 잡음으로 장식을 흩뿌린다.
  * 스킨 스프라이트·계절 팔레트에 기대지 않으므로 default·korea·steppe 어느 스킨에서도 같은 모습이다.
  */
@@ -9,7 +9,7 @@ import { tileToScreen, visibleTileRange, type Camera, type Viewport } from '../c
 import type { GameState, Tile } from '../core/types';
 import { V2_MAP, V2_TOKENS } from './tokens';
 import { Grid, OUTLINE, type Pattern } from './pixel-grid';
-import { isBandit, monsterPattern } from './monster-art';
+import { monsterPattern } from './monster-art';
 import { LORD_CASTLE_ROWS, OUTPOST_COLORS, OUTPOST_ROWS } from './outpost-art';
 import { specs } from '../spec';
 
@@ -254,50 +254,6 @@ function buildPalace(): Pattern {
 }
 const PALACE = buildPalace();
 
-/** 산적 소굴(약 2칸 폭): 통나무 목책, 주황 천막 지붕, 뿔 해골 장식, 청록 옷 보초. */
-function buildDen(): Pattern {
-  const g = new Grid(32, 28);
-  // 천막 지붕
-  g.trap(16, 5, 15, 3, 13, 'o');
-  for (let y = 7; y <= 15; y += 2) g.trap(16, y, y, 3 + Math.round((10 * (y - 5)) / 10), 3 + Math.round((10 * (y - 5)) / 10), 'O');
-  g.rect(15, 5, 16, 15, 'd');
-  // 해골 장식
-  g.rect(13, 2, 18, 6, 'w');
-  g.rect(14, 4, 14, 4, 'x');
-  g.rect(17, 4, 17, 4, 'x');
-  g.rect(10, 1, 12, 2, 'w');
-  g.rect(19, 1, 21, 2, 'w');
-  g.set(9, 0, 'w');
-  g.set(22, 0, 'w');
-  // 목책(통나무)
-  for (let x = 1; x <= 30; x += 1) {
-    const top = x % 3 === 0 ? 15 : 16;
-    g.rect(x, top, x, 26, x % 3 === 1 ? 'B' : 'b');
-  }
-  // 문
-  g.rect(12, 17, 19, 27, 'd');
-  for (let y = 18; y <= 26; y += 2) g.rect(13, y, 18, y, 'D');
-  // 보초 둘
-  for (const x of [3, 26]) {
-    g.rect(x, 17, x + 2, 19, 'h');
-    g.rect(x, 20, x + 2, 24, 'c');
-    g.rect(x, 25, x + 2, 26, 'b');
-  }
-  return g.outline().pattern({
-    o: '#E0703A',
-    O: '#F29A52',
-    d: '#B8452E',
-    D: '#E7865A',
-    w: '#F2EBDC',
-    x: '#3A2A22',
-    b: '#7A5236',
-    B: '#9E7048',
-    h: '#E8C9A0',
-    c: '#3F9A8C',
-    k: OUTLINE,
-  });
-}
-const DEN = buildDen();
 
 const spriteCache = new Map<Pattern, HTMLCanvasElement | null>();
 
@@ -776,7 +732,7 @@ export function renderWorld(ctx: CanvasRenderingContext2D, state: GameState, opt
     for (let y = y0; y <= y1; y += 1) {
       for (let x = x0; x <= x1; x += 1) {
         const tile = at(x, y);
-        if (!tile || tile.terrain === 'water' || capitals.has(tile.index) || tile.beast) continue;
+        if (!tile || tile.terrain === 'water' || capitals.has(tile.index)) continue;
         const { cx, left, top } = corner(x, y);
         const r = hash(x, y, seed + 3);
         const r2 = hash(x, y, seed + 4);
@@ -851,23 +807,6 @@ export function renderWorld(ctx: CanvasRenderingContext2D, state: GameState, opt
       }
     }
   }
-  // 짐승은 그 짐승 그림, 산적은 목책 산적 소굴. 칸이 많아 이름표는 팝업에만 둔다.
-  for (let y = y0; y <= y1; y += 1)
-    for (let x = x0; x <= x1; x += 1) {
-      const tile = at(x, y);
-      if (!tile?.beast) continue;
-      const { cx, cy, top } = corner(x, y);
-      if (!detail) {
-        ctx.fillStyle = V2_TOKENS.red;
-        ctx.fillRect(cx - s * 0.2, cy - s * 0.2, s * 0.4, s * 0.4);
-        continue;
-      }
-      if (isBandit(tile.beast.name)) push(DEN, cx, top + s * 0.98, (s * 1.15) / 32);
-      else {
-        const art = monsterPattern(tile.beast.name);
-        push(art, cx, top + s * 0.94, (s * 1.0) / 22);
-      }
-    }
   // 거점 성: 시작 2×2 영지가 있으면 그 네 칸 가운데에 앉히고, 없으면 거점 칸에 맞춘다. 이름표·깃발로 세력 구분.
   if (opts.onArtReady) artReady = opts.onArtReady;
   const dpr = typeof ctx.getTransform === 'function' ? ctx.getTransform().a || 1 : 1;
@@ -925,10 +864,14 @@ export function renderWorld(ctx: CanvasRenderingContext2D, state: GameState, opt
   for (const index of opts.candidates) outline(index, V2_TOKENS.gold, []);
   for (const index of opts.sortieTargets) outline(index, '#FFFFFF', [4, 3]);
 
-  // 5) 선택 칸 코너 하이라이트
+  // 5) 선택 칸 코너 하이라이트. 자원지를 지키는 짐승은 지도에 늘 그리지 않고, 고른 칸에만 그 위에 띄운다.
   const sel = opts.selected !== null ? state.tiles[opts.selected] : undefined;
   if (sel) {
     const p = tileToScreen(sel.x, sel.y, camera, viewport, tilePx);
+    if (sel.beast && detail) {
+      const art = monsterPattern(sel.beast.name);
+      drawPattern(ctx, art, p.x, p.y + s * 0.42, (s * 0.92) / art.rows[0].length);
+    }
     const lw = Math.max(2, Math.round(s * 0.09));
     ctx.strokeStyle = V2_MAP.select;
     ctx.lineWidth = lw;

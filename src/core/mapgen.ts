@@ -94,20 +94,62 @@ function keepMainLandmass(terrain: TerrainId[], width: number, height: number, s
   return out;
 }
 
+/**
+ * 자원지 레벨·종류에 맞는 수비 짐승 후보(map.json plotBeasts). 표가 없거나 비면 fallback.
+ * 레벨이 표보다 높으면 가장 높은 레벨 줄을 쓴다.
+ */
+export function plotBeastNames(spec: MapSpec, plot: Plot, fallback: string[] = []): string[] {
+  const table = spec.plotBeasts?.byLevel;
+  if (!table) return fallback;
+  const levels = Object.keys(table)
+    .map(Number)
+    .filter((l) => l <= plot.level)
+    .sort((a, b) => b - a);
+  for (const l of levels) {
+    const names = (table[String(l)] ?? []).filter((e) => !e.kinds || e.kinds.includes(plot.kind)).map((e) => e.name);
+    if (names.length > 0) return names;
+  }
+  return fallback;
+}
+
+/** 자원지 수비 짐승. 종류는 자원지 레벨 표(plotBeastNames)에서, 수치는 레벨·중앙 거리로 정한다. */
 export function beastFor(rng: Rng, spec: MapSpec, plot: Plot, distanceRatio: number, names: string[]): Beast {
   const levelScale = spec.plotLevelScale[String(plot.level)] ?? 1;
   const base = 60 + 40 * levelScale;
   const dist = 1 + spec.levelDistanceScale * distanceRatio * 8;
   const hp = Math.round(base * dist * (0.9 + rng() * 0.2));
   const atk = Math.round((6 + plot.level * 3) * dist * (0.9 + rng() * 0.2));
+  const candidates = plotBeastNames(spec, plot, names);
   return {
-    name: pick(rng, names),
+    name: pick(rng, candidates.length > 0 ? candidates : names),
     level: plot.level,
     hp,
     atk,
     moveRange: 3,
     attackRange: 1,
   };
+}
+
+/**
+ * 예전 세이브 정리: 짐승·산적은 이제 자원지 안에만 있다.
+ * 자원지가 아닌 칸(짐승 칸·산적 소굴)의 짐승은 없애 일반 땅으로 두고,
+ * 자원지 짐승 이름이 그 레벨 표에 없으면 표 안의 짐승으로 바꾼다(HP·공격력은 그대로). 바뀐 칸 수를 돌려준다.
+ */
+export function settlePlotBeasts(spec: MapSpec, tiles: Tile[]): number {
+  let changed = 0;
+  for (const tile of tiles) {
+    if (!tile.beast) continue;
+    if (!tile.plot) {
+      tile.beast = null;
+      changed += 1;
+      continue;
+    }
+    const names = plotBeastNames(spec, tile.plot);
+    if (names.length === 0 || names.includes(tile.beast.name)) continue;
+    tile.beast = { ...tile.beast, name: names[tile.index % names.length] };
+    changed += 1;
+  }
+  return changed;
 }
 
 export function generateMap(spec: MapSpec, opts: MapGenOptions): Tile[] {
@@ -155,11 +197,9 @@ export function generateMap(spec: MapSpec, opts: MapGenOptions): Tile[] {
       else if (r < 0.02) structure = 'watchtower';
     }
 
+    // 짐승·산적은 자원지 안의 수비군으로만 둔다(따로 칸을 차지하는 짐승·산적 소굴 없음).
     let beast: Beast | null = null;
-    if (plot && chance(rng, 0.55)) beast = beastFor(rng, spec, plot, distanceRatio, beastNames);
-    else if (structure && chance(rng, 0.7)) {
-      beast = beastFor(rng, spec, { kind: 'crop', level: 2 }, distanceRatio, beastNames);
-    }
+    if (plot && chance(rng, spec.plotBeasts?.chance ?? 0.55)) beast = beastFor(rng, spec, plot, distanceRatio, beastNames);
 
     tiles.push({
       index: i,

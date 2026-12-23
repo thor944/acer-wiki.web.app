@@ -193,6 +193,12 @@ export interface MapSpec {
     levels: { level: number; chance: number; minStartDistance: number; tileLevelBonus: number }[];
     note?: string;
   };
+  /** 자원지 수비 짐승: 레벨별 후보(kinds 가 있으면 그 자원지에서만). 짐승은 자원지에만 있다. */
+  plotBeasts?: {
+    chance: number;
+    byLevel: Record<string, { name: string; kinds?: string[] }[]>;
+    note?: string;
+  };
   levelDistanceScale: number;
   resources: { id: string; name: string; premium?: boolean; item?: boolean }[];
   buildings: BuildingDef[];

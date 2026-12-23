@@ -75,7 +75,7 @@ describe('다른 세력(AI) 초소·성주성', () => {
     const state = started();
     const f = aiFaction(state);
     growAround(state, f, 6);
-    const tile = state.tiles.find((t) => t.owner === f.id && t.index !== f.capital && !t.structure && t.terrain === 'plain')!;
+    const tile = state.tiles.find((t) => t.owner === f.id && t.index !== f.capital && !t.structure && !t.beast && (t.terrain === 'plain' || t.terrain === 'forest' || t.terrain === 'hill'))!;
     const before = defenderSide(state, tile).defense;
     f.outposts = [{ index: tile.index, level: 3, buildEndsAt: null }];
     expect(defenderSide(state, tile).defense).toBeCloseTo(before + 0.15);
