@@ -29,7 +29,7 @@ import {
   type ReplayTimeline,
 } from '../core/battle-replay';
 import type { BattleReport } from '../core/types';
-import { actorMotion, buffRays, buffTone, lungeOffset, nockTiming, nocks, shotAngle, shotArcs } from './battle-motion';
+import { actorMotion, attackStyleOf, buffRays, buffTone, lungeOffset, nockTiming, nocks, shotAngle, shotArcs } from './battle-motion';
 import './battle-motion.css';
 
 /**
@@ -204,7 +204,9 @@ function restartClass(node: HTMLElement, className: string): void {
 }
 
 /** 몸통에 거는 모션 클래스 — 새 모션을 걸기 전에 지난 것을 지운다. */
-const MOTION_CLASSES = ['lunge', 'lunge-beast', 'shoot', 'lob', 'cast', 'step'] as const;
+const MOTION_CLASSES = ['lunge', 'lunge-double', 'swing', 'chop', 'shove', 'charge', 'lunge-beast', 'shoot', 'shoot-horse', 'crank', 'recoil', 'lob', 'cast', 'step'] as const;
+/** 제자리에서 하는 원거리·시전 몸짓 */
+const IN_PLACE_MOTIONS = new Set<string>(['shoot', 'shoot-horse', 'crank', 'recoil', 'lob', 'cast']);
 
 function removeLater(node: HTMLElement, ms: number): void {
   setTimeout(() => node.remove(), ms);
@@ -490,7 +492,8 @@ export function buildReplayArena(
       const timing = nockTiming(impactMs);
       shot.classList.add('nocked');
       shot.style.setProperty('--launch-ms', `${timing.launch}ms`);
-      nock(from, a, b, timing.total, event.projectile);
+      const load = actorMotion(event.kind, from.group.beast, event.projectile, styleOf(from.group));
+      nock(from, a, b, timing.total, `${event.projectile}${load === 'crank' || load === 'recoil' ? ' load' : ''}`);
     }
     shot.append(el('i', { className: 'shot-core' }));
     fx.append(shot);
@@ -517,29 +520,45 @@ export function buildReplayArena(
     removeLater(hand, Math.ceil(totalMs * 4) + 200);
   };
 
+  /** 병종별 공격 모양(몸짓·적중 효과·돌진 거리) */
+  const styleOf = (group: ReplayGroup) => attackStyleOf(group.soldierId, timeline.roster[group.unitId]?.classId, group.beast);
+
+  /** 돌진할 때 발밑에 이는 먼지 */
+  const dust = (node: GroupNode) => {
+    const pos = posOf(node.group, current[node.group.key]);
+    const puff = el('div', { className: 'replay-dust' }, [el('i'), el('i'), el('i')]);
+    puff.style.left = `${pos.x}%`;
+    puff.style.top = `${pos.y}%`;
+    puff.style.setProperty('--unit-scale', String(node.cell.scale));
+    fx.append(puff);
+    removeLater(puff, 900);
+  };
+
   const lunge = (event: ReplayEvent) => {
     const from = event.actor ? nodes.get(event.actor) : undefined;
     const to = event.target ? nodes.get(event.target) : undefined;
     if (!from || !to || from === to) return;
     const a = posOf(from.group, current[from.group.key]);
     const b = posOf(to.group, current[to.group.key]);
-    // 상자 크기 = 칸 크기(전장의 1/9) × 배율. 거리의 45% 만큼 돌진하고, 준비 동작에서 조금 물러선다.
-    const off = lungeOffset(a, b, (100 / 9) * from.cell.scale);
+    const style = styleOf(from.group);
+    // 상자 크기 = 칸 크기(전장의 1/9) × 배율. 병종별 거리만큼 돌진하고, 준비 동작에서 조금 물러선다.
+    const off = lungeOffset(a, b, (100 / 9) * from.cell.scale, style.reach);
     from.body.style.setProperty('--lunge-x', `${off.x}%`);
     from.body.style.setProperty('--lunge-y', `${off.y}%`);
     from.body.style.setProperty('--back-x', `${off.backX}%`);
     from.body.style.setProperty('--back-y', `${off.backY}%`);
-    const motion = actorMotion(event.kind, from.group.beast, event.projectile);
+    const motion = actorMotion(event.kind, from.group.beast, event.projectile, style) ?? 'lunge';
     for (const c of MOTION_CLASSES) from.body.classList.remove(c);
-    restartClass(from.body, motion === 'lunge-beast' ? 'lunge-beast' : 'lunge');
+    restartClass(from.body, motion);
+    if (style.dust) dust(from);
   };
 
   /** 원거리·시전: 제자리에서 뒤로 움찔(활 당기기)·몸을 웅크렸다 펴기. */
   const windUp = (event: ReplayEvent) => {
     const from = event.actor ? nodes.get(event.actor) : undefined;
     if (!from) return;
-    const motion = actorMotion(event.kind, from.group.beast, event.projectile);
-    if (motion !== 'shoot' && motion !== 'lob' && motion !== 'cast') return;
+    const motion = actorMotion(event.kind, from.group.beast, event.projectile, styleOf(from.group));
+    if (!motion || !IN_PLACE_MOTIONS.has(motion)) return;
     const to = event.target ? nodes.get(event.target) : undefined;
     if (to && to !== from) {
       const off = lungeOffset(posOf(from.group, current[from.group.key]), posOf(to.group, current[to.group.key]), (100 / 9) * from.cell.scale, 0.45, 0.25);
@@ -601,7 +620,18 @@ export function buildReplayArena(
     const to = event.target ? nodes.get(event.target) : undefined;
     if (!to) return;
     const p = posOf(to.group, current[to.group.key]);
-    const arc = el('div', { className: `replay-slash${event.kind === 'skill' ? ' big' : ''}` });
+    const from0 = event.actor ? nodes.get(event.actor) : undefined;
+    const mark = from0 ? styleOf(from0.group).impact : 'cleave';
+    // 찌르기·두 번 찌르기 = 곧은 줄기, 휘두르기 = 초승달, 내려찍기 = 충격 별, 들이받기 = 짧은 호+먼지, 짐승 = 세 줄 발톱
+    const arc = el('div', { className: `replay-slash mark-${mark}${event.kind === 'skill' ? ' big' : ''}` });
+    if (mark === 'claw' || mark === 'double' || mark === 'smash') {
+      const n = mark === 'claw' ? 3 : mark === 'double' ? 2 : 6;
+      for (let i = 0; i < n; i += 1) {
+        const piece = el('i', { className: 'mark-piece' });
+        piece.style.setProperty('--i', String(i));
+        arc.append(piece);
+      }
+    }
     arc.style.left = `${p.x}%`;
     arc.style.top = `${p.y}%`;
     arc.style.setProperty('--unit-scale', String(to.cell.scale));

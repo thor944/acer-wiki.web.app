@@ -5,7 +5,7 @@ import { makeBeastUnit, makeUnit, simulateBattle, type Unit } from '../src/core/
 import { mulberry32 } from '../src/core/rng';
 import { attachRoster } from '../src/core/battle-replay';
 import { buildReplayArena, replayControllerOf } from '../src/ui/battle-replay-view';
-import { actorMotion, buffRays, buffTone, lungeOffset, NOCK_RELEASE_AT, nockTiming, nocks, shotAngle, shotArcs } from '../src/ui/battle-motion';
+import { actorMotion, attackStyleOf, SOLDIER_ATTACK_STYLES, buffRays, buffTone, lungeOffset, NOCK_RELEASE_AT, nockTiming, nocks, shotAngle, shotArcs } from '../src/ui/battle-motion';
 import { getSkin } from '../src/skins';
 import type { BattleReport, BattleReportLine, BattleRosterUnit } from '../src/core/types';
 
@@ -13,6 +13,56 @@ import type { BattleReport, BattleReportLine, BattleRosterUnit } from '../src/co
  * 전장 리플레이 모션(영상 2~5번: 짐승·병사 공격과 이동, 버프, 병사 공격, 궁수 공격).
  * 전투 결과는 그대로 두고 연출용 클래스만 바뀌는지 본다.
  */
+
+describe('병종별 공격 모양', () => {
+  it('병사 26종 모두 공격 모양이 정해져 있다(스펙과 표가 어긋나지 않는다)', () => {
+    const ids = specs.soldiers.soldiers.map((x) => x.id);
+    expect(ids.length).toBeGreaterThanOrEqual(26);
+    for (const id of ids) expect(SOLDIER_ATTACK_STYLES[id], id).toBeTruthy();
+    for (const id of Object.keys(SOLDIER_ATTACK_STYLES)) expect(ids).toContain(id);
+  });
+
+  it('무기에 맞는 몸짓: 창 찌르기·쌍창 두 번·장병기 휘두르기·도끼/망치 내려찍기·방패 밀기·기병 돌진', () => {
+    const melee = (id: string) => actorMotion('melee', false, null, attackStyleOf(id, undefined, false));
+    expect(melee('long_spear')).toBe('lunge');
+    expect(melee('long_pike')).toBe('lunge');
+    expect(melee('spear_shield')).toBe('lunge');
+    expect(melee('twin_spear')).toBe('lunge-double');
+    for (const id of ['ji_halberd', 'mo_dao', 'long_sword', 'greatsword_shield']) expect(melee(id)).toBe('swing');
+    expect(melee('axe_shield')).toBe('chop');
+    expect(melee('mace_shield')).toBe('chop');
+    expect(melee('sword_shield')).toBe('shove');
+    expect(melee('heavy_shield')).toBe('shove');
+    for (const id of ['cavalry_sword', 'cavalry_spear', 'cavalry_saber', 'heavy_cavalry', 'cavalry_axe', 'cavalry_bow']) expect(melee(id)).toBe('charge');
+  });
+
+  it('원거리: 활은 당겨 쏘기, 기병 활은 출렁이며, 쇠뇌는 반동·감기, 쇠뇌차는 큰 반동, 투석차는 던지기', () => {
+    const ranged = (id: string, p: 'arrow' | 'bolt' | 'stone' | 'fire' | 'poison') => actorMotion('ranged', false, p, attackStyleOf(id, undefined, false));
+    expect(ranged('longbow', 'arrow')).toBe('shoot');
+    expect(ranged('hunter', 'arrow')).toBe('shoot');
+    expect(ranged('fire_bow', 'fire')).toBe('shoot');
+    expect(ranged('poison_bow', 'poison')).toBe('shoot');
+    expect(ranged('cavalry_bow', 'arrow')).toBe('shoot-horse');
+    expect(ranged('crossbow', 'bolt')).toBe('crank');
+    expect(ranged('heavy_crossbow', 'bolt')).toBe('crank');
+    expect(ranged('ballista_cart', 'bolt')).toBe('recoil');
+    expect(ranged('catapult', 'stone')).toBe('lob');
+  });
+
+  it('적중 자국과 돌진 거리: 기병은 멀리·먼지, 짐승은 발톱, 모르는 병사는 병과로', () => {
+    expect(attackStyleOf('long_spear', 'spear', false).impact).toBe('thrust');
+    expect(attackStyleOf('twin_spear', 'spear', false).impact).toBe('double');
+    expect(attackStyleOf('mace_shield', 'shield', false).impact).toBe('smash');
+    expect(attackStyleOf('mo_dao', 'spear', false).impact).toBe('cleave');
+    const horse = attackStyleOf('cavalry_spear', 'cavalry', false);
+    expect(horse.reach).toBeGreaterThan(attackStyleOf('long_spear', 'spear', false).reach);
+    expect(horse.dust).toBe(true);
+    expect(attackStyleOf('anything', 'monster', true).impact).toBe('claw');
+    expect(attackStyleOf('anything', 'monster', true).melee).toBe('lunge-beast');
+    expect(attackStyleOf('new_unit', 'cavalry', false).melee).toBe('charge');
+    expect(attackStyleOf('new_unit', undefined, false).melee).toBe('lunge');
+  });
+});
 
 describe('모션 선택 (순수 함수)', () => {
   it('짐승은 일어섰다 덮치고, 병사는 찌르고, 원거리는 쏘고, 돌은 던진다', () => {
@@ -216,5 +266,43 @@ describe('전장 모션 — 이동·버프 (각본 전투)', () => {
     expect(fx.has('buff:gold')).toBe(true);
     expect(fx.has('buff:heal')).toBe(true);
     expect(fx.has('buff:aura')).toBe(true);
+  });
+});
+
+describe('전장 모션 — 병종별 근접 공격 (DOM)', () => {
+  it('쌍창·장과·도끼·방패·기병이 각자 다른 몸짓과 적중 자국으로 싸운다', () => {
+    const ids = ['twin_spear', 'ji_halberd', 'axe_shield', 'heavy_shield', 'cavalry_axe', 'mace_shield'];
+    const attackers = ids.map((id, i) => makeUnit(id, 3, 'attacker', `${i}-0`, { pos: i % 3 }));
+    const defenders = [
+      makeBeastUnit({ name: '곰', level: 5, hp: 6000, atk: 30, moveRange: 1, attackRange: 1 }, 'defender', '7'),
+      ...[0, 1].map((i) => makeUnit('sword_shield', 3, 'defender', `g0-${i}`, { pos: 0 })),
+    ];
+    const { body, fx } = playAndCollect(battle(attackers, defenders, 5));
+    for (const m of ['lunge-double', 'swing', 'chop', 'shove', 'charge']) expect(body.has(m), m).toBe(true);
+    for (const m of ['mark-double', 'mark-cleave', 'mark-smash', 'mark-shove', 'mark-claw']) expect(fx.has(m), m).toBe(true);
+    expect(fx.has('replay-dust')).toBe(true);
+  });
+
+  it('쇠뇌는 반동·감기 몸짓과 홈에 밀어 넣는 장전, 기병 활은 출렁이며 쏜다', () => {
+    const attackers = [makeUnit('crossbow', 3, 'attacker', '0-0', { pos: 1 }), makeUnit('cavalry_bow', 3, 'attacker', '1-0', { pos: 1 }), makeUnit('long_spear', 3, 'attacker', '2-0', { pos: 0 })];
+    const defenders = [0, 1].map((i) => makeUnit('sword_shield', 3, 'defender', `g0-${i}`, { pos: 0 }));
+    const report = battle(attackers, defenders, 9);
+    const arena = buildReplayArena(getSkin('korea'), report, (_id, fb) => fb, { autoplay: false, restart: true })!;
+    document.body.append(arena);
+    const ctl = replayControllerOf(arena)!;
+    const seen = new Set<string>();
+    ctl.setSpeed(1);
+    ctl.play();
+    let guard = 0;
+    while (!ctl.finished && guard < 20000) {
+      ctl.advance(25);
+      guard += 1;
+      arena.querySelectorAll<HTMLElement>('.replay-body').forEach((b) => b.classList.forEach((c) => seen.add(c)));
+      if (arena.querySelector('.replay-nock.load')) seen.add('nock-load');
+    }
+    arena.remove();
+    expect(seen.has('crank')).toBe(true);
+    expect(seen.has('nock-load')).toBe(true);
+    expect(seen.has('shoot-horse')).toBe(true);
   });
 });
