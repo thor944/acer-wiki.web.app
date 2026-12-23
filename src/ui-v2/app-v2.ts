@@ -16,6 +16,7 @@ import { startHeal } from '../core/hospital';
 import { jointMarchPosition, marchingJoints, requestJointAttack } from '../core/joint-attack';
 import { tradeWithAlly } from '../core/market';
 import { startPolicyResearch } from '../core/policy-research';
+import { marchCarries } from '../core/squads';
 import { fmtDuration, marchPosition, nowSec, sortieTargets, startRecall, startTransfer } from '../core/march';
 import { BrowserStorage, saveGame } from '../core/save';
 import type { BattleReport, GameState } from '../core/types';
@@ -833,7 +834,7 @@ export class AppV2 extends App {
     const own: MarchLine[] = state.marches.map((m) => {
       const pos = marchPosition(state, m);
       const tileXY = (i: number) => ({ x: state.tiles[i].x, y: state.tiles[i].y });
-      const troops = (m.usesArmy ? state.army : m.troops).reduce((n, s) => n + s.count, 0);
+      const troops = (m.usesArmy ? state.army.filter((q) => marchCarries(m, q.soldierId)) : m.troops).reduce((n, s) => n + s.count, 0);
       return {
         id: m.id,
         pos: { x: pos.x, y: pos.y },

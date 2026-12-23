@@ -1,7 +1,8 @@
 /**
  * 행군 대열(순수 계산): 선두(지휘 깃발) 뒤로 병사 투구가 몇 줄씩 늘어서 지나온 길을 따라 걷는다.
  *
- * 참고 영상: 성에서 목적지로 가는 점선 위를 투구 줄(한 줄 4~5명)이 길게 이어 걷고, 맨 앞에 장수가 선다.
+ * 참고 영상: 성에서 목적지로 가는 점선 위를 투구 줄(한 줄 4~5명)이 걷고, 맨 앞에 장수가 선다.
+ * 행군 1건 = 팀 1개라 대열은 팀당 1줄이다(병력 수와 상관없이).
  * 대열은 지나온 경로(꺾인 곳 포함)를 그대로 따라가며, 아직 출발 칸을 벗어나지 못한 줄은 그리지 않는다
  * (성문에서 줄이 하나씩 빠져나오는 모습).
  *
@@ -34,9 +35,9 @@ export interface MarchColumn {
 export const COLUMN = {
   /** 한 줄 인원(투구 수) */
   perRow: 5,
-  /** 줄 수 범위 */
-  minRows: 2,
-  maxRows: 12,
+  /** 줄 수 범위: 팀 1개 = 1줄 */
+  minRows: 1,
+  maxRows: 1,
   /** 줄 하나가 나타내는 병력 */
   troopsPerRow: 25,
   /** 줄 간격(칸) */
@@ -49,7 +50,7 @@ export const COLUMN = {
   stepMs: 480,
 } as const;
 
-/** 병력 → 대열 줄 수. 병력 0 이면 줄 없음. */
+/** 병력 → 대열 줄 수(팀당 1줄). 병력 0 이면 줄 없음. */
 export function columnRows(troops: number): number {
   if (!(troops > 0)) return 0;
   return Math.max(COLUMN.minRows, Math.min(COLUMN.maxRows, Math.ceil(troops / COLUMN.troopsPerRow)));
