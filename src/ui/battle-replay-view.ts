@@ -3,6 +3,7 @@ import { t, type Skin } from '../skins';
 import { unitSpriteScaleFor, unitSpriteUrlFor } from './sprites';
 import { icon, type IconId } from './icons';
 import { heroSpriteUrl } from '../skins/assets/units';
+import { unitPoses } from '../skins/poses';
 import {
   advanceTarget,
   advancedCell,
@@ -142,6 +143,7 @@ function groupNode(
   const body = el('div', { className: 'replay-body' });
   const url = unitSpriteUrlFor(skin, group.unitId);
   const token = el('div', { className: 'replay-token', textContent: nameOf(group.unitId, group.soldierId).slice(0, 1) });
+  const poses = unitPoses(skin, group.unitId);
   if (url) {
     const img = el('img', { className: 'replay-sprite', src: url, alt: '' });
     img.decoding = 'async';
@@ -154,6 +156,34 @@ function groupNode(
       token.style.display = '';
     });
     body.append(img, token);
+    if (poses) {
+      // 동작 그림: 서기 그림이 기본 그림 자리를 대신하고, 몸짓마다 준비·타격·걷기·버프 그림으로 바뀐다(CSS 가 시간을 맞춘다).
+      const layer = el('div', { className: `replay-poses${flip ? ' flip' : ''}` });
+      if (scale !== 1) layer.style.setProperty('--sprite-scale', String(scale));
+      const frames: [string, string][] = [
+        ['idle', poses.idle],
+        ['walk', poses.walk],
+        ['buff', poses.buff],
+        ...poses.attack.map((src, i): [string, string] => [`attack-${i}`, src]),
+        ...poses.skill.map((src, i): [string, string] => [`skill-${i}`, src]),
+      ];
+      for (const [role, src] of frames) {
+        const frame = el('img', { className: `pose ${role}`, src, alt: '' });
+        frame.decoding = 'async';
+        if (role === 'idle') {
+          // 서기 그림이 없으면 동작 그림을 접고 기본 그림으로 돌아간다.
+          frame.addEventListener('error', () => {
+            layer.remove();
+            body.classList.remove('has-poses');
+          });
+        }
+        layer.append(frame);
+      }
+      body.dataset.attackFrames = String(poses.attack.length);
+      body.dataset.skillFrames = String(poses.skill.length);
+      body.classList.add('has-poses');
+      body.append(layer);
+    }
   } else {
     body.append(token);
   }
@@ -201,6 +231,42 @@ function restartClass(node: HTMLElement, className: string): void {
   node.classList.remove(className);
   void node.offsetWidth;
   node.classList.add(className);
+}
+
+/** 동작 그림을 바꿔 끼우는 클래스(has-poses 인 몸통만) */
+const POSE_CLASSES = ['pose-attack', 'pose-skill', 'pose-walk', 'pose-buff', 'seq2', 'seq3'] as const;
+/** 몸짓마다 걸리는 시간(ms) — battle-motion.css 의 애니메이션 길이와 같다. 화살 계열은 --nock-ms 를 따른다. */
+const MOTION_MS: Record<string, number> = {
+  step: 280,
+  lunge: 480,
+  'lunge-double': 520,
+  swing: 540,
+  chop: 540,
+  shove: 440,
+  charge: 600,
+  'lunge-beast': 600,
+  shoot: 420,
+  'shoot-horse': 420,
+  crank: 420,
+  recoil: 420,
+  lob: 480,
+  cast: 520,
+};
+
+/**
+ * 동작 그림 재생: 공격·스킬은 준비 → 타격(원거리는 당기기 → 겨누기 → 놓기), 걷기·버프는 한 장.
+ * 몸짓(모션 클래스)과 같은 길이로 CSS 가 그림을 바꾸고, 끝나면 서기 그림으로 돌아온다(배속·일시정지도 같이 따른다).
+ */
+function playPose(body: HTMLElement, kind: 'attack' | 'skill' | 'walk' | 'buff', ms: number): void {
+  if (!body.classList.contains('has-poses')) return;
+  for (const c of POSE_CLASSES) body.classList.remove(c);
+  body.style.setProperty('--pose-ms', `${Math.max(1, Math.round(ms))}ms`);
+  void body.offsetWidth;
+  body.classList.add(`pose-${kind}`);
+  if (kind === 'attack' || kind === 'skill') {
+    const n = Number(body.dataset[kind === 'attack' ? 'attackFrames' : 'skillFrames'] ?? 2);
+    body.classList.add(n >= 3 ? 'seq3' : 'seq2');
+  }
 }
 
 /** 몸통에 거는 모션 클래스 — 새 모션을 걸기 전에 지난 것을 지운다. */
@@ -498,6 +564,7 @@ export function buildReplayArena(
       shot.style.setProperty('--launch-ms', `${timing.launch}ms`);
       const load = actorMotion(event.kind, from.group.beast, event.projectile, styleOf(from.group));
       nock(from, a, b, timing.total, `${event.projectile}${load === 'crank' || load === 'recoil' ? ' load' : ''}`);
+      playPose(from.body, event.kind === 'skill' ? 'skill' : 'attack', timing.total);
     }
     shot.append(el('i', { className: 'shot-core' }));
     fx.append(shot);
@@ -554,6 +621,7 @@ export function buildReplayArena(
     const motion = actorMotion(event.kind, from.group.beast, event.projectile, style) ?? 'lunge';
     for (const c of MOTION_CLASSES) from.body.classList.remove(c);
     restartClass(from.body, motion);
+    playPose(from.body, event.kind === 'skill' ? 'skill' : 'attack', MOTION_MS[motion] ?? 480);
     if (style.dust) dust(from);
   };
 
@@ -574,6 +642,9 @@ export function buildReplayArena(
     }
     for (const c of MOTION_CLASSES) from.body.classList.remove(c);
     restartClass(from.body, motion);
+    // 화살·쇠뇌처럼 메겨 쏘는 몸짓은 장전 시간을 아는 projectile() 이 동작 그림을 건다.
+    if (motion === 'cast') playPose(from.body, 'buff', MOTION_MS.cast);
+    else if (!(event.projectile && nocks(event.projectile))) playPose(from.body, event.kind === 'skill' ? 'skill' : 'attack', MOTION_MS[motion] ?? 480);
   };
 
   /** 버프: 시전자 발밑 노란 반짝이(cast) / 대상에게 위로 솟는 빛줄기(aura). */
@@ -609,6 +680,7 @@ export function buildReplayArena(
     const node = nodes.get(key);
     if (!node || !before || before.advance === after.advance || after.alive === 0) return;
     restartClass(node.body, 'step');
+    playPose(node.body, 'walk', MOTION_MS.step);
   };
 
   const chargeHero = (key: string | null, reset: boolean) => {

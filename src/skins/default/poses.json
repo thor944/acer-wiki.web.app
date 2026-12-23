@@ -1,0 +1,289 @@
+{
+  "note": "전장 리플레이 동작 그림(tools/build_poses.py 가 만든다). 캔버스 384×288 = 기본 192×192 상자를 가운데 아래에 둔 크기.",
+  "basePath": "sprites/orig/poses",
+  "units": {
+    "long_spear": "motion1-spear",
+    "long_pike": "motion1-spear",
+    "ji_halberd": "janggwa",
+    "mo_dao": "maekdo",
+    "long_sword": "janggeom",
+    "twin_spear": "ssangchang",
+    "sword_shield": "motion2-shield",
+    "greatsword_shield": "motion2-shield",
+    "heavy_shield": "motion2-shield",
+    "spear_shield": "spear-shield",
+    "mace_shield": "hammer-shield",
+    "axe_shield": "axe-shield",
+    "longbow": "motion3-archer",
+    "hunter": "motion3-archer",
+    "poison_bow": "motion3-archer",
+    "fire_bow": "motion3-archer",
+    "crossbow": "crossbow",
+    "heavy_crossbow": "heavy-crossbow",
+    "cavalry_spear": "motion4-cavalry",
+    "heavy_cavalry": "motion4-cavalry",
+    "cavalry_sword": "cav-sword",
+    "cavalry_saber": "cav-blade",
+    "cavalry_axe": "cav-axe",
+    "cavalry_bow": "cav-bow",
+    "catapult": "catapult",
+    "ballista_cart": "ballista_cart"
+  },
+  "sets": {
+    "motion1-spear": {
+      "idle": "motion1-spear_0.png",
+      "walk": "motion1-spear_1.png",
+      "attack": [
+        "motion1-spear_3.png",
+        "motion1-spear_2.png"
+      ],
+      "skill": [
+        "motion1-spear_3.png",
+        "motion1-spear_4.png"
+      ],
+      "buff": "motion1-spear_5.png"
+    },
+    "motion2-shield": {
+      "idle": "motion2-shield_0.png",
+      "walk": "motion2-shield_1.png",
+      "attack": [
+        "motion2-shield_3.png",
+        "motion2-shield_2.png"
+      ],
+      "skill": [
+        "motion2-shield_3.png",
+        "motion2-shield_2.png"
+      ],
+      "buff": "motion2-shield_5.png"
+    },
+    "motion3-archer": {
+      "idle": "motion3-archer_0.png",
+      "walk": "motion3-archer_1.png",
+      "attack": [
+        "motion3-archer_2.png",
+        "motion3-archer_3.png",
+        "motion3-archer_4.png"
+      ],
+      "skill": [
+        "motion3-archer_2.png",
+        "motion3-archer_3.png",
+        "motion3-archer_4.png"
+      ],
+      "buff": "motion3-archer_5.png"
+    },
+    "motion4-cavalry": {
+      "idle": "motion4-cavalry_0.png",
+      "walk": "motion4-cavalry_1.png",
+      "attack": [
+        "motion4-cavalry_3.png",
+        "motion4-cavalry_2.png"
+      ],
+      "skill": [
+        "motion4-cavalry_3.png",
+        "motion4-cavalry_2.png"
+      ],
+      "buff": "motion4-cavalry_5.png"
+    },
+    "janggwa": {
+      "idle": "janggwa_0.png",
+      "walk": "janggwa_1.png",
+      "attack": [
+        "janggwa_4.png",
+        "janggwa_2.png"
+      ],
+      "skill": [
+        "janggwa_4.png",
+        "janggwa_3.png"
+      ],
+      "buff": "janggwa_5.png"
+    },
+    "maekdo": {
+      "idle": "maekdo_0.png",
+      "walk": "maekdo_1.png",
+      "attack": [
+        "maekdo_2.png",
+        "maekdo_3.png"
+      ],
+      "skill": [
+        "maekdo_2.png",
+        "maekdo_4.png"
+      ],
+      "buff": "maekdo_5.png"
+    },
+    "janggeom": {
+      "idle": "janggeom_0.png",
+      "walk": "janggeom_1.png",
+      "attack": [
+        "janggeom_3.png",
+        "janggeom_2.png"
+      ],
+      "skill": [
+        "janggeom_3.png",
+        "janggeom_4.png"
+      ],
+      "buff": "janggeom_5.png"
+    },
+    "ssangchang": {
+      "idle": "ssangchang_0.png",
+      "walk": "ssangchang_1.png",
+      "attack": [
+        "ssangchang_4.png",
+        "ssangchang_2.png"
+      ],
+      "skill": [
+        "ssangchang_4.png",
+        "ssangchang_3.png"
+      ],
+      "buff": "ssangchang_5.png"
+    },
+    "spear-shield": {
+      "idle": "spear-shield_0.png",
+      "walk": "spear-shield_1.png",
+      "attack": [
+        "spear-shield_4.png",
+        "spear-shield_2.png"
+      ],
+      "skill": [
+        "spear-shield_4.png",
+        "spear-shield_3.png"
+      ],
+      "buff": "spear-shield_5.png"
+    },
+    "hammer-shield": {
+      "idle": "hammer-shield_0.png",
+      "walk": "hammer-shield_1.png",
+      "attack": [
+        "hammer-shield_2.png",
+        "hammer-shield_3.png"
+      ],
+      "skill": [
+        "hammer-shield_2.png",
+        "hammer-shield_3.png"
+      ],
+      "buff": "hammer-shield_5.png"
+    },
+    "axe-shield": {
+      "idle": "axe-shield_0.png",
+      "walk": "axe-shield_1.png",
+      "attack": [
+        "axe-shield_2.png",
+        "axe-shield_3.png"
+      ],
+      "skill": [
+        "axe-shield_2.png",
+        "axe-shield_3.png"
+      ],
+      "buff": "axe-shield_5.png"
+    },
+    "crossbow": {
+      "idle": "crossbow_0.png",
+      "walk": "crossbow_1.png",
+      "attack": [
+        "crossbow_2.png",
+        "crossbow_3.png",
+        "crossbow_4.png"
+      ],
+      "skill": [
+        "crossbow_2.png",
+        "crossbow_3.png",
+        "crossbow_4.png"
+      ],
+      "buff": "crossbow_5.png"
+    },
+    "heavy-crossbow": {
+      "idle": "heavy-crossbow_0.png",
+      "walk": "heavy-crossbow_1.png",
+      "attack": [
+        "heavy-crossbow_2.png",
+        "heavy-crossbow_3.png",
+        "heavy-crossbow_4.png"
+      ],
+      "skill": [
+        "heavy-crossbow_2.png",
+        "heavy-crossbow_3.png",
+        "heavy-crossbow_4.png"
+      ],
+      "buff": "heavy-crossbow_5.png"
+    },
+    "cav-sword": {
+      "idle": "cav-sword_0.png",
+      "walk": "cav-sword_1.png",
+      "attack": [
+        "cav-sword_3.png",
+        "cav-sword_2.png"
+      ],
+      "skill": [
+        "cav-sword_3.png",
+        "cav-sword_4.png"
+      ],
+      "buff": "cav-sword_5.png"
+    },
+    "cav-blade": {
+      "idle": "cav-blade_0.png",
+      "walk": "cav-blade_1.png",
+      "attack": [
+        "cav-blade_3.png",
+        "cav-blade_2.png"
+      ],
+      "skill": [
+        "cav-blade_3.png",
+        "cav-blade_4.png"
+      ],
+      "buff": "cav-blade_5.png"
+    },
+    "cav-axe": {
+      "idle": "cav-axe_0.png",
+      "walk": "cav-axe_1.png",
+      "attack": [
+        "cav-axe_2.png",
+        "cav-axe_3.png"
+      ],
+      "skill": [
+        "cav-axe_2.png",
+        "cav-axe_4.png"
+      ],
+      "buff": "cav-axe_5.png"
+    },
+    "cav-bow": {
+      "idle": "cav-bow_0.png",
+      "walk": "cav-bow_1.png",
+      "attack": [
+        "cav-bow_2.png",
+        "cav-bow_3.png",
+        "cav-bow_4.png"
+      ],
+      "skill": [
+        "cav-bow_2.png",
+        "cav-bow_3.png",
+        "cav-bow_4.png"
+      ],
+      "buff": "cav-bow_5.png"
+    },
+    "catapult": {
+      "idle": "catapult_0.png",
+      "walk": "catapult_0.png",
+      "attack": [
+        "catapult_0.png",
+        "catapult_1.png"
+      ],
+      "skill": [
+        "catapult_0.png",
+        "catapult_1.png"
+      ],
+      "buff": "catapult_0.png"
+    },
+    "ballista_cart": {
+      "idle": "ballista_cart_2.png",
+      "walk": "ballista_cart_2.png",
+      "attack": [
+        "ballista_cart_2.png",
+        "ballista_cart_3.png"
+      ],
+      "skill": [
+        "ballista_cart_2.png",
+        "ballista_cart_3.png"
+      ],
+      "buff": "ballista_cart_2.png"
+    }
+  }
+}
