@@ -12,7 +12,7 @@ import { Grid, OUTLINE, type Pattern } from './pixel-grid';
 import { monsterPattern } from './monster-art';
 import { LORD_CASTLE_ROWS, OUTPOST_COLORS, OUTPOST_ROWS } from './outpost-art';
 import { specs } from '../spec';
-import { drawConstructionSite, type ConstructionSite } from './build-motion';
+import { constructionSites, drawConstructionSite, type ConstructionSite } from './build-motion';
 import { HOLDING_IMAGE_IDS, holdingImageUrl } from './building-images';
 import { marchColumn, type ColumnPoint } from './march-column';
 import { drawClash } from './battle-mark';
@@ -585,14 +585,26 @@ function holdingImage(id: string): HTMLImageElement | null {
   return null;
 }
 
-/** 칸 안 자원 건물 배치(칸 크기 비율): 하나면 크게 가운데, 여럿이면 작게 나란히. 초소가 있으면 왼쪽 아래 구석. */
-export function holdingBuildingSlots(count: number, withOutpost: boolean): { dx: number; dy: number; size: number }[] {
+/**
+ * 거점이 아닌 건물(초소·성주성·농장·벌목장·채석장)은 월드맵에서 딱 1칸 안에 그 칸을 채워 그린다.
+ * 한 칸에 건물이 하나면 칸을 꽉 채우고, 둘이면 좌우 반씩, 셋·넷이면 2×2 로 나눠 채운다(넷까지).
+ * dx = 칸 가운데 기준 가로 오프셋, dy = 칸 위 기준 바닥선, size = 폭(모두 칸 크기 비율).
+ */
+export function holdingBuildingSlots(count: number): { dx: number; dy: number; size: number }[] {
   if (count <= 0) return [];
-  if (withOutpost) return [{ dx: -0.27, dy: 0.98, size: 0.48 }];
-  if (count === 1) return [{ dx: 0, dy: 0.96, size: 0.9 }];
-  const size = count === 2 ? 0.62 : 0.52;
-  const step = count === 2 ? 0.4 : 0.3;
-  return Array.from({ length: Math.min(3, count) }, (_, i) => ({ dx: (i - (Math.min(3, count) - 1) / 2) * step, dy: i % 2 === 0 ? 0.96 : 0.78, size }));
+  if (count === 1) return [{ dx: 0, dy: 0.97, size: 0.94 }];
+  if (count === 2)
+    return [
+      { dx: -0.245, dy: 0.74, size: 0.48 },
+      { dx: 0.245, dy: 0.74, size: 0.48 },
+    ];
+  const cells = [
+    { dx: -0.245, dy: 0.49, size: 0.47 },
+    { dx: 0.245, dy: 0.49, size: 0.47 },
+    { dx: -0.245, dy: 0.98, size: 0.47 },
+    { dx: 0.245, dy: 0.98, size: 0.47 },
+  ];
+  return cells.slice(0, Math.min(4, count));
 }
 
 /**
@@ -782,29 +794,21 @@ export function renderWorld(ctx: CanvasRenderingContext2D, state: GameState, opt
   const posts = outpostLevels(state);
   const resourceBlds = holdingResourceBuildings(state);
   if (opts.onArtReady) artReady = opts.onArtReady;
-  const pushHoldingBuildings = (index: number, cx: number, top: number, withOutpost: boolean): boolean => {
-    const ids = resourceBlds.get(index);
-    if (!ids) return false;
-    const slots = holdingBuildingSlots(ids.length, withOutpost);
-    let drew = false;
-    slots.forEach((slot, i) => {
-      const img = holdingImage(ids[i]);
-      if (!img) return;
-      drew = true;
-      const w = s * slot.size;
-      const x = cx + s * slot.dx - w / 2;
-      const bottom = top + s * slot.dy;
-      sprites.push({
-        bottom,
-        draw: () => {
-          ctx.save();
-          ctx.imageSmoothingEnabled = false;
-          ctx.drawImage(img, Math.round(x), Math.round(bottom - w), Math.round(w), Math.round(w));
-          ctx.restore();
-        },
-      });
+  // 짓는 중인 칸은 건설 현장(행군 캔버스, 칸 크기)이 대신 차지한다.
+  const building = new Set(constructionSites(state).map((c) => c.index));
+  const buildingSprites: Sprite[] = [];
+  const pushImage = (id: string, x: number, bottom: number, w: number) => {
+    const img = holdingImage(id);
+    if (!img) return;
+    buildingSprites.push({
+      bottom,
+      draw: () => {
+        ctx.save();
+        ctx.imageSmoothingEnabled = false;
+        ctx.drawImage(img, Math.round(x - w / 2), Math.round(bottom - w), Math.round(w), Math.round(w));
+        ctx.restore();
+      },
     });
-    return drew;
   };
   const castleAt = specs.territory.outpost.lordCastle.level;
   if (detail) {
@@ -815,16 +819,24 @@ export function renderWorld(ctx: CanvasRenderingContext2D, state: GameState, opt
         const { cx, left, top } = corner(x, y);
         const r = hash(x, y, seed + 3);
         const r2 = hash(x, y, seed + 4);
+        // 짓는 중인 칸은 비워 둔다(건설 현장이 행군 캔버스에서 칸을 채운다).
+        if (building.has(tile.index)) continue;
+        // 초소·성주성·자원 건물: 1칸 안에 칸을 채워 그린다(여럿이면 나눠 채움).
         const post = posts.get(tile.index);
-        if (post !== undefined) {
-          // 초소는 작은 나무 망루, 성주성(Lv.5)은 칸을 꽉 채우는 돌 성
-          if (post >= castleAt) push(LORD_CASTLE_P, cx, top + s * 0.96, (s * 1.08) / LORD_CASTLE_P.rows[0].length);
-          else push(OUTPOST_P, cx, top + s * 0.92, (s * 0.78) / OUTPOST_P.rows[0].length);
-          if (post < castleAt) pushHoldingBuildings(tile.index, cx, top, true);
+        const items: string[] = [...(post === undefined ? [] : [post >= castleAt ? 'castle' : 'outpost']), ...(resourceBlds.get(tile.index) ?? [])];
+        if (items.length > 0) {
+          const slots = holdingBuildingSlots(items.length);
+          slots.forEach((slot, i) => {
+            const id = items[i];
+            const x = cx + s * slot.dx;
+            const bottom = top + s * slot.dy;
+            const w = s * slot.size;
+            const pattern = id === 'castle' ? LORD_CASTLE_P : id === 'outpost' ? OUTPOST_P : null;
+            if (pattern) buildingSprites.push({ bottom, draw: () => drawPattern(ctx, pattern, x, bottom, w / pattern.rows[0].length) });
+            else pushImage(id, x, bottom, w);
+          });
           continue;
         }
-        // 자원 건물을 지은 내 외부 영토: 자원지 도트 대신 건물 그림
-        if (pushHoldingBuildings(tile.index, cx, top, false)) continue;
         if (tile.structure) {
           push(TOWER, cx, top + s * 0.85, s / 10);
           continue;
@@ -929,6 +941,9 @@ export function renderWorld(ctx: CanvasRenderingContext2D, state: GameState, opt
   }
   sprites.sort((a, b) => a.bottom - b.bottom);
   for (const sp of sprites) sp.draw();
+  // 거점 밖 건물은 자기 칸 하나를 온전히 차지한다: 이웃 칸 장식(산·나무)이 넘어와도 그 위에 다시 그린다.
+  buildingSprites.sort((a, b) => a.bottom - b.bottom);
+  for (const sp of buildingSprites) sp.draw();
 
   // 4) 시작 후보 · 출정 가능 칸
   const outline = (index: number, color: string, dash: number[]) => {
@@ -1160,8 +1175,8 @@ export function renderConstructionSites(
     if (!tile) continue;
     const p = tileToScreen(tile.x, tile.y, camera, viewport, opts.tilePx);
     if (p.x < -tilePx || p.y < -tilePx || p.x > viewport.width + tilePx || p.y > viewport.height + tilePx) continue;
-    // 칸 오른쪽 아래에 작게(초소 그림을 가리지 않게), 시간은 칸 위쪽.
-    const size = tilePx * 0.56;
-    drawConstructionSite(ctx, p.x + tilePx * 0.2, p.y + tilePx * 0.46, size, opts.timeMs + site.index * 97, site.timer);
+    // 건물 그림과 같은 크기: 칸 하나를 채운다(그 칸의 건물·자원지 그림은 짓는 동안 그리지 않는다).
+    const size = tilePx * 0.94;
+    drawConstructionSite(ctx, p.x, p.y + tilePx * 0.47, size, opts.timeMs + site.index * 97, site.timer);
   }
 }

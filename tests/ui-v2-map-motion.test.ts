@@ -162,7 +162,7 @@ describe('외부 영토 자원 건물 그림(농장=목장·벌목장·채석장
     }
   });
 
-  it('월드맵: 다 지은 자원 건물만 칸 순서대로, 초소가 있으면 구석 한 자리', () => {
+  it('월드맵: 다 지은 자원 건물만 칸 순서대로, 건물 그림은 1칸 안을 채운다', () => {
     const state = playing();
     const capital = state.factions.find((f) => f.id === state.playerId)?.capital;
     const index = state.tiles.findIndex((t, i) => i !== capital && t.owner === null);
@@ -180,9 +180,18 @@ describe('외부 영토 자원 건물 그림(농장=목장·벌목장·채석장
       },
     ];
     expect(holdingResourceBuildings(state).get(index)).toEqual(['farm', 'quarry']);
-    expect(holdingBuildingSlots(1, false)).toHaveLength(1);
-    expect(holdingBuildingSlots(3, false)).toHaveLength(3);
-    expect(holdingBuildingSlots(2, true)).toHaveLength(1);
-    expect(holdingBuildingSlots(0, false)).toEqual([]);
+    expect(holdingBuildingSlots(0)).toEqual([]);
+    // 거점 밖 건물은 딱 1칸 안: 하나면 칸을 꽉 채우고, 여럿이면 나눠 채운다(칸 밖으로 안 나간다).
+    expect(holdingBuildingSlots(1)[0].size).toBeGreaterThan(0.9);
+    for (const n of [1, 2, 3, 4, 6]) {
+      const slots = holdingBuildingSlots(n);
+      expect(slots).toHaveLength(Math.min(4, n));
+      for (const sl of slots) {
+        expect(sl.dx - sl.size / 2).toBeGreaterThanOrEqual(-0.5);
+        expect(sl.dx + sl.size / 2).toBeLessThanOrEqual(0.5);
+        expect(sl.dy).toBeLessThanOrEqual(1);
+        expect(sl.dy - sl.size).toBeGreaterThanOrEqual(0);
+      }
+    }
   });
 });

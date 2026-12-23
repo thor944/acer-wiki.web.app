@@ -163,13 +163,14 @@ export function drawConstructionSite(
   const left = cx - size / 2;
   drawPixelArt(ctx, CRATE_ART, left, bottom - size, size);
   // 망치: 상자 오른쪽 위 모서리를 축으로 흔든다.
-  const pivotX = cx + size * 0.34;
-  const pivotY = bottom - crateH * 0.62;
-  const hh = HAMMER_ART.height * u;
+  const pivotX = cx + size * 0.3;
+  const pivotY = bottom - crateH * 0.6;
+  // 망치는 상자보다 작게(0.55배) — 현장 전체가 칸 하나 안에 들어가게.
+  const hh = HAMMER_ART.height * u * 0.55;
   ctx.save();
   ctx.translate(pivotX, pivotY);
   ctx.rotate((hammerAngle(timeMs) * Math.PI) / 180);
-  drawPixelArt(ctx, HAMMER_ART, -hh / 2, -hh + u, hh);
+  drawPixelArt(ctx, HAMMER_ART, -hh / 2, -hh + u * 0.55, hh);
   ctx.restore();
   // 먼지(찍는 순간)
   const dust = hammerDust(timeMs);
@@ -183,12 +184,18 @@ export function drawConstructionSite(
     ctx.restore();
   }
   if (timer) {
-    const fs = Math.max(10, Math.round(size * 0.34));
+    let fs = Math.max(9, Math.round(size * 0.3));
     ctx.save();
     ctx.font = `800 ${fs}px 'Noto Sans KR', system-ui, sans-serif`;
+    // 칸 폭을 넘으면 글씨를 줄여 칸 안에 맞춘다(예: 1:05:00).
+    const tw = ctx.measureText?.(timer).width ?? 0;
+    if (tw > size) {
+      fs = Math.max(7, Math.floor((fs * size) / tw));
+      ctx.font = `800 ${fs}px 'Noto Sans KR', system-ui, sans-serif`;
+    }
     ctx.textAlign = 'center';
     ctx.textBaseline = 'bottom';
-    const ty = bottom - crateH - Math.max(4, u * 4);
+    const ty = bottom - crateH + fs * 0.15; // 상자 위 지붕에 걸쳐 칸 안에 들어오게
     ctx.lineJoin = 'round';
     ctx.lineWidth = 3;
     ctx.strokeStyle = '#13210f';
