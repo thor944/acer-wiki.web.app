@@ -20,7 +20,7 @@ import {
   heroStaticMods,
   type HeroRig,
 } from './hero-skills';
-import { applyIgnoreReduction, getCounterModifiers } from './classCounter';
+import { applyIgnoreReduction, getCounterModifiers, stackReduction } from './classCounter';
 import { buildKit, staticModsOf, type CombatEffect, type CombatKit, type DynamicEffectKind, type KitEntry } from './effects';
 
 /**
@@ -44,7 +44,7 @@ export interface UnitMods {
   hpMul: number;
   atkFlat: number;
   hpFlat: number;
-  /** 받는 피해 감소(0~0.9) */
+  /** 받는 피해 감소(0~1, 출처끼리 곱연산 — `stackReduction`) */
   damageReduction: number;
   /** 가한 피해의 일부를 회복 */
   lifesteal: number;
@@ -90,7 +90,7 @@ export function mergeMods(...parts: (Partial<UnitMods> | undefined)[]): UnitMods
     out.hpMul *= part.hpMul ?? 1;
     out.atkFlat += part.atkFlat ?? 0;
     out.hpFlat += part.hpFlat ?? 0;
-    out.damageReduction = Math.min(0.9, out.damageReduction + (part.damageReduction ?? 0));
+    out.damageReduction = stackReduction(out.damageReduction, part.damageReduction ?? 0);
     out.lifesteal += part.lifesteal ?? 0;
     out.regenPerLevel += part.regenPerLevel ?? 0;
     out.rangeBonus += part.rangeBonus ?? 0;
@@ -500,9 +500,9 @@ function dynamicAtkFlat(unit: Unit): number {
   return flat;
 }
 
-/** 받는 피해 감소 비율(0~0.9). */
+/** 받는 피해 감소 비율(0~1) — 출처마다 곱연산으로 겹친다(원작, `stackReduction`). */
 function dynamicReduction(unit: Unit, round: number, allies: HeroRig[]): number {
-  let reduction = unit.mods.damageReduction + auraSum(unit, 'damageReductionPct') / 100;
+  let reduction = stackReduction(unit.mods.damageReduction, auraSum(unit, 'damageReductionPct') / 100);
   const own = unit.heroRig;
   if (own) {
     for (const effect of own.effects) {
@@ -510,10 +510,10 @@ function dynamicReduction(unit: Unit, round: number, allies: HeroRig[]): number 
       if (effect.kind !== 'damageReductionPct') continue;
       if (effect.trigger === 'passive') continue; // mods 에 이미 반영
       if (!effectActive(effect, unit, round)) continue;
-      reduction += (effect.value ?? 0) / 100;
+      reduction = stackReduction(reduction, (effect.value ?? 0) / 100);
     }
     for (const effect of own.effects) {
-      if (effect.kind === 'rampOnSkill') reduction += ((effect.damageReductionPctPerStack ?? 0) * unit.skillStacks) / 100;
+      if (effect.kind === 'rampOnSkill') reduction = stackReduction(reduction, ((effect.damageReductionPctPerStack ?? 0) * unit.skillStacks) / 100);
     }
   }
   for (const rig of allies) {
@@ -521,10 +521,10 @@ function dynamicReduction(unit: Unit, round: number, allies: HeroRig[]): number 
     for (const effect of rig.effects) {
       if (effect.scope !== 'squad' || effect.kind !== 'damageReductionPct') continue;
       if (!effectActive(effect, unit, round)) continue;
-      reduction += (effect.value ?? 0) / 100;
+      reduction = stackReduction(reduction, (effect.value ?? 0) / 100);
     }
   }
-  return Math.min(0.9, Math.max(0, reduction));
+  return Math.min(1, Math.max(0, reduction));
 }
 
 /** 추가로 받는 피해 %(취약·아군 전체 디버프). */
@@ -1315,7 +1315,8 @@ function damageTo(
 ): DamageResult {
   const targetClass = classOf(target);
   // 병과 압도(classCounter.ts): 우위 +40%·피해 감소 20% 무시 / 열세 -40% / 투석차 건물 +2 — 한 판정에 한 번만.
-  // 고정 피해(고정 전환·확률 고정·현재/최대 HP %·첫 타격·스킬 추가)도 같은 배율을 받는다(피해 감소는 무시).
+  // 고정 피해(원작): 공격력이 곱해지는 고정 피해(고정 전환·확률 고정)만 같은 배율을 받는다.
+  //   HP %(현재/최대 HP·첫 타격·스킬 추가)·고정 수치·즉시 처치는 상성을 받지 않는다.
   const counter = getCounterModifiers(attacker, target, { rules, vsBuilding: ctx.vsBuilding });
 
   let mul = 1 + counter.atkModPct / 100;
@@ -1324,7 +1325,7 @@ function damageTo(
   let reduction = dynamicReduction(target, round, enemyRigs);
   reduction = applyIgnoreReduction(reduction, counter.ignoreDmgReductionPct / 100);
   reduction -= kv(attacker.kit, 'ignoreReductionPct') / 100;
-  reduction = Math.min(0.9, Math.max(0, reduction));
+  reduction = Math.min(1, Math.max(0, reduction));
 
   // 야외 몬스터 추가 피해(정책)
   if (targetClass === 'monster') mul *= 1 + attacker.mods.damageVsMonsterPct / 100;
@@ -1360,7 +1361,8 @@ function damageTo(
   let bonusDamage = 0;
   const proc = ke(attacker, 'procFixedAtkPct');
   if (proc && rng() * 100 < proc.chancePct) {
-    bonusDamage += (attacker.atk * proc.value) / 100;
+    // 공격력 기반 고정 피해 — 병과 압도 배율(우위 +40%·열세 -40%·기병 활 ±20%)을 받는다(원작: 건곤도·대도 찍기).
+    bonusDamage += ((attacker.atk * proc.value) / 100) * Math.max(0, 1 + counter.atkModPct / 100);
     fixed = true;
   }
   const cur = kv(attacker.kit, 'currentHpBonusPct');
@@ -1382,8 +1384,8 @@ function damageTo(
     const perAlly = ke(attacker, 'skillExtraPerAllyLevel');
     if (perAlly) bonusDamage += Math.min(perAlly.extra || 40, ctx.alliesAlive) * perAlly.value * attacker.level;
   }
-  // 추가 고정 피해도 병과 압도 배율(우위 +40%·열세 -40%·기병 활 ±20%)을 받는다 — 고정 전환분과 같은 규칙.
-  bonusDamage = Math.round(bonusDamage * Math.max(0, 1 + counter.atkModPct / 100));
+  // HP %·레벨 기반 추가 피해는 공격력 취급이 아니라 상성을 받지 않는다(원작: 낭아봉·갈고리검).
+  bonusDamage = Math.round(bonusDamage);
 
   // 즉시 처치(황충) — 대상 HP 가 임계 이하면 확률로 남은 HP 를 날린다.
   const execute = attacker.heroRig?.effects.find((e) => e.kind === 'executeBelow');

@@ -51,11 +51,19 @@ describe('피해 감소 경계값 (무시는 0 아래로 내려가지 않는다)
     expect(bow.damage).toBe(Math.round(bow.a.atk * 1.2 * 0.6));
   });
 
-  it('피해 감소 100%: 먼저 상한 90%로 잘린 뒤 무시 20%p → 70% 적용, 무관이면 90%', () => {
+  it('피해 감소 100%: 상한 없이 무시 20%p → 80% 적용, 무관이면 100%(최소 피해 1)', () => {
     const adv = spearVsCav({ defReduction: 1, atk: 100 });
-    expect(adv.damage).toBe(Math.round(100 * 1.4 * 0.3));
+    expect(adv.damage).toBe(Math.round(100 * 1.4 * 0.2));
     const neutral = duel('long_spear', 'sword_shield', { defReduction: 1, atk: 100 });
-    expect(neutral.damage).toBe(Math.round(100 * 0.1));
+    expect(neutral.damage).toBe(1);
+  });
+
+  it('피해 감소는 곱연산으로 겹친다: 60% + 60% → 84%(16% 피격), 우위면 64%(36% 피격)', () => {
+    const sixty: CombatEffect[] = [{ kind: 'damageReductionPct', value: 60, scope: 'unit' }];
+    const neutral = duel('long_spear', 'sword_shield', { defReduction: 0.6, defEffects: sixty, atk: 100 });
+    expect(neutral.damage).toBe(16);
+    const adv = spearVsCav({ defReduction: 0.6, defEffects: sixty, atk: 100 });
+    expect(adv.damage).toBe(Math.round(100 * 1.4 * 0.36));
   });
 
   it('열세 공격은 피해 감소를 무시하지 않는다', () => {
@@ -117,8 +125,8 @@ describe('보호막', () => {
   });
 });
 
-describe('고정 피해와 상성 — 모두 적용(B안 확정)', () => {
-  it('추가 고정 피해(확률 고정)도 상성 배율을 받는다: 우위 ×1.4·무관 ×1·열세 ×0.6', () => {
+describe('고정 피해와 상성 — 원작: 공격력 기반만 적용, HP %는 미적용', () => {
+  it('공격력 기반 추가 고정 피해(확률 고정)는 상성 배율을 받는다: 우위 ×1.4·무관 ×1·열세 ×0.6', () => {
     const proc: CombatEffect[] = [{ kind: 'procFixedAtkPct', value: 100, chancePct: 100, scope: 'unit' }];
     const adv = spearVsCav({ atk: 100 });
     const advProc = spearVsCav({ atk: 100, atkEffects: proc });
@@ -131,16 +139,24 @@ describe('고정 피해와 상성 — 모두 적용(B안 확정)', () => {
     expect(disProc.damage - dis.damage).toBe(60);
   });
 
-  it('최대 HP % 고정 피해도 상성 배율을 받고 피해 감소는 무시한다', () => {
+  it('최대 HP % 고정 피해는 상성을 받지 않고 피해 감소도 무시한다', () => {
     const maxHp: CombatEffect[] = [{ kind: 'maxHpFixedPct', value: 10, chancePct: 100, scope: 'unit' }];
     const extra = (atkId: string, defId: string) => {
       const plain = duel(atkId, defId, { atk: 100, defHp: 1000, defReduction: 0.5 });
       const withFx = duel(atkId, defId, { atk: 100, defHp: 1000, defReduction: 0.5, atkEffects: maxHp });
       return withFx.damage - plain.damage;
     };
-    expect(extra('long_spear', 'cavalry_sword')).toBe(140);
+    expect(extra('long_spear', 'cavalry_sword')).toBe(100);
     expect(extra('long_spear', 'sword_shield')).toBe(100);
-    expect(extra('cavalry_sword', 'long_spear')).toBe(60);
+    expect(extra('cavalry_sword', 'long_spear')).toBe(100);
+  });
+
+  it('현재 HP % 추가 피해도 상성을 받지 않는다(낭아봉)', () => {
+    const cur: CombatEffect[] = [{ kind: 'currentHpBonusPct', value: 10, scope: 'unit' }];
+    const extra = (atkId: string, defId: string) =>
+      duel(atkId, defId, { atk: 100, defHp: 1000, atkEffects: cur }).damage - duel(atkId, defId, { atk: 100, defHp: 1000 }).damage;
+    expect(extra('long_spear', 'cavalry_sword')).toBe(100);
+    expect(extra('cavalry_sword', 'long_spear')).toBe(100);
   });
 
   it('기병 활 → 방패병: 추가 고정 피해 ×1.2', () => {

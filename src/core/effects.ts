@@ -1,4 +1,5 @@
 import type { UnitMods } from './battle';
+import { stackReduction } from './classCounter';
 import {
   STATIC_EFFECT_KINDS,
   type CombatEffect,
@@ -98,7 +99,7 @@ export function staticModsOf(effects: CombatEffect[]): Partial<UnitMods> {
         mods.lifesteal = (mods.lifesteal ?? 0) + v / 100;
         break;
       case 'damageReductionPct':
-        mods.damageReduction = (mods.damageReduction ?? 0) + v / 100;
+        mods.damageReduction = stackReduction(mods.damageReduction ?? 0, v / 100);
         break;
     }
   }

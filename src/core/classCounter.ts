@@ -108,6 +108,16 @@ export function getCounterModifiers(attacker: CounterSide, defender: CounterSide
   return out;
 }
 
+/**
+ * 피해 감소 중첩 — 원작대로 곱연산: 1 − (1 − a)(1 − b). 상한 없음(여러 개를 겹쳐도 100% 미만으로 수렴).
+ * 예) 60% + 60% → 84% (16% 피격).
+ */
+export function stackReduction(a: number, b: number): number {
+  const x = Math.min(1, Math.max(0, a));
+  const y = Math.min(1, Math.max(0, b));
+  return 1 - (1 - x) * (1 - y);
+}
+
 /** 피해 감소에서 무시 %p 를 뺀다(0 아래로 내려가지 않는다). 둘 다 0~1 비율. */
 export function applyIgnoreReduction(damageReduction: number, ignore: number): number {
   return Math.max(0, damageReduction - ignore);
