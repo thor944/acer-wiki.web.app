@@ -1,0 +1,249 @@
+/*
+ * v2 전투 화면: 상단 HUD 아래를 9×9 연노랑 체커 전장이 가득 채우고, 아래 알약(남은 병력·시간·배속)과 ◀.
+ * 위치·크기는 445×731 캡처(22.19.521 · 22.22.281)에서 잰 값 × --u(= 프레임 너비/445).
+ */
+.v2-battle {
+  --u: calc(min(100vw, var(--v2-frame-max, 480px)) / 445);
+  position: absolute;
+  inset: 0;
+  z-index: 17;
+  display: flex;
+  justify-content: center;
+  background:
+    repeating-conic-gradient(#f2e19a 0 25%, #ecd486 0 50%) 50% 0 / calc(var(--u) * 96) calc(var(--u) * 96),
+    #efdb90;
+  font-family: var(--v2-font);
+  user-select: none;
+}
+
+/* 전투 중에는 월드맵 아래 버튼 대신 ◀ 와 알약을 둔다(위 자원 HUD·오른쪽 메뉴는 그대로). */
+.v2-stage.is-battle .v2-bottom,
+.v2-stage.is-battle .v2-popup {
+  display: none;
+}
+
+.bs-field {
+  position: absolute;
+  top: calc(var(--u) * 150);
+  left: 50%;
+  width: calc(var(--u) * 432);
+  height: calc(var(--u) * 432);
+  transform: translateX(-50%);
+}
+
+.v2-battle .battle-replay {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+.v2-battle .battle-replay > :not(.battle-arena) {
+  display: none !important;
+}
+
+.v2-battle .battle-arena {
+  width: 100%;
+  height: 100%;
+  aspect-ratio: auto;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+
+.v2-battle .battle-arena .arena-field,
+.v2-battle .battle-arena .arena-fx {
+  inset: 0;
+}
+
+.v2-battle .arena-road,
+.v2-battle .arena-gate,
+.v2-battle .arena-fence,
+.v2-battle .arena-round,
+.v2-battle .battle-back {
+  display: none;
+}
+
+.v2-battle .arena-grid {
+  inset: 0;
+  background: repeating-conic-gradient(#f6e8ad 0 25%, #efd994 0 50%) 0 0 / calc(200% / 9) calc(200% / 9);
+  box-shadow: none;
+}
+
+.v2-battle .replay-unit {
+  width: calc(11% * var(--unit-scale, 1));
+}
+
+/* 아래 알약: 🛡 1 | 0:00:06 (1x) | 2 👥 */
+.bs-score {
+  position: absolute;
+  top: calc(var(--u) * 618);
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  cursor: pointer;
+}
+
+.bs-row {
+  display: inline-flex;
+  align-items: center;
+  gap: calc(var(--u) * 5);
+  height: calc(var(--u) * 19);
+  padding: 0 calc(var(--u) * 8);
+  border-radius: calc(var(--u) * 4);
+  background: rgba(52, 44, 36, 0.78);
+  font-size: calc(var(--u) * 13);
+  font-weight: 700;
+  color: #fff;
+  white-space: nowrap;
+}
+
+.bs-row .v2-px {
+  width: calc(var(--u) * 12);
+  height: calc(var(--u) * 12);
+}
+
+.bs-bar {
+  width: calc(var(--u) * 1.5);
+  height: calc(var(--u) * 13);
+  background: rgba(255, 255, 255, 0.75);
+}
+
+.bs-speed {
+  margin-left: calc(var(--u) * -2);
+  color: #ffd352;
+}
+
+.bs-round {
+  margin-top: calc(var(--u) * 1);
+  padding: 0 calc(var(--u) * 6);
+  border-radius: calc(var(--u) * 3);
+  background: rgba(52, 44, 36, 0.62);
+  font-size: calc(var(--u) * 10.5);
+  color: #fff;
+}
+
+.bs-back {
+  position: absolute;
+  left: calc(var(--u) * 9);
+  bottom: calc(var(--u) * 26);
+  width: calc(var(--u) * 42);
+  height: calc(var(--u) * 40);
+  margin: 0;
+  padding: 0;
+  border: calc(var(--u) * 2.5) solid #523c39;
+  border-radius: calc(var(--u) * 8);
+  background: #fff7e4;
+  box-shadow: inset 0 calc(var(--u) * -3) 0 rgba(140, 100, 60, 0.25);
+  font: inherit;
+  font-size: calc(var(--u) * 20);
+  font-weight: 900;
+  color: #3fae3a;
+  cursor: pointer;
+}
+
+/* 전투 끝: 띠 + 카드 */
+.bs-result {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  background: rgba(28, 20, 13, 0.28);
+  cursor: pointer;
+}
+
+.bs-ribbon {
+  position: relative;
+  margin-top: calc(var(--u) * 200);
+  width: calc(var(--u) * 200);
+  height: calc(var(--u) * 58);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: calc(var(--u) * 3) solid #b5741f;
+  border-radius: calc(var(--u) * 4);
+  background: linear-gradient(#ffe766 0 55%, #f7c531 55% 100%);
+  box-shadow: inset 0 calc(var(--u) * -4) 0 #e1a425;
+}
+
+.bs-result.is-lost .bs-ribbon {
+  border-color: #6b5a50;
+  background: linear-gradient(#cfc6bb 0 55%, #b2a698 55% 100%);
+  box-shadow: inset 0 calc(var(--u) * -4) 0 #978a7c;
+}
+
+.bs-ribbon-text {
+  font-size: calc(var(--u) * 32);
+  font-weight: 900;
+  color: #fff27a;
+  -webkit-text-stroke: calc(var(--u) * 1.6) #3b5bc4;
+  paint-order: stroke fill;
+  text-shadow: 0 calc(var(--u) * 3) 0 #2a3f8f;
+}
+
+.bs-result.is-lost .bs-ribbon-text {
+  color: #f4efe4;
+  -webkit-text-stroke-color: #4d4038;
+  text-shadow: 0 calc(var(--u) * 3) 0 #2e2620;
+}
+
+.bs-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: calc(var(--u) * 4);
+  width: calc(var(--u) * 206);
+  margin-top: calc(var(--u) * 24);
+  padding: calc(var(--u) * 8) 0;
+  border: calc(var(--u) * 2) solid #d6c5a5;
+  background: #fffdf8;
+}
+
+.bs-line {
+  font-size: calc(var(--u) * 15);
+  color: #524d4a;
+}
+
+.bs-stats {
+  margin-top: calc(var(--u) * 12);
+  height: calc(var(--u) * 34);
+  padding: 0 calc(var(--u) * 18);
+  border: calc(var(--u) * 2.5) solid #523c39;
+  border-radius: calc(var(--u) * 8);
+  background: #ffdba5;
+  box-shadow: inset 0 calc(var(--u) * -3) 0 rgba(140, 80, 30, 0.28);
+  font: inherit;
+  font-size: calc(var(--u) * 14);
+  font-weight: 800;
+  color: #523c39;
+  cursor: pointer;
+}
+
+.bs-hint {
+  position: absolute;
+  top: calc(var(--u) * 587);
+  padding: calc(var(--u) * 4) calc(var(--u) * 9);
+  border-radius: calc(var(--u) * 4);
+  background: rgba(40, 32, 24, 0.62);
+  font-size: calc(var(--u) * 12);
+  color: #f4efe4;
+  white-space: nowrap;
+}
+
+/* 캡처처럼 부대 아래 이름·수량 글씨는 숨기고 레벨·체력 막대만 둔다(누르면 상태창). */
+.v2-battle .replay-meta {
+  display: none;
+}
