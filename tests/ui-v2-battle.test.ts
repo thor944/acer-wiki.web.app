@@ -33,7 +33,8 @@ describe('전투 화면 모델', () => {
     const node = buildBattleScreen(skin, report, { close: () => {}, stats: () => {} }, { restart: true })!;
     const ctl = replayControllerOf(node)!;
     const start = battleScore(ctl);
-    const allyAll = ctl.timeline.groups.filter((g) => g.left).reduce((n, g) => n + g.count, 0);
+    // 시작 시점에 남은 아군(개전 전 피해가 있으면 그만큼 빠진다)
+    const allyAll = ctl.timeline.groups.filter((g) => g.left).reduce((n, g) => n + (ctl.timeline.initial[g.key]?.alive ?? g.count), 0);
     expect(start.ally).toBe(allyAll);
     expect(start.clock).toBe('0:00:00');
     expect(start.speed).toBe(ctl.speed);

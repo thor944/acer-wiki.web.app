@@ -229,6 +229,7 @@ export function upgradeHighPlots(spec: MapSpec, tiles: Tile[], startCandidates: 
         counts[l.level] = (counts[l.level] ?? 0) + 1;
         if (tile.beast) {
           const ratio = Math.hypot(tile.x - cx, tile.y - cy) / maxDist;
+          // 종류도 새 레벨의 짐승 표(map.json plotBeasts)에서 다시 고른다.
           tile.beast = { ...beastFor(rng, spec, plot, ratio, [tile.beast.name]) };
         }
         break;

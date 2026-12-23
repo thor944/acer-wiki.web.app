@@ -498,7 +498,8 @@ export function tileInfo(skin: Skin, state: GameState, index: number | null): Ti
   if (plot) title = skinPlotName(skin, plot);
   if (tile.plot && plot) title = `${skinPlotName(skin, plot)} Lv.${tile.plot.level}`;
   if (structure) title = structureName(skin, structure.id, structure.name);
-  if (tile.beast) title = monsterName(skin, tile.beast.name);
+  // 짐승이 지키는 자원지는 자원지 이름을 쓴다(짐승은 정보창 그림으로만 보인다).
+  if (tile.beast && !tile.plot) title = monsterName(skin, tile.beast.name);
   if (isCapital) title = `${capitalFaction?.kind === 'player' ? '내' : capitalFaction?.name ?? '적'} 거점`;
   if (isCapital && isLeader(capitalFaction)) title = `맹주 ${title}`;
   const ruin = ruinAt(state, tile.index);
@@ -540,7 +541,8 @@ export function tileInfo(skin: Skin, state: GameState, index: number | null): Ti
   if (plot) kind = `${t(skin, 'plotKind', '자원지')} · ${resourceName(skin, plot.resource, t(skin, plot.resource, plot.resource))}`;
   if (structure) kind = t(skin, 'structureKind', '구조물');
   if (ruin) kind = t(skin, 'ruin', '유적');
-  if (tile.beast) kind = t(skin, 'beastKind', '야수');
+  // 짐승이 지키는 자원지는 자원지로 보인다(짐승은 그림으로만).
+  if (tile.beast && !plot) kind = t(skin, 'beastKind', '야수');
   if (isCapital) kind = t(skin, 'capitalKind', '거점');
   const perHour = tilePerHour(tile);
   const yieldText = perHour > 0 && plot ? `+${perHour} ${resourceName(skin, plot.resource, t(skin, plot.resource, plot.resource))}/${t(skin, 'hourShort', '시간')}` : '—';

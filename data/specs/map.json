@@ -110,6 +110,17 @@
     ],
     "note": "Lv.4~5 자원지는 지도 생성 뒤 플레이어 시작 후보 정사각형에서 minStartDistance 칸(체비쇼프) 이상 떨어진 식량·목재·석재 자원지 중 chance 확률로 올린다(Lv.5 먼저). 생산 배율은 1~3레벨의 증가 폭(+0.6, +1.0)을 이어 +1.4(Lv.4 ×4.0), +2.0(Lv.5 ×6.0)이다. 영토 레벨에 tileLevelBonus 를 더해 토착 수비군이 많고 강하며, 야수가 있으면 그 레벨에 맞춰 강해진다. 철광은 1~2레벨 그대로."
   },
+  "plotBeasts": {
+    "chance": 1.0,
+    "byLevel": {
+      "1": [{ "name": "멧돼지" }, { "name": "늑대" }, { "name": "졸개" }],
+      "2": [{ "name": "치타" }, { "name": "스컹크" }, { "name": "고슴도치" }, { "name": "자객" }],
+      "3": [{ "name": "들소", "kinds": ["crop"] }, { "name": "호랑이", "kinds": ["wood"] }, { "name": "사자", "kinds": ["stone"] }, { "name": "칼잡이 산적" }, { "name": "궁수 산적" }],
+      "4": [{ "name": "코끼리", "kinds": ["crop"] }, { "name": "곰", "kinds": ["wood"] }, { "name": "도마뱀", "kinds": ["stone"] }, { "name": "멧돼지 기사" }],
+      "5": [{ "name": "쥐", "kinds": ["crop"] }, { "name": "고릴라", "kinds": ["wood"] }, { "name": "염소", "kinds": ["stone"] }, { "name": "도적 두목" }]
+    },
+    "note": "짐승·산적은 지도에 따로 칸을 차지하지 않고 자원지(식량·목재·석재·철광) 안의 수비군으로만 있다(chance = 자원지에 수비 짐승이 있을 확률). 자원지 레벨마다 나올 수 있는 짐승이 정해져 있고(kinds 가 있으면 그 자원지에서만), 레벨이 높을수록 강한 짐승이 나온다. HP·공격력은 mapgen beastFor 가 자원지 레벨·중앙 거리로 정한다. 종류 배치는 monsters.json appearsIn(자원지 일반 3, 레벨 2·3 자원지)을 따랐다."
+  },
   "levelDistanceScale": 0.12,
   "resources": [
     {
