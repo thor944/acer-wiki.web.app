@@ -1,6 +1,8 @@
 import type { BattleAction, BattleReport, BattleReportLine, BattleRosterUnit } from './types';
 import { kv, type Unit } from './battle';
 import { heroEffectEntry } from '../spec';
+import { groupKeyOf } from './battle-grid';
+import { FIELD_ROWS, type FieldCell } from './battle-field';
 
 /**
  * 전장 리플레이 — 기존 `BattleReport` 를 시각 재생용 타임라인으로 바꾸는 순수 함수 모음.
@@ -42,6 +44,9 @@ export interface ReplayGroupState {
   alive: number;
   /** 앞으로 나아간 걸음 수(0~MAX_ADVANCE) */
   advance: number;
+  /** 지금 서 있는 전장 칸(칸 전장 보고만. 화면 기준 — 아래 = 플레이어 편) */
+  col?: number;
+  row?: number;
 }
 
 export type ReplayState = Record<string, ReplayGroupState>;
@@ -98,6 +103,8 @@ export interface ReplayTimeline {
   lastRound: number;
   /** 유닛 id → 명단 */
   roster: Record<string, BattleRosterUnit>;
+  /** 칸 전장 보고면 부대 시작 칸(화면 기준). 예전 보고는 null(배치표로 그린다). */
+  cells: Record<string, FieldCell> | null;
 }
 
 export interface ReplayTiming {
@@ -138,16 +145,8 @@ export function soldierIdOf(unitId: string): string {
   return unitId.split('#')[0];
 }
 
-/**
- * 유닛 id → 부대 키. 같은 편·병종·슬롯의 유닛을 한 부대로 묶는다.
- * 접미사의 마지막 `-번호` 만 떼어 낸다(`0-3` → `0`, `g1-2` → `g1`, `guard-12-0` → `guard-12`).
- */
-export function groupKeyOf(side: ReplaySide, unitId: string): string {
-  const hash = unitId.indexOf('#');
-  const soldier = hash < 0 ? unitId : unitId.slice(0, hash);
-  const suffix = hash < 0 ? '' : unitId.slice(hash + 1).replace(/-\d+$/, '');
-  return `${side}:${soldier}#${suffix}`;
-}
+/** 유닛 id → 부대 키(전투 계산과 같은 함수). */
+export { groupKeyOf } from './battle-grid';
 
 export function projectileFor(soldierId: string, classId: string, attackRange: number): ReplayProjectile | null {
   const special = SIEGE_PROJECTILE[soldierId];
@@ -322,6 +321,21 @@ export function buildReplayTimeline(report: BattleReport, timing: ReplayTiming =
   layoutSide(groups.filter((g) => !g.left), false);
 
   const advance = new Map<string, number>(groups.map((g) => [g.key, 0]));
+  // 칸 전장: 전투 계산이 정한 시작 칸(화면 아래 = 플레이어 편이라 방어전은 위아래를 뒤집는다).
+  const flipRows = leftSide === 'defender';
+  const toScreenRow = (row: number) => (flipRows ? FIELD_ROWS - 1 - row : row);
+  const cellNow = new Map<string, { col: number; row: number }>();
+  let cells: Record<string, FieldCell> | null = null;
+  if (report.grid) {
+    cells = {};
+    for (const g of groups) {
+      const at = report.grid[g.key];
+      if (!at) continue;
+      const [col, row, r] = at;
+      cells[g.key] = { col, row: toScreenRow(row), scale: r > 0 ? 2 * r + 1 : 1 };
+      cellNow.set(g.key, { col, row: toScreenRow(row) });
+    }
+  }
   const movedRound = new Map<string, number>();
   const snapshot = (key: string): ReplayGroupState => {
     let hp = 0;
@@ -331,7 +345,8 @@ export function buildReplayTimeline(report: BattleReport, timing: ReplayTiming =
       hp += u.hp;
       alive += 1;
     }
-    return { hp, alive, advance: advance.get(key) ?? 0 };
+    const at = cellNow.get(key);
+    return at ? { hp, alive, advance: advance.get(key) ?? 0, col: at.col, row: at.row } : { hp, alive, advance: advance.get(key) ?? 0 };
   };
   const stateOf = (keys: Iterable<string>): ReplayState => {
     const out: ReplayState = {};
@@ -474,6 +489,31 @@ export function buildReplayTimeline(report: BattleReport, timing: ReplayTiming =
       clock += timing.roundGap;
       lastRound = first.round;
     }
+    // 칸 전장 이동: 지나간 칸마다 한 칸짜리 이동 이벤트(칸에서 칸으로 한 칸씩).
+    if (first.action === 'move' && actor && first.path && first.path.length >= 2 && cellNow.has(actor)) {
+      for (let k = 0; k + 1 < first.path.length; k += 2) {
+        cellNow.set(actor, { col: first.path[k], row: toScreenRow(first.path[k + 1]) });
+        advance.set(actor, Math.min(MAX_ADVANCE, (advance.get(actor) ?? 0) + 1));
+        const duration = durationOf('move', timing);
+        events.push({
+          at: clock,
+          duration,
+          round: first.round,
+          kind: 'move',
+          actor,
+          target: null,
+          amount: 0,
+          kills: 0,
+          skill: null,
+          projectile: null,
+          text: null,
+          after: stateOf([actor]),
+        });
+        clock += duration;
+      }
+      i = j;
+      continue;
+    }
     const touched = new Set<string>();
     // 부대 전진은 라운드당 한 걸음(유닛마다 한 줄씩 찍혀도 부대 그림은 한 번 나아간다).
     if (first.action === 'move' && actor && movedRound.get(actor) !== first.round) {
@@ -586,6 +626,7 @@ export function buildReplayTimeline(report: BattleReport, timing: ReplayTiming =
     deaths,
     lastRound: endRound,
     roster: rosterById,
+    cells,
   };
 }
 

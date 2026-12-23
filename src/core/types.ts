@@ -319,6 +319,8 @@ export interface BattleReportLine {
   skill: string | null;
   killed: boolean;
   action: BattleAction;
+  /** 이동(move) 줄: 한 칸씩 지나간 칸 [col, row, col, row, …] (출발 칸 제외, 도착 칸 포함) */
+  path?: number[];
 }
 
 export interface BattleRewards {
@@ -429,6 +431,11 @@ export interface BattleReport {
   capitalCaptured?: boolean;
   /** 적용된 영웅 스킬 발동 요약(전장 오버레이 표시) */
   heroSkills?: string[];
+  /**
+   * 전장 칸(9×9) 시작 위치: 부대 키(`attacker:long_spear#0`) → [col, row, r]. r = 몸집 반지름(3×3 = 1).
+   * 화면 아래 = 공격 편. 예전 보고에는 없다(리플레이가 예전 배치표로 그린다).
+   */
+  grid?: Record<string, [number, number, number]>;
   /** 점령으로 받은 보물상자 */
   chest?: ChestResult;
   /** 전장 리플레이용 출전 유닛 명단(없으면 텍스트 로그만 보여 준다) */

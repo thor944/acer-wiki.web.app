@@ -12,6 +12,7 @@ import {
 import type { BattleSpec, HeroEffectDef, Monster, Soldier } from '../spec/types';
 import type { BattleReport, BattleReportLine, BattleSummaryUnit } from './types';
 import type { Rng } from './rng';
+import { attackGap, gridGap, groupKeyOf, planMove, startSpots, type GridSpot } from './battle-grid';
 import {
   compileHeroRig,
   heroRegenPctMaxHp,
@@ -32,8 +33,9 @@ import { buildKit, staticModsOf, type CombatEffect, type CombatKit, type Dynamic
  * - 영웅 스킬: `hero-effects.json`(문장 해석표) → 정적 보정·전투 시작 버프·발동 효과
  * - 지형·건물 방어: `map.json.terrain.defenseMod`, `management.json.battle`
  *
- * 배치: 같은 편은 앞줄(pos 0)부터 차례로 서고, 두 편의 앞줄 거리는
- * `frontDistance` 다. 사거리 안에 대상이 없으면 이동 범위만큼 앞으로 나아간다.
+ * 배치: 9×9 칸 전장(battle-grid). 부대(같은 편·병종·슬롯)마다 칸 하나를 차지하고,
+ * 거리는 칸 수(맨해튼)다. 사거리 안에 대상이 없으면 이동 범위 안에서 한 칸씩 걸어
+ * 사거리에 닿는 첫 칸(못 닿으면 가장 가까워지는 칸)까지 간다. 부대는 라운드마다 한 번만 움직인다.
  */
 
 export interface UnitMods {
@@ -123,6 +125,8 @@ export interface Unit {
   pos: number;
   /** 앞으로 나아간 칸 수 */
   advance: number;
+  /** 전장 칸(같은 부대 유닛이 같은 객체를 함께 쓴다). simulateBattle 이 정한다. */
+  spot?: GridSpot;
   /** 다음에 액티브 스킬을 쓸 수 있는 라운드 */
   skillReadyRound: number;
   moveRange: number;
@@ -390,8 +394,21 @@ function order(units: Unit[]): Unit[] {
 }
 
 function distanceBetween(a: Unit, b: Unit, frontDistance: number, spacing: number): number {
+  if (a.spot && b.spot) return gridGap(a.spot, b.spot);
   const raw = frontDistance + (a.pos + b.pos - a.advance - b.advance) * spacing;
   return Math.max(frontDistance, raw);
+}
+
+/** 기본 공격 거리: 칸 전장에선 같은 줄(앞뒤·양옆)만, 대각선·비스듬하면 Infinity(못 친다). */
+function strikeDistance(a: Unit, b: Unit, frontDistance: number, spacing: number, lineOnly: boolean): number {
+  if (a.spot && b.spot) return attackGap(a.spot, b.spot, lineOnly);
+  return distanceBetween(a, b, frontDistance, spacing);
+}
+
+/** 가까운 순서 정렬용 거리: 전장 칸이 있으면 칸 수, 없으면 진형 줄 차이. */
+function nearness(a: Unit, b: Unit): number {
+  if (a.spot && b.spot) return gridGap(a.spot, b.spot);
+  return Math.abs(a.pos - b.pos);
 }
 
 /** 야수·AI 처치처럼 스펙 병과가 아닌 대상은 'monster' 로 다룬다. */
@@ -874,11 +891,49 @@ export function simulateBattle(
   const clone = (u: Unit): Unit => ({ ...u, auras: u.auras.map((a) => ({ ...a })), mods: { ...u.mods }, fx: freshFx() });
   const atk = attackers.map(clone);
   const def = defenders.map(clone);
+  // 전장 칸: 부대마다 시작 칸 하나(같은 부대 유닛은 같은 칸 객체를 함께 쓴다).
+  const squadOf = new Map<Unit, string>();
+  const squadUnits = new Map<string, Unit[]>();
+  for (const u of [...atk, ...def]) {
+    const key = groupKeyOf(u.side, u.id);
+    squadOf.set(u, key);
+    const list = squadUnits.get(key);
+    if (list) list.push(u);
+    else squadUnits.set(key, [u]);
+  }
+  const spots = startSpots(
+    [...squadUnits.entries()].map(([key, us]) => ({
+      key,
+      side: us[0].side,
+      ranged: us[0].attackRange >= 2,
+      beast: us[0].classId === 'monster' || us[0].id.startsWith('beast:'),
+    })),
+  );
+  const startGrid: Record<string, [number, number, number]> = {};
+  for (const [key, us] of squadUnits) {
+    const spot = { ...spots[key] };
+    startGrid[key] = [spot.col, spot.row, spot.r];
+    for (const u of us) u.spot = spot;
+  }
+  /** 라운드 시작 때 부대 칸(로그 앞부분이 잘리면 남은 첫 라운드의 칸을 보고에 적는다) */
+  const gridAtRound = new Map<number, Record<string, [number, number, number]>>();
+  const snapGrid = (): Record<string, [number, number, number]> => {
+    const out: Record<string, [number, number, number]> = {};
+    for (const [key, us] of squadUnits) {
+      const p = us[0].spot;
+      if (p) out[key] = [p.col, p.row, p.r];
+    }
+    return out;
+  };
+  /** 이번 라운드에 이미 움직인 부대 */
+  const squadMoved = new Map<string, number>();
+  const squadAlive = (key: string) => (squadUnits.get(key) ?? []).some((u) => u.hp > 0);
   const lines: BattleReportLine[] = [];
   const applied = new Set<string>();
   const maxRounds = options.maxRounds ?? rules.design.battleTimeoutTurns;
   const frontDistance = specs.management.battle.frontDistance;
   const spacing = specs.management.battle.rowSpacing;
+  const lineOnly = rules.design.gridMovement.attackLine === 'orthogonal';
   const defenseCap = specs.management.battle.defenseLayers.totalCap;
   const defenderDefense = Math.min(defenseCap, Math.max(0, options.defenderDefense ?? 0));
   const attackerDefense = Math.min(defenseCap, Math.max(0, options.attackerDefense ?? 0));
@@ -904,13 +959,40 @@ export function simulateBattle(
     if (enemies.length === 0) return true;
 
     const inRange = enemies
-      .filter((e) => distanceBetween(unit, e, frontDistance, spacing) <= unit.attackRange)
-      .sort((a, b) => distanceBetween(unit, a, frontDistance, spacing) - distanceBetween(unit, b, frontDistance, spacing));
+      .filter((e) => strikeDistance(unit, e, frontDistance, spacing, lineOnly) <= unit.attackRange)
+      .sort(
+        (a, b) =>
+          strikeDistance(unit, a, frontDistance, spacing, lineOnly) - strikeDistance(unit, b, frontDistance, spacing, lineOnly),
+      );
 
-    if (inRange.length === 0) {
-      // 사거리 밖 — 이동 범위만큼 앞으로 나아간다(다음 턴에 닿을 수 있다).
+    // 분노가 찬 액티브 스킬은 줄 제한 없이 스킬 특성(대상 수·사거리 칸 수)대로 대상을 고른다.
+    const skillReady =
+      unit.rage !== null && unit.rageMax !== null && unit.rage >= unit.rageMax && round >= unit.skillReadyRound;
+    const skillPool = skillReady
+      ? enemies
+          .map((e) => ({ e, d: distanceBetween(unit, e, frontDistance, spacing), line: inRange.includes(e) ? 0 : 1 }))
+          .filter((x) => x.d <= unit.attackRange)
+          .sort((a, b) => a.line - b.line || a.d - b.d)
+          .map((x) => x.e)
+      : [];
+
+    if (inRange.length === 0 && skillPool.length === 0) {
+      // 사거리 밖 — 부대가 이번 라운드에 아직 안 움직였으면 한 칸씩 걸어 사거리에 닿는 칸까지 간다.
+      const squad = squadOf.get(unit);
+      if (!unit.spot || !squad || squadMoved.get(squad) === round) return false;
+      const foeSpots = [...new Set(enemies.map((e) => e.spot).filter((p): p is GridSpot => !!p))];
+      const blocked = [...squadUnits.entries()]
+        .filter(([key, us]) => key !== squad && us[0].side === unit.side && squadAlive(key))
+        .map(([, us]) => us[0].spot)
+        .filter((p): p is GridSpot => !!p);
+      const move = planMove(unit.spot, foeSpots, blocked, Math.max(1, unit.moveRange), unit.attackRange, lineOnly);
+      if (move.path.length === 0) return false;
+      squadMoved.set(squad, round);
+      const end = move.path[move.path.length - 1];
+      unit.spot.col = end.col;
+      unit.spot.row = end.row;
       const before = unit.advance;
-      unit.advance += Math.max(1, unit.moveRange);
+      unit.advance += move.path.length;
       if (unit.advance !== before) {
         if (unit.heroRig?.effects.some((e) => e.kind === 'rampOnMove')) {
           const ramp = unit.heroRig.effects.find((e) => e.kind === 'rampOnMove');
@@ -926,17 +1008,18 @@ export function simulateBattle(
           skill: null,
           killed: false,
           action: 'move',
+          path: move.path.flatMap((c) => [c.col, c.row]),
         });
       }
       return false;
     }
 
     const cooldown = specs.management.battle.skillCooldownRounds;
-    const isSkill =
-      unit.rage !== null && unit.rageMax !== null && unit.rage >= unit.rageMax && round >= unit.skillReadyRound;
+    const isSkill = skillReady && skillPool.length > 0;
     const coef = isSkill ? unit.skillCoef : 1;
     const maxTargets = isSkill ? Math.max(1, unit.skillTargets + kv(unit.kit, 'skillTargetsBonus')) : 1;
-    const targets = inRange.slice(0, maxTargets);
+    // 기본 공격은 같은 줄의 적, 스킬은 줄이 맞는 적을 먼저 두고 사거리 안 나머지(대각선 포함)까지.
+    const targets = (isSkill ? skillPool : inRange).slice(0, maxTargets);
     const targetDefense = unit.side === 'attacker' ? defenderDefense : attackerDefense;
     const allies = sideRigs(ownSide);
     const burstBonus = unit.nextAttackPct + unit.fx.nextAttackStacksPct;
@@ -1071,6 +1154,7 @@ export function simulateBattle(
 
   for (let round = 1; round <= maxRounds; round += 1) {
     if (alive(atk).length === 0 || alive(def).length === 0) break;
+    gridAtRound.set(round, snapGrid());
 
     // 영웅 스킬 주기 효과(기절·회복·광역·디버프)
     heroPeriodic(atk, def, { ...ctxBase, round, lines, applied, rng });
@@ -1147,6 +1231,7 @@ export function simulateBattle(
     captured: false,
     defenderDefense,
     heroSkills: [...applied],
+    grid: lines.length > 0 && lines[0].round > 1 ? (gridAtRound.get(lines[0].round) ?? startGrid) : startGrid,
   };
 }
 
@@ -1404,7 +1489,7 @@ function applyKitBattleStart(units: Unit[]): void {
     const amount = Math.round((unit.hpMax * give.value) / 100);
     const near = [...units]
       .filter((u) => u.id !== unit.id)
-      .sort((a, b) => Math.abs(a.pos - unit.pos) - Math.abs(b.pos - unit.pos) || a.id.localeCompare(b.id))
+      .sort((a, b) => nearness(a, unit) - nearness(b, unit) || a.id.localeCompare(b.id))
       .slice(0, Math.max(1, give.targets));
     for (const ally of near) addShield(ally, amount);
   }
@@ -1431,14 +1516,14 @@ function kitRoundStart(acting: Unit[], enemies: Unit[], round: number, rng: Rng,
     const healEvery = ke(unit, 'healAlliesEvery');
     if (healEvery && healEvery.everyRounds > 0 && round % healEvery.everyRounds === 0) {
       const near = alive(acting)
-        .sort((a, b) => Math.abs(a.pos - unit.pos) - Math.abs(b.pos - unit.pos) || a.id.localeCompare(b.id))
+        .sort((a, b) => nearness(a, unit) - nearness(b, unit) || a.id.localeCompare(b.id))
         .slice(0, Math.max(1, healEvery.targets));
       for (const ally of near) healUnit(ally, Math.round(((ally.hpMax - ally.hp) * healEvery.value) / 100));
     }
     const aoe = ke(unit, 'turnStartAoeMaxHpPct');
     if (aoe && rng() * 100 < aoe.chancePct) {
       const foes = alive(enemies)
-        .sort((a, b) => a.pos - a.advance - (b.pos - b.advance) || a.id.localeCompare(b.id))
+        .sort((a, b) => nearness(a, unit) - nearness(b, unit) || a.pos - a.advance - (b.pos - b.advance) || a.id.localeCompare(b.id))
         .slice(0, Math.max(1, aoe.targets));
       const damage = Math.max(1, Math.round((unit.hpMax * aoe.value) / 100));
       for (const foe of foes) {
@@ -1490,7 +1575,7 @@ function afterHitKit(unit: Unit, target: Unit, round: number, rng: Rng, ctx: Aft
     const damage = Math.max(1, Math.round((unit.atk * entry.value) / 100));
     const near = ctx.enemies
       .filter((e) => e.id !== target.id && e.hp > 0)
-      .sort((a, b) => Math.abs(a.pos - target.pos) - Math.abs(b.pos - target.pos) || a.id.localeCompare(b.id))
+      .sort((a, b) => nearness(a, target) - nearness(b, target) || a.id.localeCompare(b.id))
       .slice(0, Math.max(1, entry.targets));
     for (const foe of near) {
       const killed = dealDamage(foe, damage);

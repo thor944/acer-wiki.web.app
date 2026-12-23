@@ -8,7 +8,8 @@
   },
   "notes": [
     "능력치·스킬 수치는 위키 병사 도감 표를 그대로 옮겼다.",
-    "foodUpkeep(식량 소비)와 heroesAllowed(공봉 영웅)는 나무위키 병종 문서에서 보강했고, 확인된 병종만 값이 있다."
+    "foodUpkeep(식량 소비)와 heroesAllowed(공봉 영웅)는 나무위키 병종 문서에서 보강했고, 확인된 병종만 값이 있다.",
+    "공격 거리(칸)는 사용자 지정(2026-12-23): 창병·보병(방패)·기병은 1칸, 사냥꾼 4칸, 장궁 5칸, 화궁 4칸. 위키 값과 다른 장과(2→1)·장궁(4→5)은 tools/build_specs.py ATTACK_RANGE_OVERRIDES 로 덮어쓴다."
   ],
   "classes": [
     {
@@ -273,7 +274,7 @@
         "rageStart": 5,
         "rageMax": 8,
         "moveRange": 2,
-        "attackRange": 2,
+        "attackRange": 1,
         "attackSpeed": 2,
         "marchSpeed": 62,
         "foodUpkeep": 2
@@ -1398,7 +1399,7 @@
         "rageStart": 6,
         "rageMax": 8,
         "moveRange": 2,
-        "attackRange": 4,
+        "attackRange": 5,
         "attackSpeed": 3,
         "marchSpeed": 62,
         "foodUpkeep": 3
