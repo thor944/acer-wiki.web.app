@@ -18,7 +18,7 @@ import { tradeWithAlly } from '../core/market';
 import { startPolicyResearch } from '../core/policy-research';
 import { fmtDuration, marchPosition, nowSec, sortieTargets, startRecall, startTransfer } from '../core/march';
 import { BrowserStorage, saveGame } from '../core/save';
-import type { GameState } from '../core/types';
+import type { BattleReport, GameState } from '../core/types';
 import { capitalIndex, isHoldingTile, startHoldingBuild } from '../core/territory';
 import { clampCamera, tileToScreen } from '../core/view';
 import { specs } from '../spec';
@@ -35,6 +35,7 @@ import { allArmiesModel, chestCardModel, dispatchWindowModel, localArmyModel, pr
 import { buildChestCard, buildDispatchWindow, buildLocalArmyWindow, buildProductionWindow, buildTroopsWindow, type TroopsTabId } from './army-window';
 import { captureGainModel, soldierCardModel, teamOptions } from './soldier-model';
 import { buildCaptureSuccess, buildSoldierWindow, type SoldierPopup } from './soldier-window';
+import { buildBattleScreen } from './battle-screen';
 import { equipItem, trainSquadWithScroll, unequipItem } from '../core/management';
 import { buildBottomHud, buildQueueRail, buildTopHud, patchHud } from './hud';
 import { buildBuildListWindow, buildBuildingInfoWindow } from './building-window';
@@ -197,7 +198,12 @@ export class AppV2 extends App {
       },
       true,
     );
-    if (this.report) {
+    // 전투: 리플레이가 있으면 v2 전장 화면, 통계 탭·옛 보고는 기존 보고 창
+    const battle = this.report && this.reportOptions.replayTab !== 'stats' ? this.buildBattleNode(this.report) : null;
+    if (battle) {
+      stage.classList.add('is-battle');
+      stage.append(battle);
+    } else if (this.report) {
       stage.append(
         buildBattleOverlay(
           this.skin,
@@ -254,6 +260,28 @@ export class AppV2 extends App {
         ),
       );
     }
+  }
+
+  private buildBattleNode(report: BattleReport): HTMLElement | null {
+    const node = buildBattleScreen(
+      this.skin,
+      report,
+      {
+        close: () => {
+          this.report = null;
+          this.reportOptions = {};
+          this.renderGame();
+        },
+        stats: () => {
+          this.reportOptions = { replayTab: 'stats' };
+          this.renderGame();
+        },
+      },
+      this.reportOptions.restart ? { restart: true } : {},
+    );
+    // 다시보기는 처음 한 번만 처음부터(다시 그릴 때는 이어서)
+    if (this.reportOptions.restart) this.reportOptions = { replayTab: 'field' };
+    return node ? skinDom(this.skin, node) : null;
   }
 
   /** 땅을 차지한 행군이 도착하면 `점령 성공`을 띄운다. */
