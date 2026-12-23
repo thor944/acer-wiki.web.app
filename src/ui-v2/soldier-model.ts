@@ -16,6 +16,7 @@ import type { GameState } from '../core/types';
 import type { Soldier } from '../spec/types';
 import { classLabel, resourceName, soldierName, t, type Skin } from '../skins';
 import { econ } from '../core/economy';
+import { dominanceText } from '../core/classCounter';
 
 export function soldierById(id: string): Soldier | undefined {
   return specs.soldiers.soldiers.find((s) => s.id === id);
@@ -56,6 +57,16 @@ export interface SkillChip {
   passive: boolean;
 }
 
+/** 패시브 `○○ 압도` 설명 한 줄(병과 이름은 스킨 표기). 압도가 없는 병사는 null. */
+export interface DominanceLine {
+  name: string;
+  text: string;
+}
+
+export function dominanceLine(skin: Skin, soldier: Soldier): DominanceLine | null {
+  return dominanceText(soldier, undefined, (id) => classLabel(skin, id, specs.soldiers.classes.find((c) => c.id === id)?.name ?? id));
+}
+
 export function skillChips(soldier: Soldier): SkillChip[] {
   return soldierDetail(soldier, 1).skills.map((k) => ({ ...k, passive: k.type === '패시브' }));
 }
@@ -80,6 +91,7 @@ export interface SoldierCardModel {
   count: number;
   stats: StatCell[];
   skills: SkillChip[];
+  dominance: DominanceLine | null;
   /** 소속: `팀 1` · `예비 병력` */
   team: string;
   /** 남의 병사면 그 주인(`소속 플레이어`), 내 병사면 null */
@@ -128,6 +140,7 @@ export function soldierCardModel(skin: Skin, state: GameState, soldierId: string
     count: unit?.count ?? 0,
     stats: statCells(skin, soldier, level),
     skills: skillChips(soldier),
+    dominance: dominanceLine(skin, soldier),
     team: squad ? teamLabel(skin, teamIndex) : t(skin, 'reserve', '예비 병력'),
     owner: null,
     training: order ? `Lv.${order.toLevel} ${t(skin, 'training', '훈련 중')}` : null,
@@ -166,6 +179,7 @@ export interface ReleaseDetailModel {
   maxLevel: number;
   stats: StatCell[];
   skills: SkillChip[];
+  dominance: DominanceLine | null;
   marchSpeed: string;
   costFactorPct: number;
   /** 별 0~5(평가 점수 기준) */
@@ -212,6 +226,7 @@ export function releaseBoxModel(skin: Skin, state: GameState, selected: number |
       maxLevel: max,
       stats: statCells(skin, soldier, level),
       skills: skillChips(soldier),
+      dominance: dominanceLine(skin, soldier),
       marchSpeed: `${d.marchSpeed ?? '—'}${t(skin, 'tilesPerHour', '칸/시간')}`,
       costFactorPct: d.costFactorPct,
       stars: scoreStars(score),

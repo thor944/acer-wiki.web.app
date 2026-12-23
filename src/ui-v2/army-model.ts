@@ -18,9 +18,11 @@ import { territorySummary } from '../core/recruit-view';
 import { capitalIndex, holdingBuildingDef } from '../core/territory';
 import { pendingChests, sumRewards } from '../core/treasure';
 import type { BattleRewards, GameState, TroopStack } from '../core/types';
-import { resourceName, t, type Skin } from '../skins';
+import { classLabel, resourceName, t, type Skin } from '../skins';
 import { fmtClock, tileInfo } from '../ui/model';
 import { clock3 } from './interior-model';
+import { defenderSide } from '../core/combat';
+import { summarizeMatchup } from '../core/classCounter';
 
 // ── 공통 ──
 
@@ -100,6 +102,44 @@ export interface DispatchCardModel {
   /** 고른 순서(1부터), 안 골랐으면 null */
   order: number | null;
   selectable: boolean;
+  /** 이 팀과 지키는 적의 병과 상성(무관이면 null) */
+  counter: CounterBadge | null;
+}
+
+export type CounterTone = 'advantage' | 'disadvantage' | 'mixed';
+
+/** 상성 배지: `▲ 우위` · `▼ 열세` · `▲▼ 상성 혼재` */
+export interface CounterBadge {
+  tone: CounterTone;
+  text: string;
+}
+
+const COUNTER_TEXT: Record<CounterTone, string> = { advantage: '▲ 우위', disadvantage: '▼ 열세', mixed: '▲▼ 상성 혼재' };
+
+function classesOf(soldierIds: readonly string[]): string[] {
+  const out = new Set<string>();
+  for (const id of soldierIds) {
+    const cls = specs.soldiers.soldiers.find((s) => s.id === id)?.classId;
+    if (cls) out.add(cls);
+  }
+  return [...out];
+}
+
+/** 내 병사 무리 vs 적 병과 → 배지(무관이면 null). */
+export function counterBadge(mine: readonly string[], foeClasses: readonly string[]): CounterBadge | null {
+  const tone = summarizeMatchup(classesOf(mine), foeClasses);
+  return tone === 'neutral' ? null : { tone, text: COUNTER_TEXT[tone] };
+}
+
+/** 칸을 지키는 적의 병과(야수·빈 땅이면 빈 목록). */
+function foeOf(skin: Skin, state: GameState, index: number): { classes: string[]; label: string | null } {
+  const tile = state.tiles[index];
+  if (!tile || tile.owner === state.playerId) return { classes: [], label: null };
+  const units = defenderSide(state, tile).units;
+  const classes = [...new Set(units.map((u) => u.classId))].filter((c) => specs.soldiers.classes.some((k) => k.id === c));
+  if (classes.length === 0) return { classes, label: null };
+  const names = classes.map((c) => classLabel(skin, c, specs.soldiers.classes.find((k) => k.id === c)?.name ?? c));
+  return { classes, label: names.join('·') };
 }
 
 export interface DispatchWindowModel {
@@ -115,6 +155,10 @@ export interface DispatchWindowModel {
   cards: DispatchCardModel[];
   count: number;
   max: number;
+  /** 지키는 적 병과 표기(`창병·궁병`), 없으면 null */
+  foeClasses: string | null;
+  /** 고른 팀 전체와 적의 상성(전투 예측 카드) */
+  selectedCounter: CounterBadge | null;
 }
 
 function boostText(skin: Skin, state: GameState, index: number): string | null {
@@ -132,7 +176,9 @@ export function dispatchWindowModel(skin: Skin, state: GameState, index: number,
   const owner = tile?.owner ? state.factions.find((f) => f.id === tile.owner) : undefined;
   const badge = difficultyBadge(state, index);
   const boost = boostText(skin, state, index);
-  const cards = dispatchArmies(state, index).map((c, i): DispatchCardModel => {
+  const foe = foeOf(skin, state, index);
+  const armies = dispatchArmies(state, index);
+  const cards = armies.map((c, i): DispatchCardModel => {
     const order = selected.indexOf(c.id);
     const marching = c.at === null && c.units.length > 0;
     return {
@@ -147,6 +193,10 @@ export function dispatchWindowModel(skin: Skin, state: GameState, index: number,
       checked: order >= 0,
       order: order >= 0 ? order + 1 : null,
       selectable: c.selectable,
+      counter: counterBadge(
+        c.units.map((u) => u.soldierId),
+        foe.classes,
+      ),
     };
   });
   // 고른 카드가 위로(캡처: 선택한 팀이 맨 위 노란 카드)
@@ -160,6 +210,11 @@ export function dispatchWindowModel(skin: Skin, state: GameState, index: number,
     cards,
     count: selected.length,
     max: DISPATCH_MAX,
+    foeClasses: foe.label,
+    selectedCounter: counterBadge(
+      armies.filter((c) => selected.includes(c.id)).flatMap((c) => c.units.map((u) => u.soldierId)),
+      foe.classes,
+    ),
   };
 }
 

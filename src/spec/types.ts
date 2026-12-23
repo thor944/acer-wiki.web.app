@@ -135,6 +135,18 @@ export interface MonstersSpec {
   monsters: Monster[];
 }
 
+/** 병과 압도 한 줄(`battle.json design.affinity`). 계산은 `src/core/classCounter.ts`. */
+export interface AffinityRule {
+  /** 우위 쪽이 공격할 때 공격력 % (+40) */
+  atkPct?: number;
+  /** 우위 쪽이 공격할 때 무시하는 대상 피해 감소 %p (20) */
+  ignoreReductionPct?: number;
+  /** 우위 쪽이 열세 쪽에게 공격받을 때 공격자 공격력 % (-40) */
+  incomingAtkPct?: number;
+  /** 건물 공격 시 고정 공격력(투석차 +2) */
+  flatAtk?: number;
+}
+
 export interface BattleSpec {
   specVersion: string;
   verified: {
@@ -147,7 +159,7 @@ export interface BattleSpec {
     gridMovement: { metric: string; blockedByTerrain: string[]; attackLine?: 'orthogonal' | 'any'; note?: string };
     damage: { formula: string; critable: boolean; minDamage: number };
     turnOrder: { by: string; tieBreak: string };
-    affinity: Record<string, { atkMul?: number; ignoreDamageReduction?: number; incomingAtkMul?: number; damageReduction?: number }>;
+    affinity: Record<string, AffinityRule>;
     maxTargetsPerSkill: number;
     battleTimeoutTurns: number;
     retreatAllowedDuringBattle: boolean;
