@@ -588,6 +588,8 @@ export interface DraftState {
 
 export interface GameState {
   version: number;
+  /** 경제 규모(생산·비용 1/10 개편) 판. 없으면 개편 전 세이브 — 불러올 때 자원·자원 건물을 옮긴다. */
+  econVersion?: number;
   seed: number;
   difficultyId: string;
   mapSpec: Pick<MapSpec, 'grid'>;

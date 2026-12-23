@@ -4,6 +4,7 @@ import { adjustRelation } from './diplomacy';
 import { dayKeyOf, ensureDiplomacy, isPlayerAlly } from './embassy';
 import { buildingLevel, resourceOf, setResource, storageCapFor, type ActionResult } from './management';
 import type { GameState, MarketState } from './types';
+import { ECON_RESOURCES, econ } from './economy';
 
 /**
  * 저잣거리(건물 id `unionMarket`): 동맹과 자원·아이템을 맞바꾼다.
@@ -29,8 +30,13 @@ export function itemName(item: string): string {
   return specs.map.resources.find((r) => r.id === item)?.name ?? item;
 }
 
+/**
+ * 가치(식량 1 기준). 식량·목재·석재·철은 스펙 그대로, 동전·아이템은 경제 배율(costScale)을 곱한다 —
+ * 자원이 1/10 로 줄었으니 아이템 한 개가 자원 몇 개와 맞먹는지도 같이 줄어야 비율이 맞다.
+ */
 export function itemValue(item: string): number {
-  return M().values[item] ?? 0;
+  const raw = M().values[item] ?? 0;
+  return ECON_RESOURCES.includes(item) ? raw : econ(raw);
 }
 
 /** 수수료(%). 레벨 0 이면 null(거래 불가). */
@@ -43,7 +49,7 @@ export function marketFeePct(level: number, personality?: Personality): number |
 
 /** 하루 거래량 상한(가치). */
 export function dailyTradeLimit(level: number): number {
-  return Math.max(0, level) * M().dailyValuePerLevel;
+  return Math.max(0, level) * econ(M().dailyValuePerLevel);
 }
 
 /** 영지 수로 정해지는 상대 세력의 하루 재고. */
@@ -51,7 +57,9 @@ export function factionDailyStock(territory: number): Record<string, number> {
   const out: Record<string, number> = {};
   const tiles = territory > 0 ? Math.max(territory, M().stockMinTiles) : 0;
   for (const item of tradeableItems()) {
-    const perTile = M().stockPerTile[item];
+    const raw = M().stockPerTile[item];
+    // 자원 재고는 경제 규모 배율을 받는다.
+    const perTile = raw === undefined ? undefined : ECON_RESOURCES.includes(item) ? econ(raw) : raw;
     const per = M().tilesPerItem[item];
     out[item] = perTile !== undefined ? Math.floor(tiles * perTile) : per ? Math.floor(tiles / per) : 0;
   }
@@ -181,7 +189,7 @@ export function tradeWithAlly(state: GameState, factionId: string, giveItem: str
   const faction = state.factions.find((f) => f.id === factionId);
   if (faction && giveItem === 'food') faction.food += amount;
   const gained = market.relationGained[factionId] ?? 0;
-  if (quote.valueOut >= M().minTradeValueForRelation && gained < M().relationPerDayMax) {
+  if (quote.valueOut >= econ(M().minTradeValueForRelation) && gained < M().relationPerDayMax) {
     state.diplomacy = adjustRelation(ensureDiplomacy(state), factionId, M().relationPerTrade);
     market.relationGained[factionId] = gained + M().relationPerTrade;
   }

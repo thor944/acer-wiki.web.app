@@ -332,7 +332,7 @@ describe('대장간: 효과 풀·재제작·전용 무기', () => {
     }
     expect(inst.recrafts).toBe(6);
     expect(seen.size).toBeGreaterThan(1);
-    expect(state.resources.iron).toBe(iron - 6 * (specs.management.craft.recraftCost.iron ?? 0));
+    expect(state.resources.iron).toBe(iron - 6 * Math.ceil((specs.management.craft.recraftCost.iron ?? 0) * specs.territory.production.costScale - 1e-9));
   });
 
   it('명광 갑옷·백참도는 재제작마다 한 속성이 +1% 자라고 50회에서 멈춘다', () => {
@@ -429,7 +429,7 @@ describe('정책 대체 효과(M4)', () => {
     enactAndWait(state, 'policy_019');
     const value = specs.policies.policies.find((p) => p.id === 'policy_019')!.levelValues![0] as number;
     const crops = state.tiles.filter((t) => t.owner === state.playerId && t.plot?.kind === 'crop').length;
-    expect(hourlyProduction(state).iron - before).toBeCloseTo(crops * (value / 100) * (specs.policyEffects.byproductUnit ?? 0));
+    expect(hourlyProduction(state).iron - before).toBeCloseTo(crops * (value / 100) * (specs.policyEffects.byproductUnit ?? 0) * specs.territory.production.costScale);
   });
 
   it('남은 inert 정책은 모두 사유를 갖는다', () => {

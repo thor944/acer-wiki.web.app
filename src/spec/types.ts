@@ -722,8 +722,11 @@ export interface VictorySpec {
 export interface TerritoryBuildingDef extends BuildingDef {
   /** 본성 성벽: 레벨당 수비 피해 감소 */
   defensePerLevel?: number;
-  /** 자원 건물: 생산 자원과 레벨당 시간 생산량 */
+  /** 자원 건물: 생산 자원 */
   resource?: 'food' | 'wood' | 'stone' | 'iron';
+  /** 외부 자원 건물: 지을 수 있는 자원지 종류(map.plots id) */
+  plotKind?: string;
+  /** 본성 자원 건물(지금 없음): 레벨당 시간 생산량 */
   yieldPerLevel?: number;
   /** 외부 영토: 영토당 하나만(초소) */
   unique?: boolean;
@@ -800,9 +803,21 @@ export interface TerritorySpec {
     buildings: TerritoryBuildingDef[];
     /** 건물별 고정 자리(3×3 칸 번호) */
     layout: Record<string, number>;
-    /** 자원 건물(농장·벌목장·채석장) 종류별 한도(외부 영토 전체) */
-    resourceLimitPerType: number;
-    resourceYieldPerTileLevel: number;
+  };
+  /** 시간당 생산 규칙(모두 scale 배) */
+  production: {
+    note?: string;
+    scale: number;
+    /** 식량·목재·석재·철로 매기는 비용·보상·용량·유지비 배율(생산 규모에 맞춘다) */
+    costScale: number;
+    costScaleNote?: string;
+    /** 일반 영토(자원지가 아닌 내 땅) 1칸 */
+    generalTile: { food: number; wood: number; stone: number };
+    /** 자원지: 레벨당 */
+    plotPerLevel: number;
+    /** 자원 건물 Lv.b 가 있는 자원지 칸 합계 = buildingBase + buildingPerLevel × b */
+    buildingBase: number;
+    buildingPerLevel: number;
   };
   tileLevel: TileLevelSpec;
   outpost: {

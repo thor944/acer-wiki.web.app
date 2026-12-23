@@ -48,17 +48,25 @@
     "buildMinutesBase": 10,
     "buildMinutesPerLevel": 5,
     "costPerLevelMul": 1.6,
-    "note": "외부 영토 진입 화면: 3×3 배치 칸. 가운데는 영토 표식(수비 부대). 건물마다 자리가 정해져 있고(layout) 건설 팝업에서 짓는다. 영토마다 한 번에 하나씩 짓는다. 자원 건물은 농장·벌목장·채석장 3종이고, 종류마다 모든 외부 영토를 통틀어 resourceLimitPerType 개까지이며, 생산량은 영토 레벨마다 resourceYieldPerTileLevel 만큼 늘어난다.",
+    "note": "외부 영토 진입 화면: 3×3 배치 칸. 가운데는 영토 표식(수비 부대). 건물마다 자리가 정해져 있고(layout) 건설 팝업에서 짓는다. 영토마다 한 번에 하나씩 짓는다. 자원 건물(농장·벌목장·채석장)은 초소와 별개로 종류가 맞는 자원지 칸에만 하나씩 짓는다(생산은 production 참고).",
     "buildings": [
       { "id": "outpost", "name": "초소", "maxLevel": 5, "cost": { "wood": 160, "stone": 200 }, "effect": "이 영토 수비 피해 감소 +5%/레벨, 본성 ↔ 초소 행군 가속(Lv.1 ×4 ~ Lv.5 ×8). Lv.5 에서 성주성으로 바뀐다", "unique": true, "defensePerLevel": 0.05 },
       { "id": "depot", "name": "보급소", "maxLevel": 5, "cost": { "wood": 80, "stone": 80 }, "effect": "주둔 상한 +20/레벨", "garrisonPerLevel": 20 },
-      { "id": "farm", "name": "농장", "maxLevel": 10, "cost": { "wood": 60, "stone": 30 }, "costPerLevelMul": 1.35, "effect": "식량 생산 +24/시간/레벨 (영토 레벨당 +10%)", "resource": "food", "yieldPerLevel": 24 },
-      { "id": "lumberMill", "name": "벌목장", "maxLevel": 10, "cost": { "wood": 30, "stone": 60 }, "costPerLevelMul": 1.35, "effect": "목재 생산 +18/시간/레벨 (영토 레벨당 +10%)", "resource": "wood", "yieldPerLevel": 18 },
-      { "id": "quarry", "name": "채석장", "maxLevel": 10, "cost": { "wood": 60, "stone": 30 }, "costPerLevelMul": 1.35, "effect": "석재 생산 +18/시간/레벨 (영토 레벨당 +10%)", "resource": "stone", "yieldPerLevel": 18 }
+      { "id": "farm", "name": "농장", "maxLevel": 5, "cost": { "wood": 60, "stone": 30 }, "costPerLevelMul": 1.35, "effect": "식량 자원지 전용. 레벨은 자원지 레벨까지, 자원지 포함 식량 생산이 레벨마다 늘어 최대 (10 + 10×자원지 레벨)×배율/시간", "resource": "food", "plotKind": "crop" },
+      { "id": "lumberMill", "name": "벌목장", "maxLevel": 5, "cost": { "wood": 30, "stone": 60 }, "costPerLevelMul": 1.35, "effect": "목재 자원지 전용. 레벨은 자원지 레벨까지, 자원지 포함 목재 생산이 레벨마다 늘어 최대 (10 + 10×자원지 레벨)×배율/시간", "resource": "wood", "plotKind": "wood" },
+      { "id": "quarry", "name": "채석장", "maxLevel": 5, "cost": { "wood": 60, "stone": 30 }, "costPerLevelMul": 1.35, "effect": "석재 자원지 전용. 레벨은 자원지 레벨까지, 자원지 포함 석재 생산이 레벨마다 늘어 최대 (10 + 10×자원지 레벨)×배율/시간", "resource": "stone", "plotKind": "stone" }
     ],
-    "layout": { "outpost": 0, "depot": 2, "farm": 6, "lumberMill": 7, "quarry": 8 },
-    "resourceLimitPerType": 5,
-    "resourceYieldPerTileLevel": 0.04
+    "layout": { "outpost": 0, "depot": 2, "farm": 6, "lumberMill": 7, "quarry": 8 }
+  },
+  "production": {
+    "note": "시간당 생산(모두 scale 배, 지금 1). 일반 영토(자원지가 아닌 내 땅, 본성 포함) = 식량·목재·석재 각 generalTile. 자원지 = 그 자원 plotPerLevel × 자원지 레벨. 자원 건물(농장·벌목장·채석장)은 종류가 맞는 자원지 칸에 하나만, 초소 없이 짓고 레벨은 자원지 레벨까지. 건물 Lv.b 가 있으면 그 칸 합계 = buildingBase + buildingPerLevel × b (자원지 Lv.1~5 에서 건물을 최대로 올리면 20·30·40·50·60). 정책 보정은 그 위에 곱한다.",
+    "scale": 1,
+    "costScale": 0.1,
+    "costScaleNote": "생산을 위 숫자 그대로 쓰면서 경제 규모를 맞추려고, 식량·목재·석재·철로 매기는 값(건설·모집·훈련·치료·제작·점령 비용, 시작 자원, 창고 용량, 병사 식량 소비, 보상, 거래 재고, 선물, 정책 기본 생산 +N, 부산물)에 이 배율을 곱한다. 비용은 올림(최소 1). 동전·아이템은 그대로. AI 세력 내부 경제(invasion.growth)는 그대로.",
+    "generalTile": { "food": 1, "wood": 1, "stone": 1 },
+    "plotPerLevel": 2,
+    "buildingBase": 10,
+    "buildingPerLevel": 10
   },
   "tileLevel": {
     "maxLevel": 25,

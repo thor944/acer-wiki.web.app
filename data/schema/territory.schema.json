@@ -3,7 +3,7 @@
   "$id": "https://github.com/thor944/acer-wiki.web.app/data/schema/territory.schema.json",
   "title": "territory.json — 영지 시작·본성 마당·외부 영토 거점·행군·초소 가속",
   "type": "object",
-  "required": ["specVersion", "provenance", "source", "start", "castle", "holding", "tileLevel", "outpost", "march"],
+  "required": ["specVersion", "provenance", "source", "start", "castle", "holding", "production", "tileLevel", "outpost", "march"],
   "definitions": {
     "cost": { "type": "object", "additionalProperties": { "type": "number", "minimum": 0 } },
     "building": {
@@ -70,7 +70,7 @@
     },
     "holding": {
       "type": "object",
-      "required": ["cols", "rows", "coreCell", "baseGarrisonCap", "buildMinutesBase", "buildMinutesPerLevel", "costPerLevelMul", "buildings", "layout", "resourceLimitPerType", "resourceYieldPerTileLevel"],
+      "required": ["cols", "rows", "coreCell", "baseGarrisonCap", "buildMinutesBase", "buildMinutesPerLevel", "costPerLevelMul", "buildings", "layout"],
       "properties": {
         "cols": { "type": "integer", "minimum": 2 },
         "rows": { "type": "integer", "minimum": 2 },
@@ -80,9 +80,23 @@
         "buildMinutesPerLevel": { "type": "number", "minimum": 0 },
         "costPerLevelMul": { "type": "number", "minimum": 1 },
         "buildings": { "type": "array", "minItems": 1, "items": { "$ref": "#/definitions/building" } },
-        "layout": { "type": "object", "minProperties": 1, "additionalProperties": { "type": "integer", "minimum": 0 } },
-        "resourceLimitPerType": { "type": "integer", "minimum": 0 },
-        "resourceYieldPerTileLevel": { "type": "number", "minimum": 0 }
+        "layout": { "type": "object", "minProperties": 1, "additionalProperties": { "type": "integer", "minimum": 0 } }
+      }
+    },
+    "production": {
+      "type": "object",
+      "required": ["scale", "costScale", "generalTile", "plotPerLevel", "buildingBase", "buildingPerLevel"],
+      "properties": {
+        "scale": { "type": "number", "exclusiveMinimum": 0 },
+        "costScale": { "type": "number", "exclusiveMinimum": 0 },
+        "generalTile": {
+          "type": "object",
+          "required": ["food", "wood", "stone"],
+          "additionalProperties": { "type": "number", "minimum": 0 }
+        },
+        "plotPerLevel": { "type": "number", "minimum": 0 },
+        "buildingBase": { "type": "number", "minimum": 0 },
+        "buildingPerLevel": { "type": "number", "minimum": 0 }
       }
     },
     "tileLevel": {

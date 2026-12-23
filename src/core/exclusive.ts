@@ -1,6 +1,7 @@
 import { equipmentDef, equipmentOf, missingCost, pay, smithyLevel, type ActionResult, type Cost } from './management';
 import { optionDef, optionLabel, optionRng, optionRules, rollOptions } from './exclusive-options';
 import type { EquipmentInst, ExclusiveOption, GameState } from './types';
+import { econCost } from './economy';
 
 /**
  * 전용 무기 옵션 리롤·고정기 잠금(대장간).
@@ -36,7 +37,7 @@ export function lockedCount(inst: EquipmentInst): number {
 }
 
 export function rerollCost(): Cost {
-  return { ...optionRules().rerollCost };
+  return econCost({ ...optionRules().rerollCost });
 }
 
 export function canRerollOptions(state: GameState, instId: string): OptionCheck {

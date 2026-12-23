@@ -1,10 +1,11 @@
 import { buildingDef } from './management';
 import type { GameState, MarchState } from './types';
-import { STATE_VERSION } from './game';
+import { ECON_VERSION, STATE_VERSION } from './game';
+import { costScale } from './economy';
 import { aiInterval } from './pace';
 import { assignAlliances, initVictoryState } from './victory';
 import { isTilePack, packTiles, unpackTiles } from './tile-pack';
-import { emptyCastle, syncCastleLayout, syncHoldingLayout } from './territory';
+import { emptyCastle, resourceBuildingForPlot, syncCastleLayout, syncHoldingLayout } from './territory';
 import { equipmentEffectEntry, specs } from '../spec';
 import { initialOptions } from './exclusive-options';
 import { normalizeDraft } from './draft';
@@ -128,7 +129,39 @@ export function splitLegacyArmyMarches(state: GameState): void {
   state.marchSeq = Math.max(seq, ...out.map((m) => m.id + 1), 1);
 }
 
+/**
+ * 경제 규모 개편 전 세이브(econVersion 없음)를 옮긴다.
+ * - 식량·목재·석재·철 보유량에 costScale(1/10)을 곱한다(비용·용량이 같은 배율로 줄었다).
+ * - 자원 건물(농장·벌목장·채석장)은 종류가 맞는 자원지 칸에 있는 것만 남기고, 레벨은 자원지 레벨까지로 줄인다.
+ *   맞지 않는 칸(일반 땅·다른 자원지)의 자원 건물은 없앤다. 초소·목책·보급소는 그대로.
+ */
+export function migrateEconomy(state: GameState): GameState {
+  if (state.econVersion === ECON_VERSION) return state;
+  const scale = costScale();
+  for (const key of ['food', 'wood', 'stone', 'iron'] as const) {
+    if (typeof state.resources?.[key] === 'number') state.resources[key] = Math.round(state.resources[key] * scale);
+  }
+  for (const holding of state.holdings ?? []) {
+    const plot = state.tiles[holding.index]?.plot;
+    const keep = resourceBuildingForPlot(plot?.kind);
+    holding.buildings = holding.buildings.filter((b) => {
+      if (!specs.territory.holding.buildings.find((d) => d.id === b.id)?.resource) return true;
+      return b.id === keep;
+    });
+    for (const b of holding.buildings) {
+      if (b.id !== keep || !plot) continue;
+      if (b.level >= plot.level) {
+        b.level = plot.level;
+        b.buildEndsAt = null;
+      }
+    }
+  }
+  state.econVersion = ECON_VERSION;
+  return state;
+}
+
 function normalize(state: GameState): GameState {
+  migrateEconomy(state);
   state.reserve = (state.reserve ?? []).map((squad) => ({ ...squad, heroId: squad.heroId ?? null, equipmentIds: squad.equipmentIds ?? [] }));
   state.army = (state.army ?? []).map((squad) => ({ ...squad, heroId: squad.heroId ?? null, equipmentIds: squad.equipmentIds ?? [] }));
   // 팀(부대)마다 주둔 칸을 갖는다. 예전 세이브의 부대 전체 주둔 칸(armyAt)은 모든 팀에 옮긴다.

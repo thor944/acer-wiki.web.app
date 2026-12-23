@@ -217,19 +217,21 @@ describe('생산량 정보', () => {
       const plotSum = info.rows.filter((r) => r.kind === 'plot').reduce((s, r) => s + r.perUnit * r.count, 0);
       expect(plotSum).toBeCloseTo(info.plotRate, 0);
     }
-    expect(productionInfo(state, 'food').upkeep).toBe(armyUpkeepPerHour(state));
+    expect(productionInfo(state, 'food').upkeep).toBeCloseTo(armyUpkeepPerHour(state), 6);
     expect(productionInfo(state, 'wood').upkeep).toBe(0);
   });
 
   it('외부 영토 자원 건물은 건물 행으로 들어가고 수량이 합쳐진다', () => {
     const state = started();
     const { end } = corridor(state, 3);
+    // 농장은 식량 자원지 칸에만: Lv.3 식량 자원지에 농장 Lv.2 → 칸 합계 10 + 10×2 = 30, 자원지만 6 → 건물 몫 24
+    state.tiles[end].plot = { ...(state.tiles[end].plot ?? { kind: 'crop', level: 3 }), kind: 'crop', level: 3 } as NonNullable<(typeof state.tiles)[number]['plot']>;
     const farm = ensureHolding(state, end);
     farm.buildings.push({ id: 'farm', cell: 0, level: 2, buildEndsAt: null });
     const info = productionInfo(state, 'food');
     const row = info.rows.find((r) => r.kind === 'building')!;
     expect(row).toMatchObject({ name: '농장', level: 2, count: 1 });
-    expect(row.perUnit).toBeGreaterThanOrEqual(48);
+    expect(row.perUnit).toBeCloseTo(24, 6);
     expect(info.baseRate).toBeGreaterThanOrEqual(row.total);
   });
 });

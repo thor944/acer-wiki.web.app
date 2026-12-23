@@ -357,7 +357,7 @@ export interface ProductionWindowModel {
 
 const fmt1 = (v: number) => (Number.isInteger(v) ? String(v) : v.toFixed(1));
 
-/** 표: 그 자원을 내는 영지 건물(농장·벌목장·채석장) 한 줄 + 자원지 Lv.5 → Lv.1. 없으면 `-`. */
+/** 표: 그 자원을 내는 자원 건물(농장·벌목장·채석장) 한 줄 + 일반 영토 + 자원지 Lv.5 → Lv.1. 없으면 `-`. */
 export function productionWindowModel(skin: Skin, state: GameState, resource: ProductionResource): ProductionWindowModel {
   const info = productionInfo(state, resource);
   const rows: ProductionRowModel[] = [];
@@ -372,6 +372,9 @@ export function productionWindowModel(skin: Skin, state: GameState, resource: Pr
   for (const r of info.rows.filter((x) => x.kind === 'building' && !x.id.startsWith('holding:'))) {
     rows.push({ id: r.id, kind: 'building', name: `${r.name} Lv.${r.level}`, amount: `+${fmt1(r.total)}`, count: String(r.count), art: null });
   }
+  // 일반 영토(자원지가 아닌 내 땅): 식량·목재·석재 각각
+  const general = info.rows.find((r) => r.id === 'general');
+  rows.push({ id: 'general', kind: 'plot', name: t(skin, 'generalTile', '일반 영토'), amount: general ? `+${fmt1(general.total)}` : '-', count: general ? String(general.count) : '-', art: null });
   const levels = Object.keys(specs.map.plotLevelScale)
     .map(Number)
     .sort((a, b) => b - a);

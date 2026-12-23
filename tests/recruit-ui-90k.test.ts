@@ -116,7 +116,7 @@ describe('표시용 계산(core/recruit-view)', () => {
     const plan = recruitPlan(state, 'long_spear', 4);
     expect(plan.ok).toBe(true);
     expect(plan.population).toBe(4);
-    expect(plan.lines.find((l) => l.key === 'food')?.amount).toBe(specs.management.recruit.costPerSoldier.food * 4);
+    expect(plan.lines.find((l) => l.key === 'food')?.amount).toBe(Math.ceil(specs.management.recruit.costPerSoldier.food * 4 * specs.territory.production.costScale - 1e-9));
     expect(plan.seconds).toBeGreaterThan(0);
     expect(plan.seconds % 60).toBe(0);
     expect(plan.discountPct).toBe(0);

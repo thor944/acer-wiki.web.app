@@ -10,6 +10,7 @@ import {
   type ActionResult,
   type Cost,
 } from './management';
+import { econCost } from './economy';
 
 /**
  * 영지 구조(v6).
@@ -172,21 +173,71 @@ export function syncCastleLayout(state: GameState): void {
   state.castle.cells = cells;
 }
 
-/** 자원 건물 시간 생산량: 본성 자원 건물(현재 없음) + 외부 영토 자원 건물(영토 레벨 보너스). */
-export function resourceBuildingProduction(state: GameState): Record<'food' | 'wood' | 'stone' | 'iron', number> {
-  const out = { food: 0, wood: 0, stone: 0, iron: 0 };
+// ── 시간당 생산(territory.production) ─────────────────────────────────────
+
+export type YieldRates = Record<'food' | 'wood' | 'stone' | 'iron', number>;
+
+const PROD = () => T().production;
+
+function zeroRates(): YieldRates {
+  return { food: 0, wood: 0, stone: 0, iron: 0 };
+}
+
+/** 자원지 종류(map.plots id) → 그 칸에 지을 수 있는 자원 건물 id. 철광 등 맞는 건물이 없으면 null. */
+export function resourceBuildingForPlot(kind: string | undefined): string | null {
+  if (!kind) return null;
+  return T().holding.buildings.find((d) => d.resource && d.plotKind === kind)?.id ?? null;
+}
+
+/** 그 칸에 다 지은 자원 건물 레벨(없으면 0). 종류가 자원지와 맞는 건물만 센다. */
+export function plotBuildingLevel(state: GameState, index: number): number {
+  const id = resourceBuildingForPlot(state.tiles[index]?.plot?.kind);
+  if (!id) return 0;
+  return holdingAt(state, index)?.buildings.find((b) => b.id === id)?.level ?? 0;
+}
+
+/** 자원지 칸 하나의 시간당 생산(그 자원). 건물 Lv.b 가 있으면 buildingBase + buildingPerLevel × b, 없으면 plotPerLevel × 자원지 레벨. */
+export function plotYield(plotLevel: number, buildingLevel: number): number {
+  const P = PROD();
+  const plot = P.plotPerLevel * plotLevel;
+  const total = buildingLevel > 0 ? Math.max(plot, P.buildingBase + P.buildingPerLevel * buildingLevel) : plot;
+  return total * P.scale;
+}
+
+/** 내 땅 한 칸의 시간당 생산. 자원지가 아니면 일반 영토(식량·목재·석재 각 generalTile). */
+export function tileYield(state: GameState, index: number): YieldRates {
+  const out = zeroRates();
+  const tile = state.tiles[index];
+  if (!tile) return out;
+  const P = PROD();
+  if (!tile.plot) {
+    out.food += P.generalTile.food * P.scale;
+    out.wood += P.generalTile.wood * P.scale;
+    out.stone += P.generalTile.stone * P.scale;
+    return out;
+  }
+  const def = specs.map.plots.find((p) => p.id === tile.plot?.kind);
+  const key = def?.resource as keyof YieldRates | undefined;
+  if (!key || !(key in out)) return out;
+  out[key] += plotYield(tile.plot.level, plotBuildingLevel(state, index));
+  return out;
+}
+
+/** 자원 건물 몫(자원지만 있을 때보다 늘어난 양) + 본성 자원 건물(지금 스펙엔 없음). */
+export function resourceBuildingProduction(state: GameState): YieldRates {
+  const out = zeroRates();
   for (const def of T().castle.resourceBuildings) {
     if (!def.resource) continue;
     out[def.resource] += (def.yieldPerLevel ?? 0) * buildingLevel(state, def.id);
   }
   for (const holding of state.holdings ?? []) {
-    if (state.tiles[holding.index]?.owner !== state.playerId) continue;
-    const bonus = 1 + T().holding.resourceYieldPerTileLevel * (tileLevel(state, holding.index) - 1);
-    for (const b of holding.buildings) {
-      const def = holdingBuildingDef(b.id);
-      if (!def?.resource || b.level <= 0) continue;
-      out[def.resource] += Math.round((def.yieldPerLevel ?? 0) * b.level * bonus);
-    }
+    const tile = state.tiles[holding.index];
+    if (tile?.owner !== state.playerId || !tile.plot) continue;
+    const level = plotBuildingLevel(state, holding.index);
+    if (level <= 0) continue;
+    const key = specs.map.plots.find((p) => p.id === tile.plot?.kind)?.resource as keyof YieldRates | undefined;
+    if (!key || !(key in out)) continue;
+    out[key] += plotYield(tile.plot.level, level) - plotYield(tile.plot.level, 0);
   }
   return out;
 }
@@ -348,11 +399,6 @@ export function resourceBuildingCount(state: GameState, id: string): number {
   return n;
 }
 
-/** 자원 건물 종류별 한도(농장·벌목장·채석장 각각). */
-export function resourceBuildingLimit(): number {
-  return T().holding.resourceLimitPerType;
-}
-
 /** 자원 건물 3종 id */
 export function resourceBuildingIds(): string[] {
   return T().holding.buildings.filter((d) => !!d.resource).map((d) => d.id);
@@ -447,10 +493,15 @@ export function outpostDefense(holding: HoldingState | undefined): number {
   return per * level + (isLordCastle(holding) ? T().outpost.lordCastle.defenseBonus : 0);
 }
 
-export function holdingBuildCost(id: string, targetLevel: number): Cost {
+/** 스펙 그대로의 비용(경제 배율 전). AI 세력 내부 자재 계산용. */
+export function holdingBuildCostRaw(id: string, targetLevel: number): Cost {
   const def = holdingBuildingDef(id);
   if (!def) return {};
   return scaleCost(def.cost as Cost, Math.pow(def.costPerLevelMul ?? T().holding.costPerLevelMul, Math.max(0, targetLevel - 1)));
+}
+
+export function holdingBuildCost(id: string, targetLevel: number): Cost {
+  return econCost(holdingBuildCostRaw(id, targetLevel));
 }
 
 export function holdingBuildMinutes(targetLevel: number): number {
@@ -487,12 +538,18 @@ export function canBuildHolding(state: GameState, index: number, id: string): Ho
   if (existing && existing.buildEndsAt !== null) return { ...base, reason: '이미 건설 중입니다' };
   if (holding?.buildings.some((b) => b.buildEndsAt !== null)) return { ...base, reason: '이 영토에서 다른 건물을 짓는 중입니다' };
   if (existing && existing.level >= def.maxLevel) return { ...base, reason: '최대 레벨입니다' };
+  // 자원 건물: 초소와 별개로, 종류가 맞는 자원지 칸에만 하나씩. 레벨은 자원지 레벨까지.
+  if (def.resource) {
+    const plot = state.tiles[index]?.plot;
+    if (!plot || resourceBuildingForPlot(plot.kind) !== id) {
+      const kind = specs.map.plots.find((p) => p.id === def.plotKind)?.name ?? '맞는 자원지';
+      return { ...base, reason: `${kind}에만 짓습니다` };
+    }
+    if (targetLevel > plot.level) return { ...base, reason: `자원지 Lv.${plot.level} 까지만 올립니다` };
+  }
   if (!existing) {
     if (id === 'outpost' && outpostCount(state) >= outpostLimit(state)) {
       return { ...base, reason: `초소는 ${outpostLimit(state)}곳까지(성주성 포함)` };
-    }
-    if (def.resource && resourceBuildingCount(state, id) >= resourceBuildingLimit()) {
-      return { ...base, reason: `${def.name}은(는) ${resourceBuildingLimit()}개까지` };
     }
   }
   const lack = missingCost(state, base.cost);

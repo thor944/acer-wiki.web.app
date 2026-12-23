@@ -116,7 +116,7 @@ describe('선물', () => {
     const g1 = sendGift(s, 'a', 'food', 'day-1');
     expect(g1.effective).toBe(true);
     expect(g1.gained).toBe(R.giftRelationGain);
-    expect(g1.cost).toBe(R.giftCost);
+    expect(g1.cost).toBe(Math.ceil(R.giftCost * specs.territory.production.costScale));
     const g2 = sendGift(g1.state, 'a', 'wood', 'day-1');
     expect(g2.effective).toBe(false);
     expect(g2.gained).toBe(0);

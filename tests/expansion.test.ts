@@ -101,7 +101,7 @@ describe('영토 인접 확장', () => {
     const around = [capital - w, capital + w, capital - 1, capital + 1].filter((i) => i >= 0 && i < state.tiles.length);
     const plotTile = around.find((i) => state.tiles[i].plot && !state.tiles[i].beast && state.tiles[i].owner === null);
     const target = plotTile ?? findOpenNeighbor(state);
-    state.resources.food = 500;
+    state.resources.food = 50;
     claimTile(state, target);
     const woodBefore = state.resources.wood;
     const foodBefore = state.resources.food;

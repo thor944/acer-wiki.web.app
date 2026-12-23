@@ -7,6 +7,7 @@ import { soldierNameOf } from '../core/management';
 import { canRecall, canTransfer, fmtDuration } from '../core/march';
 import { costLines } from '../core/recruit-view';
 import {
+  resourceBuildingForPlot,
   canBuildHolding,
   garrisonCap,
   garrisonCount,
@@ -78,8 +79,11 @@ export function holdingSceneModel(skin: Skin, state: GameState, index: number): 
     name: castle ? castleName : outpostName,
   };
   const byCell = new Map<number, string>();
+  // 자원 건물은 초소와 별개로 종류가 맞는 자원지 칸에만 선다(그 밖의 자원 건물 자리는 비운다).
+  const plotBuilding = resourceBuildingForPlot(tile?.plot?.kind);
   for (const def of H.buildings) {
     if (def.id === 'outpost') continue;
+    if (def.resource && def.id !== plotBuilding) continue;
     const cell = holdingCellOf(def.id);
     if (cell !== null) byCell.set(cell, def.id);
   }
@@ -119,7 +123,8 @@ export function holdingSceneModel(skin: Skin, state: GameState, index: number): 
 export function holdingBuildListModel(skin: Skin, state: GameState, index: number): BuildListCard[] {
   const holding = holdingAt(state, index);
   const castleAt = specs.territory.outpost.lordCastle.level;
-  return specs.territory.holding.buildings.map((def) => {
+  const plotBuilding = resourceBuildingForPlot(state.tiles[index]?.plot?.kind);
+  return specs.territory.holding.buildings.filter((def) => !def.resource || def.id === plotBuilding).map((def) => {
     const check = canBuildHolding(state, index, def.id);
     const level = holdingLevel(holding, def.id);
     let description = def.effect;
