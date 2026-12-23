@@ -965,7 +965,18 @@ export function simulateBattle(
           strikeDistance(unit, a, frontDistance, spacing, lineOnly) - strikeDistance(unit, b, frontDistance, spacing, lineOnly),
       );
 
-    if (inRange.length === 0) {
+    // 분노가 찬 액티브 스킬은 줄 제한 없이 스킬 특성(대상 수·사거리 칸 수)대로 대상을 고른다.
+    const skillReady =
+      unit.rage !== null && unit.rageMax !== null && unit.rage >= unit.rageMax && round >= unit.skillReadyRound;
+    const skillPool = skillReady
+      ? enemies
+          .map((e) => ({ e, d: distanceBetween(unit, e, frontDistance, spacing), line: inRange.includes(e) ? 0 : 1 }))
+          .filter((x) => x.d <= unit.attackRange)
+          .sort((a, b) => a.line - b.line || a.d - b.d)
+          .map((x) => x.e)
+      : [];
+
+    if (inRange.length === 0 && skillPool.length === 0) {
       // 사거리 밖 — 부대가 이번 라운드에 아직 안 움직였으면 한 칸씩 걸어 사거리에 닿는 칸까지 간다.
       const squad = squadOf.get(unit);
       if (!unit.spot || !squad || squadMoved.get(squad) === round) return false;
@@ -1004,11 +1015,11 @@ export function simulateBattle(
     }
 
     const cooldown = specs.management.battle.skillCooldownRounds;
-    const isSkill =
-      unit.rage !== null && unit.rageMax !== null && unit.rage >= unit.rageMax && round >= unit.skillReadyRound;
+    const isSkill = skillReady && skillPool.length > 0;
     const coef = isSkill ? unit.skillCoef : 1;
     const maxTargets = isSkill ? Math.max(1, unit.skillTargets + kv(unit.kit, 'skillTargetsBonus')) : 1;
-    const targets = inRange.slice(0, maxTargets);
+    // 기본 공격은 같은 줄의 적, 스킬은 줄이 맞는 적을 먼저 두고 사거리 안 나머지(대각선 포함)까지.
+    const targets = (isSkill ? skillPool : inRange).slice(0, maxTargets);
     const targetDefense = unit.side === 'attacker' ? defenderDefense : attackerDefense;
     const allies = sideRigs(ownSide);
     const burstBonus = unit.nextAttackPct + unit.fx.nextAttackStacksPct;

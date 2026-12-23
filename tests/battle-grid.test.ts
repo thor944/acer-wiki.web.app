@@ -150,8 +150,8 @@ function checkReport(report: BattleReport, units: Unit[]): { moves: number; atta
       const gap = gridGap(pos.get(keyOf(l.attacker))!, pos.get(keyOf(l.target))!);
       // 일반 공격·스킬은 사거리 안에서만(주기 광역 효과 등 영웅 효과 줄은 skill 이름이 영웅 스킬이라 제외하지 않는다 — 이 전투엔 영웅이 없다)
       expect(gap).toBeLessThanOrEqual(a.attackRange);
-      // 대각선·비스듬한 적은 못 친다 — 같은 가로줄·세로줄만
-      expect(inLine(pos.get(keyOf(l.attacker))!, pos.get(keyOf(l.target))!)).toBe(true);
+      // 기본 공격은 대각선·비스듬한 적을 못 친다 — 같은 가로줄·세로줄만(스킬은 스킬 특성대로라 줄 제한 없음)
+      if (l.action === 'attack') expect(inLine(pos.get(keyOf(l.attacker))!, pos.get(keyOf(l.target))!)).toBe(true);
     }
     if (l.killed && l.target) dead.add(l.target);
   }
