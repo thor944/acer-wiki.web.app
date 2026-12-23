@@ -15,6 +15,7 @@ import {
 } from './management';
 import { hashSeed, mulberry32, shuffle } from './rng';
 import type { DraftState, GameState } from './types';
+import { econ } from './economy';
 
 /**
  * 부대 편성 랜덤 모집(3지선다 + 무료 다시 뽑기).
@@ -226,7 +227,7 @@ export function soldierCardStats(soldier: Soldier): { hp: number; atk: number; r
     atk: lv1?.atk ?? 0,
     range: soldier.stats.attackRange,
     move: soldier.stats.moveRange,
-    upkeep: soldier.stats.foodUpkeep ?? null,
+    upkeep: soldier.stats.foodUpkeep == null ? null : Math.round(econ(soldier.stats.foodUpkeep) * 100) / 100,
   };
 }
 

@@ -32,6 +32,7 @@ import type {
   Tile,
   LordSize,
 } from './types';
+import { econ, econInt, econPrice } from './economy';
 
 /**
  * 세이브 형식 버전. v7: 마구간·공방·연구소를 없애고 군영 통합 모집·거점 내정 정책만 남긴 판.
@@ -323,10 +324,10 @@ export function createGame(
   }
 
   const startResources: Resources = {
-    food: mapSpec.economy.startResources.food ?? 0,
-    wood: mapSpec.economy.startResources.wood ?? 0,
-    stone: mapSpec.economy.startResources.stone ?? 0,
-    iron: mapSpec.economy.startResources.iron ?? 0,
+    food: econInt(mapSpec.economy.startResources.food ?? 0),
+    wood: econInt(mapSpec.economy.startResources.wood ?? 0),
+    stone: econInt(mapSpec.economy.startResources.stone ?? 0),
+    iron: econInt(mapSpec.economy.startResources.iron ?? 0),
     ingot: mapSpec.economy.startResources.ingot ?? 0,
     coin: mapSpec.economy.startResources.coin ?? 0,
     scroll: mapSpec.economy.startResources.scroll ?? 0,
@@ -339,6 +340,7 @@ export function createGame(
 
   const state: GameState = {
     version: STATE_VERSION,
+    econVersion: ECON_VERSION,
     seed,
     difficultyId,
     mapSpec: { grid: mapSpec.grid },
@@ -411,7 +413,7 @@ export interface ClaimCheck {
 /** 영토 확장 가능 여부. 인접·통행 가능·무주(無主) 땅만 점령할 수 있다. */
 export function canClaim(state: GameState, index: number, mapSpec: MapSpec = specs.map): ClaimCheck {
   const tile = state.tiles[index];
-  const foodCost = tile ? claimFoodCost(tile, mapSpec) + (tileLevel(state, index) - 1) * specs.territory.tileLevel.claimFoodPerLevel : 0;
+  const foodCost = tile ? claimFoodCost(tile, mapSpec) + Math.round(econ((tileLevel(state, index) - 1) * specs.territory.tileLevel.claimFoodPerLevel)) : 0;
   if (!tile) return { ok: false, reason: '없는 타일', foodCost };
   if (!passable(mapSpec, tile)) return { ok: false, reason: '지나갈 수 없는 지형', foodCost };
   if (tile.owner === state.playerId) return { ok: false, reason: '이미 내 영지', foodCost };
@@ -424,7 +426,7 @@ export function canClaim(state: GameState, index: number, mapSpec: MapSpec = spe
 export function claimFoodCost(tile: Tile, mapSpec: MapSpec = specs.map): number {
   const cost = mapSpec.economy.claimCost;
   const plotLevel = tile.plot ? tile.plot.level : 0;
-  return cost.foodPerTile + plotLevel * cost.foodPerPlotLevel + (tile.structure ? cost.foodPerStructure : 0);
+  return econPrice(cost.foodPerTile + plotLevel * cost.foodPerPlotLevel + (tile.structure ? cost.foodPerStructure : 0));
 }
 
 export function chooseStart(state: GameState, index: number): GameState {
@@ -534,12 +536,15 @@ export function plotCounts(state: GameState): Record<string, number> {
 }
 /** 레벨 0 기준 저장 상한(건물 레벨별 상한은 `management.storageCapFor`). */
 export function storageCap(mapSpec: MapSpec = specs.map): number {
-  return mapSpec.economy.storage.baseCap;
+  return econInt(mapSpec.economy.storage.baseCap);
 }
 
 export type ProductionRates = import('./management').ProductionRates;
 
 /** 점령한 자원지의 시간당 생산량(정책 보정 포함). 수치는 스펙에서만 온다. */
+/** 경제 규모 개편 판(생산 1/h 단위 · 비용 1/10). 세이브 이전은 save.ts `migrateEconomy`. */
+export const ECON_VERSION = 1;
+
 export function hourlyProductionOf(state: GameState): ProductionRates {
   return hourlyProduction(state);
 }

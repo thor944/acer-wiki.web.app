@@ -33,6 +33,7 @@ import { activePolicyIds, buildingLevel, canPay, pay, type ActionResult } from '
 import { hashSeed, mulberry32 } from './rng';
 import { neighbors } from './mapgen';
 import type { Faction, GameState, PendingInvasion } from './types';
+import { econPrice } from './economy';
 
 /**
  * 예조(건물 id `embassy`)와 외교 코어(`diplomacy.ts`)를 게임 상태에 잇는다.
@@ -213,7 +214,7 @@ export function canGift(state: GameState, factionId: string, resource: GiftResou
   if (relationOf(state, factionId)?.lastGiftDay === dayKeyOf(state.clockMinutes)) {
     return { ok: false, reason: '오늘은 이미 선물했습니다' };
   }
-  if (!canPay(state, { [resource]: DIP().rules.giftCost })) return { ok: false, reason: '자원이 부족합니다' };
+  if (!canPay(state, { [resource]: econPrice(DIP().rules.giftCost) })) return { ok: false, reason: '자원이 부족합니다' };
   return { ok: true, reason: null };
 }
 

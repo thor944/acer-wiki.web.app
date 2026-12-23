@@ -21,6 +21,7 @@ import {
   territoryCount,
   playerTiles,
 } from './management';
+import { econ } from './economy';
 
 /**
  * 전투 결판(전장).
@@ -409,7 +410,7 @@ export function attackTile(state: GameState, index: number, seed = state.seed): 
 export function beastRewards(state: GameState): BattleRewards {
   const pct = 1 + captureRewardPct(state) / 100;
   return {
-    food: Math.round(specs.management.rewards.beastFood * pct),
+    food: Math.round(econ(specs.management.rewards.beastFood) * pct),
     coin: Math.round(specs.management.rewards.beastCoin * pct),
   };
 }

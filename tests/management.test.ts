@@ -46,10 +46,11 @@ describe('건설·업그레이드', () => {
     const check = canBuild(state, 'barracks');
     expect(check.ok).toBe(true);
     expect(check.targetLevel).toBe(1);
-    expect(check.cost).toEqual({ wood: 100, stone: 80 });
+    // map.json 비용 × 경제 배율(1/10, 올림)
+    expect(check.cost).toEqual({ wood: 10, stone: 8 });
     expect(check.minutes).toBe(specs.management.build.minutesBase + specs.management.build.minutesPerLevel);
     // 목표 레벨이 오르면 비용이 배율만큼 커진다
-    expect(buildCost(state, 'barracks', 2).wood).toBe(Math.ceil(100 * specs.management.build.costPerLevelMul));
+    expect(buildCost(state, 'barracks', 2).wood).toBe(Math.ceil(100 * specs.management.build.costPerLevelMul * specs.territory.production.costScale - 1e-9));
   });
 
   it('건설을 시작하면 자원이 빠지고 타이머가 걸리며, 시간이 지나면 완공된다', () => {
@@ -57,8 +58,8 @@ describe('건설·업그레이드', () => {
     const before = { wood: state.resources.wood, stone: state.resources.stone };
     const result = startConstruction(state, 'barracks');
     expect(result.ok).toBe(true);
-    expect(state.resources.wood).toBe(before.wood - 100);
-    expect(state.resources.stone).toBe(before.stone - 80);
+    expect(state.resources.wood).toBe(before.wood - 10);
+    expect(state.resources.stone).toBe(before.stone - 8);
     expect(activeBuilds(state)).toHaveLength(1);
     expect(activeBuilds(state)[0].buildEndsAt).toBeGreaterThan(state.clockMinutes);
 
@@ -111,15 +112,17 @@ describe('건설·업그레이드', () => {
 describe('저장 상한·생산', () => {
   it('식량은 식량 창고, 목재·석재·철은 창고 레벨로 상한이 오른다', () => {
     const state = started();
-    const base = specs.map.economy.storage.baseCap;
+    const k = specs.territory.production.costScale;
+    const base = Math.round(specs.map.economy.storage.baseCap * k);
     expect(storageCapFor(state, 'food')).toBe(base);
     expect(storageCapFor(state, 'wood')).toBe(base);
     // 건물 레벨을 직접 올려 상한 반영을 확인한다(건설 타이머와 분리).
     state.buildings.find((b) => b.id === 'barn')!.level = 2;
     state.buildings.find((b) => b.id === 'warehouse')!.level = 1;
-    expect(storageCapFor(state, 'food')).toBe(base + specs.map.economy.storage.capPerBuildingLevel * 2);
-    expect(storageCapFor(state, 'wood')).toBe(base + specs.map.economy.storage.capPerBuildingLevel);
-    expect(storageCapFor(state, 'iron')).toBe(base + specs.map.economy.storage.capPerBuildingLevel);
+    const per = specs.map.economy.storage.capPerBuildingLevel * k;
+    expect(storageCapFor(state, 'food')).toBe(base + per * 2);
+    expect(storageCapFor(state, 'wood')).toBe(base + per);
+    expect(storageCapFor(state, 'iron')).toBe(base + per);
   });
 
   it('시간이 지나면 저장 상한에서 멈추고, 자원지는 시간당 생산을 만든다', () => {
@@ -138,7 +141,7 @@ describe('저장 상한·생산', () => {
     const state = started();
     const armyUpkeep = armyUpkeepPerHour(state);
     state.reserve.push({ soldierId: 'long_spear', level: 1, count: 2, heroId: null, equipmentIds: [] });
-    expect(armyUpkeepPerHour(state)).toBe(armyUpkeep + 4);
+    expect(armyUpkeepPerHour(state)).toBeCloseTo(armyUpkeep + 4 * specs.territory.production.costScale, 9);
   });
 });
 
@@ -210,8 +213,9 @@ describe('정책(내정 반포 + 연구소 연구)', () => {
     expect(policyValue(state, 'policy_001')).toBe(0);
     givePolicy(state, 'policy_001');
     expect(policyValue(state, 'policy_001')).toBe(100);
-    expect(hourlyProduction(state).food).toBe(foodBefore + 100);
+    // 기본 생산 +N 도 경제 배율을 받는다
+    expect(hourlyProduction(state).food).toBeCloseTo(foodBefore + 100 * specs.territory.production.costScale, 6);
     givePolicy(state, 'policy_006');
-    expect(storageCapFor(state, 'food')).toBeGreaterThanOrEqual(specs.map.economy.storage.baseCap + 500);
+    expect(storageCapFor(state, 'food')).toBeGreaterThanOrEqual(Math.round((specs.map.economy.storage.baseCap + 500) * specs.territory.production.costScale));
   });
 });

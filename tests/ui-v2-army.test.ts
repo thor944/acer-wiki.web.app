@@ -124,12 +124,13 @@ describe('군대 화면 모델', () => {
     expect(opened.rewards.length).toBeGreaterThan(0);
   });
 
-  it('생산량 정보: 영지 건물 한 줄 + 자원지 Lv.5→1, 식량만 병사 소비', () => {
+  it('생산량 정보: 자원 건물 한 줄 + 일반 영토 + 자원지 Lv.5→1, 식량만 병사 소비', () => {
     const state = playing();
     const food = productionWindowModel(skin, state, 'food');
     expect(food.rows[0]).toMatchObject({ kind: 'building', name: '농장', art: { building: 'farm' } });
-    expect(food.rows[1].art).toEqual({ plot: 'crop', level: 5 });
-    expect(food.rows.slice(1).map((r) => r.name)).toEqual(['Lv.5 식량 자원지', 'Lv.4 식량 자원지', 'Lv.3 식량 자원지', 'Lv.2 식량 자원지', 'Lv.1 식량 자원지']);
+    expect(food.rows[1]).toMatchObject({ id: 'general', name: '일반 영토', art: null });
+    expect(food.rows[2].art).toEqual({ plot: 'crop', level: 5 });
+    expect(food.rows.slice(2).map((r) => r.name)).toEqual(['Lv.5 식량 자원지', 'Lv.4 식량 자원지', 'Lv.3 식량 자원지', 'Lv.2 식량 자원지', 'Lv.1 식량 자원지']);
     expect(food.sums.map((s) => s.key)).toEqual(['base', 'plot', 'upkeep', 'total']);
     expect(productionWindowModel(skin, state, 'wood').sums.map((s) => s.key)).toEqual(['base', 'plot', 'total']);
     expect(food.stock).toMatch(/^현재 자원\/수용량: \d+\/\d+$/);

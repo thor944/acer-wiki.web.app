@@ -65,7 +65,7 @@ describe('건물 탭·정보', () => {
     ]);
     expect(buildingStats(state, 'unionMarket', 1)).toEqual([
       { label: '수수료', value: '30%' },
-      { label: '하루 거래량', value: '1000' },
+      { label: '하루 거래량', value: '100' },
     ]);
     expect(buildingStats(state, 'unionMarket', 20)[0].value).toBe('11%');
   });
@@ -235,17 +235,18 @@ describe('저잣거리 거래 탭', () => {
     const state = withLevels(playing(), 1, 5);
     const [id] = aiIds(state);
     setRel(state, id, { relation: 70, allied: true, personality: 'merchant' });
-    Object.assign(state.resources, { food: 3000, iron: 400 });
+    // 경제 배율 1/10: 하루 거래량 Lv.5 = 500
+    Object.assign(state.resources, { food: 300, iron: 40 });
     marketUi.give = 'food';
     marketUi.want = 'iron';
-    marketUi.amount = 1000;
+    marketUi.amount = 100;
     const m = marketWindowModel(skin, state);
     expect(m.allies[0]).toMatchObject({ id, feePct: 21, selected: true });
-    expect(m.limit).toBe(5000);
-    expect(m.quote).toEqual(quoteAllyTrade(state, id, 'food', 1000, 'iron'));
-    expect(m.quote?.receive).toBe(197); // 1000 × 1 × 0.79 ÷ 4
-    expect(m.action).toBe(`mkt:go:food:1000:iron:${id}`);
-    expect(m.leftAfter).toBe(4000);
+    expect(m.limit).toBe(500);
+    expect(m.quote).toEqual(quoteAllyTrade(state, id, 'food', 100, 'iron'));
+    expect(m.quote?.receive).toBe(19); // 100 × 1 × 0.79 ÷ 4
+    expect(m.action).toBe(`mkt:go:food:100:iron:${id}`);
+    expect(m.leftAfter).toBe(400);
     const max = maxTradeAmount(state, id, 'food', 'iron');
     expect(quoteAllyTrade(state, id, 'food', max, 'iron').ok).toBe(true);
     expect(quoteAllyTrade(state, id, 'food', max + 1, 'iron').ok).toBe(false);
@@ -267,9 +268,9 @@ describe('저잣거리 거래 탭', () => {
     expect(win.querySelector('.mk-reason')?.textContent).toBe(m.reason);
   });
 
-  it('수량 단위: 자원 100 · 철 50 · 동전 20 · 아이템 1', () => {
-    expect(marketStep('food')).toBe(100);
-    expect(marketStep('iron')).toBe(50);
+  it('수량 단위: 자원 10 · 철 5 · 동전 20 · 아이템 1 (경제 배율 1/10)', () => {
+    expect(marketStep('food')).toBe(10);
+    expect(marketStep('iron')).toBe(5);
     expect(marketStep('coin')).toBe(20);
     expect(marketStep('scroll')).toBe(1);
   });
@@ -332,17 +333,17 @@ describe('AppV2 연결', () => {
     const state = withLevels(playing(), 1, 2);
     const id = aiIds(state)[1];
     setRel(state, id, { relation: 70, trust: 70, allied: true });
-    Object.assign(state.resources, { food: 3000, iron: 0 });
+    Object.assign(state.resources, { food: 300, iron: 0 });
     const { root, app } = await boot(state);
     open(app, 'unionMarket', 'trade');
     root.querySelector<HTMLButtonElement>(`.mk-ally[data-faction="${id}"]`)!.click();
     root.querySelector<HTMLButtonElement>('.mk-items.is-want .mk-item[data-item="iron"]')!.click();
     root.querySelector<HTMLButtonElement>('.mk-max')!.click();
     const amount = Number(root.querySelector<HTMLInputElement>('.mk-amount')!.value);
-    expect(amount).toBe(2000); // Lv.2 하루 거래량 2000 ÷ 식량 가치 1
+    expect(amount).toBe(200); // Lv.2 하루 거래량 200 ÷ 식량 가치 1
     root.querySelector<HTMLButtonElement>('.mk-go')!.click();
-    expect(live(app).resources.food).toBe(1000);
-    expect(live(app).resources.iron).toBe(Math.floor((2000 * 0.71) / 4));
-    expect(root.querySelector('.rw-count')?.textContent).toMatch(/0\/2,000/);
+    expect(live(app).resources.food).toBe(100);
+    expect(live(app).resources.iron).toBe(Math.floor((200 * 0.71) / 4));
+    expect(root.querySelector('.rw-count')?.textContent).toMatch(/0\/200/);
   });
 });

@@ -106,6 +106,6 @@ describe('내정 정책이 모든 효과에 들어간다', () => {
     expect(squadBattleMods(state, squad, 'attacker').atkFlat).toBe(1);
     const before = hourlyProduction(state).food;
     givePolicy(state, 'policy_001');
-    expect(hourlyProduction(state).food).toBe(before + 100);
+    expect(hourlyProduction(state).food).toBeCloseTo(before + 100 * specs.territory.production.costScale, 6);
   });
 });

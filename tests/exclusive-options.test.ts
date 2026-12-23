@@ -82,7 +82,7 @@ describe('옵션 리롤', () => {
     const inst = crafted(state);
     const before = { iron: state.resources.iron, coin: state.resources.coin };
     expect(rerollOptions(state, inst.id).ok).toBe(true);
-    expect(state.resources.iron).toBe(before.iron - RULES.rerollCost.iron);
+    expect(state.resources.iron).toBe(before.iron - Math.ceil(RULES.rerollCost.iron * specs.territory.production.costScale));
     expect(state.resources.coin).toBe(before.coin - RULES.rerollCost.coin);
     expect(inst.optionRerolls).toBe(1);
     expect(inst.options).toHaveLength(RULES.slots);

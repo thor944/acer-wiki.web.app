@@ -18,7 +18,7 @@ import {
   nowSec,
 } from '../core/march';
 import type { GameState, Tile } from '../core/types';
-import { tileGuards, tileLevel, tileLevelLabel, tileLevelTier } from '../core/territory';
+import { plotYield, tileGuards, tileLevel, tileLevelLabel, tileLevelTier } from '../core/territory';
 import {
   SEASON_ORDER,
   buildingName,
@@ -471,13 +471,11 @@ function guardText(skin: Skin, state: GameState, tile: Tile): string {
   return `${t(skin, 'tileGuards', '토착 수비군')} ${soldier ? soldierName(skin, soldier) : guards.soldierId} Lv.${guards.level} ×${guards.count}`;
 }
 
-/** 타일 하나의 시간당 기본 생산량(자원지 산출 × 레벨 배율). 자원지가 아니면 0. 수치는 스펙에서만 온다. */
+/** 자원지 하나의 시간당 기본 생산량(자원 건물 없이, territory.production). 자원지가 아니면 0. */
 export function tilePerHour(tile: Tile): number {
   if (!tile.plot) return 0;
-  const def = specs.map.plots.find((p) => p.id === tile.plot?.kind);
-  if (!def) return 0;
-  const scale = specs.map.plotLevelScale[String(tile.plot.level)] ?? 1;
-  return Math.round(def.yieldPerHour * scale);
+  if (!specs.map.plots.some((p) => p.id === tile.plot?.kind)) return 0;
+  return Math.round(plotYield(tile.plot.level, 0) * 10) / 10;
 }
 
 export function tileInfo(skin: Skin, state: GameState, index: number | null): TileInfoModel | null {

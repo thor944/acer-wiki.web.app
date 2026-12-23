@@ -40,7 +40,7 @@ describe('병사 상태 창 모델', () => {
     expect(cells[2].value).toBe(`${s.stats.moveRange}칸`);
     expect(cells[3].value).toBe(String(row.atk));
     expect(cells[4].value).toBe(`${s.stats.attackRange}칸`);
-    expect(cells[5].value).toBe(String(s.stats.foodUpkeep));
+    expect(cells[5].value).toBe(String(Math.round((s.stats.foodUpkeep ?? 0) * specs.territory.production.costScale * 100) / 100));
   });
 
   it('소속 군대는 팀 번호, 예비 병력이면 `예비 병력`, 팀 목록은 (병력/정원)', () => {

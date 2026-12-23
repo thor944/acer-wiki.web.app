@@ -21,6 +21,7 @@ import { castleBuildingAt, castleCellCount, isKeepCell, syncCastleLayout } from 
 import type { GameState } from '../core/types';
 import { buildingName, t, type Skin } from '../skins';
 import type { HudItem } from './world-model';
+import { econInt } from '../core/economy';
 
 // ── 시간 표기 ──
 
@@ -278,7 +279,7 @@ export function buildingStats(state: GameState, id: string, level: number): { la
   switch (rule.kind) {
     case 'storage': {
       const res = rule.resources?.[0] ?? 'food';
-      const cap = storageCapFor(state, res) + storage.capPerBuildingLevel * (level - current);
+      const cap = storageCapFor(state, res) + econInt(storage.capPerBuildingLevel * (level - current));
       return [{ label: id === 'barn' ? '식량 저장량' : '목재·석재 저장량', value: String(cap) }];
     }
     case 'recruit': {

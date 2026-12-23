@@ -185,7 +185,7 @@ describe('병원 — 치료', () => {
 
   it('레벨이 높은 부상병은 비용이 levelCostMul 배씩 늘고, 레벨 그대로 돌아온다', () => {
     const state = withWounded(4, 3);
-    expect(healCost(1, 3).food).toBe(Math.ceil((HOSPITAL.costPerSoldier.food ?? 0) * HOSPITAL.levelCostMul ** 2));
+    expect(healCost(1, 3).food).toBe(Math.ceil(Math.ceil((HOSPITAL.costPerSoldier.food ?? 0) * HOSPITAL.levelCostMul ** 2) * specs.territory.production.costScale - 1e-9));
     expect(startHeal(state, 'long_spear', 3, 4).ok).toBe(true);
     advanceTime(state, healMinutes(state, 4));
     expect(state.reserve).toEqual([{ soldierId: 'long_spear', level: 3, count: 4, heroId: null, equipmentIds: [] }]);

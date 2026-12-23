@@ -10,7 +10,7 @@
  */
 import { specs } from '../spec';
 import { neighbors } from './mapgen';
-import { holdingBuildCost, holdingBuildMinutes, lordCastleLevel } from './territory';
+import { holdingBuildCostRaw, holdingBuildMinutes, lordCastleLevel } from './territory';
 import { territoryCount } from './management';
 import type { AiOutpost, Faction, GameState } from './types';
 
@@ -29,7 +29,8 @@ function maxLevel(): number {
 
 /** Lv.target 로 올리는 자재 비용(목재+석재 합). */
 export function aiOutpostCost(targetLevel: number): number {
-  const cost = holdingBuildCost('outpost', targetLevel);
+  // AI 자재(materials)는 AI 내부 경제라 경제 배율 전 비용으로 센다.
+  const cost = holdingBuildCostRaw('outpost', targetLevel);
   return Object.values(cost).reduce((a, b) => a + (b ?? 0), 0);
 }
 

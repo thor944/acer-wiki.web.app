@@ -76,8 +76,9 @@ describe('초소 → 성주성', () => {
   });
 
   it('레벨업 비용·시간은 외부 영토 공통 규칙(×1.6/레벨, 10+5×레벨 분)', () => {
-    expect(holdingBuildCost('outpost', 1)).toEqual({ wood: 160, stone: 200 });
-    expect(holdingBuildCost('outpost', 5)).toEqual({ wood: Math.round(160 * 1.6 ** 4), stone: Math.round(200 * 1.6 ** 4) });
+    // 스펙 비용 × 경제 배율(1/10, 올림)
+    expect(holdingBuildCost('outpost', 1)).toEqual({ wood: 16, stone: 20 });
+    expect(holdingBuildCost('outpost', 5)).toEqual({ wood: Math.ceil(Math.ceil(160 * 1.6 ** 4) / 10), stone: Math.ceil(Math.ceil(200 * 1.6 ** 4) / 10) });
     expect([1, 2, 3, 4, 5].map(holdingBuildMinutes)).toEqual([15, 20, 25, 30, 35]);
   });
 
