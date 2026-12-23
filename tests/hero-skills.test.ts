@@ -161,7 +161,7 @@ describe('발동 효과(주기·중첩·처형)', () => {
           level: 6,
           count: 5,
           heroId,
-          defenderSoldier: 'heavy_shield',
+          defenderSoldier: 'longbow', // 같은 병과(상성 무관) — 압도 보정 없이 처형만 비교
           defenderLevel: 6,
           defenderCount: 3,
           seed,

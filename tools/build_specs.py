@@ -584,17 +584,20 @@ def build_battle():
                 "note": "공격 속도가 높을수록 먼저 행동한다. 같은 값이면 아군→적군, 유닛 인덱스 순."
             },
             "affinity": {
-                "spearVsCavalry": {"atkMul": 1.4, "ignoreDamageReduction": 0.2, "incomingAtkMul": 0.6},
-                "cavalryVsBow": {"atkMul": 1.3},
-                "bowVsSpear": {"atkMul": 1.2},
-                "shieldVsBow": {"damageReduction": 0.2},
-                "note": "창병의 기병 압도(공격력 +40%, 피해 감소 20% 무시, 피격 시 공격자 공격력 -40%)는 위키 수치. 나머지 상성은 설계값."
+                # 병과 압도(위키 병사 패시브 문구, Lv.1~6 동일). 계산은 src/core/classCounter.ts.
+                "spearVsCavalry": {"atkPct": 40, "ignoreReductionPct": 20, "incomingAtkPct": -40},
+                "cavalryVsShield": {"atkPct": 40, "ignoreReductionPct": 20, "incomingAtkPct": -40},
+                "shieldVsBow": {"atkPct": 40, "ignoreReductionPct": 20, "incomingAtkPct": -40},
+                "bowVsSpear": {"atkPct": 40, "ignoreReductionPct": 20, "incomingAtkPct": -40},
+                "cavalry_bowVsShield": {"atkPct": 20, "ignoreReductionPct": 10, "incomingAtkPct": -20},
+                "catapultVsBuilding": {"flatAtk": 2},
+                "note": "병과 압도(위키 병사 Lv.1~6 동일): 창병→기병→방패병→궁병→창병. 우위 병과가 공격하면 공격력 +40%·피해 감소 20% 무시, 열세 병과가 공격하면 공격력 -40%. 키 `<병과>Vs<병과>`는 병과 공통, `<병사id>Vs<병과>`는 병사 예외(기병 활: +20%·10% 무시·피격 시 -20%), `<병사id>VsBuilding`은 건물 공격 고정 공격력(투석차 +2). 계산은 src/core/classCounter.ts 한 곳."
             },
             "maxTargetsPerSkill": 20,
             "battleTimeoutTurns": 60,
             "retreatAllowedDuringBattle": False,
         },
-        "notes": ["피해 공식·턴 순서·상성 배율은 위키에 공개되지 않아 우리가 정의한 값이다. 확정 전까지 design 표시를 유지한다."]
+        "notes": ["피해 공식·턴 순서는 위키에 공개되지 않아 우리가 정의한 값이다. 병과 압도 수치(design.affinity)는 위키 병사 패시브 문구 그대로다."]
     }
 
 

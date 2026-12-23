@@ -4,7 +4,7 @@ import { invasionProfile, specs } from '../spec';
 import type { MapSpec } from '../spec/types';
 import { makeUnit, simulateBattle, type Unit } from './battle';
 import { attachRoster } from './battle-replay';
-import { garrisonSide, playerArmySide, playerDefenseBonus } from './combat';
+import { garrisonSide, playerArmySide, playerDefenseBonus, tileFortified } from './combat';
 import { applyGarrisonLosses, holdingAt } from './territory';
 import { buildingLevel, soldierNameOf, territoryCount } from './management';
 import { neighbors } from './mapgen';
@@ -303,6 +303,7 @@ function resolvePlayerInvasion(state: GameState, threat: PendingInvasion): void 
   const defense = playerDefenseBonus(state, tile);
   const report = simulateBattle(attackUnits, defender.units, specs.battle, mulberry32(state.seed + threat.id * 7919 + state.clockMinutes), {
     defenderDefense: defense,
+    defenderFortified: tileFortified(state, tile),
     attackerLabel: faction.name,
     defenderLabel: defender.label,
     attackerSquads: aiSquadSummary(faction, threat.troops),

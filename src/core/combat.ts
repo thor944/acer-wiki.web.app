@@ -194,6 +194,17 @@ export function structureDefense(tile: Tile): number {
 }
 
 const DEFENSE_LAYERS = specs.management.battle.defenseLayers;
+/**
+ * 수비 측이 건물 안에서 싸우는 칸인가 — 투석차 '건물 압도'(+2) 대상.
+ * 지도 구조물(요새·망루·성벽), 세력 본성(성벽), 내 거점 초소, AI 초소.
+ */
+export function tileFortified(state: GameState, tile: Tile): boolean {
+  if (tile.structure) return true;
+  if (state.factions.some((f) => f.capital === tile.index)) return true;
+  if (holdingLevel(holdingAt(state, tile.index), 'outpost') > 0) return true;
+  return aiOutpostDefense(state, tile.index) > 0;
+}
+
 /** 수비 건물(kind 'defense') — 봉수대·진관 등. 적용 대상은 스펙 `defenseOn`. */
 const DEFENSE_BUILDINGS = Object.entries(specs.management.buildings).filter(([, rule]) => rule.kind === 'defense');
 
@@ -272,6 +283,7 @@ export function resolveBattle(
   const defense = Math.min(DEFENSE_LAYERS.layerCap, defender.defense);
   const report = simulateBattle(attacker.units, defender.units, specs.battle, mulberry32(seed + tile.index), {
     defenderDefense: defense,
+    defenderFortified: tileFortified(state, tile),
     attackerLabel: attacker.label,
     defenderLabel: defender.label,
     attackerSquads: attacker.squads,

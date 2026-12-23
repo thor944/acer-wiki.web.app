@@ -20,6 +20,7 @@ import {
   heroStaticMods,
   type HeroRig,
 } from './hero-skills';
+import { applyIgnoreReduction, getCounterModifiers } from './classCounter';
 import { buildKit, staticModsOf, type CombatEffect, type CombatKit, type DynamicEffectKind, type KitEntry } from './effects';
 
 /**
@@ -29,7 +30,7 @@ import { buildKit, staticModsOf, type CombatEffect, type CombatKit, type Dynamic
  * - HP·공격력: `soldiers.json` 레벨표 (+ 영웅·장비·정책 보정은 `UnitMods`)
  * - 공격 속도·분노·사거리·이동: `soldiers.stats`
  * - 액티브 스킬 계수·대상 수·회복: `soldiers.skills` 문장과 레벨표
- * - 병종 상성: 패시브 이름(`기병 압도` 등) → `battle.json.design.affinity`
+ * - 병종 상성: `classCounter.ts` ← `battle.json.design.affinity`(창→기→방패→궁→창, 기병 활·투석차 예외)
  * - 영웅 스킬: `hero-effects.json`(문장 해석표) → 정적 보정·전투 시작 버프·발동 효과
  * - 지형·건물 방어: `map.json.terrain.defenseMod`, `management.json.battle`
  *
@@ -365,6 +366,8 @@ export interface BattleOptions {
   defenderDefense?: number;
   /** 공격 측 피해 감소(공격 측이 지형을 등지고 있을 때는 0) */
   attackerDefense?: number;
+  /** 수비 측이 건물(성벽·초소·거점·요새) 안에서 싸운다 — 투석차 '건물 압도' 대상 */
+  defenderFortified?: boolean;
   attackerLabel?: string;
   defenderLabel?: string;
   attackerSquads?: BattleSummaryUnit[];
@@ -372,13 +375,9 @@ export interface BattleOptions {
   maxRounds?: number;
 }
 
-export function affinityKey(attackerClass: string, defenderClass: string): string {
-  return `${attackerClass}Vs${defenderClass.charAt(0).toUpperCase()}${defenderClass.slice(1)}`;
-}
-
-/** 공격 측 병과가 방어 측 병과를 압도할 때의 배율. 패시브가 없으면 1. */
+/** 공격 측 병과가 방어 측 병과를 칠 때의 공격력 배율(병과 공통, 열세면 1 미만). */
 export function affinityMul(rules: BattleSpec, attackerClass: string, defenderClass: string): number {
-  return rules.design.affinity[affinityKey(attackerClass, defenderClass)]?.atkMul ?? 1;
+  return 1 + getCounterModifiers({ classId: attackerClass }, { classId: defenderClass }, { rules }).atkModPct / 100;
 }
 
 function alive(units: Unit[]): Unit[] {
@@ -1021,6 +1020,7 @@ export function simulateBattle(
     // 기본 공격은 같은 줄의 적, 스킬은 줄이 맞는 적을 먼저 두고 사거리 안 나머지(대각선 포함)까지.
     const targets = (isSkill ? skillPool : inRange).slice(0, maxTargets);
     const targetDefense = unit.side === 'attacker' ? defenderDefense : attackerDefense;
+    const vsBuilding = unit.side === 'attacker' && options.defenderFortified === true;
     const allies = sideRigs(ownSide);
     const burstBonus = unit.nextAttackPct + unit.fx.nextAttackStacksPct;
     unit.nextAttackPct = 0;
@@ -1060,6 +1060,7 @@ export function simulateBattle(
         outnumbered,
         isSkill,
         alliesAlive: alive(ownSide).length,
+        vsBuilding,
       });
       const total = damage.damage + damage.bonusDamage;
       const killed = dealDamage(target, total);
@@ -1255,6 +1256,8 @@ interface DamageContext {
   outnumbered: boolean;
   isSkill: boolean;
   alliesAlive: number;
+  /** 수비 측이 건물(성벽·초소·거점) 안에 있고 공격 측이 친다 — 투석차 건물 압도 */
+  vsBuilding?: boolean;
 }
 
 /** 재능·장비가 더하는 '주는 피해' % (공격자 기준, 대상·상황 조건 포함). */
@@ -1311,25 +1314,16 @@ function damageTo(
   ctx: DamageContext = { distance: 0, outnumbered: false, isSkill: false, alliesAlive: 0 },
 ): DamageResult {
   const targetClass = classOf(target);
-  const dominance = attacker.dominanceClass;
-  const aff = dominance && dominance === targetClass ? rules.design.affinity[affinityKey(attacker.classId, targetClass)] : undefined;
+  // 병과 압도(classCounter.ts): 우위 +40%·피해 감소 20% 무시 / 열세 -40% / 투석차 건물 +2 — 한 판정에 한 번만.
+  const counter = getCounterModifiers(attacker, target, { rules, vsBuilding: ctx.vsBuilding });
 
-  let mul = aff?.atkMul ?? 1;
+  let mul = 1 + counter.atkModPct / 100;
 
-  // 피격 피해 감소: 대상의 정책·장비·영웅 + 방패병의 궁병 압도
+  // 피격 피해 감소: 대상의 정책·장비·영웅 − 압도 무시분 − 재능 무시분(0 아래로는 안 내려간다)
   let reduction = dynamicReduction(target, round, enemyRigs);
-  if (target.classId === 'shield' && attacker.classId === 'bow') {
-    reduction += rules.design.affinity.shieldVsBow?.damageReduction ?? 0;
-  }
-  if (aff?.ignoreDamageReduction) reduction -= aff.ignoreDamageReduction;
+  reduction = applyIgnoreReduction(reduction, counter.ignoreDmgReductionPct / 100);
   reduction -= kv(attacker.kit, 'ignoreReductionPct') / 100;
   reduction = Math.min(0.9, Math.max(0, reduction));
-
-  // 상대가 나를 압도하면 내 공격력이 깎인다(장창의 '기병에게 공격받을 시 -40%').
-  if (target.dominanceClass === attacker.classId) {
-    const counter = rules.design.affinity[affinityKey(target.classId, target.dominanceClass)];
-    mul *= counter?.incomingAtkMul ?? 1;
-  }
 
   // 야외 몬스터 추가 피해(정책)
   if (targetClass === 'monster') mul *= 1 + attacker.mods.damageVsMonsterPct / 100;
@@ -1354,7 +1348,7 @@ function damageTo(
   const crit = ke(attacker, 'critChancePct');
   if (crit && rng() * 100 < crit.value) mul *= Math.max(1, (crit.extra || 150) / 100);
 
-  const atkPower = attacker.atk + dynamicAtkFlat(attacker) + attacker.fx.killAtk +
+  const atkPower = attacker.atk + counter.flatAtkBonus + dynamicAtkFlat(attacker) + attacker.fx.killAtk +
     (target.atk * kv(attacker.kit, 'targetAtkBonusPct')) / 100;
   const base = atkPower * coef * mul;
   const fixedShare = Math.min(1, Math.max(0, kv(attacker.kit, 'fixedConvertPct') / 100));

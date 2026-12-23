@@ -1,7 +1,7 @@
 import { specs } from '../spec';
 import type { GameState, TroopStack } from './types';
 import { simulateBattle } from './battle';
-import { defenderSide, playerArmySide } from './combat';
+import { defenderSide, playerArmySide, tileFortified } from './combat';
 import { canMarchAttack, canMarchClaim, planRoute, secondsPerTileFor, soldierSecondsPerTile, squadBase, startAttackMarch, startClaimMarch, type MarchCheck, type MarchStart } from './march';
 import { idleSquads, liveSquads, squadAway, withSquads } from './squads';
 import { capitalIndex, tileLevel, tileLevelTier } from './territory';
@@ -243,6 +243,7 @@ export function predictBattle(state: GameState, target: number, samples = PREDIC
     const rng = mulberry32(hashSeed(`predict:${state.seed}:${target}:${state.clockMinutes}:${i}`));
     const report = simulateBattle(attacker.units, defender.units, specs.battle, rng, {
       defenderDefense: Math.min(0.8, defender.defense),
+      defenderFortified: tile ? tileFortified(state, tile) : false,
       attackerLabel: attacker.label,
       defenderLabel: defender.label,
     });
