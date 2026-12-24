@@ -40,7 +40,8 @@ import { econ, econInt, econPrice } from './economy';
 
 /**
  * 세이브 형식 버전. v7: 마구간·공방·연구소를 없애고 군영 통합 모집·거점 내정 정책만 남긴 판.
- * 이보다 낮은 버전의 세이브는 이어받지 않고 지운다(save.ts loadGame).
+ * 올릴 때는 save.ts `SAVE_MIGRATIONS` 에 이전 버전 → 새 버전 단계를 더한다. 사슬로 옮길 수 없는 세이브는
+ * 이어받지 않고 `save:backup` 으로 옮긴다(save.ts loadGame).
  */
 export const STATE_VERSION = 7;
 export const PLAYER_ID = 'player';

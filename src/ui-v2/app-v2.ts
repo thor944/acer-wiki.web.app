@@ -18,7 +18,6 @@ import { tradeWithAlly } from '../core/market';
 import { startPolicyResearch } from '../core/policy-research';
 import { marchCarries } from '../core/squads';
 import { fmtDuration, marchPosition, nowSec, sortieTargets, startRecall, startTransfer } from '../core/march';
-import { BrowserStorage, saveGame } from '../core/save';
 import type { BattleReport, GameState } from '../core/types';
 import { capitalIndex, isHoldingTile, startHoldingBuild } from '../core/territory';
 import { clampCamera, tileToScreen } from '../core/view';
@@ -62,8 +61,6 @@ import { buildPoliticsWindow, politicsUi, politicsWindowModel, resetPoliticsUi }
 import { proposeAppointment, resolveAppointment, type AppointmentChoice } from '../core/politics';
 import { answerDemand, arrangeMarriage, grantLord, pardonRebel, suppressLord, takeHostage, type DemandChoice } from '../core/rebellion';
 import { breakTreaty } from '../core/marriage';
-
-const storage = new BrowserStorage();
 
 /** v2 창·팝업(한 번에 하나). */
 export type V2Sheet =
@@ -309,7 +306,7 @@ export class AppV2 extends App {
     if (!m) return null;
     const done = (r: { ok: boolean; reason: string | null }, ok: string) => {
       this.sheet = { kind: 'soldier', id: sheet.id };
-      if (r.ok) void saveGame(state, storage);
+      if (r.ok) void this.persist(state);
       this.renderGame();
       this.showToast(r.ok ? ok : (r.reason ?? ''));
     };
@@ -421,7 +418,7 @@ export class AppV2 extends App {
     }
     this.sheet = null;
     this.showToast(`${done} · 도착 ${fmtDuration(result.march.arriveAt - result.march.departAt)}`);
-    void saveGame(state, storage);
+    void this.persist(state);
     this.renderGame();
   }
 
@@ -435,7 +432,7 @@ export class AppV2 extends App {
       return;
     }
     this.showToast(t(this.skin, 'holdingBuildStarted', '건설을 시작했습니다.'));
-    void saveGame(state, storage);
+    void this.persist(state);
     this.renderGame();
   }
 
@@ -518,7 +515,7 @@ export class AppV2 extends App {
         return;
       }
       this.showToast(done);
-      void saveGame(state, storage);
+      void this.persist(state);
       this.renderGame();
     };
     if (verb === 'research') {
@@ -579,7 +576,7 @@ export class AppV2 extends App {
     const id = parts.slice(twoArgs ? 3 : 2).join(':');
     const commit = (result: { ok: boolean; reason: string | null }, done: string): boolean => {
       this.showToast(result.ok ? done : (result.reason ?? '실행할 수 없습니다.'));
-      if (result.ok) void saveGame(state, storage);
+      if (result.ok) void this.persist(state);
       this.renderGame();
       return true;
     };
@@ -690,7 +687,7 @@ export class AppV2 extends App {
         this.showToast(result.ok ? '거래했습니다.' : (result.reason ?? '거래할 수 없습니다.'));
         if (result.ok) {
           marketUi.amount = null;
-          void saveGame(state, storage);
+          void this.persist(state);
         }
         break;
       }
@@ -721,7 +718,7 @@ export class AppV2 extends App {
             : t(this.skin, 'polPurged', '영주를 숙청하고 영지를 거두었습니다.')
           : (result.reason ?? '실행할 수 없습니다.'),
       );
-      if (result.ok) void saveGame(state, storage);
+      if (result.ok) void this.persist(state);
       this.renderGame();
       return;
     }
@@ -739,7 +736,7 @@ export class AppV2 extends App {
       const result = rebellionOps[op]();
       const last = state.log[state.log.length - 1]?.text;
       this.showToast(result.ok ? (last ?? t(this.skin, 'done', '완료')) : (result.reason ?? '실행할 수 없습니다.'));
-      if (result.ok) void saveGame(state, storage);
+      if (result.ok) void this.persist(state);
       this.renderGame();
       return;
     }
@@ -751,7 +748,7 @@ export class AppV2 extends App {
     } else {
       const done = { accept: t(this.skin, 'polAccepted', '영주로 임명했습니다.'), defer: t(this.skin, 'polDeferred', '임명을 보류했습니다.'), reject: t(this.skin, 'polRejected', '임명을 거부했습니다.') };
       this.showToast(done[choice]);
-      void saveGame(state, storage);
+      void this.persist(state);
     }
     this.renderGame();
   }
@@ -1151,13 +1148,13 @@ export class AppV2 extends App {
       buildChestCard(this.skin, chestCardModel(this.skin, state), {
         open: () => {
           openPendingChests(state);
-          void saveGame(state, storage);
+          void this.persist(state);
           this.renderGame();
         },
         claim: () => {
           const result = claimOpenedChests(state);
           this.chestOpen = false;
-          void saveGame(state, storage);
+          void this.persist(state);
           if (result.claimed > 0) this.showToast(`보물상자 ${result.claimed}개 수령 · ${rewardText(result.rewards, rewardLabels(this.skin))}`);
           this.renderGame();
         },
@@ -1220,8 +1217,7 @@ export class AppV2 extends App {
       return;
     }
     if (action === 'v2:save') {
-      const state = this.state;
-      if (state) void saveGame(state, storage).then(() => this.showToast('저장했습니다.'));
+      this.saveManually();
       return;
     }
     if (action === 'v2:title') {
@@ -1250,7 +1246,7 @@ export class AppV2 extends App {
     const beforeMarch = this.marchMark();
     advanceTime(state, 30);
     this.noteArrivals(beforeMarch);
-    void saveGame(state, storage);
+    void this.persist(state);
     const record = state.invasion.records[0];
     const defense = state.invasion.records.length > beforeRecords && record;
     if (defense && state.lastReport?.defense) this.report = state.lastReport;
