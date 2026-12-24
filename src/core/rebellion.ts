@@ -357,13 +357,17 @@ function rebelTileCount(state: GameState, factionId: string): number {
   return n;
 }
 
-/** 이탈 영지 %: 반란군 땅 / (반란군 땅 + 충성 영주 영지). */
+/**
+ * 이탈 영지 %: 반란군 땅 / (직할 + 충성 영주 영지 + 반란군 땅) — 기획서 5절 "전체 영지의 60%".
+ * 직할(본성·거점 포함)과 충성 영주 영지 = 지금 내 땅 전체.
+ */
 export function secessionPct(state: GameState): number {
   const war = state.politics?.rebellion?.war;
   if (!war) return 0;
   const rebel = rebelTileCount(state, war.factionId);
-  const loyal = (state.politics?.lords ?? []).reduce((n, l) => n + l.estateIds.length, 0);
-  return Math.round((rebel / Math.max(1, rebel + loyal)) * 10000) / 100;
+  let mine = 0;
+  for (const t of state.tiles) if (t.owner === state.playerId) mine += 1;
+  return Math.round((rebel / Math.max(1, rebel + mine)) * 10000) / 100;
 }
 
 function warOver(state: GameState, war: CivilWarState): boolean {

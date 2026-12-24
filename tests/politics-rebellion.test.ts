@@ -27,6 +27,7 @@ import {
   lordLevy,
   pardonRebel,
   rebellionTick,
+  secessionPct,
   suppressLord,
   takeHostage,
 } from '../src/core/rebellion';
@@ -376,9 +377,32 @@ describe('내전', () => {
     expect(follower.loyalty).toBeGreaterThanOrEqual(R.amnesty.loyalty);
   });
 
-  it('이탈 영지 60% 이상이 3턴 이어지면 패배', () => {
+  it('이탈 영지 % 분모는 직할 + 충성 영주 영지 + 반란군 땅(전체 영지)', () => {
     const { s } = civilWar();
-    // 반란 5칸 / (5 + 충성 1칸) ≈ 83%
+    const war = reb(s).war!;
+    const rebel = s.tiles.filter((t) => t.owner === war.factionId).length;
+    const mine = s.tiles.filter((t) => t.owner === s.playerId).length;
+    expect(secessionPct(s)).toBeCloseTo((rebel / (rebel + mine)) * 100, 1);
+  });
+
+  it('직할이 넓으면 영주 1~2명이 이탈해도 60% 미만 — 패배 카운트다운이 돌지 않는다', () => {
+    const { s } = civilWar();
+    grow(s, 10);
+    // 반란 5칸 / (직할 14 + 충성 1 + 반란 5) = 25%
+    expect(secessionPct(s)).toBeLessThan(R.defeat.secessionPct);
+    nextTurn(s, R.defeat.secessionTurns + 2);
+    expect(reb(s).secessionTurns).toBe(0);
+    expect(s.phase).toBe('playing');
+  });
+
+  it('전체 영지의 60% 이상이 3턴 동안 반란군 손에 있으면 패배', () => {
+    const s = started();
+    appoint(s, 'hero_001', { troops: 10, extraTiles: 9, loyalty: 10, factionId: 'reformer' });
+    appoint(s, 'hero_002', { troops: 10, extraTiles: 1, loyalty: 40, factionId: 'reformer' });
+    nextTurn(s, 1 + R.ultimatum.countdownTurns);
+    // 반란 12칸 / (직할 4 + 반란 12) = 75%
+    expect(reb(s).war).not.toBeNull();
+    expect(secessionPct(s)).toBeGreaterThanOrEqual(R.defeat.secessionPct);
     nextTurn(s, R.defeat.secessionTurns - 1);
     expect(s.phase).toBe('playing');
     nextTurn(s);
