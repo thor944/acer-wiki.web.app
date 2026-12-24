@@ -11,7 +11,7 @@ import { icon } from '../ui/icons';
 import { t, type Skin } from '../skins';
 import type { TerrainId } from '../core/types';
 import {
-  WORLD_MAP_COLORS,
+  worldMapColors,
   WORLD_MAP_MARGIN,
   clampCoord,
   mapPointToTile,
@@ -82,7 +82,7 @@ function drawMap(canvas: HTMLCanvasElement, m: WorldMapModel, terrain: readonly 
   // 영토: 칸보다 크게 찍어 작은 땅도 얼룩처럼 보이게 한다(기타 → 맹우 → 나 순서로 위에 덮는다).
   const dot = Math.max(cw, ch) * 2.4;
   for (const side of ['other', 'ally', 'mine'] as const) {
-    ctx.fillStyle = WORLD_MAP_COLORS[side];
+    ctx.fillStyle = worldMapColors()[side];
     for (let i = 0; i < m.sides.length; i++) {
       if (m.sides[i] !== side) continue;
       const x = i % m.width;
@@ -103,7 +103,7 @@ function drawMap(canvas: HTMLCanvasElement, m: WorldMapModel, terrain: readonly 
     ctx.lineTo(cx, cy + r);
     ctx.lineTo(cx - r, cy);
     ctx.closePath();
-    ctx.fillStyle = WORLD_MAP_COLORS[c.side];
+    ctx.fillStyle = worldMapColors()[c.side];
     ctx.fill();
     ctx.lineWidth = 2;
     ctx.strokeStyle = 'rgba(60, 30, 20, 0.45)';

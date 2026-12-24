@@ -51,7 +51,7 @@
   display: inline-flex;
   align-items: center;
   gap: calc(var(--u) * 3);
-  font-size: calc(var(--u) * 11);
+  font-size: calc(var(--u) * 11 * var(--text-scale, 1));
   font-weight: 700;
   white-space: nowrap;
 }
@@ -135,7 +135,7 @@
   border-radius: calc(var(--u) * 6);
   background: rgba(61, 42, 32, 0.86);
   color: #fff8e6;
-  font-size: calc(var(--u) * 11);
+  font-size: calc(var(--u) * 11 * var(--text-scale, 1));
   line-height: 1.4;
   pointer-events: none;
 }
@@ -188,7 +188,7 @@
   border-radius: calc(var(--u) * 5);
   background: #fffdf7;
   color: #8a7a66;
-  font-size: calc(var(--u) * 13);
+  font-size: calc(var(--u) * 13 * var(--text-scale, 1));
   font-weight: 700;
 }
 

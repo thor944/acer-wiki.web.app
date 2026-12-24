@@ -11,7 +11,7 @@
 import { t, type Skin } from '../skins';
 import { playerAllies } from '../core/diplomacy';
 import type { GameState } from '../core/types';
-import { V2_MAP } from './tokens';
+import { sideColors } from './palette';
 
 export type MapSide = 'mine' | 'ally' | 'other';
 
@@ -24,11 +24,11 @@ export interface MapLegendItem {
 /** 지도 그림 안의 칸 영역 여백(가장자리는 찢긴 양피지 테두리). 0~0.5 비율. */
 export const WORLD_MAP_MARGIN = 0.05;
 
-export const WORLD_MAP_COLORS: Record<MapSide, string> = {
-  mine: V2_MAP.mineLine,
-  ally: V2_MAP.allyLine,
-  other: V2_MAP.enemyLine,
-};
+/** 편별 색. 설정의 색 보기(기본·색약 안전)를 따른다(palette.ts). */
+export function worldMapColors(): Record<MapSide, string> {
+  const c = sideColors();
+  return { mine: c.mine, ally: c.ally, other: c.enemy };
+}
 
 export interface WorldMapModel {
   width: number;
@@ -73,9 +73,9 @@ export function worldMapModel(skin: Skin, state: GameState): WorldMapModel {
     width,
     height,
     legend: [
-      { side: 'mine', label: t(skin, 'mapLegendMine', '나의 영지'), color: WORLD_MAP_COLORS.mine },
-      { side: 'ally', label: t(skin, 'mapLegendAlly', '맹우 영지'), color: WORLD_MAP_COLORS.ally },
-      { side: 'other', label: t(skin, 'mapLegendOther', '기타 세력'), color: WORLD_MAP_COLORS.other },
+      { side: 'mine', label: t(skin, 'mapLegendMine', '나의 영지'), color: worldMapColors().mine },
+      { side: 'ally', label: t(skin, 'mapLegendAlly', '맹우 영지'), color: worldMapColors().ally },
+      { side: 'other', label: t(skin, 'mapLegendOther', '기타 세력'), color: worldMapColors().other },
     ],
     sides,
     capitals,

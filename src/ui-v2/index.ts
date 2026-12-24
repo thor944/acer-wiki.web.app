@@ -12,5 +12,6 @@ import './holding.css';
 import './soldier.css';
 import './world-map.css';
 import './battle.css';
+import './a11y.css';
 
 export { AppV2 } from './app-v2';

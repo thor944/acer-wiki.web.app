@@ -47,7 +47,7 @@
 
 .rs-lv {
   color: #6a9a1f;
-  font-size: calc(var(--u) * 13);
+  font-size: calc(var(--u) * 13 * var(--text-scale, 1));
   font-weight: 900;
   white-space: nowrap;
 }

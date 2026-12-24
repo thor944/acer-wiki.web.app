@@ -56,6 +56,7 @@ import { garrisonTeams, tileCardModel, worldHudModel, type TileCardButton, type 
 import { renderConstructionSites, renderMarches, renderWorld, type MarchLine } from './world-renderer';
 import { constructionSites } from './build-motion';
 import { worldMapModel } from './world-map-model';
+import { setColorVision } from './palette';
 import { buildWorldMapWindow } from './world-map-window';
 import { buildPoliticsWindow, politicsUi, politicsWindowModel, resetPoliticsUi } from './politics-window';
 import { proposeAppointment, resolveAppointment, type AppointmentChoice } from '../core/politics';
@@ -115,6 +116,12 @@ export class AppV2 extends App {
 
   private hudHandlers() {
     return { action: (id: string) => this.onHudAction(id) };
+  }
+
+  /** 접근성: 문서 속성(글자 크기·CSS 색)에 더해 지도·행군 캔버스 편 색도 바꾼다. */
+  protected override applyAccessibility(): void {
+    super.applyAccessibility();
+    setColorVision(this.settings.colorVision);
   }
 
   // ── 화면 구성

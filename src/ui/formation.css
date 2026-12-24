@@ -64,7 +64,7 @@
 
 .squad-card-glyph {
   align-self: center;
-  font-size: 16px;
+  font-size: calc(16px * var(--text-scale, 1));
   font-weight: 700;
   color: var(--ui-ink-soft, #7c6a55);
 }
@@ -86,14 +86,14 @@
 .squad-card-meta {
   display: flex;
   gap: 6px;
-  font-size: 10px;
+  font-size: calc(10px * var(--text-scale, 1));
   font-weight: 600;
   color: var(--ui-ink, #3e3229);
 }
 
 .squad-card-class,
 .squad-card-empty-text {
-  font-size: 9px;
+  font-size: calc(9px * var(--text-scale, 1));
   color: var(--ui-ink-soft, #7c6a55);
 }
 
@@ -106,7 +106,7 @@
 .slot-chip {
   max-width: 100%;
   padding: 1px 6px;
-  font-size: 9px;
+  font-size: calc(9px * var(--text-scale, 1));
   border: 1px dashed var(--ui-line, #dccda6);
   border-radius: 999px;
   color: var(--ui-ink-soft, #7c6a55);
@@ -129,7 +129,7 @@
 
 .squad-card .mini-btn {
   padding: 3px 6px;
-  font-size: 9px;
+  font-size: calc(9px * var(--text-scale, 1));
 }
 
 /* 중앙: 3지선다 랜덤 모집 */
@@ -187,7 +187,7 @@
 
 .draft-card-name {
   max-width: 100%;
-  font-size: 11px;
+  font-size: calc(11px * var(--text-scale, 1));
   font-weight: 700;
   overflow: hidden;
   white-space: nowrap;
@@ -195,7 +195,7 @@
 }
 
 .draft-card-class {
-  font-size: 9px;
+  font-size: calc(9px * var(--text-scale, 1));
   color: var(--ui-ink-soft, #7c6a55);
 }
 
@@ -208,7 +208,7 @@
 
 .draft-tag {
   padding: 0 5px;
-  font-size: 8.5px;
+  font-size: calc(8.5px * var(--text-scale, 1));
   line-height: 14px;
   border-radius: 999px;
   color: var(--ui-cta-text, #3e3229);
@@ -220,14 +220,14 @@
   grid-template-columns: 1fr 1fr;
   gap: 1px 4px;
   width: 100%;
-  font-size: 9px;
+  font-size: calc(9px * var(--text-scale, 1));
   color: var(--ui-ink, #3e3229);
 }
 
 .draft-card-place,
 .draft-card-cost,
 .draft-card-reason {
-  font-size: 9px;
+  font-size: calc(9px * var(--text-scale, 1));
   color: var(--ui-ink-soft, #7c6a55);
 }
 
@@ -246,7 +246,7 @@
 
 .draft-next {
   flex: 1 1 140px;
-  font-size: 9px;
+  font-size: calc(9px * var(--text-scale, 1));
   color: var(--ui-ink-soft, #7c6a55);
 }
 
@@ -257,7 +257,7 @@
 
 .recruit-direct > summary {
   cursor: pointer;
-  font-size: 10px;
+  font-size: calc(10px * var(--text-scale, 1));
   font-weight: 600;
   padding: 4px 0;
   color: var(--ui-ink, #3e3229);
@@ -287,8 +287,8 @@
     height: 72px;
   }
 
-  .draft-card-name { font-size: 13px; }
-  .draft-card-stats { font-size: 10px; }
+  .draft-card-name { font-size: calc(13px * var(--text-scale, 1)); }
+  .draft-card-stats { font-size: calc(10px * var(--text-scale, 1)); }
 }
 
 /* 세로 9:16 고정 화면은 PC 에서도 좁은 배치를 유지한다 */
