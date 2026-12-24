@@ -15,7 +15,7 @@
 import { heroById } from '../spec';
 import { heroName, t, type Skin } from '../skins';
 import { el, span } from '../ui/dom';
-import { directSummary, ensurePolitics, POLITICS_RULES } from '../core/politics';
+import { authoritySummary, directSummary, ensurePolitics, lordPower, POLITICS_RULES, type MemoryTag } from '../core/politics';
 import type { GameState } from '../core/types';
 
 export interface PoliticsRow {
@@ -25,6 +25,8 @@ export interface PoliticsRow {
   ambition: number;
   merit: number;
   faction: string;
+  /** 기억 태그(한국어 라벨) */
+  memories: string[];
 }
 
 export interface PoliticsWindowModel {
@@ -34,11 +36,36 @@ export interface PoliticsWindowModel {
   over: boolean;
   /** 초과 시 벌칙 한 줄(없으면 '') */
   penalty: string;
+  /** 2단계 왕권: 왕실 권력 vs 파벌 권력 · 반란 위험도(%) */
+  royal: number;
+  faction: number;
+  rebelRisk: number;
+  /** 숙청 확인 중인 영주 id(없으면 null) */
+  confirmPurge: string | null;
   authority: number;
   pending: { heroId: string; name: string; merit: number; estates: string; reason: string } | null;
-  lords: (PoliticsRow & { estates: number })[];
+  lords: (PoliticsRow & { id: string; estates: number; power: number; troops: number; inFaction: boolean })[];
   retainers: (PoliticsRow & { gauge: number })[];
   meritThreshold: number;
+}
+
+/** 화면 상태(숙청 확인). 정치 창을 닫으면 초기화한다. */
+export const politicsUi: { confirmPurge: string | null } = { confirmPurge: null };
+
+export function resetPoliticsUi(): void {
+  politicsUi.confirmPurge = null;
+}
+
+const MEMORY_LABEL: Record<MemoryTag, [string, string]> = {
+  appointed: ['polMemAppointed', '임명받음'],
+  deferred: ['polMemDeferred', '임명 보류당함'],
+  rejected: ['polMemRejected', '임명 거부당함'],
+  purged: ['polMemPurged', '숙청당함'],
+  purgeWitness: ['polMemWitness', '숙청 목격'],
+};
+
+function memoryLabels(skin: Skin, tags: readonly MemoryTag[] | undefined): string[] {
+  return (tags ?? []).map((tag) => t(skin, MEMORY_LABEL[tag][0], MEMORY_LABEL[tag][1]));
 }
 
 export interface PoliticsWindowHandlers {
@@ -69,6 +96,8 @@ export function politicsWindowModel(skin: Skin, state: GameState): PoliticsWindo
     const tile = state.tiles[i];
     return tile ? `(${tile.x},${tile.y})` : `#${i}`;
   };
+  const a = authoritySummary(state);
+  const factionBelow = POLITICS_RULES.power.factionLoyaltyBelow;
   const heroIds = new Set(state.heroes.map((h) => h.id));
   return {
     title: t(skin, 'polTitle', '정치'),
@@ -80,6 +109,10 @@ export function politicsWindowModel(skin: Skin, state: GameState): PoliticsWindo
         ? `${t(skin, 'polOverflow', '직할 초과')} ${d.overflow}${t(skin, 'polTiles', '칸')} · ${t(skin, 'polTax', '세수')} −${d.taxPenaltyPct}% · ${t(skin, 'polAuthority', '왕권')} −${d.authorityDrain}/${t(skin, 'polTurn', '턴')}`
         : '',
     authority: Math.round(p.authority),
+    royal: a.royal,
+    faction: a.faction,
+    rebelRisk: a.rebelRisk,
+    confirmPurge: politicsUi.confirmPurge && p.lords.some((l) => l.id === politicsUi.confirmPurge) ? politicsUi.confirmPurge : null,
     pending: pending
       ? {
           heroId: pending.heroId,
@@ -90,6 +123,7 @@ export function politicsWindowModel(skin: Skin, state: GameState): PoliticsWindo
         }
       : null,
     lords: p.lords.map((l) => ({
+      id: l.id,
       heroId: l.heroId,
       name: nameOf(skin, l.heroId),
       loyalty: Math.round(l.loyalty),
@@ -97,6 +131,10 @@ export function politicsWindowModel(skin: Skin, state: GameState): PoliticsWindo
       merit: l.merit,
       faction: factionLabel(skin, l.factionId),
       estates: l.estateIds.length,
+      power: lordPower(state, l).power,
+      troops: lordPower(state, l).troops,
+      inFaction: l.loyalty < factionBelow,
+      memories: memoryLabels(skin, l.memories),
     })),
     retainers: Object.values(p.retainers)
       .filter((r) => heroIds.has(r.heroId))
@@ -107,6 +145,7 @@ export function politicsWindowModel(skin: Skin, state: GameState): PoliticsWindo
         loyalty: Math.round(r.loyalty),
         ambition: Math.round(r.ambition),
         merit: r.merit,
+        memories: memoryLabels(skin, r.memories),
         faction: factionLabel(skin, r.factionId),
         gauge: Math.min(1, r.merit / threshold),
       })),
@@ -141,6 +180,21 @@ export function buildPoliticsWindow(skin: Skin, m: PoliticsWindowModel, handlers
   box.append(stats);
   if (m.penalty) box.append(el('p', { className: 'v2-pol-penalty', textContent: m.penalty }));
 
+  // 왕권 게이지 · 왕실 권력 vs 파벌 권력 · 반란 위험도
+  const gauge = el('div', { className: 'v2-pol-auth' }, [el('i', { className: 'v2-pol-auth-fill' })]);
+  (gauge.firstChild as HTMLElement).style.width = `${Math.max(0, Math.min(100, m.authority))}%`;
+  gauge.setAttribute('aria-label', `${t(skin, 'polAuthority', '왕권')} ${m.authority}/100`);
+  const risk = m.rebelRisk >= 45 ? 'is-high' : m.rebelRisk >= 30 ? 'is-mid' : '';
+  box.append(
+    gauge,
+    el('div', { className: 'v2-pol-power' }, [
+      span(`${t(skin, 'polRoyal', '왕실')} ${m.royal}`, 'v2-pol-royal'),
+      span('vs', 'v2-pol-vs'),
+      span(`${t(skin, 'polFaction', '파벌')} ${m.faction}`, 'v2-pol-faction'),
+      span(`${t(skin, 'polRisk', '반란 위험')} ${m.rebelRisk}%`, `v2-pol-risk ${risk}`.trim()),
+    ]),
+  );
+
   if (m.pending) {
     const card = el('div', { className: 'v2-pol-pending' });
     card.dataset.hero = m.pending.heroId;
@@ -158,15 +212,23 @@ export function buildPoliticsWindow(skin: Skin, m: PoliticsWindowModel, handlers
 
   const lords = el('div', { className: 'v2-pol-list is-lords' }, [el('h4', { className: 'v2-pol-sub', textContent: t(skin, 'polLords', '영주') })]);
   for (const l of m.lords) {
-    const row = el('div', { className: 'v2-pol-row' }, [
+    const row = el('div', { className: `v2-pol-row${l.inFaction ? ' is-faction' : ''}` }, [
       span(l.name, 'v2-pol-name'),
-      span(`${t(skin, 'polEstate', '영지')} ${l.estates}`, 'v2-pol-cell'),
+      span(`${t(skin, 'polPower', '권력')} ${l.power}`, 'v2-pol-cell is-power'),
       span(`${t(skin, 'polLoyalty', '충성')} ${l.loyalty}`, 'v2-pol-cell'),
       span(`${t(skin, 'polAmbition', '야망')} ${l.ambition}`, 'v2-pol-cell'),
       span(l.faction, 'v2-pol-cell is-faction'),
     ]);
     row.dataset.hero = l.heroId;
+    row.title = `${t(skin, 'polEstate', '영지')} ${l.estates} · ${t(skin, 'polTroops', '병력')} ${l.troops}`;
+    if (m.confirmPurge === l.id) {
+      row.append(
+        button(t(skin, 'polPurgeYes', '숙청'), `pol:purge-yes:${l.id}`, handlers, 'v2-pol-btn is-no is-small'),
+        button(t(skin, 'cancel', '취소'), 'pol:purge-no', handlers, 'v2-pol-btn is-small'),
+      );
+    } else row.append(button(t(skin, 'polPurge', '숙청'), `pol:purge:${l.id}`, handlers, 'v2-pol-btn is-small'));
     lords.append(row);
+    if (l.memories.length > 0) lords.append(el('div', { className: 'v2-pol-tags' }, l.memories.map((tag) => span(tag, 'v2-pol-tag'))));
   }
   if (m.lords.length === 0) lords.append(el('p', { className: 'v2-pol-empty', textContent: t(skin, 'polNoLords', '아직 영주가 없습니다.') }));
   box.append(lords);
