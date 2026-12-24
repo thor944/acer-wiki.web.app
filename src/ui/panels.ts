@@ -345,6 +345,19 @@ function settingsBody(ctx: PanelContext): HTMLElement {
   volumeRow.append(volumeChips);
   body.append(volumeRow);
 
+  // 성능 확인: 화면 구석 FPS 표시
+  const fpsRow = el('div', { className: 'setting-row' });
+  fpsRow.dataset.setting = 'showFps';
+  fpsRow.append(
+    span(t(skin, 'showFps', 'FPS 표시'), 'setting-label'),
+    button(ctx.settings.showFps ? t(skin, 'on', '켜짐') : t(skin, 'off', '꺼짐'), () => ctx.updateSettings({ showFps: !ctx.settings.showFps }), {
+      class: 'switch' + (ctx.settings.showFps ? ' on' : ''),
+      dataset: { action: 'toggle-fps' },
+      aria: { 'aria-pressed': ctx.settings.showFps ? 'true' : 'false' },
+    }),
+  );
+  body.append(fpsRow);
+
   const tutorialRow = el('div', { className: 'setting-row' });
   tutorialRow.dataset.setting = 'tutorial';
   tutorialRow.append(

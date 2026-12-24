@@ -314,14 +314,20 @@ function drawPattern(ctx: CanvasRenderingContext2D, p: Pattern, cx: number, bott
   const y0 = Math.round(bottom - h * unit);
   const sprite = spriteCanvas(p);
   if (sprite && typeof ctx.drawImage === 'function') {
-    ctx.save();
-    ctx.imageSmoothingEnabled = false;
+    // 뒤집을 때만 save/restore(변환 행렬). 안 뒤집으면 보간 끄기만 잠깐 바꾼다 — 화면당 수백 번이라 save/restore 를 아낀다(M6 ⑤).
     if (flip) {
+      ctx.save();
+      ctx.imageSmoothingEnabled = false;
       ctx.translate(x0 + Math.round(w * unit), y0);
       ctx.scale(-1, 1);
       ctx.drawImage(sprite, 0, 0, Math.round(w * unit), Math.round(h * unit));
-    } else ctx.drawImage(sprite, x0, y0, Math.round(w * unit), Math.round(h * unit));
-    ctx.restore();
+      ctx.restore();
+      return;
+    }
+    const smoothing = ctx.imageSmoothingEnabled;
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(sprite, x0, y0, Math.round(w * unit), Math.round(h * unit));
+    ctx.imageSmoothingEnabled = smoothing;
     return;
   }
   const u = Math.max(1, Math.ceil(unit));
@@ -682,25 +688,23 @@ export function dashedRect(ctx: CanvasRenderingContext2D, x: number, y: number, 
   }
 }
 
-export function renderWorld(ctx: CanvasRenderingContext2D, state: GameState, opts: WorldRenderOptions): void {
-  const { camera, viewport, tilePx, mapW, mapH } = opts;
-  const s = tilePx * camera.zoom;
-  ctx.fillStyle = GROUND[0];
-  ctx.fillRect(0, 0, viewport.width, viewport.height);
-  const range = visibleTileRange(camera, viewport, tilePx, mapW, mapH);
-  const at = (x: number, y: number): Tile | undefined => (x < 0 || y < 0 || x >= mapW || y >= mapH ? undefined : state.tiles[y * mapW + x]);
-  const capitals = new Map(state.factions.filter((f) => f.capital >= 0).map((f) => [f.capital, f]));
+/**
+ * 바탕(땅 얼룩·호수·물가선)을 칠한다. 칸 소유와 상관없는 고정 그림이라 덩어리 캐시(groundChunk)가 이 함수로 미리 그린다.
+ * corner 는 칸 (x, y) 의 왼쪽 위 화면 좌표다.
+ */
+function paintGround(
+  ctx: CanvasRenderingContext2D,
+  at: (x: number, y: number) => Tile | undefined,
+  range: { x0: number; y0: number; x1: number; y1: number },
+  s: number,
+  seed: number,
+  corner: (x: number, y: number) => { left: number; top: number },
+): void {
   const detail = s >= DETAIL_MIN_PX;
-  const seed = state.seed | 0;
   const isWater = (x: number, y: number) => {
     const t = at(x, y);
     return !t || t.terrain === 'water';
   };
-  const corner = (x: number, y: number) => {
-    const p = tileToScreen(x, y, camera, viewport, tilePx);
-    return { cx: p.x, cy: p.y, left: p.x - s / 2, top: p.y - s / 2 };
-  };
-
   // 1) 바탕: 칸을 3×3으로 잘게 나눠 얼룩을 번지게 칠하고, 호수는 물가선과 잔물결
   const sub = s / GROUND_SUB;
   for (let y = range.y0; y <= range.y1; y += 1) {
@@ -758,6 +762,119 @@ export function renderWorld(ctx: CanvasRenderingContext2D, state: GameState, opt
         }
       }
   }
+
+}
+
+// ── 바탕 덩어리 캐시(M6 ⑤ 성능)
+// 바탕은 칸마다 3×3 얼룩(fillStyle 9번 + fillRect 9번)이라 지도를 끌 때마다 다시 칠하면 화면당 수천 번이 된다.
+// 같은 배율이 두 프레임 이어지면 8×8칸 덩어리를 화면 밖 캔버스에 한 번 칠해 두고, 다음부터는 덩어리마다 drawImage 1번으로 끝낸다.
+// 핀치 중처럼 배율이 매 프레임 바뀌면 캐시를 만들지 않고 직접 칠한다(만들자마자 버리게 되므로).
+export const GROUND_CHUNK = 8;
+const GROUND_CACHE_MAX = 192;
+type ChunkCanvas = { width: number; height: number; getContext(id: '2d'): CanvasRenderingContext2D | null };
+let groundCanvasFactory: (w: number, h: number) => ChunkCanvas | null = (w, h) => {
+  if (typeof document === 'undefined') return null;
+  const c = document.createElement('canvas');
+  c.width = w;
+  c.height = h;
+  return c.getContext('2d') ? c : null;
+};
+const groundCache = new Map<string, ChunkCanvas>();
+let groundScale = -1;
+let groundKey = '';
+
+/** 테스트용: 화면 밖 캔버스 만드는 함수를 바꾸고 캐시를 비운다. */
+export function setGroundCanvasFactory(factory: (w: number, h: number) => ChunkCanvas | null): void {
+  groundCanvasFactory = factory;
+  resetGroundCache();
+}
+
+export function resetGroundCache(): void {
+  groundCache.clear();
+  groundScale = -1;
+  groundKey = '';
+}
+
+export function groundCacheSize(): number {
+  return groundCache.size;
+}
+
+/** 캐시로 바탕을 그렸으면 true. false 면 부르는 쪽이 직접 칠한다. */
+function drawGroundCached(
+  ctx: CanvasRenderingContext2D,
+  at: (x: number, y: number) => Tile | undefined,
+  range: { x0: number; y0: number; x1: number; y1: number },
+  s: number,
+  seed: number,
+  camera: Camera,
+  viewport: Viewport,
+  tilePx: number,
+): boolean {
+  if (typeof ctx.drawImage !== 'function') return false;
+  // 다른 대전(시드·지도)이면 비운다.
+  const key = `${seed}:${at(0, 0)?.terrain ?? ''}`;
+  if (key !== groundKey) {
+    groundCache.clear();
+    groundKey = key;
+  }
+  const scale = Math.round(s * 1000) / 1000;
+  if (scale !== groundScale) {
+    groundCache.clear();
+    groundScale = scale;
+    return false;
+  }
+  const n = GROUND_CHUNK;
+  const size = Math.ceil(n * s) + 1;
+  const cx0 = Math.floor(range.x0 / n);
+  const cy0 = Math.floor(range.y0 / n);
+  const cx1 = Math.floor(range.x1 / n);
+  const cy1 = Math.floor(range.y1 / n);
+  const prevSmoothing = ctx.imageSmoothingEnabled;
+  ctx.imageSmoothingEnabled = false;
+  for (let cy = cy0; cy <= cy1; cy += 1)
+    for (let cx = cx0; cx <= cx1; cx += 1) {
+      const id = `${cx},${cy}`;
+      let chunk = groundCache.get(id);
+      if (!chunk) {
+        const made = groundCanvasFactory(size, size);
+        const c = made?.getContext('2d');
+        if (!made || !c) {
+          ctx.imageSmoothingEnabled = prevSmoothing;
+          return false;
+        }
+        const X0 = cx * n;
+        const Y0 = cy * n;
+        c.fillStyle = GROUND[0];
+        c.fillRect(0, 0, size, size);
+        paintGround(c, at, { x0: X0, y0: Y0, x1: X0 + n - 1, y1: Y0 + n - 1 }, s, seed, (x, y) => ({ left: (x - X0) * s, top: (y - Y0) * s }));
+        if (groundCache.size >= GROUND_CACHE_MAX) groundCache.delete(groundCache.keys().next().value as string);
+        groundCache.set(id, made);
+        chunk = made;
+      }
+      const p = tileToScreen(cx * n, cy * n, camera, viewport, tilePx);
+      ctx.drawImage(chunk as unknown as CanvasImageSource, Math.round(p.x - s / 2), Math.round(p.y - s / 2));
+    }
+  ctx.imageSmoothingEnabled = prevSmoothing;
+  return true;
+}
+
+export function renderWorld(ctx: CanvasRenderingContext2D, state: GameState, opts: WorldRenderOptions): void {
+  const { camera, viewport, tilePx, mapW, mapH } = opts;
+  const s = tilePx * camera.zoom;
+  ctx.fillStyle = GROUND[0];
+  ctx.fillRect(0, 0, viewport.width, viewport.height);
+  const range = visibleTileRange(camera, viewport, tilePx, mapW, mapH);
+  const at = (x: number, y: number): Tile | undefined => (x < 0 || y < 0 || x >= mapW || y >= mapH ? undefined : state.tiles[y * mapW + x]);
+  const capitals = new Map(state.factions.filter((f) => f.capital >= 0).map((f) => [f.capital, f]));
+  const detail = s >= DETAIL_MIN_PX;
+  const seed = state.seed | 0;
+  const corner = (x: number, y: number) => {
+    const p = tileToScreen(x, y, camera, viewport, tilePx);
+    return { cx: p.x, cy: p.y, left: p.x - s / 2, top: p.y - s / 2 };
+  };
+
+  // 1) 바탕: 고정 그림이라 같은 배율이면 8×8칸 덩어리 그림을 재사용한다(성능, M6 ⑤).
+  if (!drawGroundCached(ctx, at, range, s, seed, camera, viewport, tilePx)) paintGround(ctx, at, range, s, seed, corner);
 
   const sides = sideColors();
   // 2) 영토: 안쪽은 밝은 노랑으로 칠하고, 바깥 경계에만 한 줄(내 땅 초록, 동맹 파랑, 남의 땅 빨강)

@@ -32,3 +32,17 @@
 :root[data-vision='safe'] .garrison-stack.enemy {
   border-color: #D55E00;
 }
+
+/* FPS 표시(M6 ⑤ 성능 확인용, 설정 > FPS 표시): 화면 왼쪽 아래 작게. 누름은 통과시킨다. */
+.fps-meter {
+  position: fixed;
+  z-index: 9999;
+  left: calc(6px + env(safe-area-inset-left));
+  bottom: calc(6px + env(safe-area-inset-bottom));
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: rgba(0, 0, 0, 0.62);
+  color: #fff;
+  font: 700 calc(11px * var(--text-scale, 1)) / 1.3 ui-monospace, monospace;
+  pointer-events: none;
+}
