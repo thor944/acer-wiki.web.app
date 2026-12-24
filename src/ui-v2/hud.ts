@@ -88,8 +88,14 @@ export function buildTopHud(model: WorldHudModel, handlers: V2HudHandlers, menuO
   const pol = model.politics;
   const polPill = el('button', { className: `v2-pill v2-pol-pill${pol.over ? ' is-over' : ''}${pol.pending ? ' is-pending' : ''}`, type: 'button' });
   polPill.dataset.action = pol.action;
-  polPill.setAttribute('aria-label', `${pol.label} ${pol.direct}/${pol.cap}`);
+  polPill.setAttribute('aria-label', `${pol.label} ${pol.direct}/${pol.cap}${pol.badge ? ` · ${pol.badge}` : ''}`);
   polPill.append(span(pol.label, 'v2-pol-pill-k'), span(`${pol.direct}/${pol.cap}`, 'v2-num'));
+  // 반란 단계 배지(동요·파벌 요구·거병 직전 n·내전)
+  if (pol.badge) {
+    const badge = span(pol.badge, `v2-pol-pill-badge is-${pol.stage}`);
+    badge.dataset.stage = pol.stage;
+    polPill.append(badge);
+  }
   polPill.addEventListener('click', () => handlers.action(pol.action));
   extras.append(polPill);
 

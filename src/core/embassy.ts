@@ -102,7 +102,8 @@ export function treatyUnlocked(state: GameState): boolean {
 /* ── 상태 ── */
 
 function aiFactions(state: GameState): Faction[] {
-  return (state.factions ?? []).filter((f) => f.kind === 'ai');
+  // 반란군(정치 3단계)은 외교 상대가 아니다.
+  return (state.factions ?? []).filter((f) => f.kind === 'ai' && !f.rebel);
 }
 
 /** 외교 상태가 없으면 만든다(새 대전·예전 v7 세이브). 반포한 외교 정책 보정도 맞춘다. */

@@ -371,7 +371,7 @@ export function diplomacyWindowModel(skin: Skin, state: GameState): DiplomacyWin
   const me = state.factions.find((f) => f.id === state.playerId);
   const all: DipRow[] = [];
   for (const f of state.factions) {
-    if (f.kind !== 'ai' || f.eliminatedAt) continue;
+    if (f.kind !== 'ai' || f.eliminatedAt || f.rebel) continue;
     const rel = d.relations[f.id];
     if (!rel) continue;
     const status = statusOf(rel, now);

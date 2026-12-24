@@ -1085,6 +1085,35 @@ export interface PoliticsSpec {
     /** 충성이 이 값 미만인 영주의 권력이 파벌 권력에 들어간다 */
     factionLoyaltyBelow: number;
   };
+  /** 3단계 반란: 동요 → 파벌 요구 → 거병 직전 → 내전 */
+  rebellion: {
+    unrest: { riskPct: number; loyaltyBelow: number; taxPct: number };
+    demand: {
+      riskPct: number;
+      sustainTurns: number;
+      cooldownTurns: number;
+      concede: { taxPct: number; turns: number; loyalty: number };
+      refuse: { loyalty: number; authority: number };
+    };
+    ultimatum: { riskPct: number; loyaltyBelow: number; countdownTurns: number };
+    civilWar: {
+      authorityAtMost: number;
+      levyPerTile: number;
+      color: string;
+      secretSupport: { relationAtMost: number; troopShare: number };
+    };
+    amnesty: { authority: number; loyalty: number };
+    bribe: { coin: number; loyalty: number };
+    defeat: { dethroneTurns: number; secessionPct: number; secessionTurns: number };
+  };
+  /** 반란 해소 수단(하사·정략혼·숙위) */
+  remedies: {
+    grant: { coin: number; loyalty: number };
+    marriage: { minPower: number; loyalty: number; ambition: number; authority: number; noRebelTurns: number; othersLoyalty: number };
+    hostage: { minAuthority: number; minLoyalty: number; authorityPerTurn: number; othersLoyalty: number };
+  };
+  /** 영주 자동 수비: 침공받은 영지에 영주가 징집병을 보탠다 */
+  autoDefense: { levyPerTile: number; maxLevy: number; minLoyalty: number; loyaltyOnDefend: number };
   /** 토벌·숙청: 영지 회수, 왕권 +, 충성 낮은 영주 전원 충성 − */
   purge: { authority: number; witnessLoyaltyBelow: number; witnessLoyalty: number };
 }

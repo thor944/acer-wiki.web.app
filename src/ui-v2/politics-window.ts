@@ -15,7 +15,8 @@
 import { heroById } from '../spec';
 import { heroName, t, type Skin } from '../skins';
 import { el, span } from '../ui/dom';
-import { authoritySummary, directSummary, ensurePolitics, lordPower, POLITICS_RULES, type MemoryTag } from '../core/politics';
+import { authoritySummary, directSummary, ensurePolitics, lordPower, lordTroops, politicsTurnOf, POLITICS_RULES, rebellionTaxPct, type LordState, type MemoryTag, type RebellionStage } from '../core/politics';
+import { canGrant, canMarry, canPardon, canTakeHostage, ensureRebellion, secessionPct } from '../core/rebellion';
 import type { GameState } from '../core/types';
 
 export interface PoliticsRow {
@@ -44,7 +45,9 @@ export interface PoliticsWindowModel {
   confirmPurge: string | null;
   authority: number;
   pending: { heroId: string; name: string; merit: number; estates: string; reason: string } | null;
-  lords: (PoliticsRow & { id: string; estates: number; power: number; troops: number; inFaction: boolean })[];
+  /** 3단계 반란 */
+  rebellion: RebellionModel;
+  lords: (PoliticsRow & { id: string; estates: number; power: number; troops: number; inFaction: boolean; inLaw: boolean; hostage: boolean; actions: LordAction[] })[];
   retainers: (PoliticsRow & { gauge: number })[];
   meritThreshold: number;
 }
@@ -62,7 +65,56 @@ const MEMORY_LABEL: Record<MemoryTag, [string, string]> = {
   rejected: ['polMemRejected', '임명 거부당함'],
   purged: ['polMemPurged', '숙청당함'],
   purgeWitness: ['polMemWitness', '숙청 목격'],
+  demandConceded: ['polMemConceded', '요구 수용받음'],
+  demandRefused: ['polMemRefused', '요구 거절당함'],
+  married: ['polMemMarried', '정략혼'],
+  hostage: ['polMemHostage', '숙위 보냄'],
+  granted: ['polMemGranted', '하사받음'],
+  rebelled: ['polMemRebelled', '거병'],
+  pardoned: ['polMemPardoned', '사면받음'],
 };
+
+const STAGE_LABEL: Record<RebellionStage, [string, string]> = {
+  calm: ['polStageCalm', '평온'],
+  unrest: ['polStageUnrest', '동요'],
+  demand: ['polStageDemand', '파벌 요구'],
+  ultimatum: ['polStageUltimatum', '거병 직전'],
+  civil_war: ['polStageWar', '내전'],
+};
+
+export function rebellionStageLabel(skin: Skin, stage: RebellionStage): string {
+  return t(skin, STAGE_LABEL[stage][0], STAGE_LABEL[stage][1]);
+}
+
+/** 영주 행 버튼(하사·정략혼·숙위·토벌). disabled 면 reason 을 title 로 보여 준다. */
+export interface LordAction {
+  id: 'grant' | 'marry' | 'hostage' | 'purge';
+  label: string;
+  action: string;
+  disabled: boolean;
+  reason: string;
+}
+
+export interface RebellionModel {
+  stage: RebellionStage;
+  stageLabel: string;
+  /** 세수 감소(동요·감세 수용) % */
+  taxPct: number;
+  /** 거병 직전 남은 턴(아니면 null)과 주동 영주 이름 */
+  countdown: number | null;
+  ringleader: string;
+  demand: { names: string[]; causes: string[]; canMarry: boolean; marryReason: string } | null;
+  war: {
+    name: string;
+    troops: number;
+    tiles: number;
+    secession: number;
+    rebels: { id: string; name: string; ringleader: boolean; amnesty: boolean; amnestyReason: string; bribe: boolean; bribeReason: string }[];
+  } | null;
+  /** 패배 경고: 왕권 0 n/5턴 · 이탈 n/3턴 */
+  dethrone: string;
+  secede: string;
+}
 
 function memoryLabels(skin: Skin, tags: readonly MemoryTag[] | undefined): string[] {
   return (tags ?? []).map((tag) => t(skin, MEMORY_LABEL[tag][0], MEMORY_LABEL[tag][1]));
@@ -85,6 +137,80 @@ function factionLabel(skin: Skin, id: string): string {
   if (id === 'reformer') return t(skin, 'polFactionReformer', '개혁파');
   if (id === 'rebel') return t(skin, 'polFactionRebel', '반역파');
   return t(skin, 'polFactionLoyalist', '충신파');
+}
+
+function lordActions(skin: Skin, state: GameState, lord: LordState, atWar: boolean): LordAction[] {
+  const grant = canGrant(state, lord.id);
+  const marry = canMarry(state, lord.id);
+  const hostage = canTakeHostage(state, lord.id);
+  const troops = lordTroops(state, lord);
+  const purgeReason = atWar ? t(skin, 'polNoPurgeWar', '내전 중에는 토벌을 명할 수 없습니다') : '';
+  const r = POLITICS_RULES.remedies;
+  return [
+    { id: 'grant', label: t(skin, 'polGrant', '하사'), action: `pol:grant:${lord.id}`, disabled: !grant.ok, reason: grant.ok ? `${t(skin, 'gold', '엽전')} ${r.grant.coin} → ${t(skin, 'polLoyalty', '충성')} +${r.grant.loyalty}` : (grant.reason ?? '') },
+    { id: 'marry', label: t(skin, 'polMarry', '정략혼'), action: `pol:marry:${lord.id}`, disabled: !marry.ok, reason: marry.ok ? `${t(skin, 'polLoyalty', '충성')} +${r.marriage.loyalty} · ${r.marriage.noRebelTurns}${t(skin, 'polTurn', '턴')} ${t(skin, 'polNoRebel', '반란 금지')}` : (marry.reason ?? '') },
+    { id: 'hostage', label: t(skin, 'polHostage', '숙위'), action: `pol:hostage:${lord.id}`, disabled: !hostage.ok, reason: hostage.ok ? t(skin, 'polHostageHint', '반란 불가 · 왕권 +1/턴') : (hostage.reason ?? '') },
+    {
+      id: 'purge',
+      label: troops > 0 ? t(skin, 'polSuppress', '토벌') : t(skin, 'polPurge', '숙청'),
+      action: `pol:purge:${lord.id}`,
+      disabled: atWar,
+      reason: purgeReason || (troops > 0 ? t(skin, 'polSuppressHint', '영지 병력이 맞서 토벌전이 벌어집니다') : t(skin, 'polPurgeHint', '영지를 거두고 왕권 +10')),
+    },
+  ];
+}
+
+function rebellionModel(skin: Skin, state: GameState): RebellionModel {
+  const p = ensurePolitics(state);
+  const r = ensureRebellion(p);
+  const rules = POLITICS_RULES.rebellion;
+  const turn = politicsTurnOf(state.clockMinutes);
+  const lordName = (id: string) => {
+    const l = p.lords.find((x) => x.id === id) ?? r.war?.lords.find((x) => x.id === id);
+    return l ? nameOf(skin, l.heroId) : id;
+  };
+  const demandLords = r.demand ? p.lords.filter((l) => r.demand!.lordIds.includes(l.id)) : [];
+  const marryTarget = [...demandLords].sort((a, b) => lordPower(state, b).power - lordPower(state, a).power)[0];
+  const marry = marryTarget ? canMarry(state, marryTarget.id) : { ok: false, reason: '' };
+  const faction = r.war ? state.factions.find((f) => f.id === r.war!.factionId) : undefined;
+  return {
+    stage: r.stage,
+    stageLabel: rebellionStageLabel(skin, r.stage),
+    taxPct: rebellionTaxPct(state),
+    countdown: r.ultimatum ? Math.max(0, r.ultimatum.endsTurn - turn) : null,
+    ringleader: r.ultimatum ? lordName(r.ultimatum.lordId) : r.war ? lordName(r.war.ringleaderId) : '',
+    demand: r.demand
+      ? {
+          names: demandLords.map((l) => nameOf(skin, l.heroId)),
+          causes: memoryLabels(skin, r.demand.causes),
+          canMarry: marry.ok,
+          marryReason: marry.ok ? '' : (marry.reason ?? ''),
+        }
+      : null,
+    war: r.war
+      ? {
+          name: faction?.name ?? r.war.factionId,
+          troops: Math.round(faction?.troops ?? 0),
+          tiles: faction ? state.tiles.filter((x) => x.owner === faction.id).length : 0,
+          secession: secessionPct(state),
+          rebels: r.war.lords.map((l) => {
+            const amnesty = canPardon(state, l.id, 'amnesty');
+            const bribe = canPardon(state, l.id, 'bribe');
+            return {
+              id: l.id,
+              name: nameOf(skin, l.heroId),
+              ringleader: l.id === r.war!.ringleaderId,
+              amnesty: amnesty.ok,
+              amnestyReason: amnesty.ok ? `${t(skin, 'polAuthority', '왕권')} −${rules.amnesty.authority}` : (amnesty.reason ?? ''),
+              bribe: bribe.ok,
+              bribeReason: bribe.ok ? `${t(skin, 'gold', '엽전')} ${rules.bribe.coin}` : (bribe.reason ?? ''),
+            };
+          }),
+        }
+      : null,
+    dethrone: r.zeroAuthorityTurns > 0 ? `${t(skin, 'polDethrone', '왕권 0')} ${r.zeroAuthorityTurns}/${rules.defeat.dethroneTurns}${t(skin, 'polTurn', '턴')}` : '',
+    secede: r.secessionTurns > 0 ? `${t(skin, 'polSecede', '영지 이탈')} ${r.secessionTurns}/${rules.defeat.secessionTurns}${t(skin, 'polTurn', '턴')}` : '',
+  };
 }
 
 export function politicsWindowModel(skin: Skin, state: GameState): PoliticsWindowModel {
@@ -122,6 +248,7 @@ export function politicsWindowModel(skin: Skin, state: GameState): PoliticsWindo
           reason: pending.reason === 'vacant' ? t(skin, 'polReasonVacant', '빈 영지가 있습니다') : t(skin, 'polReasonOverflow', '직할 땅이 너무 많습니다'),
         }
       : null,
+    rebellion: rebellionModel(skin, state),
     lords: p.lords.map((l) => ({
       id: l.id,
       heroId: l.heroId,
@@ -134,6 +261,9 @@ export function politicsWindowModel(skin: Skin, state: GameState): PoliticsWindo
       power: lordPower(state, l).power,
       troops: lordPower(state, l).troops,
       inFaction: l.loyalty < factionBelow,
+      inLaw: !!l.marriageLink,
+      hostage: l.hostageAtCapital,
+      actions: lordActions(skin, state, l, !!p.rebellion?.war),
       memories: memoryLabels(skin, l.memories),
     })),
     retainers: Object.values(p.retainers)
@@ -158,6 +288,66 @@ function button(label: string, action: string, handlers: PoliticsWindowHandlers,
   btn.dataset.action = action;
   btn.addEventListener('click', () => handlers.act(action));
   return btn;
+}
+
+/** 반란 배지(4단계 + 카운트다운) · 파벌 요구 카드 · 내전 카드. */
+function rebellionBlock(skin: Skin, r: RebellionModel, handlers: PoliticsWindowHandlers): HTMLElement[] {
+  const out: HTMLElement[] = [];
+  const badge = el('div', { className: `v2-pol-rebel is-${r.stage}` });
+  badge.dataset.stage = r.stage;
+  badge.append(span(r.stageLabel, 'v2-pol-rebel-stage'));
+  if (r.countdown !== null) badge.append(span(`${r.ringleader} · ${r.countdown}${t(skin, 'polTurnsLeft', '턴 남음')}`, 'v2-pol-rebel-count'));
+  else if (r.stage === 'civil_war' && r.ringleader) badge.append(span(`${t(skin, 'polRingleader', '주동')} ${r.ringleader}`, 'v2-pol-rebel-count'));
+  if (r.taxPct > 0) badge.append(span(`${t(skin, 'polTax', '세수')} −${r.taxPct}%`, 'v2-pol-rebel-tax'));
+  for (const warn of [r.dethrone, r.secede]) if (warn) badge.append(span(warn, 'v2-pol-rebel-warn'));
+  out.push(badge);
+
+  if (r.demand) {
+    const card = el('div', { className: 'v2-pol-pending is-demand' });
+    const marry = button(t(skin, 'polDemandMarry', '혼인 제안'), 'pol:demand:marry', handlers, 'v2-pol-btn');
+    marry.disabled = !r.demand.canMarry;
+    marry.title = r.demand.marryReason;
+    card.append(
+      el('p', { className: 'v2-pol-pending-title', textContent: `${t(skin, 'polDemand', '파벌 요구')} — ${r.demand.names.join(', ')}` }),
+      el('p', { className: 'v2-pol-pending-text', textContent: t(skin, 'polDemandText', '불만 영주들이 세금을 낮추라고 요구합니다.') }),
+      el('div', { className: 'v2-pol-tags is-causes' }, [span(t(skin, 'polCauses', '원인'), 'v2-pol-k'), ...r.demand.causes.map((c) => span(c, 'v2-pol-tag'))]),
+      el('div', { className: 'v2-pol-pending-foot' }, [
+        button(t(skin, 'polConcede', '감세 수용'), 'pol:demand:concede', handlers, 'v2-pol-btn is-yes'),
+        marry,
+        button(t(skin, 'polRefuse', '거절'), 'pol:demand:refuse', handlers, 'v2-pol-btn is-no'),
+      ]),
+    );
+    out.push(card);
+  }
+
+  if (r.war) {
+    const card = el('div', { className: 'v2-pol-pending is-war' });
+    card.append(
+      el('p', { className: 'v2-pol-pending-title', textContent: `${t(skin, 'polStageWar', '내전')} — ${r.war.name}` }),
+      el('p', {
+        className: 'v2-pol-pending-text',
+        textContent: `${t(skin, 'polTroops', '병력')} ${r.war.troops} · ${t(skin, 'polEstate', '영지')} ${r.war.tiles}${t(skin, 'polTiles', '칸')} · ${t(skin, 'polSecede', '영지 이탈')} ${r.war.secession}%`,
+      }),
+      el('p', { className: 'v2-pol-pending-text', textContent: t(skin, 'polWarHint', '지도에서 반란 영지를 되찾거나 주동 영주의 본거지를 함락하면 진압됩니다.') }),
+    );
+    for (const rebel of r.war.rebels) {
+      const row = el('div', { className: 'v2-pol-row is-faction' }, [span(rebel.name, 'v2-pol-name')]);
+      row.dataset.lord = rebel.id;
+      if (rebel.ringleader) row.append(span(t(skin, 'polRingleader', '주동'), 'v2-pol-mark'));
+      else {
+        const amnesty = button(t(skin, 'polAmnesty', '사면'), `pol:amnesty:${rebel.id}`, handlers, 'v2-pol-btn is-small');
+        amnesty.disabled = !rebel.amnesty;
+        amnesty.title = rebel.amnestyReason;
+        const bribe = button(t(skin, 'polBribe', '매수'), `pol:bribe:${rebel.id}`, handlers, 'v2-pol-btn is-small');
+        bribe.disabled = !rebel.bribe;
+        bribe.title = rebel.bribeReason;
+        row.append(el('span', { className: 'v2-pol-acts' }, [amnesty, bribe]));
+      }
+      card.append(row);
+    }
+    out.push(card);
+  }
+  return out;
 }
 
 export function buildPoliticsWindow(skin: Skin, m: PoliticsWindowModel, handlers: PoliticsWindowHandlers): HTMLElement {
@@ -195,6 +385,8 @@ export function buildPoliticsWindow(skin: Skin, m: PoliticsWindowModel, handlers
     ]),
   );
 
+  box.append(...rebellionBlock(skin, m.rebellion, handlers));
+
   if (m.pending) {
     const card = el('div', { className: 'v2-pol-pending' });
     card.dataset.hero = m.pending.heroId;
@@ -221,12 +413,25 @@ export function buildPoliticsWindow(skin: Skin, m: PoliticsWindowModel, handlers
     ]);
     row.dataset.hero = l.heroId;
     row.title = `${t(skin, 'polEstate', '영지')} ${l.estates} · ${t(skin, 'polTroops', '병력')} ${l.troops}`;
+    if (l.inLaw) row.firstChild?.appendChild(span(t(skin, 'polInLaw', '외척'), 'v2-pol-mark'));
+    if (l.hostage) row.firstChild?.appendChild(span(t(skin, 'polHostage', '숙위'), 'v2-pol-mark'));
     if (m.confirmPurge === l.id) {
+      const purge = l.actions.find((a) => a.id === 'purge');
       row.append(
-        button(t(skin, 'polPurgeYes', '숙청'), `pol:purge-yes:${l.id}`, handlers, 'v2-pol-btn is-no is-small'),
+        button(purge?.label ?? t(skin, 'polPurgeYes', '숙청'), `pol:purge-yes:${l.id}`, handlers, 'v2-pol-btn is-no is-small'),
         button(t(skin, 'cancel', '취소'), 'pol:purge-no', handlers, 'v2-pol-btn is-small'),
       );
-    } else row.append(button(t(skin, 'polPurge', '숙청'), `pol:purge:${l.id}`, handlers, 'v2-pol-btn is-small'));
+    } else {
+      const acts = el('span', { className: 'v2-pol-acts' });
+      for (const a of l.actions) {
+        const b = button(a.label, a.action, handlers, 'v2-pol-btn is-small');
+        b.disabled = a.disabled;
+        b.title = a.reason;
+        b.dataset.kind = a.id;
+        acts.append(b);
+      }
+      row.append(acts);
+    }
     lords.append(row);
     if (l.memories.length > 0) lords.append(el('div', { className: 'v2-pol-tags' }, l.memories.map((tag) => span(tag, 'v2-pol-tag'))));
   }

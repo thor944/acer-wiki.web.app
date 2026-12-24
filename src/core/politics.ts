@@ -1,6 +1,6 @@
 import { heroById, specs } from '../spec';
 import type { PoliticalFactionId, PoliticsSpec } from '../spec/types';
-import type { GameState, Tile } from './types';
+import type { GameState, HoldingState, Tile } from './types';
 
 /**
  * 정치 1단계 — 영주 분봉 (아사달 연대기 전용 확장, 원작 《9만 에이커》에는 없음).
@@ -49,6 +49,8 @@ export interface LordState {
   appointedAt: number;
   /** 기억 태그 */
   memories?: MemoryTag[];
+  /** 3단계: 정략혼 뒤 이 턴 전까지는 반란에 가담하지 않는다 */
+  noRebelUntilTurn?: number;
 }
 
 /** 임명 건의(모달). */
@@ -67,10 +69,67 @@ export interface PoliticsState {
   pending: AppointmentProposal | null;
   lordSeq: number;
   lastTurn?: number;
+  /** 3단계 반란 상태(없으면 평온) */
+  rebellion?: RebellionState;
+}
+
+/** 반란 4단계(+평온). 매 턴 rebellion.ts 가 판정한다. */
+export type RebellionStage = 'calm' | 'unrest' | 'demand' | 'ultimatum' | 'civil_war';
+
+/** 파벌 요구(모달). causes = 요구한 영주들의 기억 태그(원인). */
+export interface FactionDemand {
+  lordIds: string[];
+  turn: number;
+  causes: MemoryTag[];
+}
+
+/** 진행 중인 내전. 반란 영주는 lords 에서 빠져 여기로 온다. */
+export interface CivilWarState {
+  factionId: string;
+  ringleaderId: string;
+  lords: LordState[];
+  /** 내전 시작 때 영지 칸 수(이탈 비율 분모) */
+  estatesAtStart: number;
+  /** 반란군에 넘어간 외부 영토의 건물(되찾으면 주둔 없이 돌려준다) */
+  seized: HoldingState[];
+  startedTurn: number;
+  /** 토벌(숙청) 명령으로 시작된 토벌전이면 true */
+  suppression: boolean;
+}
+
+export interface RebellionState {
+  stage: RebellionStage;
+  /** 반란 위험도가 파벌 요구 기준 이상인 연속 턴 */
+  highRiskTurns: number;
+  demand: FactionDemand | null;
+  demandCooldownUntil: number;
+  /** 감세 수용 효과가 이 턴 전까지(세수 감소) */
+  concessionUntil: number;
+  /** 거병 직전: 주동 영주와 카운트다운이 끝나는 턴 */
+  ultimatum: { lordId: string; endsTurn: number } | null;
+  war: CivilWarState | null;
+  /** 왕권 0 연속 턴(폐위) */
+  zeroAuthorityTurns: number;
+  /** 이탈 영지가 기준 이상인 연속 턴 */
+  secessionTurns: number;
+  seq: number;
+  lastTurn?: number;
 }
 
 /** 영주·신하가 기억하는 일(왕권 화면 태그, 3단계 파벌 요구 원인으로도 쓴다). */
-export type MemoryTag = 'appointed' | 'deferred' | 'rejected' | 'purged' | 'purgeWitness';
+export type MemoryTag =
+  | 'appointed'
+  | 'deferred'
+  | 'rejected'
+  | 'purged'
+  | 'purgeWitness'
+  | 'demandConceded'
+  | 'demandRefused'
+  | 'married'
+  | 'hostage'
+  | 'granted'
+  | 'rebelled'
+  | 'pardoned';
 
 export type MeritSource = keyof PoliticsSpec['merit'];
 export type AppointmentChoice = 'accept' | 'defer' | 'reject';
@@ -197,7 +256,17 @@ export function estateProductionMul(state: GameState, tileIndex: number): number
 
 export function taxMultiplier(state: GameState): number {
   if (!state.politics) return 1;
-  return 1 - directSummary(state).taxPenaltyPct / 100;
+  return (1 - directSummary(state).taxPenaltyPct / 100) * (1 - rebellionTaxPct(state) / 100);
+}
+
+/** 3단계: 동요 이상이면 세수 −10%, 감세 수용 중이면 −20% 를 더 곱한다. 합친 감소 %. */
+export function rebellionTaxPct(state: GameState): number {
+  const r = state.politics?.rebellion;
+  if (!r) return 0;
+  const rules = POLITICS_RULES.rebellion;
+  const unrest = r.stage !== 'calm' ? rules.unrest.taxPct : 0;
+  const concede = r.concessionUntil > politicsTurnOf(state.clockMinutes) ? rules.demand.concede.taxPct : 0;
+  return Math.round((1 - (1 - unrest / 100) * (1 - concede / 100)) * 10000) / 100;
 }
 
 function retainerOf(p: PoliticsState, heroId: string): RetainerState {
@@ -324,13 +393,13 @@ export function resolveAppointment(state: GameState, choice: AppointmentChoice):
 }
 
 /** 기억 태그를 하나 더한다(같은 태그는 한 번만, 최근 6개까지). */
-function remember(who: { memories?: MemoryTag[] }, tag: MemoryTag): void {
+export function remember(who: { memories?: MemoryTag[] }, tag: MemoryTag): void {
   const list = (who.memories ?? []).filter((m) => m !== tag);
   list.push(tag);
   who.memories = list.slice(-6);
 }
 
-function heroName(heroId: string): string {
+export function heroName(heroId: string): string {
   try {
     return heroById(heroId).name;
   } catch {
@@ -486,6 +555,34 @@ export function syncLordTroops(state: GameState): void {
   for (const lord of state.politics?.lords ?? []) lord.troopCount = lordTroops(state, lord);
 }
 
+/** 영주에서 물러난 영웅을 공적 0의 반역파 신하로 되돌린다(3턴 동안 다시 건의하지 않는다). */
+export function returnAsRetainer(state: GameState, lord: LordState, tag: MemoryTag): RetainerState {
+  const p = ensurePolitics(state);
+  const back: RetainerState = {
+    heroId: lord.heroId,
+    merit: 0,
+    loyalty: pct(lord.loyalty),
+    ambition: pct(lord.ambition),
+    factionId: 'rebel',
+    nextEligibleTurn: politicsTurnOf(state.clockMinutes) + POLITICS_RULES.appointment.deferCooldownTurns,
+    memories: lord.memories ? [...lord.memories] : [],
+  };
+  remember(back, tag);
+  p.retainers[lord.heroId] = back;
+  if (p.pending?.heroId === lord.heroId) p.pending = null;
+  return back;
+}
+
+/** 숙청 목격: 충성이 기준 미만인 다른 영주는 충성이 깎인다. */
+export function purgeWitness(state: GameState, exceptId: string | null = null): void {
+  const g = POLITICS_RULES.purge;
+  for (const other of ensurePolitics(state).lords) {
+    if (other.id === exceptId || other.loyalty >= g.witnessLoyaltyBelow) continue;
+    other.loyalty = pct(other.loyalty + g.witnessLoyalty);
+    remember(other, 'purgeWitness');
+  }
+}
+
 /**
  * 토벌·숙청: 영주를 내쫓고 영지를 거둔다(직할로 돌아온다). 왕권 +10,
  * 충성 50 미만인 다른 영주는 모두 충성 −15(숙청을 목격). 내쫓긴 영웅은 공적 0의 신하(반역파)로 돌아간다.
@@ -497,24 +594,8 @@ export function purgeLord(state: GameState, lordId: string): AppointmentResult {
   const g = POLITICS_RULES.purge;
   p.lords = p.lords.filter((l) => l.id !== lordId);
   p.authority = pct(p.authority + g.authority);
-  for (const other of p.lords) {
-    if (other.loyalty < g.witnessLoyaltyBelow) {
-      other.loyalty = pct(other.loyalty + g.witnessLoyalty);
-      remember(other, 'purgeWitness');
-    }
-  }
-  const back: RetainerState = {
-    heroId: lord.heroId,
-    merit: 0,
-    loyalty: pct(lord.loyalty),
-    ambition: pct(lord.ambition),
-    factionId: 'rebel',
-    nextEligibleTurn: politicsTurnOf(state.clockMinutes) + POLITICS_RULES.appointment.deferCooldownTurns,
-    memories: lord.memories ? [...lord.memories] : [],
-  };
-  remember(back, 'purged');
-  p.retainers[lord.heroId] = back;
-  if (p.pending?.heroId === lord.heroId) p.pending = null;
+  purgeWitness(state);
+  returnAsRetainer(state, lord, 'purged');
   state.log.push({ at: state.clockMinutes, text: `${lord.name}을(를) 숙청하고 영지 ${lord.estateIds.length}칸을 거두었습니다.`, kind: 'info' });
   return { ok: true, reason: null };
 }

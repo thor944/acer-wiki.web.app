@@ -2,7 +2,7 @@
   "specVersion": "1.0.0",
   "provenance": "design",
   "source": {
-    "rules": "asadal_politics_diplomacy_spec.md (아사달 연대기 전용 확장 — 원작 《9만 에이커》에는 없음) 1단계 영주 분봉 · 2단계 왕권",
+    "rules": "asadal_politics_diplomacy_spec.md (아사달 연대기 전용 확장 — 원작 《9만 에이커》에는 없음) 1단계 영주 분봉 · 2단계 왕권 · 3단계 반란",
     "note": "턴은 외교 턴(diplomacy.json game.turnMinutes)과 같다."
   },
   "authority": { "initial": 65, "min": 0, "max": 100 },
@@ -40,5 +40,31 @@
     "royal": { "perCapitalLevel": 20, "troopMul": 0.5, "authorityMul": 0.8 },
     "factionLoyaltyBelow": 45
   },
-  "purge": { "authority": 10, "witnessLoyaltyBelow": 50, "witnessLoyalty": -15 }
+  "purge": { "authority": 10, "witnessLoyaltyBelow": 50, "witnessLoyalty": -15 },
+  "rebellion": {
+    "unrest": { "riskPct": 30, "loyaltyBelow": 45, "taxPct": 10 },
+    "demand": {
+      "riskPct": 45,
+      "sustainTurns": 3,
+      "cooldownTurns": 3,
+      "concede": { "taxPct": 20, "turns": 10, "loyalty": 15 },
+      "refuse": { "loyalty": -15, "authority": 5 }
+    },
+    "ultimatum": { "riskPct": 60, "loyaltyBelow": 20, "countdownTurns": 3 },
+    "civilWar": {
+      "authorityAtMost": 10,
+      "levyPerTile": 2,
+      "color": "#c0392b",
+      "secretSupport": { "relationAtMost": -20, "troopShare": 0.2 }
+    },
+    "amnesty": { "authority": 8, "loyalty": 50 },
+    "bribe": { "coin": 300, "loyalty": 50 },
+    "defeat": { "dethroneTurns": 5, "secessionPct": 60, "secessionTurns": 3 }
+  },
+  "remedies": {
+    "grant": { "coin": 200, "loyalty": 20 },
+    "marriage": { "minPower": 30, "loyalty": 35, "ambition": -15, "authority": 6, "noRebelTurns": 15, "othersLoyalty": -5 },
+    "hostage": { "minAuthority": 45, "minLoyalty": 30, "authorityPerTurn": 1, "othersLoyalty": -3 }
+  },
+  "autoDefense": { "levyPerTile": 2, "maxLevy": 12, "minLoyalty": 45, "loyaltyOnDefend": 2 }
 }
