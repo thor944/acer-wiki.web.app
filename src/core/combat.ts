@@ -13,6 +13,7 @@ import { isLeader, victoryTick } from './victory';
 import { guardSoldierLevel, holdingAt, holdingLevel, outpostDefense, tileGuards, tileLevel, wallDefense } from './territory';
 import { aiOutpostDefense } from './ai-outpost';
 import { fightingSquads } from './squads';
+import { awardMerit, meritSourceForTile } from './politics';
 import {
   buildingLevel,
   policyValueByKind,
@@ -379,6 +380,8 @@ export function attackTile(state: GameState, index: number, seed = state.seed): 
   tile.protectionUntil = state.clockMinutes + specs.map.capture.protectionMinutesAfterCapture;
   report.captured = true;
   report.capitalCaptured = wasCapital;
+  // 정치: 적 영토 +50 · 적 거점 함락 +100 공적
+  awardMerit(state, fightingSquads(state).map((s) => s.heroId), meritSourceForTile(tile, { previousOwner, wasCapital, fought: null }));
   if (state.victory) state.victory.battlesWon += 1;
   if (rewards) addRewards(state, rewards);
   state.log.push({

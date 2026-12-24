@@ -15,6 +15,7 @@ import type { BattleReport, DefenseRecord, Faction, GameState, InvasionState, Pe
 import { admitWounded } from './hospital';
 import { adjustAiRelation } from './diplomacy';
 import { aiMayAttackPlayer, applyAllyReinforcements } from './embassy';
+import { awardMerit } from './politics';
 
 /**
  * AI 세력 성장·확장·침공·방어(M3).
@@ -336,6 +337,9 @@ function resolvePlayerInvasion(state: GameState, threat: PendingInvasion): void 
     }
   } else {
     faction.truceUntil = state.clockMinutes + aiInterval(inv.defeatTruceMinutes * p.truceMul);
+    // 정치: 영지 방어 공적 +35 — 그 칸에 주둔한 팀의 영웅(없으면 본성 팀)
+    const here = state.army.filter((s) => s.at === tile.index);
+    awardMerit(state, (here.length > 0 ? here : state.army.filter((s) => s.at == null)).map((s) => s.heroId), 'defense');
     tile.protectionUntil = state.clockMinutes + inv.captureProtectionMinutes;
     state.log.push({
       at: state.clockMinutes,

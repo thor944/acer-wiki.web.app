@@ -23,6 +23,7 @@ import { completeHeals, emptyHospital } from './hospital';
 import { completePolicyResearch } from './policy-research';
 import { emptyGovernance } from './governance';
 import { diplomacyTick, ensureDiplomacy } from './embassy';
+import { awardMerit, meritSourceForTile, politicsTick } from './politics';
 import { emptyMarket } from './market';
 import type {
   BattleReport,
@@ -466,6 +467,7 @@ export function claimTile(state: GameState, index: number, seed = state.seed): C
   }
   const tile = state.tiles[index];
   let report: BattleReport | null = null;
+  let fought: 'beast' | 'guards' | null = null;
 
   // 영토 레벨 2 이상 무주지는 토착 수비군을 이겨야 얻는다.
   const guards = tileGuards(state, index);
@@ -483,6 +485,7 @@ export function claimTile(state: GameState, index: number, seed = state.seed): C
       state.log.push({ at: state.clockMinutes, text: `${tileLevelLabel(tileLevel(state, index))} 땅의 수비군에게 패배했습니다.`, kind: 'battle' });
       return { state, report, claimed: false };
     }
+    fought = 'guards';
     if (state.victory) state.victory.battlesWon += 1;
   }
 
@@ -502,6 +505,7 @@ export function claimTile(state: GameState, index: number, seed = state.seed): C
       return { state, report, claimed: false };
     }
     report.rewards = addBeastRewards(state);
+    fought = 'beast';
     tile.beast = null;
     state.log.push({ at: state.clockMinutes, text: `${beastName}를 몰아냈습니다.`, kind: 'battle' });
   }
@@ -510,6 +514,8 @@ export function claimTile(state: GameState, index: number, seed = state.seed): C
   tile.owner = state.playerId;
   tile.protectionUntil = state.clockMinutes + specs.map.capture.protectionMinutesAfterCapture;
   if (report) report.captured = true;
+  // 정치: 땅을 얻은 부대의 영웅에게 공적(싸움이 없었으면 본성 대기 부대 영웅)
+  awardMerit(state, fightingSquads(state).map((s) => s.heroId), meritSourceForTile(tile, { previousOwner: null, wasCapital: false, fought }));
   state.log.push({
     at: state.clockMinutes,
     text: `${tile.plot ? plotName(tile) : '땅'} 점령 (${tile.x}, ${tile.y})`,
@@ -587,6 +593,8 @@ export function advanceTime(state: GameState, minutes: number, _mapSpec: MapSpec
   aiTick(state, minutes);
   // 외교 턴(소문·오명·신뢰 회복·견제 연합·최후 경쟁)
   diplomacyTick(state);
+  // 정치 턴(직할 초과 왕권 감소·영주 임명 건의)
+  politicsTick(state);
   victoryTick(state, minutes);
   return state;
 }

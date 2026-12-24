@@ -1,0 +1,70 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://github.com/thor944/acer-wiki.web.app/data/schema/politics.schema.json",
+  "title": "politics.json — 정치(영주 분봉) 규칙 (아사달 전용 확장)",
+  "type": "object",
+  "required": ["specVersion", "provenance", "source", "authority", "direct", "merit", "appointment"],
+  "definitions": {
+    "num": { "type": "number" },
+    "pct": { "type": "number", "minimum": 0, "maximum": 100 }
+  },
+  "properties": {
+    "specVersion": { "type": "string" },
+    "provenance": { "enum": ["wiki", "secondary", "design"] },
+    "source": {
+      "type": "object",
+      "required": ["rules"],
+      "properties": { "rules": { "type": "string" }, "note": { "type": "string" } }
+    },
+    "authority": {
+      "type": "object",
+      "required": ["initial", "min", "max"],
+      "properties": { "initial": { "$ref": "#/definitions/pct" }, "min": { "$ref": "#/definitions/pct" }, "max": { "$ref": "#/definitions/pct" } }
+    },
+    "direct": {
+      "type": "object",
+      "required": ["baseCap", "capPerCapitalLevel", "taxPenaltyPctPerTile", "taxPenaltyPctMax", "authorityDrainPerTile", "authorityDrainMax"],
+      "properties": {
+        "baseCap": { "type": "integer", "minimum": 1 },
+        "capPerCapitalLevel": { "type": "integer", "minimum": 0 },
+        "taxPenaltyPctPerTile": { "$ref": "#/definitions/pct" },
+        "taxPenaltyPctMax": { "$ref": "#/definitions/pct" },
+        "authorityDrainPerTile": { "type": "number", "minimum": 0 },
+        "authorityDrainMax": { "type": "number", "minimum": 0 }
+      }
+    },
+    "merit": {
+      "type": "object",
+      "required": ["wild", "plotLow", "plotHigh", "plotHighMinLevel", "bandit", "defense", "enemyTile", "enemyCapital"],
+      "additionalProperties": { "type": "integer", "minimum": 0 }
+    },
+    "appointment": {
+      "type": "object",
+      "required": ["meritThreshold", "overflowTrigger", "maxEstateTiles", "deferCooldownTurns", "retainerLoyalty", "retainerAmbition", "accept", "defer", "reject"],
+      "properties": {
+        "meritThreshold": { "type": "integer", "minimum": 1 },
+        "overflowTrigger": { "type": "integer", "minimum": 0 },
+        "maxEstateTiles": { "type": "integer", "minimum": 1 },
+        "deferCooldownTurns": { "type": "integer", "minimum": 0 },
+        "retainerLoyalty": { "$ref": "#/definitions/pct" },
+        "retainerAmbition": { "$ref": "#/definitions/pct" },
+        "accept": {
+          "type": "object",
+          "required": ["loyalty", "authority", "merit", "estateProductionPct"],
+          "additionalProperties": { "type": "number" }
+        },
+        "defer": { "type": "object", "required": ["loyalty", "ambition"], "additionalProperties": { "type": "number" } },
+        "reject": {
+          "type": "object",
+          "required": ["loyalty", "ambition", "factionJoinBelowLoyalty", "joinFaction"],
+          "properties": {
+            "loyalty": { "type": "number" },
+            "ambition": { "type": "number" },
+            "factionJoinBelowLoyalty": { "$ref": "#/definitions/pct" },
+            "joinFaction": { "enum": ["loyalist", "reformer", "rebel"] }
+          }
+        }
+      }
+    }
+  }
+}

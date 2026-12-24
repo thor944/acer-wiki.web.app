@@ -875,6 +875,7 @@ export interface SpecSet {
   territory: TerritorySpec;
   treasure: TreasureSpec;
   diplomacy: DiplomacySpec;
+  politics: PoliticsSpec;
 }
 
 export type ChestGradeId = 'low' | 'mid' | 'high';
@@ -1035,5 +1036,46 @@ export interface DiplomacySpec {
     cooldownMinutes: number;
     carryOverMinutes: number;
     note?: string;
+  };
+}
+
+/* ── 정치: 영주 분봉 (data/specs/politics.json, 아사달 전용 확장) ───────── */
+
+export type PoliticalFactionId = 'loyalist' | 'reformer' | 'rebel';
+
+/** politics.json — 왕권·직할 한도·공적·영주 임명 수치(설계값). */
+export interface PoliticsSpec {
+  specVersion: string;
+  provenance: 'wiki' | 'secondary' | 'design';
+  source: { rules: string; note?: string };
+  authority: { initial: number; min: number; max: number };
+  direct: {
+    baseCap: number;
+    capPerCapitalLevel: number;
+    taxPenaltyPctPerTile: number;
+    taxPenaltyPctMax: number;
+    authorityDrainPerTile: number;
+    authorityDrainMax: number;
+  };
+  merit: {
+    wild: number;
+    plotLow: number;
+    plotHigh: number;
+    plotHighMinLevel: number;
+    bandit: number;
+    defense: number;
+    enemyTile: number;
+    enemyCapital: number;
+  };
+  appointment: {
+    meritThreshold: number;
+    overflowTrigger: number;
+    maxEstateTiles: number;
+    deferCooldownTurns: number;
+    retainerLoyalty: number;
+    retainerAmbition: number;
+    accept: { loyalty: number; authority: number; merit: number; estateProductionPct: number };
+    defer: { loyalty: number; ambition: number };
+    reject: { loyalty: number; ambition: number; factionJoinBelowLoyalty: number; joinFaction: PoliticalFactionId };
   };
 }

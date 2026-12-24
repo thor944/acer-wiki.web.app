@@ -29,6 +29,7 @@ const ITEM_ICON: Record<string, IconId> = {
   march: 'march',
   army: 'army',
   map: 'minimap',
+  politics: 'capital',
 };
 
 function iconButton(item: HudItem, handlers: V2HudHandlers, className: string): HTMLButtonElement {
@@ -82,6 +83,15 @@ export function buildTopHud(model: WorldHudModel, handlers: V2HudHandlers, menuO
     } else pill.disabled = true;
     extras.append(pill);
   }
+
+  // 정치: 직할/한도 (초과면 빨강, 임명 건의가 있으면 점)
+  const pol = model.politics;
+  const polPill = el('button', { className: `v2-pill v2-pol-pill${pol.over ? ' is-over' : ''}${pol.pending ? ' is-pending' : ''}`, type: 'button' });
+  polPill.dataset.action = pol.action;
+  polPill.setAttribute('aria-label', `${pol.label} ${pol.direct}/${pol.cap}`);
+  polPill.append(span(pol.label, 'v2-pol-pill-k'), span(`${pol.direct}/${pol.cap}`, 'v2-num'));
+  polPill.addEventListener('click', () => handlers.action(pol.action));
+  extras.append(polPill);
 
   const side = el('div', { className: 'v2-top-right' });
   const menuBtn = el('button', { className: `v2-square v2-menu-btn${menuOpen ? ' on' : ''}`, type: 'button' });

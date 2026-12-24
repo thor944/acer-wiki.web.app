@@ -1,4 +1,5 @@
 import type { DiplomacyState } from './diplomacy';
+import type { PoliticsState } from './politics';
 import type { DifficultyDef, MapSpec } from '../spec/types';
 
 export type TerrainId = 'plain' | 'forest' | 'hill' | 'water' | 'mountain';
@@ -629,6 +630,8 @@ export interface GameState {
   policyResearch?: PolicyResearchState[];
   /** 외교(예조): 세력 관계·신뢰·배신·소문·연합. 예전 v7 세이브에는 없다(save.ts normalize 가 채운다). */
   diplomacy?: DiplomacyState;
+  /** 정치(영주 분봉·왕권, 아사달 전용 확장). 없으면 처음 쓸 때 만든다(politics.ensurePolitics). */
+  politics?: PoliticsState;
   /** 저잣거리 오늘 거래 장부. 예전 v7 세이브에는 없다(save.ts normalize 가 채운다). */
   market?: MarketState;
   /** 공동 공격 목록(진행 중·최근 결판). 없는 예전 세이브는 빈 목록 */

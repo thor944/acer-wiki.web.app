@@ -58,6 +58,8 @@ import { renderConstructionSites, renderMarches, renderWorld, type MarchLine } f
 import { constructionSites } from './build-motion';
 import { worldMapModel } from './world-map-model';
 import { buildWorldMapWindow } from './world-map-window';
+import { buildPoliticsWindow, politicsWindowModel } from './politics-window';
+import { proposeAppointment, resolveAppointment, type AppointmentChoice } from '../core/politics';
 
 const storage = new BrowserStorage();
 
@@ -73,6 +75,8 @@ export type V2Sheet =
   | { kind: 'builds' }
   /** 전체 지도(양피지): 노란 핀 좌표 */
   | { kind: 'worldmap'; x: number; y: number }
+  /** 정치(영주 분봉): 직할/한도·왕권·임명 건의·영주·신하 */
+  | { kind: 'politics' }
   /** 병사 상태 창(영지 안 군영 병사 · 군대 창 병사 그림을 눌렀을 때) */
   | { kind: 'soldier'; id: string; popup?: SoldierPopup }
   | null;
@@ -687,6 +691,21 @@ export class AppV2 extends App {
     return true;
   }
 
+  /** 정치 창 동작(`pol:accept|defer|reject`): 규칙(core)을 부른 뒤 저장한다. */
+  private onPoliticsAction(state: GameState, action: string): void {
+    const choice = action.split(':')[1] as AppointmentChoice;
+    if (choice !== 'accept' && choice !== 'defer' && choice !== 'reject') return;
+    const result = resolveAppointment(state, choice);
+    if (!result.ok) {
+      this.showToast(result.reason ?? '실행할 수 없습니다.');
+    } else {
+      const done = { accept: t(this.skin, 'polAccepted', '영주로 임명했습니다.'), defer: t(this.skin, 'polDeferred', '임명을 보류했습니다.'), reject: t(this.skin, 'polRejected', '임명을 거부했습니다.') };
+      this.showToast(done[choice]);
+      void saveGame(state, storage);
+    }
+    this.renderGame();
+  }
+
   /** 열려 있는 v2 창·팝업 DOM(없으면 null). */
   private buildSheet(state: GameState): HTMLElement | null {
     const sheet = this.sheet;
@@ -748,6 +767,14 @@ export class AppV2 extends App {
               close: () => this.openSheet(null),
             },
           ),
+        );
+      case 'politics':
+        return skinDom(
+          this.skin,
+          buildPoliticsWindow(this.skin, politicsWindowModel(this.skin, state), {
+            act: (action) => this.onPoliticsAction(state, action),
+            close: () => this.openSheet(null),
+          }),
         );
       case 'soldier': {
         const node = this.buildSoldierSheet(state, sheet);
@@ -892,6 +919,19 @@ export class AppV2 extends App {
   }
 
   private onCardAction(button: TileCardButton, index: number): void {
+    if (button.action.startsWith('pol:appoint:')) {
+      const result = proposeAppointment(this.state!, index);
+      if (!result.ok) {
+        this.showToast(result.reason ?? '임명할 수 없습니다.');
+        return;
+      }
+      this.openSheet({ kind: 'politics' });
+      return;
+    }
+    if (button.action === 'v2:politics') {
+      this.openSheet({ kind: 'politics' });
+      return;
+    }
     if (button.action.startsWith('diplo:')) {
       const factionId = button.action.slice('diplo:'.length);
       this.openSheet({ kind: 'info', id: 'embassy', tab: 'diplo' });
@@ -1098,6 +1138,11 @@ export class AppV2 extends App {
     if (action === 'v2:worldmap') {
       const cam = this.camera;
       this.openSheet(this.sheet?.kind === 'worldmap' ? null : { kind: 'worldmap', x: Math.round(cam.x), y: Math.round(cam.y) });
+      return;
+    }
+    if (action === 'v2:politics') {
+      if (this.menuOpen) this.menuOpen = false;
+      this.openSheet(this.sheet?.kind === 'politics' ? null : { kind: 'politics' });
       return;
     }
     if (action === 'v2:builds') {
