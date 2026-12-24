@@ -61,6 +61,7 @@ import { buildWorldMapWindow } from './world-map-window';
 import { buildPoliticsWindow, politicsUi, politicsWindowModel, resetPoliticsUi } from './politics-window';
 import { proposeAppointment, resolveAppointment, type AppointmentChoice } from '../core/politics';
 import { answerDemand, arrangeMarriage, grantLord, pardonRebel, suppressLord, takeHostage, type DemandChoice } from '../core/rebellion';
+import { breakTreaty } from '../core/marriage';
 
 const storage = new BrowserStorage();
 
@@ -611,13 +612,21 @@ export class AppV2 extends App {
       case 'hostage':
         return commit(proposeTreatyTo(state, id, 'hostage', (extra === 'heir' ? 'heir' : 'branch') as HostageRank), `${name}과(와) 인질 동맹을 맺었습니다.`);
       case 'dissolve':
+      case 'break':
         diplomacyUi.confirm = id || null;
+        diplomacyUi.confirmKind = op;
         break;
       case 'dissolve-yes':
         diplomacyUi.confirm = null;
         return commit(dissolveAllianceWith(state, id), `${name}과(와) 동맹을 파기했습니다.`);
+      case 'break-yes':
+        // 정치 4단계: 혼인·인질 조약만 깬다(파혼·인질 조약 파기 대가)
+        diplomacyUi.confirm = null;
+        diplomacyUi.confirmKind = 'dissolve';
+        return commit(breakTreaty(state, id), `${name}과(와)의 조약을 파기했습니다.`);
       case 'cancel':
         diplomacyUi.confirm = null;
+        diplomacyUi.confirmKind = 'dissolve';
         break;
       case 'joint': {
         // `dip:joint:<칸>|<동맹 id>`

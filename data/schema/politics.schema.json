@@ -3,7 +3,7 @@
   "$id": "https://github.com/thor944/acer-wiki.web.app/data/schema/politics.schema.json",
   "title": "politics.json — 정치(영주 분봉) 규칙 (아사달 전용 확장)",
   "type": "object",
-  "required": ["specVersion", "provenance", "source", "authority", "direct", "merit", "appointment", "power", "purge", "rebellion", "remedies", "autoDefense"],
+  "required": ["specVersion", "provenance", "source", "authority", "direct", "merit", "appointment", "power", "purge", "rebellion", "remedies", "autoDefense", "treaties", "regent"],
   "definitions": {
     "num": { "type": "number" },
     "pct": { "type": "number", "minimum": 0, "maximum": 100 }
@@ -173,6 +173,52 @@
       "type": "object",
       "required": ["levyPerTile", "maxLevy", "minLoyalty", "loyaltyOnDefend"],
       "additionalProperties": { "type": "number", "minimum": 0 }
+    },
+    "treaties": {
+      "type": "object",
+      "required": ["conservativeFaction", "marriage", "hostage"],
+      "properties": {
+        "conservativeFaction": { "enum": ["loyalist", "reformer", "rebel"] },
+        "marriage": {
+          "type": "object",
+          "required": ["minRelation", "minTrust", "coin", "taxPct", "relationPerTurn", "authority", "conservativeLoyalty", "break"],
+          "properties": {
+            "minRelation": { "type": "number" },
+            "minTrust": { "$ref": "#/definitions/pct" },
+            "coin": { "type": "number", "minimum": 0 },
+            "taxPct": { "$ref": "#/definitions/pct" },
+            "relationPerTurn": { "type": "number" },
+            "authority": { "type": "number" },
+            "conservativeLoyalty": { "type": "number" },
+            "break": {
+              "type": "object",
+              "required": ["trust", "allRelation", "disgraceTurns", "authority", "conservativeLoyalty"],
+              "additionalProperties": { "type": "number" }
+            }
+          }
+        },
+        "hostage": {
+          "type": "object",
+          "required": ["minRelation", "minPowerRatio", "tributeCoin", "tributeFood", "break"],
+          "properties": {
+            "minRelation": { "type": "number" },
+            "minPowerRatio": { "type": "number", "minimum": 0 },
+            "tributeCoin": { "type": "number", "minimum": 0 },
+            "tributeFood": { "type": "number", "minimum": 0 },
+            "break": { "type": "object", "required": ["trust", "heirGrudge"], "additionalProperties": { "type": "number" } }
+          }
+        }
+      }
+    },
+    "regent": {
+      "type": "object",
+      "required": ["authorityBelow", "minMarriages", "dismissAtAuthority", "taxPct"],
+      "properties": {
+        "authorityBelow": { "$ref": "#/definitions/pct" },
+        "minMarriages": { "type": "integer", "minimum": 1 },
+        "dismissAtAuthority": { "$ref": "#/definitions/pct" },
+        "taxPct": { "$ref": "#/definitions/pct" }
+      }
     }
   }
 }

@@ -1114,6 +1114,30 @@ export interface PoliticsSpec {
   };
   /** 영주 자동 수비: 침공받은 영지에 영주가 징집병을 보탠다 */
   autoDefense: { levyPerTile: number; maxLevy: number; minLoyalty: number; loyaltyOnDefend: number };
+  /** 4단계 외부 혼인·인질 동맹(외교 조약 위에 얹는 정치 효과) */
+  treaties: {
+    /** 외국 혼인에 반발하는 보수파 */
+    conservativeFaction: PoliticalFactionId;
+    marriage: {
+      minRelation: number;
+      minTrust: number;
+      coin: number;
+      taxPct: number;
+      relationPerTurn: number;
+      authority: number;
+      conservativeLoyalty: number;
+      break: { trust: number; allRelation: number; disgraceTurns: number; authority: number; conservativeLoyalty: number };
+    };
+    hostage: {
+      minRelation: number;
+      minPowerRatio: number;
+      tributeCoin: number;
+      tributeFood: number;
+      break: { trust: number; heirGrudge: number };
+    };
+  };
+  /** 외척 → 권신(섭정) 승격 */
+  regent: { authorityBelow: number; minMarriages: number; dismissAtAuthority: number; taxPct: number };
   /** 토벌·숙청: 영지 회수, 왕권 +, 충성 낮은 영주 전원 충성 − */
   purge: { authority: number; witnessLoyaltyBelow: number; witnessLoyalty: number };
 }

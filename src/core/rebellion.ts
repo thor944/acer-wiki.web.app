@@ -293,6 +293,7 @@ export function arrangeMarriage(state: GameState, lordId: string): AppointmentRe
   lord.ambition = pct(lord.ambition + m.ambition);
   lord.noRebelUntilTurn = turnOf(state) + m.noRebelTurns;
   remember(lord, 'married');
+  p.internalMarriages = (p.internalMarriages ?? 0) + 1;
   p.authority = pct(p.authority + m.authority);
   for (const other of p.lords) if (other.id !== lord.id) other.loyalty = pct(other.loyalty + m.othersLoyalty);
   state.log.push({ at: state.clockMinutes, text: `왕실과 ${lord.name} 가문이 정략혼을 맺었습니다.`, kind: 'info' });
@@ -335,6 +336,7 @@ export function suppressLord(state: GameState, lordId: string): AppointmentResul
   const lord = lordById(state, lordId);
   if (!lord) return { ok: false, reason: '없는 영주입니다' };
   if (r.war) return { ok: false, reason: '내전 중에는 토벌을 명할 수 없습니다' };
+  if (p.regent?.lordId === lordId) return { ok: false, reason: `권신은 토벌할 수 없습니다(왕권 ${POLITICS_RULES.regent.dismissAtAuthority} 이상이면 물러납니다)` };
   if (lordTroops(state, lord) <= 0) {
     const res = purgeLord(state, lordId);
     refreshStage(state);
