@@ -45,6 +45,7 @@ import {
   type Viewport,
 } from '../core/view';
 import { BrowserStorage, hasSave, loadGame, saveGame } from '../core/save';
+import { SoundEngine, soundCues, soundSnapshot, type SoundSnapshot } from './sound';
 
 /** 칸이 화면 왼쪽 이 x(px)보다 왼쪽이면 팝업을 좌우로 뒤집는다(정보 카드를 칸 오른쪽에). */
 const POPUP_FLIP_X = 170;
@@ -183,6 +184,12 @@ export class App {
     this.root = root;
     this.settings = this.readSettings();
     this.applyAccessibility();
+    this.applyAudio();
+    // 버튼을 누르면 짧은 딸깍 소리(효과음 설정을 따른다)
+    root.addEventListener('click', (event) => {
+      const target = event.target as Element | null;
+      if (target?.closest?.('button:not([disabled])')) this.sound.play('tap');
+    });
     if (typeof document !== 'undefined') {
       document.addEventListener('keydown', (event) => {
         if (event.key === 'Escape' && this.panel) this.closePanel();
@@ -196,11 +203,29 @@ export class App {
     }
   }
 
+  // ── 효과음(M6 ④)
+  protected readonly sound = new SoundEngine();
+  /** 마지막으로 소리를 고른 상태 요약(대전을 새로 열면 null → 다음 저장은 기준만 잰다) */
+  protected soundMark: SoundSnapshot | null = null;
+
+  protected applyAudio(): void {
+    this.sound.enabled = this.settings.sound;
+    this.sound.volume = this.settings.soundVolume;
+  }
+
+  /** 지난 저장 뒤 일어난 일(점령·건설·출정·전투·경보·결과)에 맞는 소리를 울린다. */
+  protected playCues(state: GameState): void {
+    const next = soundSnapshot(state);
+    for (const id of soundCues(this.soundMark, next, state)) this.sound.play(id);
+    this.soundMark = next;
+  }
+
   /** 저장이 실패한 상태인가(실패를 한 번만 알리고, 다시 성공하면 풀린다). */
   protected saveFailed = false;
 
   /** 대전을 저장한다. 저장소가 가득 차 실패하면 처음 한 번 알린다. */
   protected persist(state: GameState): Promise<boolean> {
+    this.playCues(state);
     return saveGame(state, storage).then((ok) => {
       if (!ok && !this.saveFailed) this.showToast(SAVE_FAILED_TEXT);
       this.saveFailed = !ok;
@@ -250,6 +275,7 @@ export class App {
     this.settings = { ...this.settings, ...patch };
     this.writeSettings();
     this.applyAccessibility();
+    this.applyAudio();
     this.renderGame();
   }
 
@@ -345,6 +371,7 @@ export class App {
   }
 
   protected newGame(difficultyId: string): void {
+    this.soundMark = null;
     const seed = (Date.now() ^ Math.floor(Math.random() * 0x7fffffff)) >>> 0;
     this.state = createGame(difficultyId, seed);
     const cap = this.state.startCandidates[0];
@@ -358,6 +385,7 @@ export class App {
   }
 
   protected async continueGame(): Promise<void> {
+    this.soundMark = null;
     const loaded = await loadGame(storage);
     if (!loaded) {
       this.showToast('저장된 게임을 읽을 수 없습니다.');
@@ -373,6 +401,7 @@ export class App {
   }
 
   protected backToTitle(): void {
+    this.soundMark = null;
     this.state = null;
     this.syncTicker();
     this.panel = null;

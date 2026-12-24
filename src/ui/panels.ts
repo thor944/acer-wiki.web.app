@@ -80,6 +80,7 @@ import {
   fmtClock,
   fmtDuration,
   SCREEN_FIT_OPTIONS,
+  SOUND_VOLUME_OPTIONS,
   TEXT_SCALE_OPTIONS,
   tileInfo,
   type ColorVision,
@@ -312,6 +313,37 @@ function settingsBody(ctx: PanelContext): HTMLElement {
   });
   textRow.append(textChips);
   body.append(textRow);
+
+  // 효과음: 켜기/끄기 · 음량
+  const soundRow = el('div', { className: 'setting-row' });
+  soundRow.dataset.setting = 'sound';
+  soundRow.append(
+    span(t(skin, 'soundEffects', '효과음'), 'setting-label'),
+    button(ctx.settings.sound ? t(skin, 'on', '켜짐') : t(skin, 'off', '꺼짐'), () => ctx.updateSettings({ sound: !ctx.settings.sound }), {
+      class: `switch${ctx.settings.sound ? ' on' : ''}`,
+      dataset: { action: 'toggle-sound' },
+      aria: { 'aria-pressed': ctx.settings.sound ? 'true' : 'false' },
+    }),
+  );
+  body.append(soundRow);
+
+  const volumeLabels = [t(skin, 'volumeLow', '작게'), t(skin, 'volumeMid', '보통'), t(skin, 'volumeHigh', '크게')];
+  const volumeRow = el('div', { className: 'setting-row' });
+  volumeRow.dataset.setting = 'soundVolume';
+  volumeRow.append(span(t(skin, 'soundVolume', '음량'), 'setting-label'));
+  const volumeChips = el('div', { className: 'chip-row' });
+  SOUND_VOLUME_OPTIONS.forEach((volume, i) => {
+    volumeChips.append(
+      button(volumeLabels[i] ?? `${Math.round(volume * 100)}%`, () => ctx.updateSettings({ soundVolume: volume }), {
+        class: `chip${ctx.settings.soundVolume === volume ? ' active' : ''}`,
+        dataset: { volume: String(volume) },
+        aria: { 'aria-pressed': ctx.settings.soundVolume === volume ? 'true' : 'false' },
+        disabled: !ctx.settings.sound,
+      }),
+    );
+  });
+  volumeRow.append(volumeChips);
+  body.append(volumeRow);
 
   const tutorialRow = el('div', { className: 'setting-row' });
   tutorialRow.dataset.setting = 'tutorial';
