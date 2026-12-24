@@ -5,7 +5,8 @@
 import { betrayalMultiplier, casusBelliFactor, isAttackForbidden } from '../core/diplomacy';
 import { hasCasusBelli } from '../core/embassy';
 import { canClaim } from '../core/game';
-import { directSummary, ensurePolitics, lordOfTile, POLITICS_RULES, topRetainer } from '../core/politics';
+import { directSummary, ensurePolitics, lordOfTile, politicsTurnOf, POLITICS_RULES, topRetainer, type RebellionStage } from '../core/politics';
+import { rebellionStageLabel } from './politics-window';
 import { heroById } from '../spec';
 import { heroName } from '../skins';
 import { specs } from '../spec';
@@ -300,7 +301,18 @@ export interface HudItem {
 export interface WorldHudModel {
   resources: { id: 'food' | 'wood' | 'stone'; label: string; amount: number; perHour: number; full: boolean; fraction: number; action: string }[];
   /** 정치: 직할/한도 알약(누르면 정치 창). 초과면 over, 임명 건의가 있으면 pending */
-  politics: { label: string; direct: number; cap: number; over: boolean; authority: number; pending: boolean; action: string };
+  politics: {
+    label: string;
+    direct: number;
+    cap: number;
+    over: boolean;
+    authority: number;
+    pending: boolean;
+    action: string;
+    /** 3단계 반란 단계(평온이면 calm)와 배지 글자(거병 직전이면 남은 턴 포함) */
+    stage: RebellionStage;
+    badge: string;
+  };
   /** 우측 2개: 엽전(금화) · 선물(보물상자) */
   extras: { id: 'coin' | 'gift'; label: string; value: number; action: string | null }[];
   /** 2×2 메뉴 드롭다운 */
@@ -332,7 +344,14 @@ export function worldHudModel(skin: Skin, state: GameState, hud: HudModel): Worl
   if (hud.buildCount > 0) queue.push({ id: 'build', label: t(skin, 'v2QueueBuild', '건설'), action: 'v2:builds', count: hud.buildCount });
   const politics = ensurePolitics(state);
   const direct = directSummary(state);
-  if (politics.pending) queue.push({ id: 'politics', label: t(skin, 'polQueue', '임명'), action: 'v2:politics', count: 1 });
+  const rebellion = politics.rebellion;
+  const stage = rebellion?.stage ?? 'calm';
+  const urgent = !!rebellion && (!!rebellion.demand || !!rebellion.ultimatum || !!rebellion.war);
+  if (politics.pending || urgent) {
+    queue.push({ id: 'politics', label: urgent ? rebellionStageLabel(skin, stage) : t(skin, 'polQueue', '임명'), action: 'v2:politics', count: 1 });
+  }
+  const countdown = rebellion?.ultimatum ? Math.max(0, rebellion.ultimatum.endsTurn - politicsTurnOf(state.clockMinutes)) : null;
+  const badge = stage === 'calm' ? '' : countdown !== null ? `${rebellionStageLabel(skin, stage)} ${countdown}` : rebellionStageLabel(skin, stage);
   return {
     resources: hud.resources.map((r) => ({
       id: r.id,
@@ -351,6 +370,8 @@ export function worldHudModel(skin: Skin, state: GameState, hud: HudModel): Worl
       authority: Math.round(politics.authority),
       pending: !!politics.pending,
       action: 'v2:politics',
+      stage,
+      badge,
     },
     extras: [
       { id: 'coin', label: t(skin, 'v2Coin', t(skin, 'gold', '엽전')), value: Math.round(state.resources.coin), action: null },

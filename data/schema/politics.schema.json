@@ -3,7 +3,7 @@
   "$id": "https://github.com/thor944/acer-wiki.web.app/data/schema/politics.schema.json",
   "title": "politics.json — 정치(영주 분봉) 규칙 (아사달 전용 확장)",
   "type": "object",
-  "required": ["specVersion", "provenance", "source", "authority", "direct", "merit", "appointment", "power", "purge"],
+  "required": ["specVersion", "provenance", "source", "authority", "direct", "merit", "appointment", "power", "purge", "rebellion", "remedies", "autoDefense"],
   "definitions": {
     "num": { "type": "number" },
     "pct": { "type": "number", "minimum": 0, "maximum": 100 }
@@ -91,6 +91,88 @@
         "witnessLoyaltyBelow": { "$ref": "#/definitions/pct" },
         "witnessLoyalty": { "type": "number" }
       }
+    },
+    "rebellion": {
+      "type": "object",
+      "required": ["unrest", "demand", "ultimatum", "civilWar", "amnesty", "bribe", "defeat"],
+      "properties": {
+        "unrest": {
+          "type": "object",
+          "required": ["riskPct", "loyaltyBelow", "taxPct"],
+          "additionalProperties": { "$ref": "#/definitions/pct" }
+        },
+        "demand": {
+          "type": "object",
+          "required": ["riskPct", "sustainTurns", "cooldownTurns", "concede", "refuse"],
+          "properties": {
+            "riskPct": { "$ref": "#/definitions/pct" },
+            "sustainTurns": { "type": "integer", "minimum": 1 },
+            "cooldownTurns": { "type": "integer", "minimum": 0 },
+            "concede": {
+              "type": "object",
+              "required": ["taxPct", "turns", "loyalty"],
+              "properties": { "taxPct": { "$ref": "#/definitions/pct" }, "turns": { "type": "integer", "minimum": 1 }, "loyalty": { "type": "number" } }
+            },
+            "refuse": { "type": "object", "required": ["loyalty", "authority"], "additionalProperties": { "type": "number" } }
+          }
+        },
+        "ultimatum": {
+          "type": "object",
+          "required": ["riskPct", "loyaltyBelow", "countdownTurns"],
+          "properties": {
+            "riskPct": { "$ref": "#/definitions/pct" },
+            "loyaltyBelow": { "$ref": "#/definitions/pct" },
+            "countdownTurns": { "type": "integer", "minimum": 1 }
+          }
+        },
+        "civilWar": {
+          "type": "object",
+          "required": ["authorityAtMost", "levyPerTile", "color", "secretSupport"],
+          "properties": {
+            "authorityAtMost": { "$ref": "#/definitions/pct" },
+            "levyPerTile": { "type": "number", "minimum": 0 },
+            "color": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" },
+            "secretSupport": {
+              "type": "object",
+              "required": ["relationAtMost", "troopShare"],
+              "properties": { "relationAtMost": { "type": "number" }, "troopShare": { "type": "number", "minimum": 0, "maximum": 1 } }
+            }
+          }
+        },
+        "amnesty": { "type": "object", "required": ["authority", "loyalty"], "additionalProperties": { "type": "number", "minimum": 0 } },
+        "bribe": { "type": "object", "required": ["coin", "loyalty"], "additionalProperties": { "type": "number", "minimum": 0 } },
+        "defeat": {
+          "type": "object",
+          "required": ["dethroneTurns", "secessionPct", "secessionTurns"],
+          "properties": {
+            "dethroneTurns": { "type": "integer", "minimum": 1 },
+            "secessionPct": { "$ref": "#/definitions/pct" },
+            "secessionTurns": { "type": "integer", "minimum": 1 }
+          }
+        }
+      }
+    },
+    "remedies": {
+      "type": "object",
+      "required": ["grant", "marriage", "hostage"],
+      "properties": {
+        "grant": { "type": "object", "required": ["coin", "loyalty"], "additionalProperties": { "type": "number", "minimum": 0 } },
+        "marriage": {
+          "type": "object",
+          "required": ["minPower", "loyalty", "ambition", "authority", "noRebelTurns", "othersLoyalty"],
+          "additionalProperties": { "type": "number" }
+        },
+        "hostage": {
+          "type": "object",
+          "required": ["minAuthority", "minLoyalty", "authorityPerTurn", "othersLoyalty"],
+          "additionalProperties": { "type": "number" }
+        }
+      }
+    },
+    "autoDefense": {
+      "type": "object",
+      "required": ["levyPerTile", "maxLevy", "minLoyalty", "loyaltyOnDefend"],
+      "additionalProperties": { "type": "number", "minimum": 0 }
     }
   }
 }

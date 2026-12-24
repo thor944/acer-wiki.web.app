@@ -263,3 +263,100 @@
   height: calc(var(--u) * 22);
   font-size: calc(var(--u) * 11);
 }
+
+/* 3단계 반란: 단계 배지 · 파벌 요구 · 내전 · 영주 조치 버튼 */
+.v2-pol-rebel {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: calc(var(--u) * 6);
+  margin-top: calc(var(--u) * 6);
+  font-size: calc(var(--u) * 11);
+  font-weight: 800;
+}
+
+.v2-pol-rebel-stage {
+  padding: 0 calc(var(--u) * 8);
+  border-radius: calc(var(--u) * 8);
+  background: #d9ead0;
+  color: #3f6b33;
+}
+
+.v2-pol-rebel.is-unrest .v2-pol-rebel-stage {
+  background: #f6e2b8;
+  color: #8a5a10;
+}
+
+.v2-pol-rebel.is-demand .v2-pol-rebel-stage {
+  background: #f3cfa4;
+  color: #8a3f10;
+}
+
+.v2-pol-rebel.is-ultimatum .v2-pol-rebel-stage,
+.v2-pol-rebel.is-civil_war .v2-pol-rebel-stage {
+  background: #b53842;
+  color: #fff;
+}
+
+.v2-pol-rebel-count,
+.v2-pol-rebel-warn {
+  color: #a1282f;
+}
+
+.v2-pol-rebel-tax {
+  color: #6b5d4e;
+}
+
+.v2-pol-pending.is-demand {
+  border-color: #c07a1a;
+}
+
+.v2-pol-pending.is-war {
+  border-color: #c0392b;
+  background: #fff1ef;
+  text-align: left;
+}
+
+.v2-pol-tags.is-causes {
+  justify-content: center;
+  padding-left: 0;
+}
+
+.v2-pol-acts {
+  display: inline-flex;
+  gap: calc(var(--u) * 3);
+  margin-left: auto;
+}
+
+.v2-pol-acts .v2-pol-btn:disabled {
+  opacity: 0.45;
+}
+
+.v2-pol-mark {
+  margin-left: calc(var(--u) * 4);
+  padding: 0 calc(var(--u) * 4);
+  border-radius: calc(var(--u) * 6);
+  background: #e9dfc8;
+  color: #6b5d4e;
+  font-size: calc(var(--u) * 9.5);
+  font-weight: 700;
+}
+
+.v2-pol-pill-badge {
+  padding: 0 calc(var(--u) * 4);
+  border-radius: calc(var(--u) * 6);
+  background: #f6e2b8;
+  color: #8a5a10;
+  font-size: calc(var(--u) * 9);
+  font-weight: 900;
+}
+
+.v2-pol-pill-badge.is-ultimatum,
+.v2-pol-pill-badge.is-civil_war {
+  background: #b53842;
+  color: #fff;
+}
+
+.v2-pol-pill:has(.v2-pol-pill-badge) {
+  width: auto;
+}

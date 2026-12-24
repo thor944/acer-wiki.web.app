@@ -24,6 +24,7 @@ import { completePolicyResearch } from './policy-research';
 import { emptyGovernance } from './governance';
 import { diplomacyTick, ensureDiplomacy } from './embassy';
 import { awardMerit, meritSourceForTile, politicsTick } from './politics';
+import { rebellionTick } from './rebellion';
 import { emptyMarket } from './market';
 import type {
   BattleReport,
@@ -595,6 +596,8 @@ export function advanceTime(state: GameState, minutes: number, _mapSpec: MapSpec
   diplomacyTick(state);
   // 정치 턴(직할 초과 왕권 감소·영주 임명 건의)
   politicsTick(state);
+  // 반란 턴(동요·파벌 요구·거병 직전·내전, 폐위·이탈 패배)
+  rebellionTick(state);
   victoryTick(state, minutes);
   return state;
 }

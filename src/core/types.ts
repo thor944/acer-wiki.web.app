@@ -63,6 +63,8 @@ export interface Faction {
   eliminatedAt?: number | null;
   /** AI 초소·성주성(플레이어는 state.holdings). 짓는 중이면 buildEndsAt */
   outposts?: AiOutpost[];
+  /** 정치 3단계: 내 영주들이 일으킨 반란군(외교·확장·AI 간 교전 없이 수도로만 진군한다) */
+  rebel?: boolean;
   /** AI 초소 자재(목재+석재 합) */
   materials?: number;
 }

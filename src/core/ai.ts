@@ -16,6 +16,7 @@ import { admitWounded } from './hospital';
 import { adjustAiRelation } from './diplomacy';
 import { aiMayAttackPlayer, applyAllyReinforcements } from './embassy';
 import { awardMerit } from './politics';
+import { lordDefended, lordLevy } from './rebellion';
 
 /**
  * AI 세력 성장·확장·침공·방어(M3).
@@ -106,6 +107,14 @@ function playerTarget(state: GameState, faction: Faction): number | null {
   return candidates[0].index;
 }
 
+/** 반란군은 맞닿지 않아도 곧장 수도를 노린다(보호 중이면 기다린다). */
+function rebelTarget(state: GameState): number | null {
+  const capital = state.factions.find((f) => f.id === state.playerId)?.capital;
+  const tile = capital === undefined ? undefined : state.tiles[capital];
+  if (!tile || tile.owner !== state.playerId || tile.protectionUntil > state.clockMinutes) return null;
+  return tile.index;
+}
+
 /** 다른 AI 세력과 맞닿은 타일(보호가 끝난 것). */
 function rivalTarget(state: GameState, faction: Faction): { index: number; owner: string } | null {
   const width = state.mapSpec.grid.mvpWidth;
@@ -193,7 +202,7 @@ export function planInvasion(state: GameState, faction: Faction): void {
   if (faction.troops < inv.minTroops) return;
   // 외교: 동맹·불가침 중인 세력은 플레이어를 노리지 않는다.
   if (!aiMayAttackPlayer(state, faction.id)) return;
-  const target = playerTarget(state, faction);
+  const target = faction.rebel ? rebelTarget(state) : playerTarget(state, faction);
   if (target === null) return;
   const troops = Math.min(inv.maxInvaders, Math.floor(faction.troops * inv.commitFraction));
   if (troops < inv.minTroops) return;
@@ -257,6 +266,17 @@ function aiSquadSummary(faction: Faction, troops: number) {
   ];
 }
 
+/** 영주 수비군(징집병) 유닛·편성 요약. 병종·레벨은 AI 수비대 규칙의 중형 세력 값. */
+function lordLevySide(lordName: string, count: number): { units: Unit[]; squads: ReturnType<typeof aiSquadSummary> } {
+  const rule = specs.management.battle.aiDefender;
+  const soldierId = rule.soldierBySize.medium ?? 'long_spear';
+  const units = Array.from({ length: count }, (_, i) => makeUnit(soldierId, rule.level, 'defender', `levy-${i}`, { pos: Math.floor(i / 4) }));
+  return {
+    units,
+    squads: [{ id: soldierId, name: `${soldierNameOf(soldierId)}(${lordName} 징집병)`, level: rule.level, count, heroId: null, heroName: null, equipmentNames: [] }],
+  };
+}
+
 /** 수비 측(플레이어) 손실을 출전 부대에 반영한다. */
 function applyDefenderLosses(state: GameState, losses: number, lost: TroopStack[]): number {
   let remaining = losses;
@@ -295,10 +315,14 @@ function resolvePlayerInvasion(state: GameState, threat: PendingInvasion): void 
   // v6: 행군 중인 팀은 수비에 오지 못하고, 그 영토의 주둔 병력이 앞에 선다. 행군 중이 아닌 팀은 모두 수비에 나선다.
   const army = fightingSquads(state).length === 0 ? { units: [], squads: [], label: '내 부대', defense: 0 } : playerArmySide(state, undefined, 'defender');
   const garrison = garrisonSide(state, tile.index);
+  // 정치: 충성 영주의 영지면 영주가 징집병을 보태 함께 지킨다(자동 수비).
+  const levy = lordLevy(state, tile.index);
+  const levySide = levy ? lordLevySide(levy.lord.name, levy.count) : { units: [], squads: [] };
+  const baseLabel = garrison.units.length > 0 ? (army.units.length > 0 ? '주둔 + 내 부대' : '주둔 부대') : army.label;
   const defender = {
-    units: [...garrison.units, ...army.units],
-    squads: [...garrison.squads, ...army.squads],
-    label: garrison.units.length > 0 ? (army.units.length > 0 ? '주둔 + 내 부대' : '주둔 부대') : army.label,
+    units: [...garrison.units, ...levySide.units, ...army.units],
+    squads: [...garrison.squads, ...levySide.squads, ...army.squads],
+    label: levy ? `${baseLabel} + 영주 수비군` : baseLabel,
   };
   const attackUnits = aiInvasionUnits(faction, threat.troops);
   const defense = playerDefenseBonus(state, tile);
@@ -315,7 +339,9 @@ function resolvePlayerInvasion(state: GameState, threat: PendingInvasion): void 
   attachRoster(report, attackUnits, defender.units);
   const lost: TroopStack[] = [];
   const garrisonLosses = applyGarrisonLosses(holdingAt(state, tile.index), report.defenderLosses, lost);
-  const playerLosses = garrisonLosses + (applyDefenderLosses(state, report.defenderLosses - garrisonLosses, lost));
+  // 영주 징집병 손실은 영주 몫(내 병력에서 빼지 않는다)
+  const levyLosses = Math.min(levy?.count ?? 0, Math.max(0, report.defenderLosses - garrisonLosses));
+  const playerLosses = garrisonLosses + applyDefenderLosses(state, report.defenderLosses - garrisonLosses - levyLosses, lost);
   // 병원: 잃은 수비 병력 일부가 부상병으로 돌아온다.
   admitWounded(state, lost);
   faction.troops = Math.max(0, faction.troops - report.attackerLosses);
@@ -340,6 +366,11 @@ function resolvePlayerInvasion(state: GameState, threat: PendingInvasion): void 
     // 정치: 영지 방어 공적 +35 — 그 칸에 주둔한 팀의 영웅(없으면 본성 팀)
     const here = state.army.filter((s) => s.at === tile.index);
     awardMerit(state, (here.length > 0 ? here : state.army.filter((s) => s.at == null)).map((s) => s.heroId), 'defense');
+    // 영주가 함께 지켰으면 영주도 영지 방어 공적, 충성 소폭 상승
+    if (levy) {
+      awardMerit(state, [levy.lord.heroId], 'defense');
+      lordDefended(levy.lord);
+    }
     tile.protectionUntil = state.clockMinutes + inv.captureProtectionMinutes;
     state.log.push({
       at: state.clockMinutes,
@@ -412,16 +443,20 @@ export function aiTick(state: GameState, minutes: number): void {
   const owned = new Map<string, number>();
   for (const tile of state.tiles) if (tile.owner) owned.set(tile.owner, (owned.get(tile.owner) ?? 0) + 1);
   for (const faction of aiFactions) {
-    aiGrowth(state, faction, minutes);
-    aiExpand(state, faction, minutes);
-    aiOutpostTick(state, faction, minutes, owned.get(faction.id) ?? 0);
+    // 정치 3단계 반란군: 늘거나 퍼지지 않고(가진 병력만) 수도로만 진군한다. 진압되면 멈춘다.
+    if (faction.rebel && faction.eliminatedAt) continue;
+    if (!faction.rebel) {
+      aiGrowth(state, faction, minutes);
+      aiExpand(state, faction, minutes);
+      aiOutpostTick(state, faction, minutes, owned.get(faction.id) ?? 0);
+    }
     planInvasion(state, faction);
   }
   logDetections(state);
   const due = state.invasion.threats.filter((t) => t.arrivesAt <= state.clockMinutes);
   state.invasion.threats = state.invasion.threats.filter((t) => t.arrivesAt > state.clockMinutes);
   for (const threat of due) resolvePlayerInvasion(state, threat);
-  for (const faction of aiFactions) aiSkirmish(state, faction);
+  for (const faction of aiFactions) if (!faction.rebel) aiSkirmish(state, faction);
 }
 
 /** 가장 최근 방어전(전장 오버레이용). */

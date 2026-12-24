@@ -59,7 +59,8 @@ import { constructionSites } from './build-motion';
 import { worldMapModel } from './world-map-model';
 import { buildWorldMapWindow } from './world-map-window';
 import { buildPoliticsWindow, politicsUi, politicsWindowModel, resetPoliticsUi } from './politics-window';
-import { proposeAppointment, purgeLord, resolveAppointment, type AppointmentChoice } from '../core/politics';
+import { proposeAppointment, resolveAppointment, type AppointmentChoice } from '../core/politics';
+import { answerDemand, arrangeMarriage, grantLord, pardonRebel, suppressLord, takeHostage, type DemandChoice } from '../core/rebellion';
 
 const storage = new BrowserStorage();
 
@@ -701,8 +702,34 @@ export class AppV2 extends App {
     }
     if (op === 'purge-yes' && id) {
       politicsUi.confirmPurge = null;
-      const result = purgeLord(state, id);
-      this.showToast(result.ok ? t(this.skin, 'polPurged', '영주를 숙청하고 영지를 거두었습니다.') : (result.reason ?? '실행할 수 없습니다.'));
+      const war = !!state.politics?.rebellion?.war;
+      const result = suppressLord(state, id);
+      const started = !war && !!state.politics?.rebellion?.war;
+      this.showToast(
+        result.ok
+          ? started
+            ? t(this.skin, 'polSuppressStarted', '영주가 영지 병력으로 맞섭니다 — 토벌전이 시작되었습니다.')
+            : t(this.skin, 'polPurged', '영주를 숙청하고 영지를 거두었습니다.')
+          : (result.reason ?? '실행할 수 없습니다.'),
+      );
+      if (result.ok) void saveGame(state, storage);
+      this.renderGame();
+      return;
+    }
+    // 3단계 반란: 파벌 요구 응답 · 하사 · 정략혼 · 숙위 · 사면 · 매수
+    const rebellionOps: Record<string, () => { ok: boolean; reason: string | null }> = {
+      demand: () => answerDemand(state, id as DemandChoice),
+      grant: () => grantLord(state, id ?? ''),
+      marry: () => arrangeMarriage(state, id ?? ''),
+      hostage: () => takeHostage(state, id ?? ''),
+      amnesty: () => pardonRebel(state, id ?? '', 'amnesty'),
+      bribe: () => pardonRebel(state, id ?? '', 'bribe'),
+    };
+    if (op in rebellionOps) {
+      if (op === 'demand' && id !== 'concede' && id !== 'marry' && id !== 'refuse') return;
+      const result = rebellionOps[op]();
+      const last = state.log[state.log.length - 1]?.text;
+      this.showToast(result.ok ? (last ?? t(this.skin, 'done', '완료')) : (result.reason ?? '실행할 수 없습니다.'));
       if (result.ok) void saveGame(state, storage);
       this.renderGame();
       return;
