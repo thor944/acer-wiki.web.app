@@ -46,6 +46,7 @@ import {
 } from '../core/view';
 import { BrowserStorage, hasSave, loadGame, saveGame } from '../core/save';
 import { SoundEngine, soundCues, soundSnapshot, type SoundSnapshot } from './sound';
+import { FpsMeter, fpsText } from './fps';
 
 /** 칸이 화면 왼쪽 이 x(px)보다 왼쪽이면 팝업을 좌우로 뒤집는다(정보 카드를 칸 오른쪽에). */
 const POPUP_FLIP_X = 170;
@@ -185,6 +186,7 @@ export class App {
     this.settings = this.readSettings();
     this.applyAccessibility();
     this.applyAudio();
+    this.applyFps();
     // 버튼을 누르면 짧은 딸깍 소리(효과음 설정을 따른다)
     root.addEventListener('click', (event) => {
       const target = event.target as Element | null;
@@ -201,6 +203,41 @@ export class App {
       });
       globalThis.addEventListener?.('pagehide', () => this.flushSave());
     }
+  }
+
+  // ── FPS 표시(M6 ⑤): 화면 렌더와 따로 도는 requestAnimationFrame 루프. 화면을 다시 그려도 지워지지 않게 body 에 붙인다.
+  protected readonly fps = new FpsMeter();
+  private fpsFrame: number | null = null;
+  private fpsNode: HTMLElement | null = null;
+  private fpsShownAt = 0;
+
+  protected applyFps(): void {
+    if (typeof document === 'undefined' || typeof window === 'undefined') return;
+    const on = this.settings.showFps && typeof window.requestAnimationFrame === 'function';
+    if (!on) {
+      if (this.fpsFrame !== null) window.cancelAnimationFrame?.(this.fpsFrame);
+      this.fpsFrame = null;
+      this.fpsNode?.remove();
+      this.fpsNode = null;
+      this.fps.reset();
+      return;
+    }
+    if (!this.fpsNode) {
+      this.fpsNode = el('div', { className: 'fps-meter', textContent: fpsText(this.fps.stats()) });
+      this.fpsNode.setAttribute('aria-hidden', 'true');
+      document.body.append(this.fpsNode);
+    }
+    if (this.fpsFrame !== null) return;
+    const loop = (now: number) => {
+      this.fps.frame(now);
+      // 글자는 0.5초마다만 바꾼다(측정 자체가 프레임을 먹지 않게).
+      if (now - this.fpsShownAt >= 500 && this.fpsNode) {
+        this.fpsShownAt = now;
+        this.fpsNode.textContent = fpsText(this.fps.stats());
+      }
+      this.fpsFrame = window.requestAnimationFrame(loop);
+    };
+    this.fpsFrame = window.requestAnimationFrame(loop);
   }
 
   // ── 효과음(M6 ④)
@@ -276,6 +313,7 @@ export class App {
     this.writeSettings();
     this.applyAccessibility();
     this.applyAudio();
+    this.applyFps();
     this.renderGame();
   }
 

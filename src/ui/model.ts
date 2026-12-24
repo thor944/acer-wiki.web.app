@@ -72,6 +72,8 @@ export interface UiSettings {
   sound: boolean;
   /** 효과음 음량(작게 0.3 · 보통 0.6 · 크게 1) */
   soundVolume: number;
+  /** 화면 구석에 FPS(초당 프레임) 표시 — 실기기 성능 확인용 */
+  showFps: boolean;
 }
 
 export type ScreenFit = 'fill' | 'portrait';
@@ -93,6 +95,7 @@ export const DEFAULT_UI_SETTINGS: UiSettings = {
   textScale: 1,
   sound: true,
   soundVolume: 0.6,
+  showFps: false,
 };
 
 export function normalizeSettings(raw: unknown): UiSettings {
@@ -112,6 +115,7 @@ export function normalizeSettings(raw: unknown): UiSettings {
     textScale: TEXT_SCALE_OPTIONS.includes(Number(src.textScale)) ? Number(src.textScale) : 1,
     sound: typeof src.sound === 'boolean' ? src.sound : true,
     soundVolume: SOUND_VOLUME_OPTIONS.includes(Number(src.soundVolume)) ? Number(src.soundVolume) : 0.6,
+    showFps: src.showFps === true,
   };
 }
 
