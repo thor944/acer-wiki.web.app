@@ -73,7 +73,19 @@ import { button, el, span } from './dom';
 import { governanceView } from '../core/governance';
 import { unitThumb } from './sprites';
 import { skinDom } from './naming';
-import { buildQuests, exclusiveOptionsModel, fmtClock, fmtDuration, SCREEN_FIT_OPTIONS, tileInfo, type ScreenFit, type UiSettings } from './model';
+import {
+  buildQuests,
+  COLOR_VISION_OPTIONS,
+  exclusiveOptionsModel,
+  fmtClock,
+  fmtDuration,
+  SCREEN_FIT_OPTIONS,
+  TEXT_SCALE_OPTIONS,
+  tileInfo,
+  type ColorVision,
+  type ScreenFit,
+  type UiSettings,
+} from './model';
 import { nextMilestone, rankings, ruinsOf, stateCalendar, VICTORY_REASON_TEXT } from '../core/victory';
 import type { ModalCtaModel, ModalTabModel } from './modal';
 import { recruitTabBody } from './recruit-panel';
@@ -262,6 +274,44 @@ function settingsBody(ctx: PanelContext): HTMLElement {
   }
   fitRow.append(fitChips);
   body.append(fitRow);
+
+  // 접근성: 색약 안전 팔레트 · 글자 크기
+  const visionLabels: Record<ColorVision, string> = {
+    normal: t(skin, 'colorVisionNormal', '기본'),
+    safe: t(skin, 'colorVisionSafe', '색약 안전'),
+  };
+  const visionRow = el('div', { className: 'setting-row' });
+  visionRow.dataset.setting = 'colorVision';
+  visionRow.append(span(t(skin, 'colorVision', '색 보기'), 'setting-label'));
+  const visionChips = el('div', { className: 'chip-row' });
+  for (const vision of COLOR_VISION_OPTIONS) {
+    visionChips.append(
+      button(visionLabels[vision], () => ctx.updateSettings({ colorVision: vision }), {
+        class: `chip${ctx.settings.colorVision === vision ? ' active' : ''}`,
+        dataset: { vision },
+        aria: { 'aria-pressed': ctx.settings.colorVision === vision ? 'true' : 'false' },
+      }),
+    );
+  }
+  visionRow.append(visionChips);
+  body.append(visionRow);
+
+  const scaleLabels = [t(skin, 'textScaleNormal', '보통'), t(skin, 'textScaleLarge', '크게'), t(skin, 'textScaleHuge', '아주 크게')];
+  const textRow = el('div', { className: 'setting-row' });
+  textRow.dataset.setting = 'textScale';
+  textRow.append(span(t(skin, 'textScale', '글자 크기'), 'setting-label'));
+  const textChips = el('div', { className: 'chip-row' });
+  TEXT_SCALE_OPTIONS.forEach((scale, i) => {
+    textChips.append(
+      button(scaleLabels[i] ?? `×${scale}`, () => ctx.updateSettings({ textScale: scale }), {
+        class: `chip${ctx.settings.textScale === scale ? ' active' : ''}`,
+        dataset: { scale: String(scale) },
+        aria: { 'aria-pressed': ctx.settings.textScale === scale ? 'true' : 'false' },
+      }),
+    );
+  });
+  textRow.append(textChips);
+  body.append(textRow);
 
   body.append(
     el('p', { className: 'panel-note', textContent: `${t(skin, 'soloMode', '싱글모드 · 오프라인')} · ${fmtClock(ctx.state.clockMinutes)}` }),

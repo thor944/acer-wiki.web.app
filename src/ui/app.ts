@@ -182,6 +182,7 @@ export class App {
   constructor(root: HTMLElement) {
     this.root = root;
     this.settings = this.readSettings();
+    this.applyAccessibility();
     if (typeof document !== 'undefined') {
       document.addEventListener('keydown', (event) => {
         if (event.key === 'Escape' && this.panel) this.closePanel();
@@ -248,7 +249,20 @@ export class App {
   protected updateSettings(patch: Partial<UiSettings>): void {
     this.settings = { ...this.settings, ...patch };
     this.writeSettings();
+    this.applyAccessibility();
     this.renderGame();
+  }
+
+  /**
+   * 접근성 설정을 문서 전체에 건다(제목 화면·모달 포함).
+   * - 글자 크기: `--text-scale` (CSS 의 모든 font-size 가 이 배율을 곱한다)
+   * - 색 보기: `data-vision` (CSS 토큰의 초록·빨강을 색약 안전 색으로 바꾼다)
+   */
+  protected applyAccessibility(): void {
+    if (typeof document === 'undefined') return;
+    const root = document.documentElement;
+    root.style.setProperty('--text-scale', String(this.settings.textScale));
+    root.dataset.vision = this.settings.colorVision;
   }
 
   protected selectSkin(id: string): void {

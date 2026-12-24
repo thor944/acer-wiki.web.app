@@ -53,7 +53,7 @@
 .production-popup h3,
 .chest-popup h3 {
   margin: 0;
-  font-size: 17px;
+  font-size: calc(17px * var(--text-scale, 1));
   text-align: center;
 }
 .primary.dispatch-confirm,
@@ -84,7 +84,7 @@
   border-radius: 10px;
   background: var(--tier-color, #79c95f);
   color: #fff;
-  font-size: 12px;
+  font-size: calc(12px * var(--text-scale, 1));
   text-shadow: 0 1px 0 rgba(0, 0, 0, 0.35);
 }
 .dispatch-list,
@@ -130,17 +130,17 @@
 .report-where,
 .dispatch-reason {
   color: var(--ui-ink-soft, #8a7458);
-  font-size: 12px;
+  font-size: calc(12px * var(--text-scale, 1));
 }
 .dispatch-time {
   display: flex;
   flex-direction: column;
   align-items: flex-end;
-  font-size: 11px;
+  font-size: calc(11px * var(--text-scale, 1));
   color: var(--ui-ink-soft, #8a7458);
 }
 .dispatch-time b {
-  font-size: 15px;
+  font-size: calc(15px * var(--text-scale, 1));
   color: var(--ui-ink, #4a3728);
   font-variant-numeric: tabular-nums;
 }
@@ -172,7 +172,7 @@
   display: flex;
   flex-direction: column;
   gap: 4px;
-  font-size: 13px;
+  font-size: calc(13px * var(--text-scale, 1));
 }
 .dispatch-predict h4 {
   margin: 0 0 2px;
@@ -184,7 +184,7 @@
   gap: 6px;
 }
 .predict-rate b {
-  font-size: 18px;
+  font-size: calc(18px * var(--text-scale, 1));
 }
 .verdict-good .predict-rate b {
   color: var(--ui-olive, #4d8a2a);
@@ -195,7 +195,7 @@
 .predict-note {
   margin: 0;
   color: var(--ui-ink-soft, #8a7458);
-  font-size: 11px;
+  font-size: calc(11px * var(--text-scale, 1));
 }
 
 /* ── 유닛 아이콘 ── */
@@ -233,12 +233,12 @@
   border-radius: 3px;
   background: rgba(0, 0, 0, 0.55);
   color: #fff;
-  font-size: 10px;
+  font-size: calc(10px * var(--text-scale, 1));
   line-height: 12px;
 }
 .troop-units-empty {
   color: var(--ui-ink-soft, #8a7458);
-  font-size: 12px;
+  font-size: calc(12px * var(--text-scale, 1));
 }
 
 /* ── 군대 창: 모든 군대 ── */
@@ -281,7 +281,7 @@
   padding: 0 6px;
   border-radius: 8px;
   background: var(--ui-wood-light, #d7b98e);
-  font-size: 11px;
+  font-size: calc(11px * var(--text-scale, 1));
 }
 .troop-card.status-marching .troop-status {
   background: var(--ui-cta, #f2c14e);
@@ -290,7 +290,7 @@
 .report-time {
   margin-left: auto;
   color: var(--ui-ink-soft, #8a7458);
-  font-size: 12px;
+  font-size: calc(12px * var(--text-scale, 1));
 }
 .chest-link {
   align-self: flex-start;
@@ -309,7 +309,7 @@
   border-radius: 4px;
   color: #fff;
   font-weight: 700;
-  font-size: 12px;
+  font-size: calc(12px * var(--text-scale, 1));
 }
 .report-badge.won {
   background: #3f9b2f;
@@ -318,7 +318,7 @@
   background: var(--ui-alert, #c0392b);
 }
 .report-kind {
-  font-size: 12px;
+  font-size: calc(12px * var(--text-scale, 1));
   color: var(--ui-ink-soft, #8a7458);
 }
 .report-stats {
@@ -335,7 +335,7 @@
   background: var(--ui-paper, #fbf5e6);
 }
 .report-stat-label {
-  font-size: 10px;
+  font-size: calc(10px * var(--text-scale, 1));
   color: var(--ui-ink-soft, #8a7458);
   white-space: nowrap;
 }
@@ -388,7 +388,7 @@
   border: 2px solid var(--ui-line, #dccda6);
   border-radius: 8px;
   background: var(--ui-paper-deep, #f1e6c8);
-  font-size: 11px;
+  font-size: calc(11px * var(--text-scale, 1));
 }
 .chest-glyph {
   width: 30px;
@@ -439,7 +439,7 @@
 .production-table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 13px;
+  font-size: calc(13px * var(--text-scale, 1));
 }
 .production-table th,
 .production-table td {
@@ -466,7 +466,7 @@
   padding: 6px 8px;
   border-radius: 6px;
   background: var(--ui-paper-deep, #f1e6c8);
-  font-size: 13px;
+  font-size: calc(13px * var(--text-scale, 1));
 }
 .production-sum {
   display: flex;

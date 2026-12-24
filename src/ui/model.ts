@@ -64,10 +64,18 @@ export interface UiSettings {
   levelOverlay: boolean;
   /** 화면 맞춤: fill = 기기·창 화면을 꽉 채움(PC 는 창 전체, 모바일은 기기 화면), portrait = 세로 9:16 고정 */
   screenFit: ScreenFit;
+  /** 색 보기: normal = 기본 색, safe = 색약 안전 팔레트(내 땅 파랑·남의 땅 주황 점선·동맹 자주) */
+  colorVision: ColorVision;
+  /** 글자 크기 배율(보통 1 · 크게 1.15 · 아주 크게 1.3) */
+  textScale: number;
 }
 
 export type ScreenFit = 'fill' | 'portrait';
 export const SCREEN_FIT_OPTIONS: readonly ScreenFit[] = ['fill', 'portrait'];
+
+export type ColorVision = 'normal' | 'safe';
+export const COLOR_VISION_OPTIONS: readonly ColorVision[] = ['normal', 'safe'];
+export const TEXT_SCALE_OPTIONS: readonly number[] = [1, 1.15, 1.3];
 
 export const DEFAULT_UI_SETTINGS: UiSettings = {
   weather: true,
@@ -76,6 +84,8 @@ export const DEFAULT_UI_SETTINGS: UiSettings = {
   marchSpeed: 1,
   levelOverlay: false,
   screenFit: 'fill',
+  colorVision: 'normal',
+  textScale: 1,
 };
 
 export function normalizeSettings(raw: unknown): UiSettings {
@@ -91,6 +101,8 @@ export function normalizeSettings(raw: unknown): UiSettings {
     marchSpeed: marchSpeedOptions().includes(Number(src.marchSpeed)) ? Number(src.marchSpeed) : 1,
     levelOverlay: src.levelOverlay === true,
     screenFit: SCREEN_FIT_OPTIONS.includes(src.screenFit as ScreenFit) ? (src.screenFit as ScreenFit) : 'fill',
+    colorVision: COLOR_VISION_OPTIONS.includes(src.colorVision as ColorVision) ? (src.colorVision as ColorVision) : 'normal',
+    textScale: TEXT_SCALE_OPTIONS.includes(Number(src.textScale)) ? Number(src.textScale) : 1,
   };
 }
 

@@ -285,7 +285,7 @@
 .battle-replay .battle-arena .replay-float.melee,
 .battle-replay .battle-arena .replay-float.ranged,
 .battle-replay .battle-arena .replay-float.skill {
-  font-size: 12px;
+  font-size: calc(12px * var(--text-scale, 1));
   font-weight: 900;
   letter-spacing: -0.5px;
   animation: motion-dmg calc(1000ms / var(--replay-speed)) ease-out forwards;

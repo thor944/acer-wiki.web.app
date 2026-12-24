@@ -8,6 +8,7 @@
 import { tileToScreen, visibleTileRange, type Camera, type Viewport } from '../core/view';
 import type { GameState, Tile } from '../core/types';
 import { V2_MAP, V2_TOKENS } from './tokens';
+import { sideColors } from './palette';
 import { Grid, OUTLINE, type Pattern } from './pixel-grid';
 import { monsterPattern } from './monster-art';
 import { LORD_CASTLE_ROWS, OUTPOST_COLORS, OUTPOST_ROWS } from './outpost-art';
@@ -664,6 +665,23 @@ function drawFlag(ctx: CanvasRenderingContext2D, x: number, top: number, s: numb
 
 type Sprite = { bottom: number; draw: () => void };
 
+function solidRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number): void {
+  ctx.fillRect(x, y, w, h);
+}
+
+/** 긴 변을 따라 4등분해 1·3번째 조각만 칠한 점선 막대 */
+export function dashedRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number): void {
+  if (w >= h) {
+    const d = w / 4;
+    ctx.fillRect(x, y, d, h);
+    ctx.fillRect(x + 2 * d, y, d, h);
+  } else {
+    const d = h / 4;
+    ctx.fillRect(x, y, w, d);
+    ctx.fillRect(x, y + 2 * d, w, d);
+  }
+}
+
 export function renderWorld(ctx: CanvasRenderingContext2D, state: GameState, opts: WorldRenderOptions): void {
   const { camera, viewport, tilePx, mapW, mapH } = opts;
   const s = tilePx * camera.zoom;
@@ -741,6 +759,7 @@ export function renderWorld(ctx: CanvasRenderingContext2D, state: GameState, opt
       }
   }
 
+  const sides = sideColors();
   // 2) 영토: 안쪽은 밝은 노랑으로 칠하고, 바깥 경계에만 한 줄(내 땅 초록, 동맹 파랑, 남의 땅 빨강)
   const allied = new Set(Object.values(state.diplomacy?.relations ?? {}).filter((r) => r.allied).map((r) => r.factionId));
   const claimed = (x: number, y: number): string | null => {
@@ -771,13 +790,16 @@ export function renderWorld(ctx: CanvasRenderingContext2D, state: GameState, opt
       const key = claimed(x, y);
       if (!key) continue;
       const { left, top } = corner(x, y);
-      const color = key === state.playerId ? V2_MAP.mineLine : allied.has(key) ? V2_MAP.allyLine : V2_MAP.enemyLine;
+      const enemy = key !== state.playerId && !allied.has(key);
+      const color = key === state.playerId ? sides.mine : allied.has(key) ? sides.ally : sides.enemy;
       const bw = Math.max(1.5, s * 0.055);
       ctx.fillStyle = color;
-      if (claimed(x, y - 1) !== key) ctx.fillRect(left - bw / 2, top - bw / 2, s + bw, bw);
-      if (claimed(x, y + 1) !== key) ctx.fillRect(left - bw / 2, top + s - bw / 2, s + bw, bw);
-      if (claimed(x - 1, y) !== key) ctx.fillRect(left - bw / 2, top - bw / 2, bw, s + bw);
-      if (claimed(x + 1, y) !== key) ctx.fillRect(left + s - bw / 2, top - bw / 2, bw, s + bw);
+      // 색약 안전: 남의 땅 경계는 점선(칸 변을 4등분해 2칸만 칠한다) — 색 말고도 편이 구별된다.
+      const edge = enemy && sides.enemyDashed ? dashedRect : solidRect;
+      if (claimed(x, y - 1) !== key) edge(ctx, left - bw / 2, top - bw / 2, s + bw, bw);
+      if (claimed(x, y + 1) !== key) edge(ctx, left - bw / 2, top + s - bw / 2, s + bw, bw);
+      if (claimed(x - 1, y) !== key) edge(ctx, left - bw / 2, top - bw / 2, bw, s + bw);
+      if (claimed(x + 1, y) !== key) edge(ctx, left + s - bw / 2, top - bw / 2, bw, s + bw);
     }
   }
 
@@ -1044,7 +1066,8 @@ function drawHelmet(ctx: CanvasRenderingContext2D, x: number, y: number, u: numb
 
 /** 행군 선·표식 색: 내 군대 초록, 동맹 군대 파랑(동맹 땅 테두리와 같은 색). */
 export function marchColor(tone: MarchLine['tone']): string {
-  return tone === 'ally' ? V2_MAP.allyLine : V2_TOKENS.green;
+  const c = sideColors();
+  return tone === 'ally' ? c.ally : c.march;
 }
 
 export function renderMarches(
