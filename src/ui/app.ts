@@ -105,6 +105,7 @@ import type { ProductionResource } from '../core/production';
 import { marchingJoints } from '../core/joint-attack';
 
 const storage = new BrowserStorage();
+const SAVE_FAILED_TEXT = '저장하지 못했습니다. 기기 저장 공간을 확인해 주세요.';
 const SETTINGS_KEY = 'acres-game.ui';
 
 /**
@@ -185,7 +186,40 @@ export class App {
       document.addEventListener('keydown', (event) => {
         if (event.key === 'Escape' && this.panel) this.closePanel();
       });
+      // 앱이 백그라운드로 가거나(안드로이드 홈·앱 전환) 탭을 닫을 때 지금 대전을 저장한다.
+      // 행군 실시간 진행은 도착 때만 저장하므로, 이것이 없으면 재시작 후 그 사이 진행이 사라진다.
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'hidden') this.flushSave();
+      });
+      globalThis.addEventListener?.('pagehide', () => this.flushSave());
     }
+  }
+
+  /** 저장이 실패한 상태인가(실패를 한 번만 알리고, 다시 성공하면 풀린다). */
+  protected saveFailed = false;
+
+  /** 대전을 저장한다. 저장소가 가득 차 실패하면 처음 한 번 알린다. */
+  protected persist(state: GameState): Promise<boolean> {
+    return saveGame(state, storage).then((ok) => {
+      if (!ok && !this.saveFailed) this.showToast(SAVE_FAILED_TEXT);
+      this.saveFailed = !ok;
+      return ok;
+    });
+  }
+
+  /** `저장` 버튼: 결과를 매번 알린다. */
+  protected saveManually(): void {
+    const state = this.state;
+    if (!state) return;
+    void this.persist(state).then((ok) => {
+      if (ok) this.showToast('저장했습니다.');
+      else this.showToast(SAVE_FAILED_TEXT);
+    });
+  }
+
+  /** 백그라운드 전환·페이지 닫힘 때 지금 대전을 저장한다. */
+  flushSave(): void {
+    if (this.state) void this.persist(this.state);
   }
 
   async start(): Promise<void> {
@@ -387,7 +421,7 @@ export class App {
       const beforeMarch = this.marchMark();
       advanceTime(state, 30);
       this.noteArrivals(beforeMarch);
-      void saveGame(state, storage);
+      void this.persist(state);
       const record = state.invasion.records[0];
       const defenseHappened = state.invasion.records.length > beforeRecords && record;
       if (defenseHappened && state.lastReport?.defense) this.report = state.lastReport;
@@ -407,7 +441,7 @@ export class App {
       } else if (state.phase === 'defeat') this.showToast('거점이 함락되어 패배했습니다.');
     });
     const saveBtn = button(t(this.skin, 'save', '저장'), () => {
-      void saveGame(state, storage).then(() => this.showToast('저장했습니다.'));
+      this.saveManually();
     });
     const newBtn = button(t(this.skin, 'newGame', '새 게임'), () => this.backToTitle());
     controls.append(timeBtn, saveBtn, newBtn);
@@ -513,7 +547,7 @@ export class App {
           return;
         }
         this.yardSel = { kind: 'building', id };
-        void saveGame(state, storage);
+        void this.persist(state);
         this.showToast('건설을 시작했습니다.');
         this.renderGame();
       },
@@ -524,7 +558,7 @@ export class App {
           return;
         }
         this.transferDraft = { soldierId, count: 0 };
-        void saveGame(state, storage);
+        void this.persist(state);
         this.showToast(`${count}기 이동 시작 · 도착 ${fmtDuration(result.march.arriveAt - result.march.departAt)}`);
         this.renderGame();
       },
@@ -534,7 +568,7 @@ export class App {
           this.showToast(`소환할 수 없습니다: ${result.reason ?? ''}`);
           return;
         }
-        void saveGame(state, storage);
+        void this.persist(state);
         this.showToast(`본성으로 소환 · 도착 ${fmtDuration(result.march.arriveAt - result.march.departAt)}`);
         this.renderGame();
       },
@@ -568,7 +602,7 @@ export class App {
     }
     syncCastleLayout(state);
     this.yardSel = { kind: 'building', id };
-    void saveGame(state, storage);
+    void this.persist(state);
     this.showToast('건설을 시작했습니다.');
     this.renderGame();
   }
@@ -730,7 +764,7 @@ export class App {
     advanceSeconds(state, this.settings.marchSpeed);
     this.lastTickAt = clockMs();
     if (this.noteArrivals(before) || state.victory.result || state.phase !== 'playing') {
-      void saveGame(state, storage);
+      void this.persist(state);
       this.renderGame();
       return;
     }
@@ -822,7 +856,7 @@ export class App {
         const idx = this.tileIndex(tile.x, tile.y);
         if (idx !== null && this.state.startCandidates.includes(idx)) {
           chooseStart(this.state, idx);
-          void saveGame(this.state, storage);
+          void this.persist(this.state);
           this.renderGame();
         }
         return;
@@ -1062,7 +1096,7 @@ export class App {
         return;
       }
       this.showToast(`유적 건설 시작 · ${result.minutes}분 뒤 완료`);
-      void saveGame(state, storage);
+      void this.persist(state);
       this.renderGame();
       return;
     }
@@ -1090,7 +1124,7 @@ export class App {
       this.sortieMode = false;
       this.showToast(`${t(this.skin, 'returnArmy', '본성 귀환')} · 도착 ${fmtDuration(result.march.arriveAt - result.march.departAt)}`);
       state.selectedTile = null;
-      void saveGame(state, storage);
+      void this.persist(state);
       this.renderGame();
       return;
     }
@@ -1103,7 +1137,7 @@ export class App {
       this.sortieMode = false;
       this.showToast(`${t(this.skin, 'stationArmy', '부대 이동')} · ${result.march.tiles}칸 · 도착 ${fmtDuration(result.march.arriveAt - result.march.departAt)}`);
       state.selectedTile = null;
-      void saveGame(state, storage);
+      void this.persist(state);
       this.renderGame();
       return;
     }
@@ -1186,7 +1220,7 @@ export class App {
       `출정 · ${march.tiles}칸 · 도착 ${fmtDuration(march.arriveAt - march.departAt)}${march.via !== null ? ` (초소 ×${march.speedMul} 경유, 기본 ${fmtDuration(march.baseSeconds)})` : ''}`,
     );
     state.selectedTile = null;
-    void saveGame(state, storage);
+    void this.persist(state);
     this.renderGame();
   }
 
@@ -1228,7 +1262,7 @@ export class App {
     const march = result.march;
     this.showToast(`${t(this.skin, 'claimMarch', '점령 출정')} · ${march.tiles}칸 · 도착 ${fmtDuration(march.arriveAt - march.departAt)}`);
     state.selectedTile = null;
-    void saveGame(state, storage);
+    void this.persist(state);
     this.renderGame();
   }
 
@@ -1242,13 +1276,13 @@ export class App {
       buildChestPopup(this.skin, state, {
         open: () => {
           openPendingChests(state);
-          void saveGame(state, storage);
+          void this.persist(state);
           this.renderGame();
         },
         claim: () => {
           const result = claimOpenedChests(state);
           this.chestOpen = false;
-          void saveGame(state, storage);
+          void this.persist(state);
           if (result.claimed > 0) this.showToast(`보물상자 ${result.claimed}개 수령 · ${rewardText(result.rewards, rewardLabels(this.skin))}`);
           this.renderGame();
         },
@@ -1513,7 +1547,7 @@ export class App {
       return;
     }
     this.showToast(this.actionLabel(verb));
-    void saveGame(state, storage);
+    void this.persist(state);
     this.renderGame();
   }
 

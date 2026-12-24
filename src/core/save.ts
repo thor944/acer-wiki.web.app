@@ -77,13 +77,43 @@ export function deserializeState(raw: string): GameState | null {
   return parsed;
 }
 
-export async function saveGame(state: GameState, storage: StorageAdapter): Promise<void> {
-  await storage.setItem(SAVE_KEY, serializeState(state));
+/** 이어받지 못한 세이브(깨졌거나 버전이 맞지 않음)를 옮겨 두는 키. 가장 최근 1건만 둔다. */
+export const BACKUP_KEY = 'save:backup';
+
+/**
+ * 대전을 저장한다. 저장소가 가득 찼거나 쓸 수 없으면 예외 대신 false 를 돌려준다
+ * (이전 세이브는 그대로 남는다 — localStorage.setItem 은 실패하면 값을 바꾸지 않는다).
+ */
+export async function saveGame(state: GameState, storage: StorageAdapter): Promise<boolean> {
+  try {
+    await storage.setItem(SAVE_KEY, serializeState(state));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** 세이브 버전 이전 함수: `v` 버전 세이브를 `v + 1` 버전으로 바꾼다(원본 객체를 고친다). */
+export type SaveStep = (state: Record<string, unknown>) => void;
+
+/**
+ * 버전 이전 사슬. 키는 이전 전 버전이다. STATE_VERSION 을 올릴 때 `[이전 버전]: (s) => { ... }` 을 하나씩 더하면
+ * 그 버전 세이브가 지금 버전까지 차례로 옮겨진다(예: 7 → 8 → 9).
+ * v7 이 이어받는 가장 오래된 버전이다. v6 이하(마구간·공방·연구소·정책 연구가 있던 판)는 규칙이 달라 사슬에 없다.
+ */
+export const SAVE_MIGRATIONS: Readonly<Record<number, SaveStep>> = {};
+
+/** `from` 버전 세이브를 지금 버전까지 옮길 수 있는가. 지금보다 새 버전(앱을 되돌린 경우)은 못 옮긴다. */
+export function canMigrate(from: unknown, steps: Readonly<Record<number, SaveStep>> = SAVE_MIGRATIONS): boolean {
+  if (typeof from !== 'number' || !Number.isInteger(from) || from > STATE_VERSION) return false;
+  for (let v = from; v < STATE_VERSION; v++) if (!steps[v]) return false;
+  return true;
 }
 
 /**
- * 세이브를 읽는다. 지금 버전(STATE_VERSION)이 아닌 세이브는 이어받지 않고 저장소에서 지운 뒤 null(새 대전)을 돌려준다.
- * 지우는 것은 대전 세이브(SAVE_KEY) 하나뿐이고, 화면·소리 설정 같은 다른 키는 건드리지 않는다.
+ * 세이브를 읽는다. 지금 버전까지 옮길 수 없는 세이브(깨진 JSON·v6 이하·앱보다 새 버전)는
+ * 대전 세이브 자리에서 빼 `BACKUP_KEY` 로 옮기고 null(새 대전)을 돌려준다 — 원문은 지우지 않고 백업에 남는다.
+ * 화면·소리 설정 같은 다른 키는 건드리지 않는다.
  */
 export async function loadGame(storage: StorageAdapter): Promise<GameState | null> {
   const raw = await storage.getItem(SAVE_KEY);
@@ -94,19 +124,41 @@ export async function loadGame(storage: StorageAdapter): Promise<GameState | nul
   } catch {
     parsed = null;
   }
-  if (!parsed || parsed.version !== STATE_VERSION) {
-    await storage.removeItem(SAVE_KEY);
+  const loaded = parsed && canMigrate(parsed.version) ? safeMigrate(parsed) : null;
+  if (!loaded) {
+    await setAside(storage, raw);
     return null;
   }
-  return migrate(parsed);
+  return loaded;
+}
+
+function safeMigrate(state: GameState): GameState | null {
+  try {
+    return migrate(state);
+  } catch {
+    return null;
+  }
+}
+
+async function setAside(storage: StorageAdapter, raw: string): Promise<void> {
+  try {
+    await storage.setItem(BACKUP_KEY, raw);
+  } catch {
+    // 백업할 자리가 없으면(저장소 가득 참) 백업 없이 비운다 — 새 대전을 저장할 자리가 먼저다.
+  }
+  await storage.removeItem(SAVE_KEY);
 }
 
 /**
- * 저장 포맷 정리. 지금 버전(v7)의 세이브만 받아 빠진 값을 채운다.
- * v6 이하(마구간·공방·연구소·정책 연구가 있던 판)는 규칙이 달라 이어받지 않는다 — null.
+ * 저장 포맷 정리. `SAVE_MIGRATIONS` 사슬로 지금 버전(v7)까지 옮긴 뒤 빠진 값을 채운다.
+ * 옮길 수 없는 버전(v6 이하·앱보다 새 버전)은 null.
  */
-export function migrate(state: GameState): GameState | null {
-  if (state.version !== STATE_VERSION) return null;
+export function migrate(state: GameState, steps: Readonly<Record<number, SaveStep>> = SAVE_MIGRATIONS): GameState | null {
+  if (!canMigrate(state.version, steps)) return null;
+  for (let v = state.version; v < STATE_VERSION; v++) {
+    steps[v](state as unknown as Record<string, unknown>);
+    state.version = v + 1;
+  }
   return normalize(state);
 }
 
