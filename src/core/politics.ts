@@ -27,6 +27,8 @@ export interface RetainerState {
   factionId: PoliticalFactionId;
   /** 보류 뒤 다시 건의할 수 있는 턴 */
   nextEligibleTurn: number;
+  /** 기억 태그(임명 보류·거부·숙청 목격 등 — 2단계 UI 에 보인다) */
+  memories?: MemoryTag[];
 }
 
 /** 영주 1명. 기획서 필드 그대로(혼인·인질은 4단계에서 쓴다). */
@@ -45,6 +47,8 @@ export interface LordState {
   marriageLink: string | null;
   hostageAtCapital: boolean;
   appointedAt: number;
+  /** 기억 태그 */
+  memories?: MemoryTag[];
 }
 
 /** 임명 건의(모달). */
@@ -64,6 +68,9 @@ export interface PoliticsState {
   lordSeq: number;
   lastTurn?: number;
 }
+
+/** 영주·신하가 기억하는 일(왕권 화면 태그, 3단계 파벌 요구 원인으로도 쓴다). */
+export type MemoryTag = 'appointed' | 'deferred' | 'rejected' | 'purged' | 'purgeWitness';
 
 export type MeritSource = keyof PoliticsSpec['merit'];
 export type AppointmentChoice = 'accept' | 'defer' | 'reject';
@@ -291,6 +298,7 @@ export function resolveAppointment(state: GameState, choice: AppointmentChoice):
       marriageLink: null,
       hostageAtCapital: false,
       appointedAt: state.clockMinutes,
+      memories: [...(r.memories ?? []), 'appointed'],
     };
     p.lords.push(lord);
     delete p.retainers[r.heroId];
@@ -301,6 +309,7 @@ export function resolveAppointment(state: GameState, choice: AppointmentChoice):
   if (choice === 'defer') {
     r.loyalty = pct(r.loyalty + a.defer.loyalty);
     r.ambition = pct(r.ambition + a.defer.ambition);
+    remember(r, 'deferred');
     r.nextEligibleTurn = pending.turn + a.deferCooldownTurns;
     state.log.push({ at: state.clockMinutes, text: `${name}의 영주 임명을 보류했습니다.`, kind: 'info' });
     return { ok: true, reason: null };
@@ -308,9 +317,17 @@ export function resolveAppointment(state: GameState, choice: AppointmentChoice):
   r.loyalty = pct(r.loyalty + a.reject.loyalty);
   r.ambition = pct(r.ambition + a.reject.ambition);
   if (r.loyalty < a.reject.factionJoinBelowLoyalty) r.factionId = a.reject.joinFaction;
+  remember(r, 'rejected');
   r.nextEligibleTurn = pending.turn + a.deferCooldownTurns;
   state.log.push({ at: state.clockMinutes, text: `${name}의 영주 임명을 거부했습니다.`, kind: 'info' });
   return { ok: true, reason: null };
+}
+
+/** 기억 태그를 하나 더한다(같은 태그는 한 번만, 최근 6개까지). */
+function remember(who: { memories?: MemoryTag[] }, tag: MemoryTag): void {
+  const list = (who.memories ?? []).filter((m) => m !== tag);
+  list.push(tag);
+  who.memories = list.slice(-6);
 }
 
 function heroName(heroId: string): string {
@@ -331,6 +348,7 @@ export function politicsTick(state: GameState): void {
   if (state.phase !== 'playing') return;
   const p = ensurePolitics(state);
   pruneEstates(state, p);
+  syncLordTroops(state);
   const turn = politicsTurnOf(state.clockMinutes);
   const last = p.lastTurn ?? turn;
   if (turn > last) {
@@ -382,5 +400,121 @@ export function proposeAppointment(state: GameState, index: number): Appointment
   const { eligible } = topRetainer(state);
   if (!eligible) return { ok: false, reason: `공적 ${POLITICS_RULES.appointment.meritThreshold} 이상인 신하가 없습니다` };
   p.pending = { heroId: eligible.heroId, estateIds: [index], reason: 'vacant', turn: politicsTurnOf(state.clockMinutes) };
+  return { ok: true, reason: null };
+}
+
+/* ── 2단계: 왕권 ── */
+
+function stackCount(stacks: readonly { count: number }[] | undefined): number {
+  return (stacks ?? []).reduce((n, s) => n + Math.max(0, s.count), 0);
+}
+
+/** 영주 병력 = 그 영주 영지(외부 영토)에 주둔한 병력. */
+export function lordTroops(state: GameState, lord: LordState): number {
+  const estates = new Set(lord.estateIds);
+  return (state.holdings ?? []).filter((h) => estates.has(h.index)).reduce((n, h) => n + stackCount(h.garrison), 0);
+}
+
+/** 직할 병력 = 출전 부대 + 대기 병력 + 영지가 아닌 외부 영토 주둔 병력. */
+export function directTroops(state: GameState): number {
+  const estates = estateTiles(state);
+  const garrisons = (state.holdings ?? []).filter((h) => !estates.has(h.index)).reduce((n, h) => n + stackCount(h.garrison), 0);
+  return stackCount(state.army) + stackCount(state.reserve) + garrisons;
+}
+
+export interface LordPower {
+  /** 영지 수(외부 영토가 있는 영지 칸) */
+  estates: number;
+  /** 관할 칸 수(영지 전체) */
+  tiles: number;
+  troops: number;
+  inLaw: boolean;
+  ambitious: boolean;
+  power: number;
+}
+
+/**
+ * 영주 권력 = 영지 × 15 + 관할 칸 × 2 + ⌊병력 × 0.5⌋ + (외척이면 +15) + (야망 70 이상이면 +10).
+ * 외척 = 혼인으로 왕실과 이어진 영주(marriageLink, 4단계에서 생긴다).
+ */
+export function lordPower(state: GameState, lord: LordState, rules: PoliticsSpec = POLITICS_RULES): LordPower {
+  const w = rules.power.lord;
+  const holdings = new Set((state.holdings ?? []).map((h) => h.index));
+  const estates = lord.estateIds.filter((i) => holdings.has(i)).length;
+  const tiles = lord.estateIds.length;
+  const troops = lordTroops(state, lord);
+  const inLaw = !!lord.marriageLink;
+  const ambitious = lord.ambition >= w.ambitionBonusMin;
+  const power = estates * w.perEstate + tiles * w.perTile + Math.floor(troops * w.troopMul) + (inLaw ? w.inLaw : 0) + (ambitious ? w.ambitionBonus : 0);
+  return { estates, tiles, troops, inLaw, ambitious, power };
+}
+
+/** 왕실 권력 = 본성 레벨 × 20 + ⌊직할 병력 × 0.5⌋ + ⌊왕권 × 0.8⌋. */
+export function royalPower(state: GameState, rules: PoliticsSpec = POLITICS_RULES): number {
+  const w = rules.power.royal;
+  const authority = state.politics?.authority ?? rules.authority.initial;
+  return capitalLevelOf(state) * w.perCapitalLevel + Math.floor(directTroops(state) * w.troopMul) + Math.floor(authority * w.authorityMul);
+}
+
+/** 파벌 권력 = 충성 45 미만 영주 권력의 합. */
+export function factionPower(state: GameState, rules: PoliticsSpec = POLITICS_RULES): number {
+  return (state.politics?.lords ?? [])
+    .filter((l) => l.loyalty < rules.power.factionLoyaltyBelow)
+    .reduce((n, l) => n + lordPower(state, l, rules).power, 0);
+}
+
+/** 반란 위험도(%) = 파벌 권력 / max(1, 왕실 + 파벌) × 100. */
+export function rebelRiskPct(royal: number, faction: number): number {
+  return Math.round((faction / Math.max(1, royal + faction)) * 10000) / 100;
+}
+
+export interface AuthoritySummary {
+  authority: number;
+  royal: number;
+  faction: number;
+  rebelRisk: number;
+}
+
+export function authoritySummary(state: GameState): AuthoritySummary {
+  const royal = royalPower(state);
+  const faction = factionPower(state);
+  return { authority: state.politics?.authority ?? POLITICS_RULES.authority.initial, royal, faction, rebelRisk: rebelRiskPct(royal, faction) };
+}
+
+/** 영주 병력을 영지 주둔 병력으로 맞춘다(화면·권력 계산용). */
+export function syncLordTroops(state: GameState): void {
+  for (const lord of state.politics?.lords ?? []) lord.troopCount = lordTroops(state, lord);
+}
+
+/**
+ * 토벌·숙청: 영주를 내쫓고 영지를 거둔다(직할로 돌아온다). 왕권 +10,
+ * 충성 50 미만인 다른 영주는 모두 충성 −15(숙청을 목격). 내쫓긴 영웅은 공적 0의 신하(반역파)로 돌아간다.
+ */
+export function purgeLord(state: GameState, lordId: string): AppointmentResult {
+  const p = ensurePolitics(state);
+  const lord = p.lords.find((l) => l.id === lordId);
+  if (!lord) return { ok: false, reason: '없는 영주입니다' };
+  const g = POLITICS_RULES.purge;
+  p.lords = p.lords.filter((l) => l.id !== lordId);
+  p.authority = pct(p.authority + g.authority);
+  for (const other of p.lords) {
+    if (other.loyalty < g.witnessLoyaltyBelow) {
+      other.loyalty = pct(other.loyalty + g.witnessLoyalty);
+      remember(other, 'purgeWitness');
+    }
+  }
+  const back: RetainerState = {
+    heroId: lord.heroId,
+    merit: 0,
+    loyalty: pct(lord.loyalty),
+    ambition: pct(lord.ambition),
+    factionId: 'rebel',
+    nextEligibleTurn: politicsTurnOf(state.clockMinutes) + POLITICS_RULES.appointment.deferCooldownTurns,
+    memories: lord.memories ? [...lord.memories] : [],
+  };
+  remember(back, 'purged');
+  p.retainers[lord.heroId] = back;
+  if (p.pending?.heroId === lord.heroId) p.pending = null;
+  state.log.push({ at: state.clockMinutes, text: `${lord.name}을(를) 숙청하고 영지 ${lord.estateIds.length}칸을 거두었습니다.`, kind: 'info' });
   return { ok: true, reason: null };
 }

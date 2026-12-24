@@ -2,7 +2,7 @@
   "specVersion": "1.0.0",
   "provenance": "design",
   "source": {
-    "rules": "asadal_politics_diplomacy_spec.md (아사달 연대기 전용 확장 — 원작 《9만 에이커》에는 없음) 1단계 영주 분봉",
+    "rules": "asadal_politics_diplomacy_spec.md (아사달 연대기 전용 확장 — 원작 《9만 에이커》에는 없음) 1단계 영주 분봉 · 2단계 왕권",
     "note": "턴은 외교 턴(diplomacy.json game.turnMinutes)과 같다."
   },
   "authority": { "initial": 65, "min": 0, "max": 100 },
@@ -34,5 +34,11 @@
     "accept": { "loyalty": 30, "authority": 4, "merit": -100, "estateProductionPct": 10 },
     "defer": { "loyalty": -10, "ambition": 10 },
     "reject": { "loyalty": -25, "ambition": 25, "factionJoinBelowLoyalty": 40, "joinFaction": "reformer" }
-  }
+  },
+  "power": {
+    "lord": { "perEstate": 15, "perTile": 2, "troopMul": 0.5, "inLaw": 15, "ambitionBonus": 10, "ambitionBonusMin": 70 },
+    "royal": { "perCapitalLevel": 20, "troopMul": 0.5, "authorityMul": 0.8 },
+    "factionLoyaltyBelow": 45
+  },
+  "purge": { "authority": 10, "witnessLoyaltyBelow": 50, "witnessLoyalty": -15 }
 }

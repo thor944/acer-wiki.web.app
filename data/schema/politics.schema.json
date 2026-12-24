@@ -3,7 +3,7 @@
   "$id": "https://github.com/thor944/acer-wiki.web.app/data/schema/politics.schema.json",
   "title": "politics.json — 정치(영주 분봉) 규칙 (아사달 전용 확장)",
   "type": "object",
-  "required": ["specVersion", "provenance", "source", "authority", "direct", "merit", "appointment"],
+  "required": ["specVersion", "provenance", "source", "authority", "direct", "merit", "appointment", "power", "purge"],
   "definitions": {
     "num": { "type": "number" },
     "pct": { "type": "number", "minimum": 0, "maximum": 100 }
@@ -64,6 +64,32 @@
             "joinFaction": { "enum": ["loyalist", "reformer", "rebel"] }
           }
         }
+      }
+    },
+    "power": {
+      "type": "object",
+      "required": ["lord", "royal", "factionLoyaltyBelow"],
+      "properties": {
+        "lord": {
+          "type": "object",
+          "required": ["perEstate", "perTile", "troopMul", "inLaw", "ambitionBonus", "ambitionBonusMin"],
+          "additionalProperties": { "type": "number", "minimum": 0 }
+        },
+        "royal": {
+          "type": "object",
+          "required": ["perCapitalLevel", "troopMul", "authorityMul"],
+          "additionalProperties": { "type": "number", "minimum": 0 }
+        },
+        "factionLoyaltyBelow": { "$ref": "#/definitions/pct" }
+      }
+    },
+    "purge": {
+      "type": "object",
+      "required": ["authority", "witnessLoyaltyBelow", "witnessLoyalty"],
+      "properties": {
+        "authority": { "type": "number" },
+        "witnessLoyaltyBelow": { "$ref": "#/definitions/pct" },
+        "witnessLoyalty": { "type": "number" }
       }
     }
   }

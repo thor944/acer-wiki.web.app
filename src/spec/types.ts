@@ -1078,4 +1078,13 @@ export interface PoliticsSpec {
     defer: { loyalty: number; ambition: number };
     reject: { loyalty: number; ambition: number; factionJoinBelowLoyalty: number; joinFaction: PoliticalFactionId };
   };
+  /** 2단계 왕권: 영주·왕실 권력 가중치 */
+  power: {
+    lord: { perEstate: number; perTile: number; troopMul: number; inLaw: number; ambitionBonus: number; ambitionBonusMin: number };
+    royal: { perCapitalLevel: number; troopMul: number; authorityMul: number };
+    /** 충성이 이 값 미만인 영주의 권력이 파벌 권력에 들어간다 */
+    factionLoyaltyBelow: number;
+  };
+  /** 토벌·숙청: 영지 회수, 왕권 +, 충성 낮은 영주 전원 충성 − */
+  purge: { authority: number; witnessLoyaltyBelow: number; witnessLoyalty: number };
 }

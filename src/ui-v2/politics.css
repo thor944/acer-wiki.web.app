@@ -197,3 +197,69 @@
 .v2-pol-pill.is-pending {
   box-shadow: 0 0 0 calc(var(--u) * 2) #e0b53a;
 }
+
+/* 2단계 왕권: 게이지 · 권력 비교 · 반란 위험 · 기억 태그 · 숙청 */
+.v2-pol-auth {
+  position: relative;
+  height: calc(var(--u) * 8);
+  margin-top: calc(var(--u) * 6);
+  border-radius: calc(var(--u) * 4);
+  background: #ded3bd;
+  overflow: hidden;
+}
+
+.v2-pol-auth-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: #7a5bb0;
+}
+
+.v2-pol-power {
+  display: flex;
+  align-items: baseline;
+  gap: calc(var(--u) * 6);
+  margin-top: calc(var(--u) * 5);
+  font-size: calc(var(--u) * 11.5);
+  font-weight: 800;
+}
+
+.v2-pol-vs {
+  color: #8a7d6e;
+  font-weight: 600;
+}
+
+.v2-pol-risk {
+  margin-left: auto;
+}
+
+.v2-pol-risk.is-mid {
+  color: #c07a1a;
+}
+
+.v2-pol-risk.is-high {
+  color: #a1282f;
+}
+
+.v2-pol-row.is-faction .v2-pol-name {
+  color: #a1282f;
+}
+
+.v2-pol-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: calc(var(--u) * 4);
+  padding: calc(var(--u) * 2) 0 calc(var(--u) * 4) calc(var(--u) * 98);
+}
+
+.v2-pol-tag {
+  padding: 0 calc(var(--u) * 6);
+  border-radius: calc(var(--u) * 8);
+  background: #e9dfc8;
+  font-size: calc(var(--u) * 10);
+}
+
+.v2-root .v2-pol-btn.is-small {
+  min-width: calc(var(--u) * 40);
+  height: calc(var(--u) * 22);
+  font-size: calc(var(--u) * 11);
+}

@@ -58,8 +58,8 @@ import { renderConstructionSites, renderMarches, renderWorld, type MarchLine } f
 import { constructionSites } from './build-motion';
 import { worldMapModel } from './world-map-model';
 import { buildWorldMapWindow } from './world-map-window';
-import { buildPoliticsWindow, politicsWindowModel } from './politics-window';
-import { proposeAppointment, resolveAppointment, type AppointmentChoice } from '../core/politics';
+import { buildPoliticsWindow, politicsUi, politicsWindowModel, resetPoliticsUi } from './politics-window';
+import { proposeAppointment, purgeLord, resolveAppointment, type AppointmentChoice } from '../core/politics';
 
 const storage = new BrowserStorage();
 
@@ -693,6 +693,20 @@ export class AppV2 extends App {
 
   /** 정치 창 동작(`pol:accept|defer|reject`): 규칙(core)을 부른 뒤 저장한다. */
   private onPoliticsAction(state: GameState, action: string): void {
+    const [, op, id] = action.split(':');
+    if (op === 'purge' || op === 'purge-no') {
+      politicsUi.confirmPurge = op === 'purge' ? (id ?? null) : null;
+      this.renderGame();
+      return;
+    }
+    if (op === 'purge-yes' && id) {
+      politicsUi.confirmPurge = null;
+      const result = purgeLord(state, id);
+      this.showToast(result.ok ? t(this.skin, 'polPurged', '영주를 숙청하고 영지를 거두었습니다.') : (result.reason ?? '실행할 수 없습니다.'));
+      if (result.ok) void saveGame(state, storage);
+      this.renderGame();
+      return;
+    }
     const choice = action.split(':')[1] as AppointmentChoice;
     if (choice !== 'accept' && choice !== 'defer' && choice !== 'reject') return;
     const result = resolveAppointment(state, choice);
@@ -773,7 +787,10 @@ export class AppV2 extends App {
           this.skin,
           buildPoliticsWindow(this.skin, politicsWindowModel(this.skin, state), {
             act: (action) => this.onPoliticsAction(state, action),
-            close: () => this.openSheet(null),
+            close: () => {
+              resetPoliticsUi();
+              this.openSheet(null);
+            },
           }),
         );
       case 'soldier': {
