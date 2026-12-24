@@ -313,6 +313,17 @@ function settingsBody(ctx: PanelContext): HTMLElement {
   textRow.append(textChips);
   body.append(textRow);
 
+  const tutorialRow = el('div', { className: 'setting-row' });
+  tutorialRow.dataset.setting = 'tutorial';
+  tutorialRow.append(
+    span(t(skin, 'tutorial', '튜토리얼'), 'setting-label'),
+    button(t(skin, 'tutorialRestart', '다시 보기'), () => ctx.act('tutorial:restart'), {
+      class: 'chip',
+      dataset: { action: 'tutorial:restart' },
+    }),
+  );
+  body.append(tutorialRow);
+
   body.append(
     el('p', { className: 'panel-note', textContent: `${t(skin, 'soloMode', '싱글모드 · 오프라인')} · ${fmtClock(ctx.state.clockMinutes)}` }),
   );

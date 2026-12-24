@@ -1,0 +1,68 @@
+/* 튜토리얼 안내 카드(M6 ③): 상단 HUD 바로 아래 가운데. 지도 팝업(z 20)보다 아래, 힌트(z 19)와 같은 층. */
+.v2-tutorial {
+  position: absolute;
+  z-index: 19;
+  left: 50%;
+  top: calc(var(--u) * 112 + env(safe-area-inset-top));
+  transform: translateX(-50%);
+  width: calc(var(--u) * 330);
+  padding: calc(var(--u) * 9) calc(var(--u) * 12) calc(var(--u) * 8);
+  background: #fffff7;
+  border: calc(var(--u) * 2) solid #5a3831;
+  border-radius: calc(var(--u) * 8);
+  box-shadow: 0 calc(var(--u) * 3) 0 #c6beb5;
+  color: #3d3a36;
+  font-family: var(--v2-font);
+}
+
+.v2-tutorial-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: calc(var(--u) * 8);
+}
+
+.v2-tutorial-title {
+  font-size: calc(var(--u) * 15 * var(--text-scale, 1));
+  font-weight: 900;
+  color: #5a3831;
+}
+
+.v2-tutorial-step {
+  font-size: calc(var(--u) * 11 * var(--text-scale, 1));
+  font-weight: 700;
+  color: #8a6546;
+}
+
+.v2-tutorial-text {
+  margin: calc(var(--u) * 5) 0 calc(var(--u) * 7);
+  font-size: calc(var(--u) * 13 * var(--text-scale, 1));
+  line-height: 1.45;
+}
+
+.v2-tutorial-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: calc(var(--u) * 8);
+}
+
+.v2-tutorial-actions button {
+  min-height: calc(var(--u) * 30);
+  padding: 0 calc(var(--u) * 12);
+  border: calc(var(--u) * 2) solid #5a3831;
+  border-radius: calc(var(--u) * 6);
+  font: inherit;
+  font-size: calc(var(--u) * 12 * var(--text-scale, 1));
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.v2-tutorial-skip {
+  background: #efe4c6;
+  color: #6e5037;
+}
+
+.v2-tutorial-next {
+  background: #f5ca5c;
+  color: #3d2a1e;
+}

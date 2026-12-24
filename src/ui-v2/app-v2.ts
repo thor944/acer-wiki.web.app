@@ -62,6 +62,18 @@ import { buildPoliticsWindow, politicsUi, politicsWindowModel, resetPoliticsUi }
 import { proposeAppointment, resolveAppointment, type AppointmentChoice } from '../core/politics';
 import { answerDemand, arrangeMarriage, grantLord, pardonRebel, suppressLord, takeHostage, type DemandChoice } from '../core/rebellion';
 import { breakTreaty } from '../core/marriage';
+import {
+  NEW_TUTORIAL,
+  TUTORIAL_KEY,
+  advanceTutorial,
+  nextTutorialStep,
+  normalizeTutorial,
+  skipTutorial,
+  tutorialCard,
+  type TutorialProgress,
+  type TutorialView,
+} from '../ui/tutorial';
+import { buildTutorialCard } from './tutorial-card';
 
 /** v2 창·팝업(한 번에 하나). */
 export type V2Sheet =
@@ -116,6 +128,68 @@ export class AppV2 extends App {
 
   private hudHandlers() {
     return { action: (id: string) => this.onHudAction(id) };
+  }
+
+  // ── 튜토리얼(M6 ③): 화면 위 안내 카드. 진행은 UI 저장소(TUTORIAL_KEY)에 둔다.
+  private tutorialProgress: TutorialProgress | null = null;
+
+  protected get tutorial(): TutorialProgress {
+    if (!this.tutorialProgress) {
+      try {
+        const raw = globalThis.localStorage?.getItem(TUTORIAL_KEY);
+        this.tutorialProgress = normalizeTutorial(raw ? JSON.parse(raw) : null);
+      } catch {
+        this.tutorialProgress = { ...NEW_TUTORIAL };
+      }
+    }
+    return this.tutorialProgress;
+  }
+
+  protected set tutorial(next: TutorialProgress) {
+    this.tutorialProgress = next;
+    try {
+      globalThis.localStorage?.setItem(TUTORIAL_KEY, JSON.stringify(next));
+    } catch {
+      // 저장할 수 없는 환경이면 이번 실행 동안만 기억한다.
+    }
+  }
+
+  private tutorialView(): TutorialView {
+    return this.isCastle() ? 'castle' : this.isHolding() ? 'holding' : 'field';
+  }
+
+  /** 지금 상태로 튜토리얼을 앞으로 밀고, 안내 카드를 다시 그린다. */
+  protected syncTutorial(): void {
+    const state = this.state;
+    const stage = this.stage;
+    if (!state) return;
+    const next = advanceTutorial(this.tutorial, state, this.tutorialView());
+    if (next !== this.tutorial) this.tutorial = next;
+    if (!stage) return;
+    stage.querySelector('.v2-tutorial')?.remove();
+    // 전투 화면·대전 결과·창(모달·v2 창·보물상자·점령 성공) 위에는 띄우지 않는다. 창을 닫으면 다시 그린다.
+    if (this.report || state.victory.result || this.panel || this.sheet || this.chestOpen || this.captured !== null) return;
+    const card = tutorialCard(this.tutorial);
+    if (card) stage.append(buildTutorialCard(card, (action) => this.onTutorialAction(action)));
+  }
+
+  private onTutorialAction(action: 'next' | 'skip'): void {
+    const state = this.state;
+    if (!state) return;
+    if (action === 'skip') {
+      this.tutorial = skipTutorial(this.tutorial);
+      this.showToast('튜토리얼을 건너뛰었습니다. 설정에서 다시 볼 수 있습니다.');
+    } else {
+      this.tutorial = nextTutorialStep(this.tutorial, state);
+    }
+    this.syncTutorial();
+  }
+
+  /** 설정 > 튜토리얼 다시 보기 */
+  protected override restartTutorial(): void {
+    this.tutorial = { ...NEW_TUTORIAL };
+    this.closePanel();
+    this.syncTutorial();
   }
 
   /** 접근성: 문서 속성(글자 크기·CSS 색)에 더해 지도·행군 캔버스 편 색도 바꾼다. */
@@ -276,6 +350,7 @@ export class AppV2 extends App {
         ),
       );
     }
+    this.syncTutorial();
   }
 
   private buildBattleNode(report: BattleReport): HTMLElement | null {
@@ -962,6 +1037,8 @@ export class AppV2 extends App {
     const state = this.state;
     if (!stage || !state) return;
     stage.querySelector('.popup')?.remove();
+    // 칸 고르기는 화면 전체를 다시 그리지 않으므로 여기서 튜토리얼('땅 살펴보기')을 민다.
+    this.syncTutorial();
     if (state.phase !== 'playing') return;
     const model = tileCardModel(this.skin, state, state.selectedTile);
     if (!model) return;
