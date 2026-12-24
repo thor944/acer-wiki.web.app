@@ -25,6 +25,7 @@ import { emptyGovernance } from './governance';
 import { diplomacyTick, ensureDiplomacy } from './embassy';
 import { awardMerit, meritSourceForTile, politicsTick } from './politics';
 import { rebellionTick } from './rebellion';
+import { treatyTick } from './marriage';
 import { emptyMarket } from './market';
 import type {
   BattleReport,
@@ -598,6 +599,8 @@ export function advanceTime(state: GameState, minutes: number, _mapSpec: MapSpec
   politicsTick(state);
   // 반란 턴(동요·파벌 요구·거병 직전·내전, 폐위·이탈 패배)
   rebellionTick(state);
+  // 혼인·인질 턴(혼인 우호도·인질 공물, 외척 → 권신)
+  treatyTick(state);
   victoryTick(state, minutes);
   return state;
 }

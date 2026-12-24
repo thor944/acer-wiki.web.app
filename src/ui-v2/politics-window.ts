@@ -15,8 +15,22 @@
 import { heroById } from '../spec';
 import { heroName, t, type Skin } from '../skins';
 import { el, span } from '../ui/dom';
-import { authoritySummary, directSummary, ensurePolitics, lordPower, lordTroops, politicsTurnOf, POLITICS_RULES, rebellionTaxPct, type LordState, type MemoryTag, type RebellionStage } from '../core/politics';
+import {
+  authoritySummary,
+  directSummary,
+  ensurePolitics,
+  lordPower,
+  lordTroops,
+  politicsTurnOf,
+  POLITICS_RULES,
+  rebellionTaxPct,
+  treatyTaxMul,
+  type LordState,
+  type MemoryTag,
+  type RebellionStage,
+} from '../core/politics';
 import { canGrant, canMarry, canPardon, canTakeHostage, ensureRebellion, secessionPct } from '../core/rebellion';
+import { regentLord } from '../core/marriage';
 import type { GameState } from '../core/types';
 
 export interface PoliticsRow {
@@ -47,7 +61,11 @@ export interface PoliticsWindowModel {
   pending: { heroId: string; name: string; merit: number; estates: string; reason: string } | null;
   /** 3단계 반란 */
   rebellion: RebellionModel;
-  lords: (PoliticsRow & { id: string; estates: number; power: number; troops: number; inFaction: boolean; inLaw: boolean; hostage: boolean; actions: LordAction[] })[];
+  /** 4단계: 권신(없으면 null) · 외부 혼인 수 · 혼인·권신 세수 보정 % */
+  regent: { name: string; text: string } | null;
+  marriages: number;
+  treatyTaxPct: number;
+  lords: (PoliticsRow & { id: string; estates: number; power: number; troops: number; inFaction: boolean; inLaw: boolean; hostage: boolean; regent: boolean; actions: LordAction[] })[];
   retainers: (PoliticsRow & { gauge: number })[];
   meritThreshold: number;
 }
@@ -72,6 +90,8 @@ const MEMORY_LABEL: Record<MemoryTag, [string, string]> = {
   granted: ['polMemGranted', '하사받음'],
   rebelled: ['polMemRebelled', '거병'],
   pardoned: ['polMemPardoned', '사면받음'],
+  foreignMarriage: ['polMemForeign', '외국 혼인 반발'],
+  regent: ['polMemRegent', '권신'],
 };
 
 const STAGE_LABEL: Record<RebellionStage, [string, string]> = {
@@ -144,7 +164,12 @@ function lordActions(skin: Skin, state: GameState, lord: LordState, atWar: boole
   const marry = canMarry(state, lord.id);
   const hostage = canTakeHostage(state, lord.id);
   const troops = lordTroops(state, lord);
-  const purgeReason = atWar ? t(skin, 'polNoPurgeWar', '내전 중에는 토벌을 명할 수 없습니다') : '';
+  const isRegent = state.politics?.regent?.lordId === lord.id;
+  const purgeReason = atWar
+    ? t(skin, 'polNoPurgeWar', '내전 중에는 토벌을 명할 수 없습니다')
+    : isRegent
+      ? t(skin, 'polNoPurgeRegent', `권신은 숙청할 수 없습니다(왕권 ${POLITICS_RULES.regent.dismissAtAuthority} 이상이면 물러납니다)`)
+      : '';
   const r = POLITICS_RULES.remedies;
   return [
     { id: 'grant', label: t(skin, 'polGrant', '하사'), action: `pol:grant:${lord.id}`, disabled: !grant.ok, reason: grant.ok ? `${t(skin, 'gold', '엽전')} ${r.grant.coin} → ${t(skin, 'polLoyalty', '충성')} +${r.grant.loyalty}` : (grant.reason ?? '') },
@@ -154,7 +179,7 @@ function lordActions(skin: Skin, state: GameState, lord: LordState, atWar: boole
       id: 'purge',
       label: troops > 0 ? t(skin, 'polSuppress', '토벌') : t(skin, 'polPurge', '숙청'),
       action: `pol:purge:${lord.id}`,
-      disabled: atWar,
+      disabled: atWar || isRegent,
       reason: purgeReason || (troops > 0 ? t(skin, 'polSuppressHint', '영지 병력이 맞서 토벌전이 벌어집니다') : t(skin, 'polPurgeHint', '영지를 거두고 왕권 +10')),
     },
   ];
@@ -213,6 +238,22 @@ function rebellionModel(skin: Skin, state: GameState): RebellionModel {
   };
 }
 
+function treatyModel(skin: Skin, state: GameState): Pick<PoliticsWindowModel, 'regent' | 'marriages' | 'treatyTaxPct'> {
+  const regent = regentLord(state);
+  const g = POLITICS_RULES.regent;
+  const marriages = Object.values(state.diplomacy?.relations ?? {}).filter((r) => r.allied && r.treaty?.kind === 'marriage').length;
+  return {
+    regent: regent
+      ? {
+          name: nameOf(skin, regent.heroId),
+          text: `${t(skin, 'polTax', '세수')} −${g.taxPct}% · ${t(skin, 'polRegentHint', '인사 간섭 · 숙청 불가')} · ${t(skin, 'polAuthority', '왕권')} ${g.dismissAtAuthority}${t(skin, 'polRegentDismiss', ' 이상이면 물러남')}`,
+        }
+      : null,
+    marriages,
+    treatyTaxPct: Math.round((treatyTaxMul(state) - 1) * 10000) / 100,
+  };
+}
+
 export function politicsWindowModel(skin: Skin, state: GameState): PoliticsWindowModel {
   const p = ensurePolitics(state);
   const d = directSummary(state);
@@ -249,6 +290,7 @@ export function politicsWindowModel(skin: Skin, state: GameState): PoliticsWindo
         }
       : null,
     rebellion: rebellionModel(skin, state),
+    ...treatyModel(skin, state),
     lords: p.lords.map((l) => ({
       id: l.id,
       heroId: l.heroId,
@@ -263,6 +305,7 @@ export function politicsWindowModel(skin: Skin, state: GameState): PoliticsWindo
       inFaction: l.loyalty < factionBelow,
       inLaw: !!l.marriageLink,
       hostage: l.hostageAtCapital,
+      regent: p.regent?.lordId === l.id,
       actions: lordActions(skin, state, l, !!p.rebellion?.war),
       memories: memoryLabels(skin, l.memories),
     })),
@@ -386,6 +429,18 @@ export function buildPoliticsWindow(skin: Skin, m: PoliticsWindowModel, handlers
   );
 
   box.append(...rebellionBlock(skin, m.rebellion, handlers));
+  // 4단계: 권신 · 외부 혼인 세수
+  if (m.regent) {
+    box.append(el('p', { className: 'v2-pol-regent', textContent: `${t(skin, 'polRegent', '권신')} ${m.regent.name} — ${m.regent.text}` }));
+  }
+  if (m.marriages > 0) {
+    box.append(
+      el('p', {
+        className: 'v2-pol-treaty',
+        textContent: `${t(skin, 'polForeignMarriage', '외부 혼인')} ${m.marriages} · ${t(skin, 'polTax', '세수')} ${m.treatyTaxPct >= 0 ? '+' : ''}${m.treatyTaxPct}%`,
+      }),
+    );
+  }
 
   if (m.pending) {
     const card = el('div', { className: 'v2-pol-pending' });
@@ -415,6 +470,7 @@ export function buildPoliticsWindow(skin: Skin, m: PoliticsWindowModel, handlers
     row.title = `${t(skin, 'polEstate', '영지')} ${l.estates} · ${t(skin, 'polTroops', '병력')} ${l.troops}`;
     if (l.inLaw) row.firstChild?.appendChild(span(t(skin, 'polInLaw', '외척'), 'v2-pol-mark'));
     if (l.hostage) row.firstChild?.appendChild(span(t(skin, 'polHostage', '숙위'), 'v2-pol-mark'));
+    if (l.regent) row.firstChild?.appendChild(span(t(skin, 'polRegent', '권신'), 'v2-pol-mark is-regent'));
     if (m.confirmPurge === l.id) {
       const purge = l.actions.find((a) => a.id === 'purge');
       row.append(

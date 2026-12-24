@@ -43,6 +43,7 @@ import {
   treatyUnlocked,
 } from '../core/embassy';
 import { canRequestJoint } from '../core/joint-attack';
+import { treatyCheck } from '../core/marriage';
 import { fmtDuration } from '../core/march';
 import type { GameState } from '../core/types';
 import { specs } from '../spec';
@@ -56,11 +57,12 @@ export type DipFilter = 'all' | 'ally' | 'pact' | 'near' | 'hostile';
 export const DIP_FILTERS: readonly DipFilter[] = ['all', 'ally', 'pact', 'near', 'hostile'];
 
 /** 화면 안 선택(저장하지 않음): 목록 필터 · 검색어 · 고른 세력 · 확인 팝업. */
-export const diplomacyUi: { filter: DipFilter; query: string; selected: string | null; confirm: string | null; target: number | null } = {
+export const diplomacyUi: { filter: DipFilter; query: string; selected: string | null; confirm: string | null; confirmKind: 'dissolve' | 'break'; target: number | null } = {
   filter: 'all',
   query: '',
   selected: null,
   confirm: null,
+  confirmKind: 'dissolve',
   target: null,
 };
 
@@ -69,6 +71,7 @@ export function resetDiplomacyUi(): void {
   diplomacyUi.query = '';
   diplomacyUi.selected = null;
   diplomacyUi.confirm = null;
+  diplomacyUi.confirmKind = 'dissolve';
   diplomacyUi.target = null;
 }
 
@@ -157,6 +160,8 @@ export interface DipConfirm {
   text: string;
   yes: string;
   no: string;
+  /** 확인 버튼 동작(기본 동맹 파기) */
+  yesAction: string;
 }
 
 export interface DiplomacyWindowModel {
@@ -214,6 +219,17 @@ function statusOf(rel: FactionRelation, now: number): DipStatus {
   if (rel.allied) return 'ally';
   if (now < rel.nonAggressionUntil) return 'pact';
   return relationStage(rel.relation) === 'hostile' ? 'hostile' : 'neutral';
+}
+
+/** 정치 4단계 조약 파기 대가 한 줄. */
+function treatyBreakText(rel: FactionRelation): string {
+  const tr = specs.politics.treaties;
+  if (rel.treaty?.kind === 'marriage') {
+    const b = tr.marriage.break;
+    return `파혼: 신의 ${b.trust} · 모든 세력 우호도 ${b.allRelation} · 오명 ${b.disgraceTurns}턴 · 왕권 ${b.authority}`;
+  }
+  const b = tr.hostage.break;
+  return `인질 조약 파기: 신의 ${b.trust}${rel.treaty?.hostageRank === 'heir' ? ` · 적장자 — 영구 원한(우호도 ${b.heirGrudge}, 다시는 혼인·인질 불가)` : ''}`;
 }
 
 function preview(result: ProposalResult, rel: FactionRelation, need: { relation?: number; trust?: number }): string | null {
@@ -298,10 +314,17 @@ function detailOf(skin: Skin, state: GameState, row: DipRow): DipDetail {
     treaties.push(action('ally', t(skin, 'dipAlly', '동맹 제안'), `dip:ally:${row.id}`, allyReason, 'green'));
   } else {
     const lock = gate ?? (treatyUnlocked(state) ? null : `예조 Lv.${specs.diplomacy.embassy.treatyLevel}부터`);
-    const treatyReason = (kind: 'marriage' | 'hostage', rank?: HostageRank) => lock ?? preview(proposeTreaty(d, row.id, kind, rank), rel, { trust: R.trustForTreaty });
+    // 외교 코어 조건(동맹·신의 60) → 정치 4단계 조건(우호도·신뢰 65·오명·엽전·전력비·원한)
+    const treatyReason = (kind: 'marriage' | 'hostage', rank?: HostageRank) => {
+      const base = lock ?? preview(proposeTreaty(d, row.id, kind, rank), rel, { trust: R.trustForTreaty });
+      if (base) return base;
+      const check = treatyCheck(state, row.id, kind);
+      return check.ok ? null : check.reason;
+    };
     treaties.push(action('marriage', t(skin, 'dipMarriage', '혼인 동맹'), `dip:marriage:${row.id}`, treatyReason('marriage'), 'gold'));
     treaties.push(action('hostage-heir', t(skin, 'dipHostageHeir', '인질(적장자)'), `dip:hostage:heir:${row.id}`, treatyReason('hostage', 'heir'), 'gold'));
     treaties.push(action('hostage-branch', t(skin, 'dipHostageBranch', '인질(방계)'), `dip:hostage:branch:${row.id}`, treatyReason('hostage', 'branch'), 'gold'));
+    if (rel.treaty) treaties.push(action('break', t(skin, 'dipBreakTreaty', '조약 파기'), `dip:break:${row.id}`, null, 'red'));
     dissolve = action('dissolve', t(skin, 'dipDissolve', '동맹 파기'), `dip:dissolve:${row.id}`, null, 'red');
   }
 
@@ -427,13 +450,23 @@ export function diplomacyWindowModel(skin: Skin, state: GameState): DiplomacyWin
   if (diplomacyUi.confirm) {
     const rel = d.relations[diplomacyUi.confirm];
     const name = state.factions.find((f) => f.id === diplomacyUi.confirm)?.name ?? diplomacyUi.confirm;
-    if (rel?.allied) {
+    if (diplomacyUi.confirmKind === 'break' && rel?.treaty) {
+      confirm = {
+        factionId: diplomacyUi.confirm,
+        title: `${name}과(와)의 ${treatyLabel(rel)}을 파기할까요?`,
+        text: treatyBreakText(rel),
+        yes: t(skin, 'dipBreakTreaty', '조약 파기'),
+        no: t(skin, 'cancel', '취소'),
+        yesAction: `dip:break-yes:${diplomacyUi.confirm}`,
+      };
+    } else if (diplomacyUi.confirmKind !== 'break' && rel?.allied) {
       confirm = {
         factionId: diplomacyUi.confirm,
         title: `${name}과(와) 동맹을 파기할까요?`,
-        text: `${rel.treaty ? `${treatyLabel(rel)}도 함께 끝나고, ` : ''}저잣거리 거래와 지원군이 끊깁니다. 다시 맺으려면 우호도 ${allianceThreshold(d.modifiers ?? {})} 이상이 필요합니다.`,
+        text: `${rel.treaty ? `${treatyLabel(rel)}도 함께 끝나고(${treatyBreakText(rel)}), ` : ''}저잣거리 거래와 지원군이 끊깁니다. 다시 맺으려면 우호도 ${allianceThreshold(d.modifiers ?? {})} 이상이 필요합니다.`,
         yes: t(skin, 'dipDissolve', '동맹 파기'),
         no: t(skin, 'cancel', '취소'),
+        yesAction: `dip:dissolve-yes:${diplomacyUi.confirm}`,
       };
     } else diplomacyUi.confirm = null;
   }
@@ -589,8 +622,8 @@ function confirmNode(c: DipConfirm, handlers: BuildingWindowHandlers): HTMLEleme
   no.dataset.action = 'dip:cancel';
   no.addEventListener('click', () => handlers.act('dip:cancel'));
   const yes = el('button', { className: 'dp-confirm-yes', type: 'button', textContent: c.yes });
-  yes.dataset.action = `dip:dissolve-yes:${c.factionId}`;
-  yes.addEventListener('click', () => handlers.act(`dip:dissolve-yes:${c.factionId}`));
+  yes.dataset.action = c.yesAction;
+  yes.addEventListener('click', () => handlers.act(c.yesAction));
   box.append(el('h4', { className: 'dp-confirm-title', textContent: c.title }), el('p', { className: 'dp-confirm-text', textContent: c.text }), el('div', { className: 'dp-confirm-foot' }, [no, yes]));
   return box;
 }

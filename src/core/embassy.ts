@@ -34,6 +34,7 @@ import { hashSeed, mulberry32 } from './rng';
 import { neighbors } from './mapgen';
 import type { Faction, GameState, PendingInvasion } from './types';
 import { econPrice } from './economy';
+import { onTreatyBetrayed, onTreatyDissolved, onTreatySigned, treatyCheck } from './marriage';
 
 /**
  * 예조(건물 id `embassy`)와 외교 코어(`diplomacy.ts`)를 게임 상태에 잇는다.
@@ -270,15 +271,21 @@ export function proposeTreatyTo(
   if (gate) return gate;
   if (!treatyUnlocked(state)) return { ok: false, reason: `예조 Lv.${DIP().embassy.treatyLevel}부터 맺을 수 있습니다` };
   const label = kind === 'marriage' ? '혼인 동맹' : `인질 동맹(${hostageRank === 'heir' ? '적장자' : '방계'})`;
-  return applyProposal(
-    state,
-    proposeTreaty(ensureDiplomacy(state), factionId, kind, hostageRank),
-    `${factionName(state, factionId)}과(와) ${label}을 맺었습니다.`,
-  );
+  const proposal = proposeTreaty(ensureDiplomacy(state), factionId, kind, hostageRank);
+  // 정치 4단계 조건(우호도·신뢰·오명·엽전·전력비·원한)은 외교 코어 조건을 통과한 뒤에 본다.
+  if (proposal.accepted) {
+    const check = treatyCheck(state, factionId, kind);
+    if (!check.ok) return check;
+  }
+  const res = applyProposal(state, proposal, `${factionName(state, factionId)}과(와) ${label}을 맺었습니다.`);
+  if (res.ok) onTreatySigned(state, factionId, kind);
+  return res;
 }
 
 export function dissolveAllianceWith(state: GameState, factionId: string): ActionResult {
   if (!isPlayerAlly(state, factionId)) return { ok: false, reason: refuseText('not_allied') };
+  // 혼인·인질 조약도 함께 끝난다(파혼·인질 조약 파기 대가)
+  onTreatyDissolved(state, factionId);
   state.diplomacy = dissolveAlliance(ensureDiplomacy(state), factionId);
   state.log.push({ at: state.clockMinutes, text: `${factionName(state, factionId)}과(와) 동맹을 풀었습니다.`, kind: 'info' });
   return { ok: true, reason: null };
@@ -314,6 +321,7 @@ export function hasCasusBelli(state: GameState, factionId: string): boolean {
 export function onPlayerAttackFaction(state: GameState, factionId: string): void {
   if (!liveFaction(state, factionId)) return;
   const d = ensureDiplomacy(state);
+  const treaty = d.relations[factionId]?.treaty ?? null;
   const casusBelli = hasCasusBelli(state, factionId);
   const result = onPlayerAttack(d, factionId, {
     now: state.clockMinutes,
@@ -322,6 +330,8 @@ export function onPlayerAttackFaction(state: GameState, factionId: string): void
     neighbors: factionNeighbors(state, factionId),
   });
   state.diplomacy = result.state;
+  // 정치 4단계: 혼인 상대를 치면 파혼(왕권·보수파), 적장자 인질 상대면 영구 원한
+  if (result.treatyBroken && treaty) onTreatyBetrayed(state, factionId, treaty);
   if (result.treatyBroken) {
     state.log.push({
       at: state.clockMinutes,

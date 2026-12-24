@@ -71,6 +71,14 @@ export interface PoliticsState {
   lastTurn?: number;
   /** 3단계 반란 상태(없으면 평온) */
   rebellion?: RebellionState;
+  /** 4단계: 내부 정략혼 횟수(외척 → 권신 승격 조건) */
+  internalMarriages?: number;
+  /** 4단계: 권신(섭정)이 된 외척 영주 — 인사권·조세 간섭 */
+  regent?: { lordId: string; since: number } | null;
+  /** 4단계: 적장자 인질을 해친 세력(영구 원한, 혼인·인질 불가) */
+  grudges?: string[];
+  /** 4단계: 혼인·인질 동맹 턴 효과를 마지막으로 처리한 턴 */
+  treatyTurn?: number;
 }
 
 /** 반란 4단계(+평온). 매 턴 rebellion.ts 가 판정한다. */
@@ -129,7 +137,9 @@ export type MemoryTag =
   | 'hostage'
   | 'granted'
   | 'rebelled'
-  | 'pardoned';
+  | 'pardoned'
+  | 'foreignMarriage'
+  | 'regent';
 
 export type MeritSource = keyof PoliticsSpec['merit'];
 export type AppointmentChoice = 'accept' | 'defer' | 'reject';
@@ -256,7 +266,14 @@ export function estateProductionMul(state: GameState, tileIndex: number): number
 
 export function taxMultiplier(state: GameState): number {
   if (!state.politics) return 1;
-  return (1 - directSummary(state).taxPenaltyPct / 100) * (1 - rebellionTaxPct(state) / 100);
+  return (1 - directSummary(state).taxPenaltyPct / 100) * (1 - rebellionTaxPct(state) / 100) * treatyTaxMul(state);
+}
+
+/** 4단계: 외부 혼인 동맹마다 세수 +10%, 권신이 있으면 조세 간섭 −10%. */
+export function treatyTaxMul(state: GameState): number {
+  const marriages = Object.values(state.diplomacy?.relations ?? {}).filter((r) => r.allied && r.treaty?.kind === 'marriage').length;
+  const regent = state.politics?.regent ? POLITICS_RULES.regent.taxPct : 0;
+  return (1 + (marriages * POLITICS_RULES.treaties.marriage.taxPct) / 100) * (1 - regent / 100);
 }
 
 /** 3단계: 동요 이상이면 세수 −10%, 감세 수용 중이면 −20% 를 더 곱한다. 합친 감소 %. */
@@ -369,6 +386,9 @@ export function resolveAppointment(state: GameState, choice: AppointmentChoice):
       appointedAt: state.clockMinutes,
       memories: [...(r.memories ?? []), 'appointed'],
     };
+    // 4단계 권신의 인사권 간섭: 새 영주는 권신의 파벌로 들어간다.
+    const regent = p.regent ? p.lords.find((l) => l.id === p.regent!.lordId) : undefined;
+    if (regent) lord.factionId = regent.factionId;
     p.lords.push(lord);
     delete p.retainers[r.heroId];
     p.authority = pct(p.authority + a.accept.authority);
@@ -591,6 +611,7 @@ export function purgeLord(state: GameState, lordId: string): AppointmentResult {
   const p = ensurePolitics(state);
   const lord = p.lords.find((l) => l.id === lordId);
   if (!lord) return { ok: false, reason: '없는 영주입니다' };
+  if (p.regent?.lordId === lordId) return { ok: false, reason: `권신은 숙청할 수 없습니다(왕권 ${POLITICS_RULES.regent.dismissAtAuthority} 이상이면 물러납니다)` };
   const g = POLITICS_RULES.purge;
   p.lords = p.lords.filter((l) => l.id !== lordId);
   p.authority = pct(p.authority + g.authority);

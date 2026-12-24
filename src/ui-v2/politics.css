@@ -360,3 +360,26 @@
 .v2-pol-pill:has(.v2-pol-pill-badge) {
   width: auto;
 }
+
+/* 4단계 혼인/인질: 권신 · 외부 혼인 세수 */
+.v2-pol-regent {
+  margin: calc(var(--u) * 6) 0 0;
+  padding: calc(var(--u) * 4) calc(var(--u) * 8);
+  border-radius: calc(var(--u) * 4);
+  background: #efe1f5;
+  color: #5b2d7a;
+  font-size: calc(var(--u) * 11);
+  font-weight: 800;
+}
+
+.v2-pol-treaty {
+  margin: calc(var(--u) * 4) 0 0;
+  color: #3f6b33;
+  font-size: calc(var(--u) * 11);
+  font-weight: 700;
+}
+
+.v2-pol-mark.is-regent {
+  background: #5b2d7a;
+  color: #fff;
+}

@@ -2,7 +2,7 @@
   "specVersion": "1.0.0",
   "provenance": "design",
   "source": {
-    "rules": "asadal_politics_diplomacy_spec.md (아사달 연대기 전용 확장 — 원작 《9만 에이커》에는 없음) 1단계 영주 분봉 · 2단계 왕권 · 3단계 반란",
+    "rules": "asadal_politics_diplomacy_spec.md (아사달 연대기 전용 확장 — 원작 《9만 에이커》에는 없음) 1단계 영주 분봉 · 2단계 왕권 · 3단계 반란 · 4단계 혼인/인질",
     "note": "턴은 외교 턴(diplomacy.json game.turnMinutes)과 같다."
   },
   "authority": { "initial": 65, "min": 0, "max": 100 },
@@ -66,5 +66,26 @@
     "marriage": { "minPower": 30, "loyalty": 35, "ambition": -15, "authority": 6, "noRebelTurns": 15, "othersLoyalty": -5 },
     "hostage": { "minAuthority": 45, "minLoyalty": 30, "authorityPerTurn": 1, "othersLoyalty": -3 }
   },
-  "autoDefense": { "levyPerTile": 2, "maxLevy": 12, "minLoyalty": 45, "loyaltyOnDefend": 2 }
+  "autoDefense": { "levyPerTile": 2, "maxLevy": 12, "minLoyalty": 45, "loyaltyOnDefend": 2 },
+  "treaties": {
+    "conservativeFaction": "loyalist",
+    "marriage": {
+      "minRelation": 60,
+      "minTrust": 65,
+      "coin": 300,
+      "taxPct": 10,
+      "relationPerTurn": 2,
+      "authority": 8,
+      "conservativeLoyalty": -5,
+      "break": { "trust": -35, "allRelation": -15, "disgraceTurns": 20, "authority": -10, "conservativeLoyalty": -5 }
+    },
+    "hostage": {
+      "minRelation": 40,
+      "minPowerRatio": 1.5,
+      "tributeCoin": 20,
+      "tributeFood": 40,
+      "break": { "trust": -30, "heirGrudge": -60 }
+    }
+  },
+  "regent": { "authorityBelow": 40, "minMarriages": 2, "dismissAtAuthority": 60, "taxPct": 10 }
 }
