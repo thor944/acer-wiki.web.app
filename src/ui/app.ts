@@ -1438,9 +1438,18 @@ export class App {
     return buildModal(model, handlers);
   }
 
+  /** 설정 > 튜토리얼 다시 보기. 안내 카드는 v2 화면(AppV2)이 그린다. */
+  protected restartTutorial(): void {
+    this.showToast('튜토리얼은 새 화면에서 볼 수 있습니다.');
+  }
+
   protected onModalAction(actionId: string): void {
     const state = this.state;
     if (!state) return;
+    if (actionId === 'tutorial:restart') {
+      this.restartTutorial();
+      return;
+    }
     if (actionId === 'undo') {
       const prev = this.panelHistory.pop();
       if (!prev) {
