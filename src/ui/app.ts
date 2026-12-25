@@ -45,6 +45,8 @@ import {
   type Viewport,
 } from '../core/view';
 import { BrowserStorage, hasSave, loadGame, saveGame } from '../core/save';
+import { OFFLINE_SUMMARY_MIN_SECONDS, offlineSeconds, settleOffline, type OfflineSummary } from '../core/offline';
+import { buildOfflineSummary } from './offline-summary';
 import { SoundEngine, soundCues, soundSnapshot, type SoundSnapshot } from './sound';
 import { FpsMeter, fpsText } from './fps';
 
@@ -199,7 +201,23 @@ export class App {
       // 앱이 백그라운드로 가거나(안드로이드 홈·앱 전환) 탭을 닫을 때 지금 대전을 저장한다.
       // 행군 실시간 진행은 도착 때만 저장하므로, 이것이 없으면 재시작 후 그 사이 진행이 사라진다.
       document.addEventListener('visibilitychange', () => {
-        if (document.visibilityState === 'hidden') this.flushSave();
+        if (document.visibilityState === 'hidden') {
+          // 백그라운드 동안은 실시간 진행을 멈추고, 돌아오면 비운 시간을 정산한다(오프라인 정산).
+          this.hiddenAtMs = Date.now();
+          if (this.ticker !== null) {
+            clearInterval(this.ticker);
+            this.ticker = null;
+          }
+          this.flushSave();
+        } else if (this.hiddenAtMs !== null) {
+          const away = offlineSeconds(this.hiddenAtMs, Date.now());
+          this.hiddenAtMs = null;
+          if (this.state) {
+            this.settleAway(this.state, away);
+            this.renderGame();
+            this.syncTicker();
+          }
+        }
       });
       globalThis.addEventListener?.('pagehide', () => this.flushSave());
     }
@@ -263,6 +281,7 @@ export class App {
   /** 대전을 저장한다. 저장소가 가득 차 실패하면 처음 한 번 알린다. */
   protected persist(state: GameState): Promise<boolean> {
     this.playCues(state);
+    state.savedAtMs = Date.now();
     return saveGame(state, storage).then((ok) => {
       if (!ok && !this.saveFailed) this.showToast(SAVE_FAILED_TEXT);
       this.saveFailed = !ok;
@@ -278,6 +297,30 @@ export class App {
       if (ok) this.showToast('저장했습니다.');
       else this.showToast(SAVE_FAILED_TEXT);
     });
+  }
+
+  /** 백그라운드로 간 실제 시각(ms). 돌아오면 그 사이를 정산한다. */
+  protected hiddenAtMs: number | null = null;
+  /** 복귀 요약 카드 */
+  protected offlineNode: HTMLElement | null = null;
+  /** 마지막 오프라인 정산 요약(테스트·디버그용) */
+  lastOfflineSummary: OfflineSummary | null = null;
+
+  /** 비운 시간(초)을 정산하고, 1분 이상이면 요약 카드를 띄운다. */
+  protected settleAway(state: GameState, seconds: number): OfflineSummary | null {
+    const summary = settleOffline(state, seconds);
+    if (!summary) return null;
+    this.lastOfflineSummary = summary;
+    void this.persist(state);
+    if (summary.seconds >= OFFLINE_SUMMARY_MIN_SECONDS && typeof document !== 'undefined') {
+      this.offlineNode?.remove();
+      this.offlineNode = buildOfflineSummary(summary, () => {
+        this.offlineNode?.remove();
+        this.offlineNode = null;
+      });
+      document.body.append(this.offlineNode);
+    }
+    return summary;
   }
 
   /** 백그라운드 전환·페이지 닫힘 때 지금 대전을 저장한다. */
@@ -430,6 +473,8 @@ export class App {
       return;
     }
     this.state = loaded;
+    // 꺼져 있던 동안을 정산한다(시간 상한 없음, 창고 한도까지).
+    this.settleAway(loaded, offlineSeconds(loaded.savedAtMs, Date.now()));
     this.resultDismissed = false;
     this.panel = null;
     this.panelHistory = [];
