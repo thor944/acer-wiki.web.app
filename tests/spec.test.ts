@@ -100,7 +100,7 @@ describe('스펙 데이터 (data/specs/*.json)', () => {
     const ruleIds = Object.keys(specs.management.buildings);
     expect(ruleIds.sort()).toEqual(specs.map.buildings.map((b) => b.id).sort());
     expect(specs.management.build.slots).toBe(2);
-    expect(specs.management.build.minutesBase).toBeGreaterThan(0);
+    expect(specs.management.build.secondsBase).toBe(10);
     expect(specs.management.recruit.costPerSoldier.food).toBeGreaterThan(0);
     expect(specs.management.battle.skillCooldownRounds).toBeGreaterThan(0);
     for (const [id, rule] of Object.entries(specs.management.buildings)) {
@@ -125,7 +125,8 @@ describe('스펙 데이터 (data/specs/*.json)', () => {
     expect(specs.map.grid.mvpWidth).toBeGreaterThanOrEqual(32);
     expect(specs.map.plots.map((p) => p.id)).toEqual(['crop', 'wood', 'stone', 'iron']);
     expect(specs.map.economy.storage.baseCap).toBeGreaterThan(0);
-    expect(specs.map.economy.claimCost.foodPerTile).toBeGreaterThan(0);
+    // 대표 요청(2026-12-26): 영토 점령에 자원이 들지 않는다.
+    expect(specs.map.economy.claimCost.foodPerTile).toBe(0);
     expect(specs.difficulty.difficulties.map((d) => d.startCandidates)).toEqual([5, 3, 2, 1]);
   });
 });

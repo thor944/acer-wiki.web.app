@@ -1,6 +1,6 @@
 /* v2 `병사 모집` 창. 치수는 445px 폭 기준 화면을 그대로 재서 --u(= 프레임 폭 / 445) 배수로 쓴다. */
 .v2-recruit-overlay {
-  --u: calc(min(100vw, var(--v2-frame-max, 480px)) / 445);
+  --u: var(--v2-u, calc(min(100vw, 480px) / 445));
   position: absolute;
   inset: 0;
   z-index: 45;
@@ -504,4 +504,33 @@
   border-left: calc(var(--u) * 5) solid #3f8a2a;
   border-bottom: calc(var(--u) * 5) solid #3f8a2a;
   transform: translateX(calc(var(--u) * 2)) rotate(45deg);
+}
+
+/* 병종 해제 버튼: 군영 Lv.1·2·5·7·10·12 에 닿아 해제가 남았을 때만 보인다(대표 요청 2026-12-26). */
+.v2-recruit-overlay .rw-release-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: calc(var(--u) * 8);
+  margin-top: calc(var(--u) * 8);
+  height: calc(var(--u) * 34);
+  border: calc(var(--u) * 2) solid #523c39;
+  border-radius: calc(var(--u) * 8);
+  background: #f5ca5c;
+  color: #523c39;
+  font-weight: 700;
+  font-size: calc(var(--u) * 14 * var(--text-scale, 1));
+}
+
+.v2-recruit-overlay .rw-release-toggle.is-open {
+  background: #efe4c6;
+}
+
+.v2-recruit-overlay .rw-release-left {
+  min-width: calc(var(--u) * 20);
+  padding: 0 calc(var(--u) * 5);
+  border-radius: calc(var(--u) * 10);
+  background: #d64541;
+  color: #fff;
+  font-size: calc(var(--u) * 12 * var(--text-scale, 1));
 }

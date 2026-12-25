@@ -10,7 +10,7 @@ import {
   type ActionResult,
   type Cost,
 } from './management';
-import { econCost } from './economy';
+import { buildDurationMinutes, durationText, econCost, nowMinutes } from './economy';
 
 /**
  * 영지 구조(v6).
@@ -209,6 +209,8 @@ export function tileYield(state: GameState, index: number): YieldRates {
   const out = zeroRates();
   const tile = state.tiles[index];
   if (!tile) return out;
+  // 거점 2×2 는 한 칸(거점)으로 친다: 따로 생산하지 않고 기본 생산량(production.baseFlat)으로 낸다.
+  if (tile.owner === state.playerId && capitalTiles(state).includes(index)) return out;
   const P = PROD();
   if (!tile.plot) {
     out.food += P.generalTile.food * P.scale;
@@ -329,7 +331,17 @@ export interface TileGuards {
   count: number;
 }
 
-/** 무주지 토착 수비군(레벨이 낮으면 없음). 야수 칸·구조물 유적 등과 상관없이 레벨만 따른다. */
+/**
+ * 무주지 초소 방어력(수비 피해 감소): 영토 레벨 × guards.defensePerLevel(상한 defenseMax).
+ * 예: 쉬움1 2% · 입문1 12% · 일반1 22% · 어려움1 32% · 지옥1 42% · 지옥5 50%.
+ */
+export function guardOutpostDefense(state: GameState, index: number): number {
+  const G = T().tileLevel.guards;
+  if (!tileGuards(state, index)) return 0;
+  return Math.min(G.defenseMax ?? 0.5, (G.defensePerLevel ?? 0) * tileLevel(state, index));
+}
+
+/** 무주지 초소 수비군(대표 요청 2026-12-26: 모든 무주지에 초소, fromLevel 1). 야수 칸·구조물 유적 등과 상관없이 레벨만 따른다. */
 export function tileGuards(state: GameState, index: number): TileGuards | null {
   const tile = state.tiles[index];
   if (!tile || tile.owner !== null || tile.beast) return null;
@@ -352,10 +364,51 @@ export function capitalIndex(state: GameState): number {
   return state.factions.find((f) => f.id === state.playerId)?.capital ?? -1;
 }
 
-/** 내 타일이면서 본성이 아닌가(외부 영토). */
+/**
+ * 세력 거점 칸들: 거점을 한 모서리로 하는 같은 세력 2×2(시작 정사각형). 대표 요청(2026-12-26): 4칸을 거점 1칸으로 친다.
+ * 2×2 가 깨졌으면(일부를 잃음) 거점 1칸. 거점이 없으면 빈 목록.
+ */
+export function capitalTiles(state: GameState, factionId = state.playerId): number[] {
+  const faction = state.factions.find((f) => f.id === factionId);
+  const cap = faction?.capital ?? -1;
+  const tile = cap >= 0 ? state.tiles[cap] : undefined;
+  if (!tile || tile.owner !== factionId) return [];
+  const w = state.mapSpec.grid.mvpWidth;
+  const h = state.mapSpec.grid.mvpHeight;
+  const own = (x: number, y: number) => x >= 0 && y >= 0 && x < w && y < h && state.tiles[y * w + x]?.owner === factionId;
+  for (const [dx, dy] of [
+    [0, 0],
+    [-1, 0],
+    [0, -1],
+    [-1, -1],
+  ]) {
+    const x = tile.x + dx;
+    const y = tile.y + dy;
+    if (own(x, y) && own(x + 1, y) && own(x, y + 1) && own(x + 1, y + 1)) return [y * w + x, y * w + x + 1, (y + 1) * w + x, (y + 1) * w + x + 1];
+  }
+  return [cap];
+}
+
+/** 어느 세력 거점 2×2 에 속한 칸이면 그 거점 칸, 아니면 그대로. 지도에서 4칸 중 어디를 눌러도 거점을 고르게 한다. */
+export function capitalAnchor(state: GameState, index: number): number {
+  const owner = state.tiles[index]?.owner;
+  if (!owner) return index;
+  const faction = state.factions.find((f) => f.id === owner);
+  if (!faction || faction.capital === index || faction.capital < 0) return index;
+  return capitalTiles(state, owner).includes(index) ? faction.capital : index;
+}
+
+/** 영지 칸 수: 거점 2×2 는 1칸으로 센다(첫 퀘스트·HUD 영지 수). */
+export function territoryTileCount(state: GameState, factionId = state.playerId): number {
+  const owned = state.tiles.reduce((n, t) => n + (t.owner === factionId ? 1 : 0), 0);
+  const square = capitalTiles(state, factionId).length;
+  return square > 1 ? owned - (square - 1) : owned;
+}
+
+/** 내 타일이면서 본성(거점 2×2)이 아닌가(외부 영토). */
 export function isHoldingTile(state: GameState, index: number): boolean {
   const tile = state.tiles[index];
-  return !!tile && tile.owner === state.playerId && index !== capitalIndex(state);
+  return !!tile && tile.owner === state.playerId && index !== capitalIndex(state) && !capitalTiles(state).includes(index);
 }
 
 export function holdingAt(state: GameState, index: number): HoldingState | undefined {
@@ -504,7 +557,13 @@ export function holdingBuildCost(id: string, targetLevel: number): Cost {
   return econCost(holdingBuildCostRaw(id, targetLevel));
 }
 
+/** 내 외부 영토 건설 시간(분, 소수 가능): 본성 건물과 같은 식(Lv.1 10초 × 레벨²). */
 export function holdingBuildMinutes(targetLevel: number): number {
+  return buildDurationMinutes(targetLevel);
+}
+
+/** AI 세력 초소 건설 시간(분): 예전 식 그대로(대전 속도 유지). */
+export function aiOutpostBuildMinutes(targetLevel: number): number {
   return Math.max(1, Math.round(T().holding.buildMinutesBase + T().holding.buildMinutesPerLevel * targetLevel));
 }
 
@@ -567,11 +626,11 @@ export function startHoldingBuild(state: GameState, index: number, id: string): 
     holding.buildings.push(building);
   }
   pay(state, check.cost);
-  building.buildEndsAt = state.clockMinutes + check.minutes;
+  building.buildEndsAt = nowMinutes(state) + check.minutes;
   const tile = state.tiles[index];
   state.log.push({
     at: state.clockMinutes,
-    text: `(${tile.x},${tile.y}) ${holdingBuildingDef(id)?.name ?? id} Lv.${check.targetLevel} 건설을 시작했습니다 (${check.minutes}분).`,
+    text: `(${tile.x},${tile.y}) ${holdingBuildingDef(id)?.name ?? id} Lv.${check.targetLevel} 건설을 시작했습니다 (${durationText(check.minutes)}).`,
     kind: 'info',
   });
   return { ok: true, reason: null };
@@ -588,9 +647,10 @@ export function completeHoldingBuilds(state: GameState): void {
     }
   }
   state.holdings = state.holdings.filter((h) => !lost.includes(h));
+  const now = nowMinutes(state) + 1e-9;
   for (const holding of state.holdings) {
     for (const building of holding.buildings) {
-      if (building.buildEndsAt === null || building.buildEndsAt > state.clockMinutes) continue;
+      if (building.buildEndsAt === null || building.buildEndsAt > now) continue;
       building.level += 1;
       building.buildEndsAt = null;
       const tile = state.tiles[holding.index];

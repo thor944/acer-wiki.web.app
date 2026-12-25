@@ -10,6 +10,7 @@ import { policyValueByKind, squadBattleMods, startConstruction } from '../src/co
 import { buildBattleOverlay, unitDisplayName } from '../src/ui/battle-view';
 import { buildHudModel, weatherView, DEFAULT_UI_SETTINGS } from '../src/ui/model';
 import { getSkin } from '../src/skins';
+import { guardOutpostDefense } from '../src/core/territory';
 import type { BattleReport, GameState } from '../src/core/types';
 
 /**
@@ -193,7 +194,8 @@ describe('야수·적 타일 결판', () => {
     const fortress = { ...hill, structure: 'fortress' };
     expect(structureDefense(fortress)).toBe(specs.management.battle.structureDefense.fortress);
     const defender = defenderSide(state, fortress);
-    expect(defender.defense).toBeCloseTo(terrainDefense(hill) + structureDefense(fortress));
+    // 무주지는 초소 방어(영토 레벨 × 2%)가 더해진다(대표 요청 2026-12-26).
+    expect(defender.defense).toBeCloseTo(terrainDefense(hill) + structureDefense(fortress) + guardOutpostDefense(state, hill.index));
   });
 
   it('공격 측 요약은 영웅·장비 이름을 담는다', () => {
@@ -217,7 +219,8 @@ describe('HUD 건설 슬롯 연동', () => {
     const model = buildHudModel(skin, state, weatherView(skin, state, DEFAULT_UI_SETTINGS), 'field');
     expect(model.buildSlots[0].idle).toBe(false);
     expect(model.buildSlots[0].label).toContain('군영');
-    expect(model.buildSlots[0].detail).toContain('분');
+    // Lv.1 은 10초(대표 요청 2026-12-26)
+    expect(model.buildSlots[0].detail).toBe('10초');
     expect(model.buildSlots[1].idle).toBe(true);
   });
 });

@@ -178,7 +178,12 @@ describe('AppV2 연결', () => {
     expect(live.trainings ?? []).toHaveLength(0);
 
     api.openPanel('building', 'recruit');
+    // 대표 요청(2026-12-26): [+] 는 군대 추가(병종 골라 모집)이고, 해제 3지선다는 [새 병종 해제] 버튼으로만 연다.
     api.onModalAction('rui:squad:new');
+    expect(root.querySelector('.rw-release.is-v2')).toBeNull();
+    expect(root.querySelector('.rw-go')).toBeTruthy();
+    expect(root.querySelector('.rw-release-toggle')).toBeTruthy();
+    api.onModalAction('rui:releaseOpen:1');
     expect(root.querySelector('.rw-release.is-v2 .sw-detail-empty')).toBeTruthy();
     root.querySelectorAll<HTMLElement>('.sw-pick')[0].click();
     expect(root.querySelector('.sw-detail.is-filled')).toBeTruthy();

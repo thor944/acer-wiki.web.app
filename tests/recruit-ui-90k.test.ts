@@ -89,15 +89,14 @@ describe('표시용 계산(core/recruit-view)', () => {
     expect(canAddArmy(state)).toBe(state.army.length < specs.management.party.maxSquads);
   });
 
-  it('병사 선택 슬롯: 군영 레벨 이하만 해금, 나머지는 잠금(해금 레벨 표시)', () => {
+  it('병사 선택 슬롯: 해제한 병종(시작 장창 포함)만 열리고 나머지는 잠금(해금 레벨 표시)', () => {
     const state = started(2);
-    const slots = soldierSlots(state);
     const table = specs.management.buildings.barracks.soldierUnlock ?? {};
     const all = Object.values(table).flat();
-    expect(slots.map((s) => s.soldierId).sort()).toEqual([...all].sort());
-    const unlocked = slots.filter((s) => !s.locked);
-    expect(unlocked.map((s) => s.soldierId)).toEqual([...table['1'], ...table['2']]);
-    expect(slots.filter((s) => s.locked).every((s) => s.unlockLevel > 2)).toBe(true);
+    expect(soldierSlots(state).map((s) => s.soldierId).sort()).toEqual([...all].sort());
+    expect(soldierSlots(state).filter((s) => !s.locked).map((s) => s.soldierId)).toEqual(['long_spear']);
+    state.draft = { round: 0, rerolls: 0, choices: [], unlocked: ['long_pike'], picks: 1 };
+    expect(soldierSlots(state).filter((s) => !s.locked).map((s) => s.soldierId)).toEqual(['long_spear', 'long_pike']);
   });
 
   it('모집 수 제안: 부대 빈자리만큼, 한 번 모집 상한 이하', () => {
@@ -297,6 +296,7 @@ describe('병사 모집 탭 화면', () => {
   it('rui 동작으로 병종·수량을 고르면 다시 그릴 때 반영된다', () => {
     const state = started(2);
     state.army = [{ soldierId: 'long_spear', level: 1, count: 2, heroId: null, equipmentIds: [] }];
+    state.draft = { round: 0, rerolls: 0, choices: [], unlocked: ['long_pike'], picks: 1 };
     expect(applyRecruitUi('soldier', 'long_pike')).toBe(true);
     expect(applyRecruitUi('count', '3')).toBe(true);
     expect(applyRecruitUi('nope', '1')).toBe(false);

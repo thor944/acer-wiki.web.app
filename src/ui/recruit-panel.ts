@@ -35,7 +35,7 @@ import type { PanelContext } from './panels';
  */
 
 export interface RecruitUiState {
-  /** 고른 부대 인덱스, 'new' = `+`(해제할 병사 선택), null = 기본(첫 부대, 없으면 'new') */
+  /** 고른 부대 인덱스, 'new' = `+`(군대 추가: 병종 골라 모집 → 새 부대), null = 기본(첫 부대, 없으면 'new') */
   squad: number | 'new' | null;
   /** 병사 선택 슬롯에서 고른 병종(null = 부대 병종 → 첫 해금 병종) */
   soldier: string | null;
@@ -43,15 +43,18 @@ export interface RecruitUiState {
   release: number;
   /** 모집 수(null = 부대를 채우는 수) */
   count: number | null;
+  /** 병종 해제(3지선다) 상자를 펼쳤는가. 군영 해제 레벨에 닿았을 때 [병종 해제] 버튼으로만 연다. */
+  releaseOpen: boolean;
 }
 
-export const recruitUi: RecruitUiState = { squad: null, soldier: null, release: 0, count: null };
+export const recruitUi: RecruitUiState = { squad: null, soldier: null, release: 0, count: null, releaseOpen: false };
 
 export function resetRecruitUi(): void {
   recruitUi.squad = null;
   recruitUi.soldier = null;
   recruitUi.release = 0;
   recruitUi.count = null;
+  recruitUi.releaseOpen = false;
 }
 
 /** `rui:<키>:<값>` 을 UI 상태에 반영한다. 처리했으면 true. */
@@ -61,6 +64,10 @@ export function applyRecruitUi(key: string, value: string | undefined): boolean 
       recruitUi.squad = value === 'new' ? 'new' : Number.isInteger(Number(value)) ? Number(value) : null;
       recruitUi.soldier = null;
       recruitUi.count = null;
+      recruitUi.releaseOpen = false;
+      return true;
+    case 'releaseOpen':
+      recruitUi.releaseOpen = value === '1';
       return true;
     case 'soldier':
       recruitUi.soldier = value ?? null;
@@ -93,6 +100,8 @@ export function resolvedSoldier(state: GameState, squad: number | 'new'): string
   if (recruitUi.soldier && unlocked.includes(recruitUi.soldier)) return recruitUi.soldier;
   const own = typeof squad === 'number' ? state.army[squad]?.soldierId : undefined;
   if (own) return own;
+  // 새 부대([+])면 아직 부대가 없는 병종을 먼저 고른다.
+  if (squad === 'new') return unlocked.find((id) => !state.army.some((s) => s.soldierId === id)) ?? unlocked[0] ?? null;
   return unlocked[0] ?? null;
 }
 

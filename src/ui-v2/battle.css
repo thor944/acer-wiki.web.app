@@ -3,7 +3,7 @@
  * 위치·크기는 445×731 캡처(22.19.521 · 22.22.281)에서 잰 값 × --u(= 프레임 너비/445).
  */
 .v2-battle {
-  --u: calc(min(100vw, var(--v2-frame-max, 480px)) / 445);
+  --u: var(--v2-u, calc(min(100vw, 480px) / 445));
   position: absolute;
   inset: 0;
   z-index: 17;

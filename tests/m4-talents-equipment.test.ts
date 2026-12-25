@@ -2,7 +2,8 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { specs } from '../src/spec';
-import { chooseStart, createGame, STATE_VERSION } from '../src/core/game';
+import { chooseStart, createGame, isAdjacentToFaction, STATE_VERSION } from '../src/core/game';
+import { capitalTiles } from '../src/core/territory';
 import { makeUnit, simulateBattle } from '../src/core/battle';
 import { COMBAT_EFFECT_KINDS, resolveEffect, type CombatEffect } from '../src/core/effects';
 import { playerArmySide } from '../src/core/combat';
@@ -404,7 +405,14 @@ describe('정책 대체 효과(M4)', () => {
   });
 
   function ownPlots(state: GameState, kinds: string[]): void {
-    const owned = state.tiles.filter((t) => t.owner === state.playerId);
+    // 거점 2×2 는 따로 생산하지 않으므로(기본 생산 120), 거점 밖 칸에 자원지를 둔다.
+    const square = capitalTiles(state);
+    const owned = state.tiles.filter((t) => t.owner === state.playerId && !square.includes(t.index));
+    if (owned.length === 0) {
+      const extra = state.tiles.find((t) => t.owner === null && isAdjacentToFaction(state, t.index))!;
+      extra.owner = state.playerId;
+      owned.push(extra);
+    }
     kinds.forEach((kind, i) => {
       owned[i % owned.length].plot = { kind, level: 1 } as GameState['tiles'][number]['plot'];
     });

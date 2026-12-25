@@ -616,7 +616,13 @@ export function advanceSeconds(state: GameState, seconds: number): GameState {
   const whole = Math.floor(total / 60);
   state.subSeconds = total - whole * 60;
   if (whole > 0) advanceTime(state, whole);
-  else resolveMarches(state);
+  else {
+    // 건설은 10초 단위로도 끝나므로(대표 요청 2026-12-26) 1분이 차기 전에도 완공을 반영한다.
+    completeBuilds(state);
+    completeHoldingBuilds(state);
+    syncCastleLayout(state);
+    resolveMarches(state);
+  }
   return state;
 }
 

@@ -164,6 +164,8 @@ export interface RecruitOrder {
   count: number;
   level: number;
   endsAt: number;
+  /** 끝나면 예비 대신 부대에 바로 넣는다(같은 병종 부대 충원 → 빈 슬롯에 새 부대 → 넘치면 예비) */
+  intoArmy?: boolean;
 }
 
 /** 재능 1칸: 단계와 heroes.json talents[tier] 의 인덱스. 같은 재능이 여러 칸이면 중첩이다. */
@@ -594,6 +596,10 @@ export interface DraftState {
   rerolls: number;
   /** 지금 보이는 선택지(병종 id, 중복 없음) */
   choices: string[];
+  /** 해제한 병종(시작 병종 제외, 해제 순) */
+  unlocked: string[];
+  /** 쓴 해제 횟수(군영 unlockLevels 도달 수까지) */
+  picks: number;
 }
 
 export interface GameState {

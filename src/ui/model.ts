@@ -1,5 +1,6 @@
 import { specs } from '../spec';
-import { canClaim, ownedTiles, plotCounts } from '../core/game';
+import { durationText, nowMinutes } from '../core/economy';
+import { canClaim, plotCounts } from '../core/game';
 import { activeBuilds, buildingDef, buildingLevel, equipmentDef, equipmentOf, hourlyProduction, storageCapFor } from '../core/management';
 import { canLockOption, canRerollOptions, exclusiveOptionsOf, lockCost, lockedCount, optionDef, optionLabel } from '../core/exclusive';
 import { optionRules } from '../core/exclusive-options';
@@ -20,7 +21,7 @@ import {
 } from '../core/march';
 import { idleSquads } from '../core/squads';
 import type { GameState, Tile } from '../core/types';
-import { plotYield, tileGuards, tileLevel, tileLevelLabel, tileLevelTier } from '../core/territory';
+import { guardOutpostDefense, plotYield, territoryTileCount, tileGuards, tileLevel, tileLevelLabel, tileLevelTier } from '../core/territory';
 import {
   SEASON_ORDER,
   buildingName,
@@ -334,11 +335,12 @@ export function buildSlotModels(skin: Skin, state: GameState): BuildSlotModel[] 
       continue;
     }
     const def = buildingDef(building.id);
-    const left = Math.max(0, Math.round((building.buildEndsAt ?? 0) - state.clockMinutes));
+    // 건설은 초 단위로 끝난다(Lv.1 10초): 남은 시간을 초까지 보여 준다.
+    const left = Math.max(0, (building.buildEndsAt ?? 0) - nowMinutes(state));
     out.push({
       id: `slot-${i + 1}`,
       label: `${def ? buildingName(skin, def) : building.id} → Lv.${building.level + 1}`,
-      detail: left > 0 ? `${left}${t(skin, 'minutesShort', '분')}` : t(skin, 'ready', '완공'),
+      detail: left > 0 ? durationText(left) : t(skin, 'ready', '완공'),
       idle: false,
       buildingId: building.id,
       remainingMinutes: left,
@@ -356,7 +358,7 @@ export function constructingCount(state: GameState): number {
 
 /** 실제 상태에서 계산되는 목표(영지·자원지·건물·부대). */
 export function buildQuests(state: GameState): QuestModel[] {
-  const tiles = ownedTiles(state).length;
+  const tiles = territoryTileCount(state);
   const plots = Object.values(plotCounts(state)).reduce((a, b) => a + b, 0);
   const capital = buildingLevel(state, 'capital');
   const soldiers = state.army.reduce((n, squad) => n + squad.count, 0);
@@ -445,7 +447,7 @@ export function buildHudModel(
     ],
     buildSlots: buildSlotModels(skin, state),
     quests: buildQuests(state),
-    territory: ownedTiles(state).length,
+    territory: territoryTileCount(state),
     viewMode,
     invasion: invasionAlert(state),
     match: matchStatus(state),
@@ -489,13 +491,14 @@ function factionName(state: GameState, tile: Tile): string {
   return faction.kind === 'player' ? `${faction.name} 영지` : faction.name;
 }
 
-/** 무주지 토착 수비군 요약(`토착 수비군 장창 Lv.2 ×6`). 없으면 '—'. */
+/** 무주지 초소 요약(`초소 장창 Lv.2 ×6 · 방어 12%`). 없으면 '—'. */
 function guardText(skin: Skin, state: GameState, tile: Tile): string {
   if (state.phase !== 'playing') return '—';
   const guards = tileGuards(state, tile.index);
   if (!guards) return tile.owner === null && !tile.beast ? t(skin, 'noGuards', '수비군 없음') : '—';
   const soldier = specs.soldiers.soldiers.find((s) => s.id === guards.soldierId);
-  return `${t(skin, 'tileGuards', '토착 수비군')} ${soldier ? soldierName(skin, soldier) : guards.soldierId} Lv.${guards.level} ×${guards.count}`;
+  const defense = Math.round(guardOutpostDefense(state, tile.index) * 100);
+  return `${t(skin, 'tileOutpost', '초소')} ${soldier ? soldierName(skin, soldier) : guards.soldierId} Lv.${guards.level} ×${guards.count} · ${t(skin, 'outpostDefense', '방어')} ${defense}%`;
 }
 
 /** 자원지 하나의 시간당 기본 생산량(자원 건물 없이, territory.production). 자원지가 아니면 0. */
@@ -614,7 +617,7 @@ export function tileInfo(skin: Skin, state: GameState, index: number | null): Ti
       ...(claim.ok
         ? (() => {
             const guards = tileGuards(state, tile.index);
-            return { detail: guards ? `${tileLevelLabel(tileLevel(state, tile.index))} · ${t(skin, 'guardsShort', '수비군')} ${guards.count}기` : `${t(skin, 'food', '식량')} ${claim.foodCost}` };
+            return { detail: guards ? `${tileLevelLabel(tileLevel(state, tile.index))} · ${t(skin, 'tileOutpost', '초소')} ${guards.count}기` : `${t(skin, 'food', '식량')} ${claim.foodCost}` };
           })()
         : { reason: claim.reason ?? '' }),
     });

@@ -6,6 +6,8 @@ import {
   barracksUnlockTable,
   canPickDraft,
   canRerollDraft,
+  draftPicksEarned,
+  draftPicksLeft,
   draftPool,
   ensureDraft,
   freeRerollsLeft,
@@ -17,6 +19,7 @@ import {
   unlockedSoldierIds,
 } from '../src/core/draft';
 import { deserializeState, migrate, serializeState } from '../src/core/save';
+import { canRecruit } from '../src/core/management';
 import { panelFor, type PanelContext } from '../src/ui/panels';
 import { DEFAULT_UI_SETTINGS } from '../src/ui/model';
 import { getSkin } from '../src/skins';
@@ -71,7 +74,8 @@ describe('군영 레벨별 해금표(management.json barracks.soldierUnlock)', (
     }
     expect(unlockedSoldierIds(20).length).toBe(specs.soldiers.soldiers.length);
     expect(draftPool(started(0))).toEqual([]);
-    expect(draftPool(started(2))).toEqual(unlockedSoldierIds(2));
+    // 풀은 아직 해제하지 않은 병종(시작 병종 장창 제외)
+    expect(draftPool(started(2))).toEqual(unlockedSoldierIds(2).filter((id) => id !== 'long_spear'));
   });
 });
 
@@ -143,38 +147,57 @@ describe('무료 다시 뽑기(회차당 1회)', () => {
     expect(rerollDraft(state).ok).toBe(false);
   });
 
-  it('선택지를 고르면 부대에 편성되고 다음 회차에서 무료 다시 뽑기가 채워진다', () => {
+  it('선택지를 고르면 그 병종이 해제되고(병사는 주지 않는다) 다음 회차에서 무료 다시 뽑기가 채워진다', () => {
     const state = started(6);
     state.army = [];
     rerollDraft(state);
     const soldierId = state.draft!.choices[1];
     const round = state.draft!.round;
     expect(pickDraft(state, 1).ok).toBe(true);
-    expect(state.army.find((s) => s.soldierId === soldierId)?.count).toBe(RULES.batch);
+    expect(state.army).toEqual([]);
+    expect(state.draft!.unlocked).toContain(soldierId);
+    expect(state.draft!.choices).not.toContain(soldierId);
     expect(state.draft!.round).toBe(round + 1);
     expect(state.draft!.rerolls).toBe(0);
     expect(freeRerollsLeft(state)).toBe(RULES.freeRerolls);
     expect(state.draft!.choices).toHaveLength(RULES.choices);
   });
 
-  it('같은 병종 부대가 있으면 충원하고, 넘치는 수는 예비 병력으로 간다', () => {
+  it('해제는 군영 Lv.1·2·5·7·10·12 에 닿을 때마다 딱 1번씩이고 비용이 없다', () => {
+    expect(RULES.unlockLevels).toEqual([1, 2, 5, 7, 10, 12]);
     const state = started(1);
-    const soldierId = ensureDraft(state).choices[0];
-    const cap = specs.management.party.soldiersPerSquad;
-    state.army = [{ soldierId, level: 2, count: cap - 2, heroId: null, equipmentIds: [] }];
-    state.reserve = [];
+    const before = { ...state.resources };
+    expect(draftPicksLeft(state)).toBe(1);
     expect(pickDraft(state, 0).ok).toBe(true);
-    expect(state.army[0].count).toBe(cap);
-    expect(state.reserve.find((s) => s.soldierId === soldierId)?.count).toBe(RULES.batch - 2);
+    expect(state.resources).toEqual(before);
+    expect(draftPicksLeft(state)).toBe(0);
+    expect(canPickDraft(state, 0).ok).toBe(false);
+    expect(canPickDraft(state, 0).reason).toContain('Lv.2');
+    for (const [level, earned] of [[2, 2], [4, 2], [5, 3], [7, 4], [9, 4], [10, 5], [12, 6], [20, 6]] as const) {
+      state.buildings.find((b) => b.id === 'barracks')!.level = level;
+      expect(draftPicksEarned(state)).toBe(earned);
+    }
   });
 
-  it('무료 모집권이 있으면 자원 대신 모집권을 쓴다', () => {
+  it('후보는 군영 Lv.1 에서도 랜덤 3가지(모자라면 다음 해금 병종으로 채움)이고 해제한 병종은 다시 나오지 않는다', () => {
     const state = started(1);
-    state.freebies.recruit = 1;
-    const food = state.resources.food;
-    expect(pickDraft(state, 0).ok).toBe(true);
-    expect(state.freebies.recruit).toBe(0);
-    expect(state.resources.food).toBe(food);
+    const pool = draftPool(state);
+    expect(pool.length).toBeGreaterThan(RULES.choices);
+    expect(pool).not.toContain('long_spear');
+    expect(ensureDraft(state).choices).toHaveLength(RULES.choices);
+    expect(canRerollDraft(state).ok).toBe(true);
+    const picked = ensureDraft(state).choices[0];
+    pickDraft(state, 0);
+    expect(draftPool(state)).not.toContain(picked);
+  });
+
+  it('해제한 병종만 모집할 수 있다', () => {
+    const state = started(5);
+    const choice = ensureDraft(state).choices[0];
+    expect(canRecruit(state, choice, 1).ok).toBe(false);
+    expect(canRecruit(state, 'long_spear', 1).ok).toBe(true);
+    pickDraft(state, 0);
+    expect(canRecruit(state, choice, 1).ok).toBe(true);
   });
 });
 
@@ -183,13 +206,13 @@ describe('세이브 호환', () => {
     const state = started(3);
     delete (state as Partial<GameState>).draft;
     const loaded = reload(state);
-    expect(loaded.draft).toEqual({ round: 0, rerolls: 0, choices: [] });
+    expect(loaded.draft).toEqual({ round: 0, rerolls: 0, choices: [], unlocked: [], picks: 0 });
     expect(ensureDraft(loaded).choices).toHaveLength(RULES.choices);
   });
 
   it('깨진 값은 정리된다', () => {
-    expect(normalizeDraft({ round: -3, rerolls: 'x', choices: ['a', 'a', 3] })).toEqual({ round: 0, rerolls: 0, choices: ['a'] });
-    expect(normalizeDraft(null)).toEqual({ round: 0, rerolls: 0, choices: [] });
+    expect(normalizeDraft({ round: -3, rerolls: 'x', choices: ['a', 'a', 3], unlocked: ['b', 'b'], picks: -1 })).toEqual({ round: 0, rerolls: 0, choices: ['a'], unlocked: ['b'], picks: 0 });
+    expect(normalizeDraft(null)).toEqual({ round: 0, rerolls: 0, choices: [], unlocked: [], picks: 0 });
   });
 
   it('무료 다시 뽑기를 쓴 뒤 저장·불러오기 해도 다시 무료가 되지 않고 선택지도 그대로다', () => {
@@ -205,10 +228,10 @@ describe('세이브 호환', () => {
 
   it('풀에 없는 병종이 저장돼 있으면(스펙 변경) 같은 회차로 다시 만든다', () => {
     const state = started(1);
-    state.draft = { round: 2, rerolls: 1, choices: ['cavalry_axe', 'nope', 'longbow'] };
+    state.draft = { round: 2, rerolls: 1, choices: ['cavalry_axe', 'nope', 'longbow'], unlocked: [], picks: 0 };
     const draft = ensureDraft(state);
     expect(draft.rerolls).toBe(1);
-    for (const id of draft.choices) expect(unlockedSoldierIds(1)).toContain(id);
+    for (const id of draft.choices) expect(draftPool(state)).toContain(id);
   });
 });
 

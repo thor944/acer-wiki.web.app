@@ -41,14 +41,14 @@ describe('군영 하나에서 전 병종 모집', () => {
     expect([...unlock].sort()).toEqual(specs.soldiers.soldiers.map((s) => s.id).sort());
   });
 
-  it('궁병·기병·병기도 군영 해금 레벨에 맞춰 모집된다', () => {
+  it('궁병·기병·병기도 군영에서 해제하면 모집된다(대표 요청 2026-12-26: 해제한 병종만)', () => {
     const state = started();
     setLevel(state, 'barracks', 1);
-    expect(canRecruit(state, 'longbow', 1).ok).toBe(true); // 궁병: 예전엔 모집 불가였다
-    expect(canRecruit(state, 'cavalry_sword', 1).reason).toContain('Lv.3');
-    expect(canRecruit(state, 'catapult', 1).reason).toContain('Lv.5');
+    expect(canRecruit(state, 'longbow', 1).ok).toBe(false);
+    expect(canRecruit(state, 'longbow', 1).reason).toContain('해제');
     setLevel(state, 'capital', 5);
     setLevel(state, 'barracks', 5);
+    state.draft = { round: 0, rerolls: 0, choices: [], unlocked: ['longbow', 'crossbow', 'hunter', 'cavalry_sword', 'cavalry_bow', 'catapult'], picks: 3 };
     for (const id of ['longbow', 'crossbow', 'hunter', 'cavalry_sword', 'cavalry_bow', 'catapult']) {
       expect(canRecruit(state, id, 1).ok, id).toBe(true);
     }

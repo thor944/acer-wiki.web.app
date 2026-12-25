@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { specs } from '../src/spec';
 import { App } from '../src/ui/app';
 import { advanceTime, chooseStart, claimTile, createGame, hourlyProduction } from '../src/core/game';
 import { BrowserStorage, deserializeState, migrate, saveGame, serializeState } from '../src/core/save';
@@ -37,6 +38,17 @@ import { DEFAULT_UI_SETTINGS } from '../src/ui/model';
 import type { BattleReport, GameState } from '../src/core/types';
 import { corridor } from './support-territory';
 import { useLegacyMarchSpeeds } from './support-legacy-march';
+
+// 이 파일은 초소가 없는 쉬움 땅(예전 규칙)을 전제로 다른 규칙을 확인한다. 대표 요청(2026-12-26)으로 모든 무주지에 초소가 생겼으므로,
+// 이 파일 안에서만 예전 값(입문1부터 수비군)으로 돌려 둔다. 새 규칙은 tests/owner-feedback-12.test.ts 가 확인한다.
+const LEGACY_GUARDS = specs.territory.tileLevel.guards;
+const LEGACY_FROM = LEGACY_GUARDS.fromLevel;
+beforeAll(() => {
+  LEGACY_GUARDS.fromLevel = 6;
+});
+afterAll(() => {
+  LEGACY_GUARDS.fromLevel = LEGACY_FROM;
+});
 
 useLegacyMarchSpeeds();
 

@@ -3,7 +3,8 @@
  *
  *   [건물 정보][병사 모집]                       ← 어두운 창틀 위 탭
  *   ▶ 군대 선택 ·········· (N/상한)              ← 리본 제목 + 점선 + 개수 알약
- *   [ + ] [팀 1 ⛑ n ✓] [팀 2 ⛑ n 외출]           ← 군대 카드(선택 = 초록 테두리 + 체크)
+ *   [ + ] [팀 1 ⛑ n ✓] [팀 2 ⛑ n 외출]           ← 군대 카드(선택 = 초록 테두리 + 체크). [+] = 군대 추가(병종 골라 모집 → 새 부대)
+ *   [병종 해제 n]                                ← 군영 Lv.1·2·5·7·10·12 에 닿아 해제가 남았을 때만. 누르면 3지선다 상자
  *   ┌ 부대 실루엣 3개
  *   │ 병사 선택 - - - - -  [병종][🔒][🔒][🔒][🔒]
  *   │ 모집 비용 - - - - -  식량 · 인구 · 시간      [모집]
@@ -15,6 +16,7 @@
  */
 import { specs } from '../spec';
 import { armyCap } from '../core/management';
+import { draftPicksLeft } from '../core/draft';
 import { armyTabs, canAddArmy, releaseView, fmtCountdown, recruitPlan, recruitQueueView, soldierSlots, suggestedRecruitCount } from '../core/recruit-view';
 import type { GameState } from '../core/types';
 import { parsePixelArt, pixelArtSvg } from '../skins/assets/pixel';
@@ -105,6 +107,10 @@ export interface RecruitWindowModel {
   queueUsed: number;
   queueLimit: number;
   queue: QueueSlotModel[];
+  /** 남은 병종 해제 횟수(0 이면 [병종 해제] 버튼을 숨긴다) */
+  releaseLeft: number;
+  /** 해제 3지선다 상자를 보여 주는가 */
+  releaseOpen: boolean;
 }
 
 /** 군대 카드 순서: 충원 가능한 팀이 먼저, 그다음 가득 참·외출(같은 상태면 최근 팀부터). */
@@ -131,7 +137,7 @@ export function recruitWindowModel(skin: Skin, state: GameState): RecruitWindowM
       soldierId: tab.soldierId,
     });
   }
-  const soldierId = squad === 'new' ? null : resolvedSoldier(state, squad);
+  const soldierId = resolvedSoldier(state, squad);
   const all = soldierSlots(state);
   const shown = [...all.filter((x) => !x.locked), ...all.filter((x) => x.locked)].slice(0, Math.max(SOLDIER_SLOTS, all.filter((x) => !x.locked).length));
   const slots: RecruitWindowModel['slots'] = shown.map((s) => ({ soldierId: s.soldierId, locked: s.locked, selected: !s.locked && s.soldierId === soldierId, unlockLevel: s.unlockLevel }));
@@ -146,8 +152,8 @@ export function recruitWindowModel(skin: Skin, state: GameState): RecruitWindowM
   let canRecruit = false;
   let reason: string | null = null;
   let free = false;
-  if (soldierId && typeof squad === 'number') {
-    const count = recruitUi.count ?? suggestedRecruitCount(state, squad);
+  if (soldierId) {
+    const count = recruitUi.count ?? suggestedRecruitCount(state, typeof squad === 'number' ? squad : null);
     const plan = recruitPlan(state, soldierId, count);
     const food = plan.lines.find((l) => l.key === 'food');
     cost = {
@@ -156,7 +162,8 @@ export function recruitWindowModel(skin: Skin, state: GameState): RecruitWindowM
       time: fmtCountdown(plan.seconds),
       short: plan.lines.some((l) => l.short),
     };
-    action = `recruit:${soldierId}:${plan.count}`;
+    // 끝나면 부대에 바로 넣는다([+] 면 새 부대).
+    action = `recruit:${soldierId}:${plan.count}:army`;
     canRecruit = plan.ok && plan.count > 0;
     reason = plan.ok ? null : plan.reason;
     free = plan.free;
@@ -191,6 +198,8 @@ export function recruitWindowModel(skin: Skin, state: GameState): RecruitWindowM
     queueUsed: view.used,
     queueLimit: view.limit,
     queue,
+    releaseLeft: draftPicksLeft(state),
+    releaseOpen: recruitUi.releaseOpen && draftPicksLeft(state) > 0,
   };
 }
 
@@ -230,7 +239,7 @@ function armyCard(skin: Skin, card: ArmyCardModel, handlers: RecruitWindowHandle
   btn.dataset.action = action;
   btn.setAttribute('aria-pressed', String(card.selected));
   if (card.key === 'new') {
-    btn.setAttribute('aria-label', t(skin, 'releaseSoldier', '해제할 병사 선택'));
+    btn.setAttribute('aria-label', t(skin, 'addArmy', '군대 추가'));
     btn.append(span('+', 'rw-plus'));
   } else {
     btn.setAttribute('aria-label', `${card.label} ${card.count}${card.badge ? ` ${card.badge}` : ''}`);
@@ -307,8 +316,19 @@ export function buildRecruitWindow(ctx: PanelContext, handlers: RecruitWindowHan
   for (const card of m.cards) cards.append(armyCard(skin, card, handlers));
   body.append(sectionHead(t(skin, 'armySelect', '군대 선택'), undefined, `${m.armyUsed}/${m.armyCap}`), cards);
 
-  if (m.squad === 'new') {
-    // `+`: 해제할 병사 선택
+  // 군영 해제 레벨에 닿았을 때만: [병종 해제 n] → 3지선다 상자(군대 선택과 따로)
+  if (m.releaseLeft > 0) {
+    const open = m.releaseOpen;
+    const action = `rui:releaseOpen:${open ? 0 : 1}`;
+    const toggle = el('button', { className: `rw-release-toggle${open ? ' is-open' : ''}`, type: 'button' });
+    toggle.dataset.action = action;
+    toggle.setAttribute('aria-expanded', String(open));
+    toggle.append(span(open ? t(skin, 'releaseClose', '모집으로 돌아가기') : t(skin, 'releaseSoldierBtn', '새 병종 해제'), 'rw-release-text'), span(String(m.releaseLeft), 'rw-release-left'));
+    toggle.addEventListener('click', () => handlers.act(action));
+    body.append(toggle);
+  }
+
+  if (m.releaseOpen) {
     body.append(el('div', { className: 'rw-box rw-release is-v2' }, [releaseBox(ctx, handlers)]));
   } else {
     const box = el('div', { className: 'rw-box' });

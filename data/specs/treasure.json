@@ -6,6 +6,8 @@
     "note": "등급 확률·수량·확률 보정은 모두 설계값이다. 정책 '특급 보상'(captureRewardPct)은 보물상자의 기본 자원에 곱해진다. 정기 수확: harvestIntervalMinutes 마다 내 자원지 하나하나가 harvestChestChance 확률로 그 칸의 보물상자를 하나 더 준다(등급·내용물 규칙은 점령과 같다)."
   },
   "chestsPerCapture": 1,
+  "chestUnit": 10,
+  "chestUnitNote": "대표 요청(2026-12-26): 보물상자 보상 늘리기, 최소 10개 단위. 자원·동전 수량은 경제 배율(0.1)을 받지 않고 chestUnit 단위로 올림(최소 chestUnit). 그래서 예전보다 약 10배 많다(하급 목재 10~20, 상급 목재 80~120 등). 두루마리·승급패·고정기 같은 아이템은 그대로.",
   "grades": [
     { "id": "low", "name": "하급 보물상자" },
     { "id": "mid", "name": "중급 보물상자" },
