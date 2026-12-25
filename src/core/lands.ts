@@ -1,6 +1,7 @@
 import { specs } from '../spec';
 import type { LandArmyEntry, LandPawn, LandRow } from '../spec/types';
 import { makeBeastUnit, type Unit } from './battle';
+import { pawnSkillDef } from './pawn-skills';
 import { tileLevel } from './territory';
 import type { GameState } from './types';
 
@@ -23,7 +24,7 @@ export function landPawn(id: number): LandPawn | null {
 }
 
 /** 원작 표에 있는 레벨의 HP·공격(없는 레벨이면 가장 가까운 아래 레벨, 그것도 없으면 첫 행). */
-export function pawnLevelStats(pawn: LandPawn, level: number): { level: number; hp: number; atk: number } {
+export function pawnLevelStats(pawn: LandPawn, level: number): { level: number; hp: number; atk: number; skills: number[] } {
   const exact = pawn.levels.find((l) => l.level === level);
   if (exact) return exact;
   const below = [...pawn.levels].filter((l) => l.level <= level).sort((a, b) => b.level - a.level)[0];
@@ -95,6 +96,13 @@ export function landArmyUnits(state: GameState, index: number): Unit[] {
     unit.rageMax = pawn.rageMax;
     unit.rage = pawn.rageMax > 0 ? pawn.rageStart : null;
     unit.startCell = { col: u.x - 1, row: u.y - 1, r: u.r };
+    // 3단계: 그 레벨의 원작 스킬(호박벌은 레벨마다 독침 1%/3%/5%)
+    unit.pawnSkills = pawnLevelStats(pawn, u.level).skills.flatMap((id) => {
+      const def = pawnSkillDef(id);
+      return def ? [def] : [];
+    });
+    const active = unit.pawnSkills.find((s) => s.useType === 1);
+    unit.skillName = active?.name ?? null;
     return unit;
   });
 }
