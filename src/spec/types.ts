@@ -427,7 +427,39 @@ export interface LandSystemsSpec {
   garrison: { provenance: string; note: string };
 }
 
+export interface BattlefieldSpec {
+  note: string;
+  scene: {
+    id: number;
+    type: number;
+    cols: number;
+    rows: number;
+    origin: [number, number];
+    obstacles: Array<{ point: [number, number]; size: [number, number] }>;
+    walls: Array<[number, number]>;
+    appliesTo: string;
+  };
+  wallPawn: {
+    pawn: number;
+    building: string;
+    buildBase: number;
+    name: string;
+    attackRange: number;
+    moveRange: number;
+    rageMax: number;
+    hpBase: number;
+    hpPerLevel: number;
+    atkBase: number;
+    atkPerLevel: number;
+    maxLevel: number;
+    provenance: string;
+  };
+  referencePawns: Record<string, unknown>;
+}
+
 export interface ManagementSpec {
+  /** 원작 전장 장애물·벽(scene grid)과 성벽 수비 유닛(4단계) */
+  battlefield: BattlefieldSpec;
   /** 원작 땅 hp·체력 소모·둔전 시간을 쓰는 최소 시스템(3단계) */
   landSystems: LandSystemsSpec;
   specVersion: string;

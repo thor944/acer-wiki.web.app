@@ -456,3 +456,38 @@ export function addBeastRewards(state: GameState): BattleRewards {
 export function playerTileIndexes(state: GameState): number[] {
   return playerTiles(state).map((t) => t.index);
 }
+
+/**
+ * 원작 성벽 수비 유닛(pawn 7003, 4단계): 성벽(castleWall)을 지은 내 본성을 지킬 때 수비 편에 선다.
+ * 레벨 = 성벽 레벨(1~20). HP 200 + 20/레벨, 공격 22 + 3/레벨, 사거리 6, 이동 0, 분노 0. 병사가 아니라 손실에 세지 않는다.
+ */
+export function wallDefenderUnit(state: GameState, tile: Tile): Unit | null {
+  const wall = specs.management.battlefield.wallPawn;
+  if (!isPlayerCapital(state, tile)) return null;
+  const level = Math.min(wall.maxLevel, buildingLevel(state, wall.building));
+  if (level < 1) return null;
+  const unit = makeBeastUnit(
+    {
+      name: wall.name,
+      level,
+      hp: wall.hpBase + wall.hpPerLevel * (level - 1),
+      atk: wall.atkBase + wall.atkPerLevel * (level - 1),
+      moveRange: wall.moveRange,
+      attackRange: wall.attackRange,
+    },
+    'defender',
+    'wall',
+  );
+  unit.id = `wall:${wall.pawn}#0`;
+  unit.soldierId = `wall:${wall.pawn}`;
+  unit.classId = 'building';
+  unit.rage = null;
+  unit.rageMax = null;
+  return unit;
+}
+
+/** 성벽 유닛이 전투에서 쓰러졌으면 1(병사 손실 계산에서 뺀다). */
+export function wallLossOf(report: BattleReport, wall: Unit | null): number {
+  if (!wall) return 0;
+  return report.lines.some((l) => l.killed && l.target === wall.id) ? 1 : 0;
+}
