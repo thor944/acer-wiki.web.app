@@ -17,5 +17,18 @@
   --v2-radius-chip: 8px;
   --v2-border: 2px solid var(--v2-ink);
   --v2-frame-max: 480px;
+  /*
+   * 화면 맞춤(대표 요청 2026-12-26: 크기 고정하지 말고 기기·창 크기마다 자동 최적화).
+   * UI 한 단위 --v2-u = min(폭 기준, 높이 기준): 445×731 설계 화면이 폭과 높이 어느 쪽으로도 잘리지 않게 줄인다.
+   * 폭 기준은 --v2-frame-max(480px)까지만 커진다. 지도(무대)는 폭을 고정하지 않고 화면을 꽉 채운다.
+   */
+  --v2-u: min(calc(min(100vw, var(--v2-frame-max)) / 445), calc(100vh / 731));
   --v2-font: 'Noto Sans KR', 'Apple SD Gothic Neo', 'Malgun Gothic', system-ui, sans-serif;
+}
+
+/* 주소창·내비게이션 바를 뺀 실제 높이(dvh)를 아는 브라우저는 그것으로 맞춘다. */
+@supports (height: 100dvh) {
+  :root {
+    --v2-u: min(calc(min(100vw, var(--v2-frame-max)) / 445), calc(100dvh / 731));
+  }
 }

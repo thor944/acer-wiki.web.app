@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { specs } from '../src/spec';
 import { chooseStart, claimTile, createGame, isAdjacentToFaction } from '../src/core/game';
 import { tileGuards, tileLevel } from '../src/core/territory';
@@ -27,6 +27,17 @@ import {
 import { mulberry32 } from '../src/core/rng';
 import { deserializeState, migrate, serializeState } from '../src/core/save';
 import type { GameState } from '../src/core/types';
+
+// 이 파일은 초소가 없는 쉬움 땅(예전 규칙)을 전제로 다른 규칙을 확인한다. 대표 요청(2026-12-26)으로 모든 무주지에 초소가 생겼으므로,
+// 이 파일 안에서만 예전 값(입문1부터 수비군)으로 돌려 둔다. 새 규칙은 tests/owner-feedback-12.test.ts 가 확인한다.
+const LEGACY_GUARDS = specs.territory.tileLevel.guards;
+const LEGACY_FROM = LEGACY_GUARDS.fromLevel;
+beforeAll(() => {
+  LEGACY_GUARDS.fromLevel = 6;
+});
+afterAll(() => {
+  LEGACY_GUARDS.fromLevel = LEGACY_FROM;
+});
 
 function started(seed = 2468): GameState {
   const state = createGame('normal', seed);

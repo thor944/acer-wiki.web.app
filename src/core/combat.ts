@@ -10,7 +10,7 @@ import { neighbors } from './mapgen';
 import { onPlayerAttackFaction } from './embassy';
 import { activeJointOn, jointCapturedByAlly, limitDefenders, notePlayerJointBattle } from './joint-attack';
 import { isLeader, victoryTick } from './victory';
-import { guardSoldierLevel, holdingAt, holdingLevel, outpostDefense, tileGuards, tileLevel, wallDefense } from './territory';
+import { guardOutpostDefense, guardSoldierLevel, holdingAt, holdingLevel, outpostDefense, tileGuards, tileLevel, wallDefense } from './territory';
 import { aiOutpostDefense } from './ai-outpost';
 import { fightingSquads } from './squads';
 import { awardMerit, meritSourceForTile } from './politics';
@@ -135,8 +135,9 @@ export function defenderSide(state: GameState, tile: Tile, nameOf?: (soldierId: 
           equipmentNames: [],
         },
       ],
-      label: '토착 수비군',
-      defense,
+      label: '초소 수비군',
+      // 대표 요청(2026-12-26): 모든 무주지에 초소, 초소 방어력은 영토 레벨마다 다르다.
+      defense: defense + guardOutpostDefense(state, tile.index),
     };
   }
   const rule = specs.management.battle.aiDefender;

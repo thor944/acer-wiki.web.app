@@ -11,6 +11,7 @@ import {
   recruitQueueLimit,
   recruitTimeReductionPct,
   resourceOf,
+  soldierReleased,
   squadCap,
   type Cost,
 } from './management';
@@ -66,7 +67,7 @@ export function armyTabs(state: GameState): ArmyTab[] {
   }));
 }
 
-/** `+` 탭(새 부대 = 해제할 병사 선택)을 열 수 있는가. */
+/** `+` 탭(군대 추가 → 병종 골라 모집하면 새 부대)을 열 수 있는가. */
 export function canAddArmy(state: GameState): boolean {
   return state.army.length < armyCap(state);
 }
@@ -80,12 +81,17 @@ export interface SoldierSlot {
   locked: boolean;
 }
 
-/** 군영 해금표 전체: 지금 군영 레벨 이하는 해금, 그 위는 🔒 잠금 슬롯. */
+/**
+ * 병종 슬롯: 해제한 병종(시작 병종 포함)은 열림, 나머지는 🔒 잠금.
+ * 모집은 군영이 있어야 하므로 군영이 없으면 모두 잠근다.
+ */
 export function soldierSlots(state: GameState): SoldierSlot[] {
-  const level = buildingLevel(state, 'barracks');
+  const hasBarracks = buildingLevel(state, 'barracks') >= 1;
   const known = new Set(specs.soldiers.soldiers.map((s) => s.id));
   return barracksUnlockTable().flatMap((row) =>
-    row.soldierIds.filter((id) => known.has(id)).map((soldierId) => ({ soldierId, unlockLevel: row.level, locked: row.level > level })),
+    row.soldierIds
+      .filter((id) => known.has(id))
+      .map((soldierId) => ({ soldierId, unlockLevel: row.level, locked: !hasBarracks || !soldierReleased(state, soldierId) })),
   );
 }
 

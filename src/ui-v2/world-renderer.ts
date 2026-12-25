@@ -1107,11 +1107,16 @@ export function renderWorld(ctx: CanvasRenderingContext2D, state: GameState, opt
       const art = monsterPattern(sel.beast.name);
       drawPattern(ctx, art, p.x, p.y + s * 0.42, (s * 0.92) / art.rows[0].length);
     }
+    // 거점이면 2×2 전체를 한 칸처럼 감싼다(대표 요청 2026-12-26: 거점 4칸 = 1칸).
+    const capOwner = state.factions.find((f) => f.capital === sel.index && sel.owner === f.id);
+    const sq = capOwner ? capitalSquare(state, sel, capOwner.id, mapW, mapH) : { x: sel.x, y: sel.y, size: 1 as const };
+    const c = sq.size > 1 ? tileToScreen(sq.x + 0.5, sq.y + 0.5, camera, viewport, tilePx) : p;
+    const side = s * sq.size;
     const lw = Math.max(2, Math.round(s * 0.09));
     ctx.strokeStyle = V2_MAP.select;
     ctx.lineWidth = lw;
-    ctx.strokeRect(p.x - s / 2 + lw / 2 + 1, p.y - s / 2 + lw / 2 + 1, s - lw - 2, s - lw - 2);
-    const rects = cornerBrackets(p.x - s / 2, p.y - s / 2, s);
+    ctx.strokeRect(c.x - side / 2 + lw / 2 + 1, c.y - side / 2 + lw / 2 + 1, side - lw - 2, side - lw - 2);
+    const rects = cornerBrackets(c.x - side / 2, c.y - side / 2, side);
     ctx.fillStyle = V2_TOKENS.ink;
     for (const [x, y, w, h] of rects) ctx.fillRect(x - 1, y - 1, w + 2, h + 2);
     ctx.fillStyle = '#FFFFFF';

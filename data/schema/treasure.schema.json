@@ -21,6 +21,8 @@
     "provenance": { "enum": ["wiki", "secondary", "design"] },
     "source": { "type": "object" },
     "chestsPerCapture": { "type": "integer", "minimum": 0 },
+    "chestUnit": { "type": "integer", "minimum": 1 },
+    "chestUnitNote": { "type": "string" },
     "grades": {
       "type": "array",
       "minItems": 3,

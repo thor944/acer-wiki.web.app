@@ -5,7 +5,6 @@ import { hashSeed, mulberry32, rint, type Rng } from './rng';
 import { tileLevel, tileLevelTier } from './territory';
 import { policyValueByKind } from './management';
 import { territoryScore, territoryScoreBonus } from './territory-score';
-import { econ } from './economy';
 
 /**
  * 영토 점령 보물상자(treasure.json, 설계값).
@@ -70,6 +69,14 @@ function plotResource(tile: Tile): string | null {
   return specs.map.plots.find((p) => p.id === tile.plot?.kind)?.resource ?? null;
 }
 
+const CHEST_RESOURCES = ['food', 'wood', 'stone', 'iron', 'coin'];
+
+/** 상자 자원·동전 수량: 10 단위로 올림, 최소 `chestUnit`(10). */
+export function chestAmount(raw: number): number {
+  const unit = TR().chestUnit ?? 10;
+  return Math.max(unit, Math.ceil(raw / unit - 1e-9) * unit);
+}
+
 /** 보물상자 하나를 굴린다(상태는 바꾸지 않는다). 같은 rng 면 같은 결과. */
 export function rollChest(state: GameState, index: number, rng: Rng): ChestResult {
   const tile = state.tiles[index];
@@ -89,12 +96,15 @@ export function rollChest(state: GameState, index: number, rng: Rng): ChestResul
   const bias = tile ? plotResource(tile) : null;
   for (const [key, [min, max]] of Object.entries(TR().resources[grade] ?? {})) {
     const plotMul = bias === key ? TR().plotResourceMul : 1;
-    // 자원 보상은 경제 규모 배율을 받는다(최소 1).
-    add(key, Math.max(1, Math.round(econ(rint(rng, min, max) * levelMul * plotMul * policyMul * scoreMul))));
+    // 대표 요청(2026-12-26): 보상을 늘리고 최소 10개 단위로. 경제 배율을 받지 않고 10 단위로 올림(최소 10).
+    add(key, chestAmount(rint(rng, min, max) * levelMul * plotMul * policyMul * scoreMul));
   }
 
   for (const drop of specialDropsFor(tile?.plot?.kind, grade)) {
-    if (rng() < specialDropChance(drop, level)) add(drop.item, rint(rng, drop.amount[0], drop.amount[1]));
+    if (rng() < specialDropChance(drop, level)) {
+      const n = rint(rng, drop.amount[0], drop.amount[1]);
+      add(drop.item, CHEST_RESOURCES.includes(drop.item) ? chestAmount(n) : n);
+    }
   }
 
   for (const drop of plotLevelDropsFor(tile?.plot?.kind, tile?.plot?.level)) {

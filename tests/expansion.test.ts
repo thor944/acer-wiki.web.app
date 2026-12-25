@@ -66,14 +66,12 @@ describe('영토 인접 확장', () => {
     expect(state.tiles[target].protectionUntil).toBeGreaterThan(state.clockMinutes);
   });
 
-  it('식량이 모자라면 점령이 거부되고 로그에 남는다', () => {
+  it('점령에는 자원이 들지 않는다(대표 요청 2026-12-26: 식량 0 이어도 점령 비용 0)', () => {
     const state = started();
     state.resources.food = 0;
     const target = findOpenNeighbor(state);
-    const result = claimTile(state, target);
-    expect(result.claimed).toBe(false);
-    expect(state.tiles[target].owner).toBeNull();
-    expect(state.log[state.log.length - 1].kind).toBe('error');
+    expect(canClaim(state, target).foodCost).toBe(0);
+    expect(canClaim(state, target).ok).toBe(true);
   });
 
   it('야수가 있는 타일은 오토배틀을 치르고, 이기면 점령·지면 손실만 남는다', () => {

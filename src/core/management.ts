@@ -1,4 +1,4 @@
-import { tileYield } from './territory';
+import { capitalTiles, tileYield } from './territory';
 import { estateProductionMul, taxMultiplier } from './politics';
 import { buildingRule, classById, equipmentEffectEntry, policyEffect, policyLevelValue, soldierById, specs } from '../spec';
 import type { BuildingDef, Equipment, Hero, Policy, Soldier } from '../spec/types';
@@ -18,7 +18,7 @@ import type {
   SquadUnit,
   TrainingOrder,
 } from './types';
-import { econ, econCost, econInt } from './economy';
+import { buildDurationMinutes, durationText, econ, econCost, econInt, nowMinutes } from './economy';
 
 /**
  * 영지 경영(M2) — 건물·생산·저장·징집·영웅·장비·정책.
@@ -145,10 +145,10 @@ export function buildCost(state: GameState, id: string, targetLevel = buildTarge
   return econCost(scaleCost(def.cost as Cost, Math.pow(MGMT.build.costPerLevelMul, Math.max(0, targetLevel - 1))));
 }
 
+/** 건설 시간(분, 소수 가능): Lv.1 10초에서 레벨 제곱으로 늘어난다(economy.buildDurationMinutes). */
 export function buildMinutes(state: GameState, targetLevel: number): number {
-  const raw = MGMT.build.minutesBase + MGMT.build.minutesPerLevel * targetLevel;
   const mul = Math.max(0.2, 1 - buildTimeReductionPct(state) / 100);
-  return Math.max(1, Math.round(raw * mul));
+  return buildDurationMinutes(targetLevel, mul);
 }
 
 export interface BuildCheck {
@@ -204,10 +204,10 @@ export function startConstruction(state: GameState, id: string): ActionResult {
   if (!check.ok) return { ok: false, reason: check.reason };
   const building = buildingOf(state, id);
   pay(state, check.cost);
-  building.buildEndsAt = state.clockMinutes + check.minutes;
+  building.buildEndsAt = nowMinutes(state) + check.minutes;
   state.log.push({
     at: state.clockMinutes,
-    text: `${buildingDef(id)?.name ?? id} Lv.${check.targetLevel} 건설을 시작했습니다 (${check.minutes}분).`,
+    text: `${buildingDef(id)?.name ?? id} Lv.${check.targetLevel} 건설을 시작했습니다 (${durationText(check.minutes)}).`,
     kind: 'info',
   });
   return { ok: true, reason: null };
@@ -215,8 +215,9 @@ export function startConstruction(state: GameState, id: string): ActionResult {
 
 /** 시간이 지나면 완공된 건설을 반영한다(advanceTime 에서 호출). */
 export function completeBuilds(state: GameState): void {
+  const now = nowMinutes(state) + 1e-9;
   for (const building of state.buildings) {
-    if (building.buildEndsAt === null || building.buildEndsAt > state.clockMinutes) continue;
+    if (building.buildEndsAt === null || building.buildEndsAt > now) continue;
     building.level += 1;
     building.buildEndsAt = null;
     state.log.push({
@@ -266,6 +267,13 @@ export function baseProduction(state: GameState): ProductionRates {
     const estateMul = estateProductionMul(state, tile.index);
     for (const key of Object.keys(rates) as (keyof ProductionRates)[]) rates[key] += y[key] * estateMul;
   }
+  // 거점 기본 생산(대표 요청 2026-12-26: 초반 120 고정). 거점이 서 있을 때만.
+  const flat = specs.territory.production.baseFlat;
+  if (flat && state.phase === 'playing' && capitalTiles(state).length > 0) {
+    rates.food += flat.food;
+    rates.wood += flat.wood;
+    rates.stone += flat.stone;
+  }
   // 본성 자원 건물(지금 스펙엔 없음)
   for (const def of specs.territory.castle.resourceBuildings) {
     if (!def.resource) continue;
@@ -303,11 +311,15 @@ export function hourlyProduction(state: GameState): ProductionRates {
   return rates;
 }
 
+/** 병사 1기 시간당 식량 유지비(대표 요청 2026-12-26: 병사 1명 시간당 곡물 5). */
+export function upkeepPerSoldier(): number {
+  return MGMT.recruit.upkeepFoodPerSoldier;
+}
+
+/** 시간당 식량 유지비 = 부대·예비 병사 수 × upkeepPerSoldier. */
 export function armyUpkeepPerHour(state: GameState): number {
-  return [...state.army, ...state.reserve].reduce((sum, squad) => {
-    const soldier = specs.soldiers.soldiers.find((s) => s.id === squad.soldierId);
-    return sum + econ(soldier?.stats.foodUpkeep ?? 2) * squad.count;
-  }, 0);
+  const soldiers = [...state.army, ...state.reserve].reduce((sum, squad) => sum + squad.count, 0);
+  return soldiers * upkeepPerSoldier();
 }
 
 // ── 징집·부대 ────────────────────────────────────────────────────────────────
@@ -326,6 +338,14 @@ export function recruitBuildingFor(state: GameState, soldierId: string): Buildin
     if (rule.kind === 'recruit' && rule.classes?.includes(classId)) return buildingOf(state, id);
   }
   return null;
+}
+
+/** 처음부터 모집할 수 있는 병종(새 대전 시작 부대 장창). 나머지는 군영 레벨마다 해제(draft.ts). */
+export const START_SOLDIERS: readonly string[] = ['long_spear'];
+
+/** 그 병종을 모집할 수 있게 해제했는가(시작 병종 또는 state.draft.unlocked). */
+export function soldierReleased(state: GameState, soldierId: string): boolean {
+  return START_SOLDIERS.includes(soldierId) || (state.draft?.unlocked ?? []).includes(soldierId);
 }
 
 /** 모집 건물의 병종 해금표(soldierUnlock)에서 그 병종이 열리는 건물 레벨. 표에 없으면 null(제한 없음). */
@@ -374,8 +394,35 @@ export function recruitCost(_soldierId: string, count: number, level = 1): Cost 
   return econCost(out);
 }
 
-export function recruitMinutes(count: number): number {
-  return Math.max(1, Math.round((MGMT.recruit.minutesPerSoldier * count) * 1));
+/**
+ * 모집 1회 시간(분). 대표 요청(2026-12-26): 5분 내외, 성능이 좋을수록 오래·안 좋을수록 빠르게.
+ * 병종 평가 점수(Lv.1)를 전체 병종 최저~최고 사이에서 0~1 로 놓고 orderMinutesMin~orderMinutesMax 로 옮긴다. 수량과 무관.
+ */
+export function recruitMinutes(soldierId: string): number {
+  const { orderMinutesMin: lo, orderMinutesMax: hi } = MGMT.recruit;
+  const t = soldierStrength01(soldierId);
+  return Math.max(1, Math.round(lo + (hi - lo) * t));
+}
+
+let strengthRange: { lo: number; hi: number } | null = null;
+
+/** 병종 평가 점수(표시용 soldierScore 와 같은 식, Lv.1). */
+export function soldierPower(soldier: Soldier): number {
+  const row = soldier.levels.find((l) => l.level === 1) ?? soldier.levels[0];
+  const s = soldier.stats;
+  return Math.round((row?.hp ?? 0) / 10 + (row?.atk ?? 0) * 2 + Math.max(0, (s.attackRange ?? 1) - 1) * 4 + (s.attackSpeed ?? 0) * 3 + (s.marchSpeed ?? 0) / 10);
+}
+
+/** 병종 강함 0(가장 약함)~1(가장 강함). 모르는 병종은 0.5. */
+export function soldierStrength01(soldierId: string): number {
+  const soldier = specs.soldiers.soldiers.find((s) => s.id === soldierId);
+  if (!soldier) return 0.5;
+  if (!strengthRange) {
+    const all = specs.soldiers.soldiers.map(soldierPower);
+    strengthRange = { lo: Math.min(...all), hi: Math.max(...all) };
+  }
+  const { lo, hi } = strengthRange;
+  return hi > lo ? Math.max(0, Math.min(1, (soldierPower(soldier) - lo) / (hi - lo))) : 0.5;
 }
 
 export interface RecruitCheck {
@@ -398,7 +445,7 @@ export function canRecruit(state: GameState, soldierId: string, count: number): 
     ok: false,
     reason: null,
     cost: recruitCost(soldierId, Math.max(1, count)),
-    minutes: recruitMinutes(Math.max(1, count)),
+    minutes: recruitMinutes(soldierId),
     queue: state.recruits.length,
     queueLimit: recruitQueueLimit(state),
     levelCap,
@@ -406,8 +453,8 @@ export function canRecruit(state: GameState, soldierId: string, count: number): 
   if (!soldier) return { ...base, reason: '알 수 없는 병종' };
   if (!building) return { ...base, reason: '모집할 수 있는 건물이 없습니다' };
   if (building.level < 1) return { ...base, reason: `${buildingDef(building.id)?.name ?? building.id}을(를) 먼저 건설하세요` };
-  const unlockAt = soldierUnlockLevelOf(building.id, soldierId);
-  if (unlockAt !== null && building.level < unlockAt) return { ...base, reason: `${buildingDef(building.id)?.name ?? building.id} Lv.${unlockAt} 달성 시 해제` };
+  // 대표 요청(2026-12-26): 군영 레벨 1·2·5·7·10·12 에서 한 종씩 해제한 병종만 모집한다.
+  if (!soldierReleased(state, soldierId)) return { ...base, reason: `${buildingDef(building.id)?.name ?? building.id}에서 먼저 해제하세요` };
   if (!Number.isFinite(count) || count < 1) return { ...base, reason: '수량이 올바르지 않습니다' };
   if (count > MGMT.recruit.batchMax) return { ...base, reason: `한 번에 최대 ${MGMT.recruit.batchMax}기까지 모집합니다` };
   if (state.recruits.length >= base.queueLimit) return { ...base, reason: `모집 대기열이 가득 찼습니다 (${base.queueLimit})` };
@@ -419,7 +466,10 @@ export function canRecruit(state: GameState, soldierId: string, count: number): 
   return { ...base, ok: true };
 }
 
-export function recruitSoldiers(state: GameState, soldierId: string, count: number): ActionResult {
+/**
+ * 모집 시작. `intoArmy` 면 끝날 때 예비 대신 부대에 넣는다(v2 모집 창: [+] 군대 추가 → 병종 고르기 → 모집 = 새 부대).
+ */
+export function recruitSoldiers(state: GameState, soldierId: string, count: number, opts: { intoArmy?: boolean } = {}): ActionResult {
   const check = canRecruit(state, soldierId, count);
   if (!check.ok) return { ok: false, reason: check.reason };
   if (check.free) state.freebies.recruit = Math.max(0, state.freebies.recruit - 1);
@@ -433,6 +483,7 @@ export function recruitSoldiers(state: GameState, soldierId: string, count: numb
     count,
     level,
     endsAt: state.clockMinutes + Math.max(1, Math.round(check.minutes * Math.max(0.15, 1 - recruitTimeReductionPct(state) / 100))),
+    ...(opts.intoArmy ? { intoArmy: true } : {}),
   });
   state.log.push({
     at: state.clockMinutes,
@@ -452,7 +503,27 @@ export function completeRecruits(state: GameState): void {
   const done = state.recruits.filter((r) => r.endsAt <= state.clockMinutes);
   if (done.length === 0) return;
   state.recruits = state.recruits.filter((r) => r.endsAt > state.clockMinutes);
-  for (const order of done) addReserve(state, order.soldierId, order.count, order.level);
+  for (const order of done) {
+    if (order.intoArmy) placeIntoArmy(state, order.soldierId, order.count, order.level);
+    else addReserve(state, order.soldierId, order.count, order.level);
+  }
+}
+
+/** 모집이 끝난 병사를 부대에 넣는다: 같은 병종·레벨 부대 충원 → 빈 슬롯에 새 부대 → 남으면 예비. */
+export function placeIntoArmy(state: GameState, soldierId: string, count: number, level: number): void {
+  let left = count;
+  const cap = squadCap(state);
+  const squad = squadOf(state, soldierId);
+  if (squad && squad.level === level) {
+    const add = Math.min(left, Math.max(0, cap - squad.count));
+    squad.count += add;
+    left -= add;
+  } else if (!squad && state.army.length < armyCap(state)) {
+    const add = Math.min(left, cap);
+    state.army.push({ soldierId, level, count: add, heroId: null, equipmentIds: [] });
+    left -= add;
+  }
+  if (left > 0) addReserve(state, soldierId, left, level);
 }
 
 export function addReserve(state: GameState, soldierId: string, count: number, level: number): void {

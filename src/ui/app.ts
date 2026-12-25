@@ -24,7 +24,7 @@ import {
   startTransfer,
 } from '../core/march';
 import { idleSquads, marchCarries } from '../core/squads';
-import { capitalIndex, outposts, startHoldingBuild, syncCastleLayout, tileLevel, tileLevelTier } from '../core/territory';
+import { capitalAnchor, capitalIndex, outposts, startHoldingBuild, syncCastleLayout, tileLevel, tileLevelTier } from '../core/territory';
 import { buildCastleView, buildScoutView, buildHoldingView, type YardSelection } from './territory-view';
 import {
   clampCamera,
@@ -1023,6 +1023,8 @@ export class App {
 
   protected selectTile(index: number): void {
     if (!this.state) return;
+    // 거점 2×2 는 4칸 어디를 눌러도 거점 1칸으로 고른다(대표 요청 2026-12-26).
+    if (this.state.phase === 'playing') index = capitalAnchor(this.state, index);
     // 출정 칸 고르기 중 다른 곳(출정 가능한 칸 밖)을 누르면 고르기를 끝낸다.
     if (this.sortieMode && !sortieTargets(this.state).includes(index)) this.sortieMode = false;
     this.state.selectedTile = index;
@@ -1441,7 +1443,7 @@ export class App {
     if (!tile) return;
     this.camera = { x: tile.x, y: tile.y, zoom: Math.max(1.1, this.camera.zoom) };
     this.panel = null;
-    if (state.phase !== 'choose-start') state.selectedTile = index;
+    if (state.phase !== 'choose-start') state.selectedTile = capitalAnchor(state, index);
     this.renderGame();
   }
 
@@ -1576,7 +1578,8 @@ export class App {
         result = startConstruction(state, a);
         break;
       case 'recruit':
-        result = recruitSoldiers(state, a, Number(b ?? 1));
+        // `recruit:<병종>:<수>:army` = 끝나면 부대에 바로 넣는다(v2 모집 창).
+        result = recruitSoldiers(state, a, Number(b ?? 1), { intoArmy: actionId.split(':')[3] === 'army' });
         break;
       case 'draft':
         result = a === 'reroll' ? rerollDraft(state) : a === 'pick' ? pickDraft(state, Number(b ?? -1)) : result;

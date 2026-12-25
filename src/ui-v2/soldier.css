@@ -5,7 +5,7 @@
 .v2-soldier-overlay,
 .v2-capture-overlay,
 .sw-release {
-  --u: calc(min(100vw, var(--v2-frame-max, 480px)) / 445);
+  --u: var(--v2-u, calc(min(100vw, 480px) / 445));
   --sw-ink: #524d4a;
   --sw-muted: #8c7b6b;
   --sw-line: #d9ccb6;

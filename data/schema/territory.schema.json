@@ -94,6 +94,11 @@
           "required": ["food", "wood", "stone"],
           "additionalProperties": { "type": "number", "minimum": 0 }
         },
+        "baseFlat": {
+          "type": "object",
+          "required": ["food", "wood", "stone"],
+          "additionalProperties": { "type": "number", "minimum": 0 }
+        },
         "plotPerLevel": { "type": "number", "minimum": 0 },
         "buildingBase": { "type": "number", "minimum": 0 },
         "buildingPerLevel": { "type": "number", "minimum": 0 }
@@ -134,6 +139,8 @@
           "required": ["fromLevel", "soldiersPerLevel", "maxSoldiers", "levelStep", "soldierByLevel"],
           "properties": {
             "fromLevel": { "type": "integer", "minimum": 1 },
+            "defensePerLevel": { "type": "number", "minimum": 0 },
+            "defenseMax": { "type": "number", "minimum": 0, "maximum": 0.9 },
             "soldiersPerLevel": { "type": "number", "minimum": 0 },
             "maxSoldiers": { "type": "integer", "minimum": 1 },
             "levelStep": { "type": "integer", "minimum": 1 },

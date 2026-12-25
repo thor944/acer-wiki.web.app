@@ -245,8 +245,9 @@ export interface DifficultySpec {
 
 export interface BuildRule {
   slots: number;
-  minutesBase: number;
-  minutesPerLevel: number;
+  /** 건설 시간(초) = secondsBase × 목표 레벨^secondsLevelPow */
+  secondsBase: number;
+  secondsLevelPow: number;
   costPerLevelMul: number;
   note?: string;
 }
@@ -254,6 +255,11 @@ export interface BuildRule {
 export interface RecruitRule {
   batchMax: number;
   minutesPerSoldier: number;
+  /** 모집 1회 시간(분): 가장 약한 병종 ~ 가장 강한 병종 */
+  orderMinutesMin: number;
+  orderMinutesMax: number;
+  /** 병사 1기 시간당 식량 유지비(경제 배율 없음) */
+  upkeepFoodPerSoldier: number;
   queueBase: number;
   costPerSoldier: Record<string, number>;
   levelCostMul: number;
@@ -312,6 +318,8 @@ export interface DraftRules {
   rerollCost: Record<string, number>;
   /** 선택지 하나를 고르면 모집되는 병사 수 */
   batch: number;
+  /** 병종 1종을 해제할 수 있는 군영 레벨 */
+  unlockLevels: number[];
   rules?: string[];
 }
 
@@ -773,6 +781,9 @@ export interface TileLevelSpec {
   enemyDefenderPerLevel: number;
   guards: {
     fromLevel: number;
+    /** 초소(토착 수비군) 수비 피해 감소: 영토 레벨당, 상한 */
+    defensePerLevel?: number;
+    defenseMax?: number;
     soldiersPerLevel: number;
     maxSoldiers: number;
     levelStep: number;
@@ -825,6 +836,9 @@ export interface TerritorySpec {
     costScaleNote?: string;
     /** 일반 영토(자원지가 아닌 내 땅) 1칸 */
     generalTile: { food: number; wood: number; stone: number };
+    /** 거점 기본 생산(시간당, 경제 배율 없음) */
+    baseFlat?: { food: number; wood: number; stone: number };
+    baseFlatNote?: string;
     /** 자원지: 레벨당 */
     plotPerLevel: number;
     /** 자원 건물 Lv.b 가 있는 자원지 칸 합계 = buildingBase + buildingPerLevel × b */
@@ -900,6 +914,9 @@ export interface TreasureSpec {
   provenance: string;
   source: { basis: string; note?: string };
   chestsPerCapture: number;
+  /** 상자 자원·동전 수량 단위(최소값) */
+  chestUnit?: number;
+  chestUnitNote?: string;
   grades: { id: ChestGradeId; name: string }[];
   /** 영토 단계(easy~hell)별 [하급, 중급, 상급] 가중치 */
   gradeWeightsByTier: Record<string, [number, number, number]>;

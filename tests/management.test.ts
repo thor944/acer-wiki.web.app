@@ -1,7 +1,7 @@
 import { givePolicy } from './support-policy';
 import { describe, expect, it } from 'vitest';
 import { specs } from '../src/spec';
-import { advanceTime, chooseStart, createGame } from '../src/core/game';
+import { advanceSeconds, advanceTime, chooseStart, createGame } from '../src/core/game';
 import {
   activeBuilds,
   armyUpkeepPerHour,
@@ -48,7 +48,8 @@ describe('건설·업그레이드', () => {
     expect(check.targetLevel).toBe(1);
     // map.json 비용 × 경제 배율(1/10, 올림)
     expect(check.cost).toEqual({ wood: 10, stone: 8 });
-    expect(check.minutes).toBe(specs.management.build.minutesBase + specs.management.build.minutesPerLevel);
+    // 대표 요청(2026-12-26): 처음 짓기 10초
+    expect(check.minutes * 60).toBeCloseTo(specs.management.build.secondsBase, 6);
     // 목표 레벨이 오르면 비용이 배율만큼 커진다
     expect(buildCost(state, 'barracks', 2).wood).toBe(Math.ceil(100 * specs.management.build.costPerLevelMul * specs.territory.production.costScale - 1e-9));
   });
@@ -63,10 +64,10 @@ describe('건설·업그레이드', () => {
     expect(activeBuilds(state)).toHaveLength(1);
     expect(activeBuilds(state)[0].buildEndsAt).toBeGreaterThan(state.clockMinutes);
 
-    // 타이머가 끝나기 전에는 레벨이 오르지 않는다
-    advanceTime(state, 5);
+    // 타이머(10초)가 끝나기 전에는 레벨이 오르지 않는다
+    advanceSeconds(state, 5);
     expect(buildingLevel(state, 'barracks')).toBe(0);
-    advanceTime(state, 30);
+    advanceSeconds(state, 5);
     expect(buildingLevel(state, 'barracks')).toBe(1);
     expect(activeBuilds(state)).toHaveLength(0);
     expect(state.log.some((l) => l.text.includes('완공'))).toBe(true);
@@ -141,7 +142,8 @@ describe('저장 상한·생산', () => {
     const state = started();
     const armyUpkeep = armyUpkeepPerHour(state);
     state.reserve.push({ soldierId: 'long_spear', level: 1, count: 2, heroId: null, equipmentIds: [] });
-    expect(armyUpkeepPerHour(state)).toBeCloseTo(armyUpkeep + 4 * specs.territory.production.costScale, 9);
+    // 대표 요청(2026-12-26): 병사 1기 시간당 식량 5
+    expect(armyUpkeepPerHour(state)).toBe(armyUpkeep + 2 * specs.management.recruit.upkeepFoodPerSoldier);
   });
 });
 

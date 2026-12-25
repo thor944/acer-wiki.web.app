@@ -3,7 +3,7 @@
  * 위치·크기는 445×731 캡처에서 잰 값 × --u(= 프레임 너비/445).
  */
 .v2-army-overlay {
-  --u: calc(min(100vw, var(--v2-frame-max, 480px)) / 445);
+  --u: var(--v2-u, calc(min(100vw, 480px) / 445));
   --aw-card: #e7dbc6;
   --aw-body: #f7efde;
   --aw-ink: #524d4a;

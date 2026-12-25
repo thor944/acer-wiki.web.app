@@ -1,6 +1,8 @@
 import { specs } from '../spec';
+import { durationText, nowMinutes } from '../core/economy';
 import { troopsPanel } from './troops-panel';
-import { factionTerritoryCount, ownedTiles } from '../core/game';
+import { factionTerritoryCount } from '../core/game';
+import { territoryTileCount } from '../core/territory';
 import { beaconWarnMinutes, threatViews } from '../core/ai';
 import { heroSkillSummary } from '../core/hero-skills';
 import { gradeName, talentSlots, talentViews } from '../core/talents';
@@ -669,7 +671,7 @@ function buildingBody(ctx: PanelContext, tab: string): HTMLElement {
         span(buildingName(skin, def), 'building-name'),
         span(level > 0 ? `Lv.${level}` : t(skin, 'notBuilt', '미건설'), 'building-level'),
         span(
-          building?.buildEndsAt ? `${Math.max(0, building.buildEndsAt - state.clockMinutes)}${t(skin, 'minutesShort', '분')}` : def.effect,
+          building?.buildEndsAt ? durationText(Math.max(0, building.buildEndsAt - nowMinutes(state))) : def.effect,
           'building-effect',
         ),
       );
@@ -711,7 +713,7 @@ function buildingBody(ctx: PanelContext, tab: string): HTMLElement {
       const item = el('div', { className: `building-item${check.ok ? '' : ' locked'}` });
       item.dataset.building = def.id;
       const status = building?.buildEndsAt
-        ? `${t(skin, 'buildingNow', '건설 중')} ${Math.max(0, building.buildEndsAt - state.clockMinutes)}${t(skin, 'minutesShort', '분')}`
+        ? `${t(skin, 'buildingNow', '건설 중')} ${durationText(Math.max(0, building.buildEndsAt - nowMinutes(state)))}`
         : level >= def.maxLevel
           ? t(skin, 'maxLevel', '최대 레벨')
           : check.reason ?? '';
@@ -723,7 +725,7 @@ function buildingBody(ctx: PanelContext, tab: string): HTMLElement {
       );
       const label = level > 0 ? `${t(skin, 'upgrade', '업그레이드')} → Lv.${level + 1}` : t(skin, 'build', '건설');
       const action = actButton(ctx, label, `build:${def.id}`, !check.ok, check.reason ?? '');
-      item.append(actionRow(action, check.ok ? span(`${costText(skin, check.cost)} · ${check.minutes}${t(skin, 'minutesShort', '분')}`, 'action-hint') : null));
+      item.append(actionRow(action, check.ok ? span(`${costText(skin, check.cost)} · ${durationText(check.minutes)}`, 'action-hint') : null));
       list.append(item);
     }
     body.append(list);
@@ -955,7 +957,7 @@ function emptySquadCard(ctx: PanelContext, index: number): HTMLElement {
   return card;
 }
 
-/** 3지선다 랜덤 모집 카드 하나. 카드 전체가 버튼(누르면 부대에 편성/충원). */
+/** 병종 해제 3지선다 카드 하나. 카드 전체가 버튼(누르면 그 병종을 모집할 수 있게 연다). */
 function draftCard(ctx: PanelContext, index: number, soldierId: string): HTMLElement {
   const { skin, state } = ctx;
   const soldier = specs.soldiers.soldiers.find((s) => s.id === soldierId);
@@ -986,9 +988,7 @@ function draftCard(ctx: PanelContext, index: number, soldierId: string): HTMLEle
     );
     card.append(stats);
   }
-  const where = check.toSquad > 0 ? `${t(skin, 'army', '부대')} +${check.toSquad}` : `${t(skin, 'reserve', '예비')} +${check.toReserve}`;
-  card.append(span(`×${check.count} · ${where}`, 'draft-card-place'));
-  card.append(span(check.freeTicket ? t(skin, 'freeTicket', '무료 모집권') : costText(skin, check.cost), 'draft-card-cost'));
+  card.append(span(`${t(skin, 'draftUnlockLeft', '남은 해제')} ${check.picksLeft}`, 'draft-card-place'));
   if (!check.ok && check.reason) card.append(span(check.reason, 'draft-card-reason'));
   return card;
 }
@@ -1071,7 +1071,7 @@ function armyBody(ctx: PanelContext): HTMLElement {
     item.append(
       actionRow(
         actButton(ctx, `${t(skin, 'recruit', '모집')} ×${count}`, `recruit:${soldier.id}:${count}`, !check.ok, check.reason ?? ''),
-        span(`${costText(skin, recruitCost(soldier.id, count))} · ${recruitMinutes(count)}${t(skin, 'minutesShort', '분')}`, 'action-hint'),
+        span(`${costText(skin, recruitCost(soldier.id, count))} · ${recruitMinutes(soldier.id)}${t(skin, 'minutesShort', '분')}`, 'action-hint'),
       ),
     );
     groups.append(item);
@@ -1190,7 +1190,7 @@ function shopBody(ctx: PanelContext): HTMLElement {
     const cap = storageCapFor(state, res.id);
     body.append(row(resourceName(ctx.skin, res.id, res.name), rate !== undefined ? `${Math.round(amount)} / ${cap}  (+${Math.round(rate)}/h)` : `${amount}`));
   }
-  body.append(row(t(ctx.skin, 'territory', '영지'), `${ownedTiles(state).length}칸`));
+  body.append(row(t(ctx.skin, 'territory', '영지'), `${territoryTileCount(state)}칸`));
   body.append(row(t(ctx.skin, 'army', '부대'), `${state.army.reduce((n, s) => n + s.count, 0)}기`));
   body.append(el('p', { className: 'panel-note', textContent: '상점·과금은 싱글모드에 없습니다. 자원 생산·저장 현황만 보여줍니다.' }));
   return body;

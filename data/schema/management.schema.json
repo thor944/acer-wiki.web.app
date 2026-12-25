@@ -55,8 +55,8 @@
       "type": "object",
       "required": [
         "slots",
-        "minutesBase",
-        "minutesPerLevel",
+        "secondsBase",
+        "secondsLevelPow",
         "costPerLevelMul"
       ],
       "properties": {
@@ -64,13 +64,13 @@
           "type": "integer",
           "minimum": 1
         },
-        "minutesBase": {
+        "secondsBase": {
           "type": "number",
-          "minimum": 0
+          "minimum": 1
         },
-        "minutesPerLevel": {
+        "secondsLevelPow": {
           "type": "number",
-          "minimum": 0
+          "minimum": 1
         },
         "costPerLevelMul": {
           "type": "number",
@@ -86,6 +86,9 @@
       "required": [
         "batchMax",
         "minutesPerSoldier",
+        "orderMinutesMin",
+        "orderMinutesMax",
+        "upkeepFoodPerSoldier",
         "queueBase",
         "costPerSoldier",
         "levelCostMul",
@@ -97,6 +100,18 @@
           "minimum": 1
         },
         "minutesPerSoldier": {
+          "type": "number",
+          "minimum": 0
+        },
+        "orderMinutesMin": {
+          "type": "number",
+          "minimum": 0
+        },
+        "orderMinutesMax": {
+          "type": "number",
+          "minimum": 0
+        },
+        "upkeepFoodPerSoldier": {
           "type": "number",
           "minimum": 0
         },
@@ -354,7 +369,8 @@
         "choices",
         "freeRerolls",
         "rerollCost",
-        "batch"
+        "batch",
+        "unlockLevels"
       ],
       "additionalProperties": false,
       "properties": {
@@ -373,6 +389,13 @@
         "batch": {
           "type": "integer",
           "minimum": 1
+        },
+        "unlockLevels": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 1
+          }
         },
         "rules": {
           "type": "array",

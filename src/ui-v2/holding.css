@@ -1,6 +1,6 @@
 /* v2 외부 영토(초소·성주성) 안 화면 — 영지 안(interior.css) 그림을 그대로 쓰고 --u 를 줄여 작게 보인다. */
 .v2-holding-scene {
-  --u: calc(min(100vw, var(--v2-frame-max, 480px)) / 445 * 0.86);
+  --u: calc(var(--v2-u, calc(min(100vw, 480px) / 445)) * 0.86);
 }
 
 .v2-holding-scene .v2-castle {

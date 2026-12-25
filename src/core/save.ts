@@ -1,4 +1,4 @@
-import { buildingDef } from './management';
+import { buildingDef, START_SOLDIERS } from './management';
 import type { GameState, MarchState } from './types';
 import { ECON_VERSION, STATE_VERSION } from './game';
 import { costScale } from './economy';
@@ -8,7 +8,7 @@ import { isTilePack, packTiles, unpackTiles } from './tile-pack';
 import { emptyCastle, resourceBuildingForPlot, syncCastleLayout, syncHoldingLayout } from './territory';
 import { equipmentEffectEntry, specs } from '../spec';
 import { initialOptions } from './exclusive-options';
-import { normalizeDraft } from './draft';
+import { draftPicksEarned, normalizeDraft } from './draft';
 import { normalizeHospital } from './hospital';
 import { normalizeGovernance } from './governance';
 import { normalizePolicyResearch } from './policy-research';
@@ -230,7 +230,14 @@ function normalize(state: GameState): GameState {
   state.buildings = (state.buildings ?? []).filter((b) => buildingDef(b.id) !== null);
   state.recruits = state.recruits ?? [];
   // 부대 편성 랜덤 모집: 필드가 없는 예전 세이브는 회차 0·무료 다시 뽑기 그대로로 시작한다.
+  const hadUnlocked = Array.isArray((state.draft as { unlocked?: unknown } | undefined)?.unlocked);
   state.draft = normalizeDraft(state.draft);
+  if (!hadUnlocked) {
+    // 해제 목록이 없던 세이브: 이미 가진(부대·예비·모집 중) 병종은 해제한 것으로 치고, 그만큼 해제 횟수를 쓴 것으로 본다.
+    const owned = [...state.army, ...(state.reserve ?? []), ...state.recruits].map((s) => s.soldierId).filter((id) => !START_SOLDIERS.includes(id));
+    state.draft.unlocked = [...new Set(owned)];
+    state.draft.picks = Math.min(draftPicksEarned(state), state.draft.unlocked.length);
+  }
   state.trainings = Array.isArray(state.trainings) ? state.trainings : [];
   state.heroes = state.heroes ?? [];
   state.equipment = state.equipment ?? [];

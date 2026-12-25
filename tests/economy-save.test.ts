@@ -21,10 +21,10 @@ describe('경제 틱', () => {
     expect(state.army[0]).toMatchObject({ soldierId: 'long_spear', count: bonus.startSoldiers });
   });
 
-  it('식량 소비는 부대의 병종별 foodUpkeep 합이다', () => {
+  it('식량 소비는 병사 수 × 1기 시간당 식량 5 다(대표 요청 2026-12-26)', () => {
     const state = createGame('normal', 2);
-    // 장창 foodUpkeep 2 × 2마리 × 경제 배율
-    expect(armyUpkeepPerHour(state)).toBeCloseTo(4 * specs.territory.production.costScale, 9);
+    const soldiers = state.army.reduce((n, s) => n + s.count, 0);
+    expect(armyUpkeepPerHour(state)).toBe(soldiers * 5);
   });
 
   it('시간이 흐르면 식량이 소비되고 저장 상한을 넘지 않는다', () => {
@@ -39,13 +39,15 @@ describe('경제 틱', () => {
     expect(state.resources.wood).toBeLessThanOrEqual(storageCap(specs.map));
   });
 
-  it('자원지가 없어도 일반 영토는 식량·목재·석재를 칸마다 +1/시간 낸다', () => {
+  it('거점(2×2)은 기본 생산 120 을 내고, 거점 밖 일반 영토는 칸마다 +1/시간 더한다', () => {
     const state = started();
     const noPlot = { ...state, tiles: state.tiles.map((t) => ({ ...t, plot: null })) };
     const mine = noPlot.tiles.filter((t) => t.owner === noPlot.playerId).length;
     noPlot.resources.wood = 0;
     advanceTime(noPlot, 60);
-    expect(noPlot.resources.wood).toBeCloseTo(mine * specs.territory.production.generalTile.wood, 6);
+    // 시작 영지는 거점 2×2 뿐이라 정확히 120
+    expect(mine).toBe(4);
+    expect(noPlot.resources.wood).toBeCloseTo(120, 6);
   });
 });
 

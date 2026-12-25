@@ -10,7 +10,7 @@
  */
 import { specs } from '../spec';
 import { neighbors } from './mapgen';
-import { holdingBuildCostRaw, holdingBuildMinutes, lordCastleLevel } from './territory';
+import { aiOutpostBuildMinutes, holdingBuildCostRaw, lordCastleLevel } from './territory';
 import { territoryCount } from './management';
 import type { AiOutpost, Faction, GameState } from './types';
 
@@ -132,7 +132,7 @@ export function aiOutpostTick(state: GameState, faction: Faction, minutes: numbe
   if (wantNew && site === null) noSiteAt.set(faction, tiles);
   if (site !== null) {
     faction.materials -= newCost;
-    list.push({ index: site, level: 0, buildEndsAt: state.clockMinutes + holdingBuildMinutes(1) });
+    list.push({ index: site, level: 0, buildEndsAt: state.clockMinutes + aiOutpostBuildMinutes(1) });
     return;
   }
   const next = [...list].filter((o) => o.level < maxLevel()).sort((a, b) => a.level - b.level || a.index - b.index)[0];
@@ -140,5 +140,5 @@ export function aiOutpostTick(state: GameState, faction: Faction, minutes: numbe
   const cost = aiOutpostCost(next.level + 1);
   if (faction.materials < cost) return;
   faction.materials -= cost;
-  next.buildEndsAt = state.clockMinutes + holdingBuildMinutes(next.level + 1);
+  next.buildEndsAt = state.clockMinutes + aiOutpostBuildMinutes(next.level + 1);
 }

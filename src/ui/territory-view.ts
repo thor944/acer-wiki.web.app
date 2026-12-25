@@ -1,4 +1,5 @@
 import { specs } from '../spec';
+import { buildDurationMinutes, durationText } from '../core/economy';
 import type { BuildingDef } from '../spec/types';
 import { activeBuilds, buildingDef, buildingLevel, canBuild, soldierNameOf } from '../core/management';
 import {
@@ -260,7 +261,7 @@ export function buildCastleView(skin: Skin, state: GameState, sel: YardSelection
     const b = state.buildings.find((x) => x.id === id);
     const level = b?.level ?? 0;
     const left = minutesLeft(state, b?.buildEndsAt ?? null);
-    const total = specs.management.build.minutesBase + specs.management.build.minutesPerLevel * (level + 1);
+    const total = buildDurationMinutes(level + 1);
     yard.append(
       sceneCell(nameOf(skin, id), levelStatus(skin, level, left, !!b?.buildEndsAt), () => handlers.select({ kind: 'building', id }), {
         cls: `yard-building${level > 0 ? ' built' : ''}${b?.buildEndsAt ? ' building' : ''}`,
@@ -347,7 +348,7 @@ function upgradeSheet(skin: Skin, state: GameState, id: string, handlers: Territ
   const label = level > 0 ? `${t(skin, 'upgrade', '업그레이드')} Lv.${check.targetLevel}` : `${t(skin, 'construct', '건설')} Lv.1`;
   const btn = button(label, () => handlers.build(id), { class: 'sheet-action primary', disabled: !check.ok, dataset: { action: `build:${id}` } });
   sheet.append(
-    el('div', { className: 'sheet-row' }, [btn, span(check.ok ? `${costText(skin, check.cost)} · ${check.minutes}${t(skin, 'minutesShort', '분')}` : (check.reason ?? ''), check.ok ? 'sheet-cost' : 'sheet-reason')]),
+    el('div', { className: 'sheet-row' }, [btn, span(check.ok ? `${costText(skin, check.cost)} · ${durationText(check.minutes)}` : (check.reason ?? ''), check.ok ? 'sheet-cost' : 'sheet-reason')]),
   );
   // 모집 건물(군영 등)은 건물 정보 모달의 [병사 모집] 탭으로 바로 간다.
   if (level > 0 && specs.management.buildings[id]?.kind === 'recruit') {
@@ -472,7 +473,7 @@ function buildPopup(skin: Skin, state: GameState, tab: BuildTab, handlers: Terri
       busyMinutes: b?.buildEndsAt ? minutesLeft(state, b.buildEndsAt) : null,
       ok: check.ok,
       targetLevel: check.targetLevel,
-      note: check.ok ? `${costText(skin, check.cost)} · ${check.minutes}${t(skin, 'minutesShort', '분')}` : (check.reason ?? ''),
+      note: check.ok ? `${costText(skin, check.cost)} · ${durationText(check.minutes)}` : (check.reason ?? ''),
       onBuild: () => handlers.build(id),
       action: `build:${id}`,
     };
@@ -513,7 +514,7 @@ function holdingBuildPopup(skin: Skin, state: GameState, index: number, tab: Hol
       busyMinutes: b?.buildEndsAt ? minutesLeft(state, b.buildEndsAt) : null,
       ok: check.ok,
       targetLevel: check.targetLevel,
-      note: check.ok ? `${costText(skin, check.cost)} · ${check.minutes}${t(skin, 'minutesShort', '분')}` : (check.reason ?? ''),
+      note: check.ok ? `${costText(skin, check.cost)} · ${durationText(check.minutes)}` : (check.reason ?? ''),
       onBuild: () => handlers.holdingBuild(index, id),
       action: `hbuild:${id}`,
     };
@@ -621,7 +622,7 @@ export function buildHoldingView(
           dataset: { building: b.id, cell: String(cell) },
           art: buildingArt(b.id),
           badge: b.level > 0 ? String(b.level) : '',
-          ...(b.buildEndsAt ? { timerPct: 100 - (left / Math.max(1, H.buildMinutesBase + H.buildMinutesPerLevel * (b.level + 1))) * 100 } : {}),
+          ...(b.buildEndsAt ? { timerPct: 100 - (left / Math.max(1 / 60, buildDurationMinutes(b.level + 1))) * 100 } : {}),
         }),
         col,
         row,
@@ -750,7 +751,7 @@ function holdingSheet(
       disabled: !check.ok,
       dataset: { action: `hbuild:${sel.id}` },
     });
-    sheet.append(el('div', { className: 'sheet-row' }, [btn, span(check.ok ? `${costText(skin, check.cost)} · ${check.minutes}${t(skin, 'minutesShort', '분')}` : (check.reason ?? ''), check.ok ? 'sheet-cost' : 'sheet-reason')]));
+    sheet.append(el('div', { className: 'sheet-row' }, [btn, span(check.ok ? `${costText(skin, check.cost)} · ${durationText(check.minutes)}` : (check.reason ?? ''), check.ok ? 'sheet-cost' : 'sheet-reason')]));
     return sheet;
   }
   // 가운데(영토 표식): 주둔 부대 배치

@@ -13,23 +13,24 @@
   },
   "build": {
     "slots": 2,
-    "minutesBase": 15,
-    "minutesPerLevel": 10,
+    "secondsBase": 10,
+    "secondsLevelPow": 2,
     "costPerLevelMul": 1.6,
-    "note": "건설/업그레이드 시간 = minutesBase + minutesPerLevel × 목표 레벨, 비용 = map.json cost × costPerLevelMul^(목표 레벨-1). 건물 레벨은 거점 레벨을 넘을 수 없다(거점 = 모든 건물 레벨의 상한, map.json capital.effect)."
+    "note": "건설/업그레이드 시간(초) = secondsBase × 목표 레벨^secondsLevelPow(Lv.1 10초 · Lv.2 40초 · Lv.3 1분 30초 · Lv.5 4분 10초 · Lv.10 16분 40초 · Lv.20 1시간 6분 40초, 대표 요청 2026-12-26), 비용 = map.json cost × costPerLevelMul^(목표 레벨-1). 건물 레벨은 거점 레벨을 넘을 수 없다(거점 = 모든 건물 레벨의 상한, map.json capital.effect)."
   },
   "recruit": {
     "batchMax": 10,
     "minutesPerSoldier": 3,
+    "orderMinutesMin": 3,
+    "orderMinutesMax": 7,
+    "upkeepFoodPerSoldier": 5,
     "queueBase": 6,
     "costPerSoldier": {
-      "food": 30,
-      "wood": 8,
-      "coin": 4
+      "food": 100
     },
     "levelCostMul": 1.6,
     "trainMinutesPerLevel": 20,
-    "note": "Lv.L 병사 1기 비용 = costPerSoldier × levelCostMul^(L-1), 시간 = minutesPerSoldier × 수량(훈련장·정책으로 감소). 훈련은 비용을 바로 내고 trainMinutesPerLevel × 목표 레벨 분 뒤 레벨이 오른다(병종당 1개, 모집 시간 감소 효과 적용). 승급패는 시간 없이 바로 올린다."
+    "note": "Lv.L 병사 1기 비용 = costPerSoldier × levelCostMul^(L-1)(식량만, 경제 배율 적용 → Lv.1 1기 식량 10). 모집 1회 시간 = 병종 평가 점수에 따라 orderMinutesMin~orderMinutesMax 분(약할수록 빠르고 강할수록 오래, 수량과 무관, 훈련장·정책으로 감소). 유지비 = 병사 1기당 시간당 식량 upkeepFoodPerSoldier(경제 배율 없음). 훈련은 비용을 바로 내고 trainMinutesPerLevel × 목표 레벨 분 뒤 레벨이 오른다(병종당 1개, 모집 시간 감소 효과 적용). 승급패는 시간 없이 바로 올린다."
   },
   "buildings": {
     "capital": {
@@ -335,7 +336,9 @@
       "coin": 15
     },
     "batch": 5,
+    "unlockLevels": [1, 2, 5, 7, 10, 12],
     "rules": [
+      "대표 요청(2026-12-26): 병종 해제는 군영 레벨 unlockLevels(1·2·5·7·10·12)에 도달할 때마다 딱 1종씩. 후보는 아직 해제하지 않은 병종 중 랜덤 choices 가지(군영 레벨 이하 해금표에서 먼저, 모자라면 다음 해금 레벨 병종으로 채움), 회차마다 무료 초기화 freeRerolls 회, 그 뒤는 rerollCost(동전). 해제는 병사를 주지 않고 모집할 수 있는 병종만 연다. 시작 병종(장창)은 처음부터 해제돼 있다. 아래 예전 규칙(batch 기 즉시 편성)은 쓰지 않는다.",
       "부대 편성 랜덤 모집: 군영(barracks) 레벨 이하에서 해금된 병종(buildings.barracks.soldierUnlock) 풀에서 중복 없이 choices 가지를 뽑는다(대전 시드·모집 회차·다시 뽑기 횟수로 정해지는 결정적 난수).",
       "선택지를 고르면 Lv.1 병사 batch 기를 모집 비용(recruit.costPerSoldier × batch)을 내고 바로 같은 병종 부대에 충원하거나 빈 부대 슬롯에 편성한다. 부대가 가득하면 예비 병력으로 들어간다.",
       "모집 1회마다 다시 뽑기 freeRerolls 회가 무료이고, 그 뒤로는 rerollCost 를 낸다. 고르면 다음 회차가 시작되고 무료 횟수가 다시 채워진다.",

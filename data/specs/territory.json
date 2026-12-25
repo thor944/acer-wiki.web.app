@@ -64,6 +64,8 @@
     "costScale": 0.1,
     "costScaleNote": "생산을 위 숫자 그대로 쓰면서 경제 규모를 맞추려고, 식량·목재·석재·철로 매기는 값(건설·모집·훈련·치료·제작·점령 비용, 시작 자원, 창고 용량, 병사 식량 소비, 보상, 거래 재고, 선물, 정책 기본 생산 +N, 부산물)에 이 배율을 곱한다. 비용은 올림(최소 1). 동전·아이템은 그대로. AI 세력 내부 경제(invasion.growth)는 그대로.",
     "generalTile": { "food": 1, "wood": 1, "stone": 1 },
+    "baseFlat": { "food": 120, "wood": 120, "stone": 120 },
+    "baseFlatNote": "대표 요청(2026-12-26): 초반 기본 생산량 120 고정. 거점(2×2 = 1칸)이 식량·목재·석재 각 시간당 baseFlat 을 낸다(경제 배율 없음). 거점 4칸은 일반 영토 생산을 따로 내지 않는다.",
     "plotPerLevel": 2,
     "buildingBase": 10,
     "buildingPerLevel": 10
@@ -107,9 +109,11 @@
     },
     "plotBonus": 1,
     "structureBonus": 2,
-    "claimFoodPerLevel": 2,
+    "claimFoodPerLevel": 0,
     "guards": {
-      "fromLevel": 6,
+      "fromLevel": 1,
+      "defensePerLevel": 0.02,
+      "defenseMax": 0.5,
       "soldiersPerLevel": 0.4,
       "maxSoldiers": 16,
       "levelStep": 4,

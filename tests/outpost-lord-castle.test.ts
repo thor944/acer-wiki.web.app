@@ -75,11 +75,11 @@ describe('초소 → 성주성', () => {
     expect(canBuildHolding(state, tile.index, 'outpost').reason).toBe('최대 레벨입니다');
   });
 
-  it('레벨업 비용·시간은 외부 영토 공통 규칙(×1.6/레벨, 10+5×레벨 분)', () => {
+  it('레벨업 비용·시간은 외부 영토 공통 규칙(×1.6/레벨, 10초 × 레벨²)', () => {
     // 스펙 비용 × 경제 배율(1/10, 올림)
     expect(holdingBuildCost('outpost', 1)).toEqual({ wood: 16, stone: 20 });
     expect(holdingBuildCost('outpost', 5)).toEqual({ wood: Math.ceil(Math.ceil(160 * 1.6 ** 4) / 10), stone: Math.ceil(Math.ceil(200 * 1.6 ** 4) / 10) });
-    expect([1, 2, 3, 4, 5].map(holdingBuildMinutes)).toEqual([15, 20, 25, 30, 35]);
+    expect([1, 2, 3, 4, 5].map((l) => Math.round(holdingBuildMinutes(l) * 60))).toEqual([10, 40, 90, 160, 250]);
   });
 
   it('초소는 거점 레벨과 상관없이 성주성을 합쳐 20곳까지', () => {

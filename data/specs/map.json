@@ -350,9 +350,9 @@
       "capPerBuildingLevel": 500
     },
     "claimCost": {
-      "foodPerTile": 15,
-      "foodPerPlotLevel": 10,
-      "foodPerStructure": 20
+      "foodPerTile": 0,
+      "foodPerPlotLevel": 0,
+      "foodPerStructure": 0
     },
     "foodConsumptionPerSoldier": "spec.soldiers.stats.foodUpkeep per hour",
     "note": "10분 틱마다 자원지 산출×(점령 타일 수)을 더하고, 병사 식량 소비를 뺀다."

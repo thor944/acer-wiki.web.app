@@ -19,6 +19,8 @@ import {
   canBuildHolding,
   castleBuildingAt,
   capitalIndex,
+  capitalTiles,
+  guardOutpostDefense,
   ensureHolding,
   garrisonCap,
   holdingAt,
@@ -381,7 +383,12 @@ describe('외부 영토 — 자원 건물(농장·벌목장·채석장) · 생�
     expect([1, 2, 3, 4, 5].map((l) => plotYield(l, l))).toEqual([20, 30, 40, 50, 60]);
     expect(plotYield(5, 1)).toBe(20);
     const state = started();
-    const plain = state.tiles.find((t) => t.owner === state.playerId && !t.plot)!;
+    // 거점 2×2 는 따로 생산하지 않는다(기본 생산 120 으로 낸다). 거점 밖 일반 영토 1칸은 +1.
+    const square = capitalTiles(state);
+    expect(square).toHaveLength(4);
+    for (const idx of square) expect(tileYield(state, idx)).toEqual({ food: 0, wood: 0, stone: 0, iron: 0 });
+    const plain = state.tiles.find((t) => t.owner === null && !t.plot && isAdjacentToMe(state, t.index))!;
+    plain.owner = state.playerId;
     expect(tileYield(state, plain.index)).toEqual({ food: 1, wood: 1, stone: 1, iron: 0 });
   });
 
@@ -447,7 +454,7 @@ describe('외부 영토 — 자원 건물(농장·벌목장·채석장) · 생�
     expect(tileLevelShares(200)).toHaveLength(L.maxLevel);
   });
 
-  it('쉬움 땅은 수비군이 없고, 입문 이상 무주지는 토착 수비군을 이겨야 얻으며 지면 부대만 잃는다', () => {
+  it('모든 무주지에 초소가 있고(쉬움 땅도), 초소 수비군을 이겨야 얻으며 지면 부대만 잃는다', () => {
     const state = started();
     const cap = state.tiles[capitalIndex(state)];
     const L = specs.territory.tileLevel;
@@ -462,10 +469,11 @@ describe('외부 영토 — 자원 건물(농장·벌목장·채석장) · 생�
     const farLv = tileLevel(state, far.index);
     expect(farLv).toBeGreaterThan(near);
     const g = tileGuards(state, far.index)!;
-    expect(g.count).toBe(Math.min(L.guards.maxSoldiers, Math.round((farLv - 1) * L.guards.soldiersPerLevel)));
+    expect(g.count).toBe(Math.min(L.guards.maxSoldiers, Math.max(1, Math.round((farLv - 1) * L.guards.soldiersPerLevel))));
     expect(g.level).toBe(guardSoldierLevel(farLv));
-    // 쉬움 땅(거점 주변)은 수비군 없이 식량만 내면 얻는다
-    expect(tileGuards(state, target.index)).toBeNull();
+    // 대표 요청(2026-12-26): 쉬움 땅(거점 주변)도 초소가 지킨다. 초소 방어는 영토 레벨마다 다르다.
+    expect(tileGuards(state, target.index)).not.toBeNull();
+    expect(guardOutpostDefense(state, far.index)).toBeGreaterThan(guardOutpostDefense(state, target.index));
     // 수비군이 있는 먼 땅을 1기로 치면 진다(옆 칸을 내 땅으로 만들어 닿게 한다)
     const side = state.tiles.find((t) => t.y === far.y && Math.abs(t.x - far.x) === 1)!;
     side.owner = state.playerId;

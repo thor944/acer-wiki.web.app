@@ -15,9 +15,10 @@
 }
 
 .v2-root .v2-stage {
-  --u: calc(min(100vw, var(--v2-frame-max)) / 445);
+  --u: var(--v2-u, calc(min(100vw, 480px) / 445));
   position: relative;
-  width: min(100%, var(--v2-frame-max));
+  /* 폭을 고정하지 않는다: 지도는 화면을 꽉 채우고, UI 는 --u 로 화면에 맞춰 줄어든다. */
+  width: 100%;
   height: 100%;
   overflow: hidden;
   background: #cea263;
