@@ -2,6 +2,7 @@ import { specs, soldierById } from '../spec';
 import { attackTile } from './combat';
 import { nextJointArrival, resolveJointArrival } from './joint-attack';
 import { canClaim, claimTile } from './game';
+import { landStaminaCost, spendStamina, staminaNow } from './lands';
 import { rewardText } from './treasure';
 import { neighbors } from './mapgen';
 import { allyStepSpeedMul } from './embassy';
@@ -286,6 +287,26 @@ export function planRoute(state: GameState, from: number, to: number, spt: numbe
 }
 
 /** 경로 칸마다 닿는 시각(칸별 시간은 planRoute 가 정한다). */
+/** 둔전: 그 칸에 머무는 0칸 '행군'(seconds 뒤 도착 = 둔전 끝). */
+function stayPlan(at: number, seconds: number): RoutePlan {
+  return {
+    ok: true,
+    reason: null,
+    from: at,
+    to: at,
+    via: null,
+    path: [at],
+    tiles: 0,
+    fastTiles: 0,
+    speedMul: 1,
+    secondsPerTile: 0,
+    seconds,
+    baseSeconds: seconds,
+    nearTiles: 0,
+    stepSeconds: [],
+  };
+}
+
 function waypoints(plan: RoutePlan, departAt: number): MarchWaypoint[] {
   const out: MarchWaypoint[] = [{ index: plan.path[0], at: departAt }];
   let t = departAt;
@@ -459,6 +480,9 @@ function claimCheck(state: GameState, index: number, ids?: readonly string[]) {
   if (capital < 0) return fail('거점이 없습니다');
   const claim = canClaim(state, index);
   if (!claim.ok) return fail(claim.reason);
+  // 원작 체력 소모(짐승·산적 자원지)
+  const cost = landStaminaCost(state, index);
+  if (cost > 0 && staminaNow(state) < cost) return fail(`체력 부족 (${staminaNow(state)}/${cost})`);
   return strikeCheck(state, index, ids);
 }
 
@@ -466,6 +490,7 @@ export function startClaimMarch(state: GameState, index: number, ids?: readonly 
   const check = claimCheck(state, index, ids);
   if (!check.ok || !check.plan) return { ok: check.ok, reason: check.reason, plan: check.plan, march: null, marches: [] };
   const names = teamNames(state, check.squads);
+  spendStamina(state, landStaminaCost(state, index));
   const marches = launch(state, 'claim', check);
   const tile = state.tiles[index];
   state.log.push({
@@ -750,21 +775,48 @@ export function resolveMarches(state: GameState): MarchArrival[] {
         record(state, due, `${where} ${result.captured ? '점령 · 주둔' : '공격 실패'}`, { won: !!report?.won, captured: result.captured });
       }
       settleArmy(state, due, ids, result.ok && result.captured, where);
+    } else if (due.kind === 'claim' && due.garrison) {
+      // 둔전이 끝났다: 싸우지 않고 점령을 마친다(그 사이 남의 땅이 됐으면 돌아간다).
+      let captured = false;
+      const check = canClaim(state, due.to);
+      if (!check.ok) {
+        record(state, due, `${where} 둔전 끝 — 점령 취소: ${check.reason ?? ''}`);
+      } else {
+        const result = withSquads(ids, () => claimTile(state, due.to, state.seed, { garrisonDone: true }));
+        const bonus = result.chest ? ` · ${result.chest.name}: ${rewardText(result.chest.rewards)}` : '';
+        record(state, due, `${where} ${result.claimed ? `둔전 끝 · 점령${bonus}` : '점령 실패'}`, { captured: result.claimed });
+        captured = result.claimed;
+      }
+      settleArmy(state, due, ids, captured, where);
     } else if (due.kind === 'claim') {
       let captured = false;
+      let staying = false;
       const check = canClaim(state, due.to);
       if (!check.ok) {
         record(state, due, `${where} 도착 — 점령 취소: ${check.reason ?? ''}`);
         state.log.push({ at: state.clockMinutes, text: `${where}에 도착했지만 점령하지 못했습니다: ${check.reason ?? ''}`, kind: 'capture' });
       } else {
-        const result = withSquads(ids, () => claimTile(state, due.to));
+        const result = withSquads(ids, () => claimTile(state, due.to, state.seed, { deferGarrison: true }));
         report = result.report;
         if (report) state.lastReport = report;
-        const bonus = result.chest ? ` · ${result.chest.name}: ${rewardText(result.chest.rewards)}` : '';
-        record(state, due, `${where} ${result.claimed ? `점령 · 주둔${bonus}` : '점령 실패'}`, { won: report ? report.won : result.claimed, captured: result.claimed });
-        captured = result.claimed;
+        if (result.garrisonSeconds && result.garrisonSeconds > 0) {
+          // 원작 둔전: 이긴 팀이 그 땅에 머문다(행군 목록에 남은 시간으로 보인다).
+          const stay = liveSquads(state).filter((s) => ids.includes(s.soldierId));
+          const group = state.marchSeq;
+          for (const squad of stay) {
+            const m = pushMarch(state, 'claim', stayPlan(due.to, result.garrisonSeconds), now, true, [], { squad: squad.soldierId, group });
+            m.garrison = true;
+          }
+          record(state, due, `${where} 승리 · 둔전 ${fmtDuration(result.garrisonSeconds)}`, { won: true, captured: false });
+          staying = stay.length > 0;
+        } else {
+          const bonus = result.chest ? ` · ${result.chest.name}: ${rewardText(result.chest.rewards)}` : '';
+          const hpText = result.landHpLeft ? ` · 내구도 ${result.landHpLeft} 남음` : '';
+          record(state, due, `${where} ${result.claimed ? `점령 · 주둔${bonus}` : `점령 실패${hpText}`}`, { won: report ? report.won : result.claimed, captured: result.claimed });
+          captured = result.claimed;
+        }
       }
-      settleArmy(state, due, ids, captured, where);
+      if (!staying) settleArmy(state, due, ids, captured, where);
     } else if (due.kind === 'station') {
       const alive = liveSquads(state).filter((s) => ids.includes(s.soldierId));
       if (validStation(state, due.to) && alive.length > 0) {

@@ -15,6 +15,7 @@ import {
 } from './management';
 import { completeHoldingBuilds, emptyCastle, startSquare, syncCastleLayout, tileGuards, tileLevel, tileLevelLabel } from './territory';
 import { resolveMarches } from './march';
+import { hitLandHp, landGarrisonSeconds } from './lands';
 import { fightingSquads } from './squads';
 import { pruneJointAttacks } from './joint-attack';
 import { grantCaptureChest, harvestChests } from './treasure';
@@ -459,10 +460,21 @@ export interface ClaimResult {
   claimed: boolean;
   /** 점령하면 받는 보물상자 */
   chest?: ChestResult | null;
+  /** 이겼지만 둔전 중(이 게임 초 뒤에 점령이 끝난다) — deferGarrison 일 때만 */
+  garrisonSeconds?: number;
+  /** 이겼지만 땅 hp 가 남았다(원작 내구도) */
+  landHpLeft?: number;
+}
+
+export interface ClaimOptions {
+  /** 원작 둔전: 이기면 바로 점령하지 않고 garrisonSeconds 를 돌려준다(행군 점령). */
+  deferGarrison?: boolean;
+  /** 둔전이 끝났다: 이미 이긴 땅이라 싸우지 않고 점령을 마친다. */
+  garrisonDone?: boolean;
 }
 
 /** 인접 타일 점령: 야수·토착 수비군이 있으면 오토배틀을 먼저 치르고, 점령하면 보물상자를 받는다. */
-export function claimTile(state: GameState, index: number, seed = state.seed): ClaimResult {
+export function claimTile(state: GameState, index: number, seed = state.seed, opts: ClaimOptions = {}): ClaimResult {
   const check = canClaim(state, index);
   if (!check.ok) {
     state.log.push({ at: state.clockMinutes, text: `점령 실패: ${check.reason}`, kind: 'error' });
@@ -471,9 +483,11 @@ export function claimTile(state: GameState, index: number, seed = state.seed): C
   const tile = state.tiles[index];
   let report: BattleReport | null = null;
   let fought: 'beast' | 'guards' | null = null;
+  // 원작 둔전 시간(짐승·산적 땅만 — 짐승을 몰아내기 전에 읽는다)
+  const garrisonSec = opts.deferGarrison && !opts.garrisonDone ? landGarrisonSeconds(state, index) : 0;
 
   // 영토 레벨 2 이상 무주지는 토착 수비군을 이겨야 얻는다.
-  const guards = tileGuards(state, index);
+  const guards = opts.garrisonDone ? null : tileGuards(state, index);
   if (guards) {
     if (fightingSquads(state).length === 0 && state.army.length > 0) {
       state.log.push({ at: state.clockMinutes, text: '부대가 행군 중이라 수비군과 싸울 수 없습니다.', kind: 'error' });
@@ -492,7 +506,7 @@ export function claimTile(state: GameState, index: number, seed = state.seed): C
     if (state.victory) state.victory.battlesWon += 1;
   }
 
-  if (tile.beast) {
+  if (tile.beast && !opts.garrisonDone) {
     const beastName = tile.beast.name;
     if (fightingSquads(state).length === 0 && state.army.length > 0) {
       state.log.push({ at: state.clockMinutes, text: '부대가 행군 중이라 야수와 싸울 수 없습니다.', kind: 'error' });
@@ -509,10 +523,21 @@ export function claimTile(state: GameState, index: number, seed = state.seed): C
     }
     report.rewards = addBeastRewards(state);
     fought = 'beast';
+    // 원작 땅 hp: 살아남은 유닛만큼 깎고, 남으면 짐승이 다시 지킨다(다음에 또 쳐야 한다).
+    const hp = hitLandHp(state, index, report.attackerSurvivors);
+    if (!hp.cleared) {
+      report.captured = false;
+      state.log.push({ at: state.clockMinutes, text: `${beastName}에게 이겼지만 자원지 내구도가 ${hp.left} 남았습니다.`, kind: 'battle' });
+      return { state, report, claimed: false, landHpLeft: hp.left };
+    }
     tile.beast = null;
     state.log.push({ at: state.clockMinutes, text: `${beastName}를 몰아냈습니다.`, kind: 'battle' });
   }
 
+  if (garrisonSec > 0) {
+    state.log.push({ at: state.clockMinutes, text: `(${tile.x}, ${tile.y}) 둔전 시작 — 끝나면 점령합니다.`, kind: 'capture' });
+    return { state, report, claimed: false, garrisonSeconds: garrisonSec };
+  }
   state.resources.food -= check.foodCost;
   tile.owner = state.playerId;
   tile.protectionUntil = state.clockMinutes + specs.map.capture.protectionMinutesAfterCapture;

@@ -106,3 +106,72 @@ export function landArmyUnits(state: GameState, index: number): Unit[] {
     return unit;
   });
 }
+
+// ── 3단계(2/2): 원작 땅 hp·체력 소모·둔전 시간 최소 시스템(management.json landSystems) ──
+
+const SYS = () => specs.management.landSystems;
+
+/** 군주 체력 상한. */
+export function staminaMax(): number {
+  return SYS().stamina.max;
+}
+
+/** 지금 체력(게임 시간에 따라 회복, 상한까지). */
+export function staminaNow(state: GameState): number {
+  const max = staminaMax();
+  const s = state.stamina;
+  if (!s) return max;
+  const per = Math.max(1, SYS().stamina.regenMinutesPerPoint);
+  return Math.min(max, s.value + Math.floor(Math.max(0, state.clockMinutes - s.atMinute) / per));
+}
+
+/** 다음 1 회복까지 남은 게임 분(가득이면 0). */
+export function staminaNextMinutes(state: GameState): number {
+  const s = state.stamina;
+  if (!s || staminaNow(state) >= staminaMax()) return 0;
+  const per = Math.max(1, SYS().stamina.regenMinutesPerPoint);
+  return per - (Math.max(0, state.clockMinutes - s.atMinute) % per);
+}
+
+/** 체력을 쓴다(모자라면 false, 아무것도 안 바뀜). 회복 진행분은 남긴다. */
+export function spendStamina(state: GameState, amount: number): boolean {
+  if (amount <= 0) return true;
+  const now = staminaNow(state);
+  if (now < amount) return false;
+  const per = Math.max(1, SYS().stamina.regenMinutesPerPoint);
+  const s = state.stamina;
+  const progress = s && now < staminaMax() ? Math.max(0, state.clockMinutes - s.atMinute) % per : 0;
+  state.stamina = { value: now - amount, atMinute: state.clockMinutes - progress };
+  return true;
+}
+
+/** 그 칸으로 점령 행군을 보낼 때 드는 체력(원작 landAttr 체력 소모, 짐승·산적 땅이 아니면 0). */
+export function landStaminaCost(state: GameState, index: number): number {
+  return landRowAt(state, index)?.stamina ?? 0;
+}
+
+/** 이긴 뒤 머물러야 하는 둔전 시간(게임 초, 원작 값). */
+export function landGarrisonSeconds(state: GameState, index: number): number {
+  return landRowAt(state, index)?.garrisonSeconds ?? 0;
+}
+
+/** 남은 땅 hp(-1 = 보스 땅). 짐승·산적 땅이 아니면 null. */
+export function landHpLeft(state: GameState, index: number): number | null {
+  const row = landRowAt(state, index);
+  if (!row) return null;
+  if (row.hp < 0) return -1;
+  return state.tiles[index].landHp ?? row.hp;
+}
+
+/** 이긴 전투로 땅 hp 를 깎는다. 0 이하(또는 보스 땅)면 true = 점령 가능. */
+export function hitLandHp(state: GameState, index: number, survivors: number): { cleared: boolean; left: number } {
+  const left = landHpLeft(state, index);
+  if (left === null || left < 0) return { cleared: true, left: 0 };
+  const next = left - Math.max(0, survivors) * SYS().landHp.damagePerSurvivingUnit;
+  if (next <= 0) {
+    delete state.tiles[index].landHp;
+    return { cleared: true, left: 0 };
+  }
+  state.tiles[index].landHp = next;
+  return { cleared: false, left: next };
+}

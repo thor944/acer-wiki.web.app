@@ -336,7 +336,14 @@
       "coin": 15
     },
     "batch": 5,
-    "unlockLevels": [1, 2, 5, 7, 10, 12],
+    "unlockLevels": [
+      1,
+      2,
+      5,
+      7,
+      10,
+      12
+    ],
     "rules": [
       "대표 요청(2026-12-26): 병종 해제는 군영 레벨 unlockLevels(1·2·5·7·10·12)에 도달할 때마다 딱 1종씩. 후보는 아직 해제하지 않은 병종 중 랜덤 choices 가지(군영 레벨 이하 해금표에서 먼저, 모자라면 다음 해금 레벨 병종으로 채움), 회차마다 무료 초기화 freeRerolls 회, 그 뒤는 rerollCost(동전). 해제는 병사를 주지 않고 모집할 수 있는 병종만 연다. 시작 병종(장창)은 처음부터 해제돼 있다. 아래 예전 규칙(batch 기 즉시 편성)은 쓰지 않는다.",
       "부대 편성 랜덤 모집: 군영(barracks) 레벨 이하에서 해금된 병종(buildings.barracks.soldierUnlock) 풀에서 중복 없이 choices 가지를 뽑는다(대전 시드·모집 회차·다시 뽑기 횟수로 정해지는 결정적 난수).",
@@ -552,5 +559,23 @@
   "scrollTraining": {
     "scrollsPerLevel": 1,
     "note": "경험치 두루마리 레벨업: 1개당 1레벨(목표 레벨과 상관없이 scrollsPerLevel 개). 병사 정보창에서 훈련 시간·자원 없이 바로 오르며, 군영·마구간 상한을 넘지 못한다."
+  },
+  "landSystems": {
+    "note": "원작 동일화 3단계(2/2): 원작 landAttr 의 땅 hp·체력 소모·둔전 시간(data/specs/lands.json)을 쓰는 최소 시스템. 원작 수치는 lands.json 그대로이고, 여기 값은 원작 표에 없는 틀(체력 상한·회복 속도·내구도 깎는 양)이라 가정값이다.",
+    "stamina": {
+      "max": 10,
+      "regenMinutesPerPoint": 30,
+      "provenance": "assumed",
+      "note": "군주 체력(행동력) 풀. 짐승·산적 자원지로 점령 행군을 보낼 때 그 행의 체력 소모만큼 쓴다. 게임 시간 30분마다 1 회복, 상한 10."
+    },
+    "landHp": {
+      "damagePerSurvivingUnit": 1,
+      "provenance": "assumed",
+      "note": "전투에 이기면 살아남은 아군 유닛 1기당 땅 hp 1을 깎는다. 0 이하가 되면 점령(-1 = 보스 땅, 이기면 바로). 남으면 짐승은 다시 가득 차고 남은 hp 는 유지."
+    },
+    "garrison": {
+      "provenance": "original",
+      "note": "원작 둔전 시간(초)만큼 이긴 팀이 그 땅에 머문 뒤 점령이 끝난다(게임 시간 기준)."
+    }
   }
 }

@@ -32,6 +32,8 @@ export interface Tile {
   beast: Beast | null;
   owner: string | null;
   protectionUntil: number;
+  /** 원작 땅 hp(내구도) 남은 값. 없으면 아직 안 깎임(landAttr hp 그대로). */
+  landHp?: number;
 }
 
 export interface Faction {
@@ -569,6 +571,8 @@ export interface MarchState {
   /** 가속이 없었다면 걸렸을 시간(초) — 단축 표시용 */
   baseSeconds: number;
   usesArmy: boolean;
+  /** 둔전: 이미 이긴 땅에 머무는 중(도착하면 싸우지 않고 점령을 마친다). */
+  garrison?: boolean;
   /** 출전 부대 행군이 옮기는 팀(병종 id). 옛 세이브는 없을 수 있다(모든 팀). */
   squad?: string;
   /** 한 번에 같은 목표로 보낸 팀 묶음: 같은 시각에 도착해 함께 싸운다. */
@@ -658,6 +662,8 @@ export interface GameState {
   victory: VictoryState;
   /** v6: 분 아래 초(0~59). 행군이 초 단위로 움직인다. */
   subSeconds: number;
+  /** 군주 체력(원작 체력 소모). value 는 atMinute 시각 기준 값, 없으면 가득. */
+  stamina?: { value: number; atMinute: number };
   /** v6: 본성 마당 배치 */
   castle: CastleState;
   /** v6: 외부 영토 배치·주둔 */

@@ -420,7 +420,16 @@ export interface GovernanceRules {
   rules?: string[];
 }
 
+export interface LandSystemsSpec {
+  note: string;
+  stamina: { max: number; regenMinutesPerPoint: number; provenance: string; note: string };
+  landHp: { damagePerSurvivingUnit: number; provenance: string; note: string };
+  garrison: { provenance: string; note: string };
+}
+
 export interface ManagementSpec {
+  /** 원작 땅 hp·체력 소모·둔전 시간을 쓰는 최소 시스템(3단계) */
+  landSystems: LandSystemsSpec;
   specVersion: string;
   provenance: string;
   source: { derivedFrom: string[]; note?: string };
