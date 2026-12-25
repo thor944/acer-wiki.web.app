@@ -146,6 +146,8 @@ export interface GridSquadInput {
   /** 원거리(사거리 2 이상)면 뒷열 */
   ranged: boolean;
   beast: boolean;
+  /** 정해진 시작 칸(원작 landAttr 좌표). 있으면 배치표보다 먼저 그 칸에 둔다. */
+  cell?: GridSpot;
 }
 
 /**
@@ -153,7 +155,11 @@ export interface GridSquadInput {
  * 수비 편에 짐승이 있으면 보스전 배치(첫 짐승이 가운데 3×3).
  */
 export function startSpots(squads: readonly GridSquadInput[]): Record<string, GridSpot> {
-  const mode: FieldMode = squads.some((s) => s.beast && s.side === 'defender') ? 'boss' : 'field';
+  // 원작 좌표로 둔 수비 편은 3×3 보스가 있을 때만 포위(boss) 배치, 아니면 공격 편이 입구로 들어온다(field).
+  const fixed = squads.filter((s) => s.cell);
+  const bossFixed = fixed.some((s) => s.side === 'defender' && s.beast && (s.cell?.r ?? 0) > 0);
+  const looseBeast = squads.some((s) => s.beast && s.side === 'defender' && !s.cell);
+  const mode: FieldMode = bossFixed || looseBeast ? 'boss' : 'field';
   const layout = layoutField(
     {
       leftSide: 'attacker',
@@ -163,7 +169,12 @@ export function startSpots(squads: readonly GridSquadInput[]): Record<string, Gr
   );
   const out: Record<string, GridSpot> = {};
   const taken: GridSpot[] = [];
+  for (const s of fixed) {
+    out[s.key] = { ...(s.cell as GridSpot) };
+    taken.push(out[s.key]);
+  }
   for (const s of squads) {
+    if (s.cell) continue;
     const cell = layout.cells[s.key] ?? { col: 4, row: 4, scale: 1 };
     let spot: GridSpot = { col: Math.round(cell.col), row: Math.round(cell.row), r: cell.scale > 1 ? 1 : 0 };
     // 자리가 겹치면(부대가 아주 많을 때) 가까운 빈칸으로 옮긴다.

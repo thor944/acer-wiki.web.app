@@ -1,3 +1,4 @@
+import { landArmySummary } from '../core/lands';
 import { specs } from '../spec';
 import { buildDurationMinutes, durationText } from '../core/economy';
 import type { BuildingDef } from '../spec/types';
@@ -671,7 +672,7 @@ export function buildScoutView(skin: Skin, state: GameState, index: number, hand
     core.append(hpBar(1), art);
     // 몹 그림이 있으면(멧돼지·곰·산적 두목) 픽셀 그림 위에 덮는다. 실패하면 픽셀 그림이 남는다.
     if (beastUrl) core.append(spriteImage(beastUrl, 'cell-sprite cell-sprite-png', art, unitSpriteScaleFor(skin, `beast:${tile.beast?.name ?? ''}`)));
-    if (tile.beast) core.append(span(String(tile.beast.level), 'scene-count'));
+    if (tile.beast) core.append(span(String(landArmySummary(state, tile.index)?.lead.level ?? tile.beast.level), 'scene-count'));
     board.append(placeAt(core, center, center));
   }
   if (!tile.beast) {

@@ -109,6 +109,8 @@ export interface UnitAura {
 }
 
 export interface Unit {
+  /** 정해진 시작 칸(원작 landAttr 좌표). 없으면 배치표(layoutField)가 정한다. */
+  startCell?: { col: number; row: number; r: number };
   id: string;
   soldierId: string;
   level: number;
@@ -906,6 +908,7 @@ export function simulateBattle(
       side: us[0].side,
       ranged: us[0].attackRange >= 2,
       beast: us[0].classId === 'monster' || us[0].id.startsWith('beast:'),
+      ...(us[0].startCell ? { cell: us[0].startCell } : {}),
     })),
   );
   const startGrid: Record<string, [number, number, number]> = {};

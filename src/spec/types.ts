@@ -135,6 +135,51 @@ export interface MonstersSpec {
   monsters: Monster[];
 }
 
+/** 원작 pawnAttr 짐승·산적 한 종(data/specs/lands.json). */
+export interface LandPawn {
+  id: number;
+  name: string;
+  attackRange: number;
+  moveRange: number;
+  rageMax: number;
+  rageStart: number;
+  skills: number[];
+  /** 레벨마다 skill 이 다르면(호박벌) 그 레벨의 skill */
+  skillsByLevel?: Record<string, number[]>;
+  levels: Array<{ level: number; hp: number; atk: number }>;
+}
+
+/** 원작 landAttr 편성 한 칸: 짐승·산적 id, 9×9 전장 좌표(1~9), 레벨. */
+export interface LandArmyEntry {
+  pawn: number;
+  x: number;
+  y: number;
+  level: number;
+}
+
+/** 원작 landAttr 한 행(자원지 레벨 = id 천의 자리). */
+export interface LandRow {
+  id: number;
+  plotLevel: number;
+  /** 원작 땅 HP(-1 = 보스 땅). 지금 구조에는 쓰는 곳이 없다(보고용). */
+  hp: number;
+  size: string;
+  uiLv: number;
+  /** 원작 체력 소모. 지금 구조에는 쓰는 곳이 없다(보고용). */
+  stamina: number;
+  /** 원작 둔전 시간(초). 지금 구조에는 쓰는 곳이 없다(보고용). */
+  garrisonSeconds: number;
+  /** armys_3·4·5 */
+  armys: Partial<Record<'3' | '4' | '5', LandArmyEntry[]>>;
+}
+
+export interface LandsSpec {
+  specVersion: string;
+  armyByPlotKind: Record<string, '3' | '4' | '5'>;
+  pawns: LandPawn[];
+  lands: LandRow[];
+}
+
 /** 병과 압도 한 줄(`battle.json design.affinity`). 계산은 `src/core/classCounter.ts`. */
 export interface AffinityRule {
   /** 우위 쪽이 공격할 때 공격력 % (+40) */
@@ -876,6 +921,7 @@ export interface SpecSet {
   equipment: EquipmentSpec;
   policies: PoliciesSpec;
   monsters: MonstersSpec;
+  lands: LandsSpec;
   battle: BattleSpec;
   map: MapSpec;
   difficulty: DifficultySpec;

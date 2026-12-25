@@ -1,0 +1,7493 @@
+{
+  "specVersion": "1.0.0",
+  "provenance": "original",
+  "source": {
+    "basis": "원작 《9만 에이커》 v4.6.2 데이터 표(pawnAttr 짐승 4101~4119·산적 4201~4206, landAttr 67행). 총괄 뮤즈가 APK 정적 분석으로 필요한 필드만 뽑아 전달(2026-12-26, Pachat #132 original-stage2-tables.md).",
+    "note": "수치는 원작 표 그대로다(이상해 보이는 행 포함, 없는 레벨은 만들지 않았다). armys 키 3·4·5 = 원작 armys_3·armys_4·armys_5. 좌표 x_y 는 9×9 전장 1~9 기준(가운데 5_5)."
+  },
+  "armyByPlotKind": {
+    "crop": "3",
+    "wood": "4",
+    "stone": "5",
+    "iron": "3"
+  },
+  "armyByPlotKindNote": "원작 armys_3·4·5 는 식량·목재·석재 자원지 편성이다(같은 행의 코끼리/곰/사자 = 식량/목재/석재, 들소/호랑이/코뿔소, 쥐/고릴라/염소). 원작에 없는 철광 자원지는 armys_3 을 쓴다. 편성이 armys_3 하나뿐인 행은 종류와 상관없이 그 편성을 쓴다.",
+  "pawns": [
+    {
+      "id": 4101,
+      "name": "멧돼지",
+      "attackRange": 1,
+      "moveRange": 3,
+      "rageMax": 8,
+      "rageStart": 5,
+      "skills": [
+        31101
+      ],
+      "levels": [
+        {
+          "level": 1,
+          "hp": 25,
+          "atk": 13
+        },
+        {
+          "level": 2,
+          "hp": 50,
+          "atk": 15
+        },
+        {
+          "level": 3,
+          "hp": 101,
+          "atk": 17
+        },
+        {
+          "level": 4,
+          "hp": 201,
+          "atk": 20
+        },
+        {
+          "level": 5,
+          "hp": 301,
+          "atk": 24
+        },
+        {
+          "level": 6,
+          "hp": 404,
+          "atk": 28
+        }
+      ]
+    },
+    {
+      "id": 4102,
+      "name": "늑대",
+      "attackRange": 1,
+      "moveRange": 4,
+      "rageMax": 6,
+      "rageStart": 6,
+      "skills": [
+        31201
+      ],
+      "levels": [
+        {
+          "level": 1,
+          "hp": 30,
+          "atk": 14
+        },
+        {
+          "level": 2,
+          "hp": 60,
+          "atk": 17
+        },
+        {
+          "level": 3,
+          "hp": 123,
+          "atk": 20
+        },
+        {
+          "level": 4,
+          "hp": 243,
+          "atk": 23
+        },
+        {
+          "level": 5,
+          "hp": 363,
+          "atk": 26
+        },
+        {
+          "level": 6,
+          "hp": 483,
+          "atk": 29
+        }
+      ]
+    },
+    {
+      "id": 4103,
+      "name": "곰",
+      "attackRange": 1,
+      "moveRange": 3,
+      "rageMax": 12,
+      "rageStart": 6,
+      "skills": [
+        30401
+      ],
+      "levels": [
+        {
+          "level": 1,
+          "hp": 227,
+          "atk": 21
+        },
+        {
+          "level": 2,
+          "hp": 303,
+          "atk": 23
+        },
+        {
+          "level": 3,
+          "hp": 368,
+          "atk": 25
+        },
+        {
+          "level": 4,
+          "hp": 708,
+          "atk": 32
+        },
+        {
+          "level": 5,
+          "hp": 748,
+          "atk": 34
+        },
+        {
+          "level": 6,
+          "hp": 788,
+          "atk": 36
+        }
+      ]
+    },
+    {
+      "id": 4104,
+      "name": "사자",
+      "attackRange": 1,
+      "moveRange": 4,
+      "rageMax": 10,
+      "rageStart": 5,
+      "skills": [
+        30501
+      ],
+      "levels": [
+        {
+          "level": 1,
+          "hp": 243,
+          "atk": 16
+        },
+        {
+          "level": 2,
+          "hp": 328,
+          "atk": 18
+        },
+        {
+          "level": 3,
+          "hp": 394,
+          "atk": 20
+        },
+        {
+          "level": 4,
+          "hp": 732,
+          "atk": 28
+        },
+        {
+          "level": 5,
+          "hp": 772,
+          "atk": 30
+        },
+        {
+          "level": 6,
+          "hp": 812,
+          "atk": 32
+        }
+      ]
+    },
+    {
+      "id": 4105,
+      "name": "고슴도치",
+      "attackRange": 1,
+      "moveRange": 3,
+      "rageMax": 0,
+      "rageStart": 0,
+      "skills": [
+        10501
+      ],
+      "levels": [
+        {
+          "level": 1,
+          "hp": 124,
+          "atk": 17
+        },
+        {
+          "level": 2,
+          "hp": 208,
+          "atk": 20
+        },
+        {
+          "level": 3,
+          "hp": 302,
+          "atk": 23
+        },
+        {
+          "level": 4,
+          "hp": 622,
+          "atk": 26
+        },
+        {
+          "level": 5,
+          "hp": 643,
+          "atk": 28
+        },
+        {
+          "level": 6,
+          "hp": 664,
+          "atk": 30
+        }
+      ]
+    },
+    {
+      "id": 4106,
+      "name": "스컹크",
+      "attackRange": 1,
+      "moveRange": 3,
+      "rageMax": 12,
+      "rageStart": 6,
+      "skills": [
+        30101
+      ],
+      "levels": [
+        {
+          "level": 1,
+          "hp": 145,
+          "atk": 16
+        },
+        {
+          "level": 2,
+          "hp": 231,
+          "atk": 19
+        },
+        {
+          "level": 3,
+          "hp": 323,
+          "atk": 21
+        },
+        {
+          "level": 4,
+          "hp": 646,
+          "atk": 26
+        },
+        {
+          "level": 5,
+          "hp": 668,
+          "atk": 28
+        },
+        {
+          "level": 6,
+          "hp": 688,
+          "atk": 30
+        }
+      ]
+    },
+    {
+      "id": 4107,
+      "name": "도마뱀",
+      "attackRange": 1,
+      "moveRange": 3,
+      "rageMax": 0,
+      "rageStart": 0,
+      "skills": [
+        10601
+      ],
+      "levels": [
+        {
+          "level": 1,
+          "hp": 101,
+          "atk": 16
+        },
+        {
+          "level": 2,
+          "hp": 146,
+          "atk": 20
+        },
+        {
+          "level": 3,
+          "hp": 221,
+          "atk": 23
+        },
+        {
+          "level": 4,
+          "hp": 434,
+          "atk": 27
+        },
+        {
+          "level": 5,
+          "hp": 466,
+          "atk": 30
+        },
+        {
+          "level": 6,
+          "hp": 488,
+          "atk": 33
+        }
+      ]
+    },
+    {
+      "id": 4108,
+      "name": "치타",
+      "attackRange": 1,
+      "moveRange": 4,
+      "rageMax": 0,
+      "rageStart": 0,
+      "skills": [
+        10701
+      ],
+      "levels": [
+        {
+          "level": 1,
+          "hp": 36,
+          "atk": 18
+        },
+        {
+          "level": 2,
+          "hp": 88,
+          "atk": 20
+        },
+        {
+          "level": 3,
+          "hp": 115,
+          "atk": 25
+        },
+        {
+          "level": 4,
+          "hp": 184,
+          "atk": 28
+        },
+        {
+          "level": 5,
+          "hp": 274,
+          "atk": 30
+        },
+        {
+          "level": 6,
+          "hp": 364,
+          "atk": 32
+        }
+      ]
+    },
+    {
+      "id": 4109,
+      "name": "호박벌",
+      "attackRange": 4,
+      "moveRange": 2,
+      "rageMax": 0,
+      "rageStart": 0,
+      "skills": [
+        11501
+      ],
+      "levels": [
+        {
+          "level": 1,
+          "hp": 50,
+          "atk": 12
+        },
+        {
+          "level": 2,
+          "hp": 85,
+          "atk": 14
+        },
+        {
+          "level": 3,
+          "hp": 129,
+          "atk": 18
+        },
+        {
+          "level": 4,
+          "hp": 215,
+          "atk": 24
+        },
+        {
+          "level": 5,
+          "hp": 248,
+          "atk": 26
+        },
+        {
+          "level": 6,
+          "hp": 301,
+          "atk": 28
+        }
+      ],
+      "skillsByLevel": {
+        "3": [
+          11502
+        ],
+        "4": [
+          11502
+        ],
+        "5": [
+          11502
+        ],
+        "6": [
+          11503
+        ]
+      }
+    },
+    {
+      "id": 4110,
+      "name": "코끼리",
+      "attackRange": 1,
+      "moveRange": 3,
+      "rageMax": 10,
+      "rageStart": 5,
+      "skills": [
+        30201
+      ],
+      "levels": [
+        {
+          "level": 1,
+          "hp": 199,
+          "atk": 19
+        },
+        {
+          "level": 2,
+          "hp": 276,
+          "atk": 25
+        },
+        {
+          "level": 3,
+          "hp": 473,
+          "atk": 31
+        },
+        {
+          "level": 4,
+          "hp": 802,
+          "atk": 34
+        },
+        {
+          "level": 5,
+          "hp": 852,
+          "atk": 37
+        },
+        {
+          "level": 6,
+          "hp": 902,
+          "atk": 39
+        }
+      ]
+    },
+    {
+      "id": 4111,
+      "name": "들소",
+      "attackRange": 1,
+      "moveRange": 3,
+      "rageMax": 12,
+      "rageStart": 6,
+      "skills": [
+        30601
+      ],
+      "levels": [
+        {
+          "level": 1,
+          "hp": 188,
+          "atk": 20
+        },
+        {
+          "level": 2,
+          "hp": 352,
+          "atk": 24
+        },
+        {
+          "level": 3,
+          "hp": 402,
+          "atk": 27
+        },
+        {
+          "level": 4,
+          "hp": 562,
+          "atk": 30
+        },
+        {
+          "level": 5,
+          "hp": 725,
+          "atk": 33
+        },
+        {
+          "level": 6,
+          "hp": 811,
+          "atk": 37
+        }
+      ]
+    },
+    {
+      "id": 4112,
+      "name": "호랑이",
+      "attackRange": 1,
+      "moveRange": 3,
+      "rageMax": 8,
+      "rageStart": 4,
+      "skills": [
+        30701
+      ],
+      "levels": [
+        {
+          "level": 1,
+          "hp": 170,
+          "atk": 22
+        },
+        {
+          "level": 2,
+          "hp": 286,
+          "atk": 25
+        },
+        {
+          "level": 3,
+          "hp": 359,
+          "atk": 28
+        },
+        {
+          "level": 4,
+          "hp": 511,
+          "atk": 30
+        },
+        {
+          "level": 5,
+          "hp": 648,
+          "atk": 35
+        },
+        {
+          "level": 6,
+          "hp": 718,
+          "atk": 40
+        }
+      ]
+    },
+    {
+      "id": 4113,
+      "name": "쥐",
+      "attackRange": 6,
+      "moveRange": 0,
+      "rageMax": 0,
+      "rageStart": 0,
+      "skills": [
+        12001,
+        12101
+      ],
+      "levels": [
+        {
+          "level": 7,
+          "hp": 887,
+          "atk": 45
+        },
+        {
+          "level": 8,
+          "hp": 1166,
+          "atk": 66
+        }
+      ]
+    },
+    {
+      "id": 4114,
+      "name": "고릴라",
+      "attackRange": 6,
+      "moveRange": 0,
+      "rageMax": 6,
+      "rageStart": 4,
+      "skills": [
+        12001,
+        30801
+      ],
+      "levels": [
+        {
+          "level": 7,
+          "hp": 1004,
+          "atk": 115
+        },
+        {
+          "level": 8,
+          "hp": 1002,
+          "atk": 88
+        }
+      ]
+    },
+    {
+      "id": 4115,
+      "name": "염소",
+      "attackRange": 6,
+      "moveRange": 0,
+      "rageMax": 8,
+      "rageStart": 4,
+      "skills": [
+        12001,
+        30901
+      ],
+      "levels": [
+        {
+          "level": 7,
+          "hp": 1166,
+          "atk": 69
+        },
+        {
+          "level": 8,
+          "hp": 1213,
+          "atk": 76
+        }
+      ]
+    },
+    {
+      "id": 4116,
+      "name": "호저",
+      "attackRange": 1,
+      "moveRange": 3,
+      "rageMax": 8,
+      "rageStart": 4,
+      "skills": [
+        31301
+      ],
+      "levels": [
+        {
+          "level": 1,
+          "hp": 51,
+          "atk": 12
+        },
+        {
+          "level": 2,
+          "hp": 91,
+          "atk": 16
+        },
+        {
+          "level": 3,
+          "hp": 182,
+          "atk": 20
+        },
+        {
+          "level": 4,
+          "hp": 271,
+          "atk": 23
+        },
+        {
+          "level": 5,
+          "hp": 342,
+          "atk": 26
+        },
+        {
+          "level": 6,
+          "hp": 503,
+          "atk": 29
+        }
+      ]
+    },
+    {
+      "id": 4117,
+      "name": "독사",
+      "attackRange": 2,
+      "moveRange": 3,
+      "rageMax": 8,
+      "rageStart": 4,
+      "skills": [
+        31401
+      ],
+      "levels": [
+        {
+          "level": 1,
+          "hp": 42,
+          "atk": 13
+        },
+        {
+          "level": 2,
+          "hp": 72,
+          "atk": 17
+        },
+        {
+          "level": 3,
+          "hp": 144,
+          "atk": 19
+        },
+        {
+          "level": 4,
+          "hp": 245,
+          "atk": 22
+        },
+        {
+          "level": 5,
+          "hp": 344,
+          "atk": 25
+        },
+        {
+          "level": 6,
+          "hp": 446,
+          "atk": 28
+        }
+      ]
+    },
+    {
+      "id": 4118,
+      "name": "악어거북",
+      "attackRange": 1,
+      "moveRange": 3,
+      "rageMax": 8,
+      "rageStart": 4,
+      "skills": [
+        31501
+      ],
+      "levels": [
+        {
+          "level": 1,
+          "hp": 35,
+          "atk": 20
+        },
+        {
+          "level": 2,
+          "hp": 76,
+          "atk": 22
+        },
+        {
+          "level": 3,
+          "hp": 152,
+          "atk": 24
+        },
+        {
+          "level": 4,
+          "hp": 253,
+          "atk": 26
+        },
+        {
+          "level": 5,
+          "hp": 354,
+          "atk": 28
+        },
+        {
+          "level": 6,
+          "hp": 455,
+          "atk": 30
+        }
+      ]
+    },
+    {
+      "id": 4119,
+      "name": "코뿔소",
+      "attackRange": 1,
+      "moveRange": 3,
+      "rageMax": 8,
+      "rageStart": 4,
+      "skills": [
+        31601
+      ],
+      "levels": [
+        {
+          "level": 1,
+          "hp": 207,
+          "atk": 20
+        },
+        {
+          "level": 2,
+          "hp": 348,
+          "atk": 22
+        },
+        {
+          "level": 3,
+          "hp": 489,
+          "atk": 24
+        },
+        {
+          "level": 4,
+          "hp": 580,
+          "atk": 26
+        },
+        {
+          "level": 5,
+          "hp": 671,
+          "atk": 28
+        },
+        {
+          "level": 6,
+          "hp": 712,
+          "atk": 30
+        }
+      ]
+    },
+    {
+      "id": 4201,
+      "name": "졸개",
+      "attackRange": 1,
+      "moveRange": 3,
+      "rageMax": 0,
+      "rageStart": 0,
+      "skills": [],
+      "levels": [
+        {
+          "level": 1,
+          "hp": 112,
+          "atk": 13
+        },
+        {
+          "level": 2,
+          "hp": 158,
+          "atk": 11
+        },
+        {
+          "level": 3,
+          "hp": 190,
+          "atk": 13
+        },
+        {
+          "level": 4,
+          "hp": 228,
+          "atk": 15
+        },
+        {
+          "level": 5,
+          "hp": 274,
+          "atk": 18
+        },
+        {
+          "level": 6,
+          "hp": 611,
+          "atk": 29
+        },
+        {
+          "level": 7,
+          "hp": 622,
+          "atk": 30
+        },
+        {
+          "level": 8,
+          "hp": 474,
+          "atk": 24
+        },
+        {
+          "level": 9,
+          "hp": 455,
+          "atk": 32
+        },
+        {
+          "level": 10,
+          "hp": 531,
+          "atk": 35
+        }
+      ]
+    },
+    {
+      "id": 4202,
+      "name": "칼잡이 산적",
+      "attackRange": 1,
+      "moveRange": 3,
+      "rageMax": 0,
+      "rageStart": 0,
+      "skills": [],
+      "levels": [
+        {
+          "level": 1,
+          "hp": 125,
+          "atk": 16
+        },
+        {
+          "level": 2,
+          "hp": 175,
+          "atk": 11
+        },
+        {
+          "level": 3,
+          "hp": 210,
+          "atk": 13
+        },
+        {
+          "level": 4,
+          "hp": 252,
+          "atk": 16
+        },
+        {
+          "level": 5,
+          "hp": 302,
+          "atk": 19
+        },
+        {
+          "level": 6,
+          "hp": 625,
+          "atk": 31
+        },
+        {
+          "level": 7,
+          "hp": 663,
+          "atk": 37
+        },
+        {
+          "level": 8,
+          "hp": 521,
+          "atk": 28
+        },
+        {
+          "level": 9,
+          "hp": 521,
+          "atk": 37
+        },
+        {
+          "level": 10,
+          "hp": 625,
+          "atk": 41
+        }
+      ]
+    },
+    {
+      "id": 4203,
+      "name": "자객",
+      "attackRange": 1,
+      "moveRange": 3,
+      "rageMax": 0,
+      "rageStart": 0,
+      "skills": [
+        10901
+      ],
+      "levels": [
+        {
+          "level": 1,
+          "hp": 90,
+          "atk": 12
+        },
+        {
+          "level": 2,
+          "hp": 108,
+          "atk": 14
+        },
+        {
+          "level": 3,
+          "hp": 130,
+          "atk": 17
+        },
+        {
+          "level": 4,
+          "hp": 156,
+          "atk": 20
+        },
+        {
+          "level": 5,
+          "hp": 187,
+          "atk": 24
+        },
+        {
+          "level": 6,
+          "hp": 533,
+          "atk": 37
+        },
+        {
+          "level": 7,
+          "hp": 544,
+          "atk": 40
+        },
+        {
+          "level": 8,
+          "hp": 323,
+          "atk": 32
+        },
+        {
+          "level": 9,
+          "hp": 323,
+          "atk": 43
+        },
+        {
+          "level": 10,
+          "hp": 388,
+          "atk": 48
+        }
+      ]
+    },
+    {
+      "id": 4204,
+      "name": "궁수 산적",
+      "attackRange": 4,
+      "moveRange": 2,
+      "rageMax": 4,
+      "rageStart": 0,
+      "skills": [
+        10103,
+        10203,
+        30301
+      ],
+      "levels": [
+        {
+          "level": 1,
+          "hp": 80,
+          "atk": 7
+        },
+        {
+          "level": 2,
+          "hp": 96,
+          "atk": 8
+        },
+        {
+          "level": 3,
+          "hp": 115,
+          "atk": 10
+        },
+        {
+          "level": 4,
+          "hp": 138,
+          "atk": 12
+        },
+        {
+          "level": 5,
+          "hp": 166,
+          "atk": 14
+        },
+        {
+          "level": 6,
+          "hp": 247,
+          "atk": 20
+        },
+        {
+          "level": 7,
+          "hp": 344,
+          "atk": 26
+        },
+        {
+          "level": 8,
+          "hp": 287,
+          "atk": 23
+        },
+        {
+          "level": 9,
+          "hp": 344,
+          "atk": 26
+        },
+        {
+          "level": 10,
+          "hp": 413,
+          "atk": 29
+        }
+      ]
+    },
+    {
+      "id": 4205,
+      "name": "멧돼지 기사",
+      "attackRange": 1,
+      "moveRange": 4,
+      "rageMax": 0,
+      "rageStart": 0,
+      "skills": [
+        10104,
+        10204,
+        10301
+      ],
+      "levels": [
+        {
+          "level": 1,
+          "hp": 160,
+          "atk": 15
+        },
+        {
+          "level": 2,
+          "hp": 194,
+          "atk": 18
+        },
+        {
+          "level": 3,
+          "hp": 235,
+          "atk": 22
+        },
+        {
+          "level": 4,
+          "hp": 284,
+          "atk": 27
+        },
+        {
+          "level": 5,
+          "hp": 404,
+          "atk": 33
+        },
+        {
+          "level": 6,
+          "hp": 737,
+          "atk": 70
+        },
+        {
+          "level": 7,
+          "hp": 827,
+          "atk": 85
+        },
+        {
+          "level": 8,
+          "hp": 609,
+          "atk": 58
+        },
+        {
+          "level": 9,
+          "hp": 737,
+          "atk": 70
+        },
+        {
+          "level": 10,
+          "hp": 892,
+          "atk": 85
+        }
+      ]
+    },
+    {
+      "id": 4206,
+      "name": "도적 두목",
+      "attackRange": 6,
+      "moveRange": 0,
+      "rageMax": 6,
+      "rageStart": 4,
+      "skills": [
+        12001,
+        31001
+      ],
+      "levels": [
+        {
+          "level": 9,
+          "hp": 827,
+          "atk": 88
+        },
+        {
+          "level": 10,
+          "hp": 1034,
+          "atk": 110
+        }
+      ]
+    }
+  ],
+  "lands": [
+    {
+      "id": 1001,
+      "plotLevel": 1,
+      "hp": 1,
+      "size": "1x1",
+      "uiLv": 1001,
+      "stamina": 1,
+      "garrisonSeconds": 30,
+      "armys": {
+        "3": [
+          {
+            "pawn": 4101,
+            "x": 5,
+            "y": 4,
+            "level": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": 1002,
+      "plotLevel": 1,
+      "hp": 2,
+      "size": "1x1",
+      "uiLv": 1002,
+      "stamina": 1,
+      "garrisonSeconds": 30,
+      "armys": {
+        "3": [
+          {
+            "pawn": 4101,
+            "x": 4,
+            "y": 4,
+            "level": 1
+          },
+          {
+            "pawn": 4101,
+            "x": 6,
+            "y": 6,
+            "level": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": 1003,
+      "plotLevel": 1,
+      "hp": 3,
+      "size": "1x1",
+      "uiLv": 1003,
+      "stamina": 1,
+      "garrisonSeconds": 30,
+      "armys": {
+        "3": [
+          {
+            "pawn": 4101,
+            "x": 4,
+            "y": 6,
+            "level": 1
+          },
+          {
+            "pawn": 4102,
+            "x": 5,
+            "y": 4,
+            "level": 1
+          },
+          {
+            "pawn": 4101,
+            "x": 6,
+            "y": 6,
+            "level": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": 1004,
+      "plotLevel": 1,
+      "hp": 3,
+      "size": "1x1",
+      "uiLv": 2001,
+      "stamina": 1,
+      "garrisonSeconds": 90,
+      "armys": {
+        "3": [
+          {
+            "pawn": 4108,
+            "x": 4,
+            "y": 4,
+            "level": 2
+          },
+          {
+            "pawn": 4108,
+            "x": 6,
+            "y": 6,
+            "level": 2
+          }
+        ]
+      }
+    },
+    {
+      "id": 1005,
+      "plotLevel": 1,
+      "hp": 3,
+      "size": "1x1",
+      "uiLv": 2002,
+      "stamina": 1,
+      "garrisonSeconds": 90,
+      "armys": {
+        "3": [
+          {
+            "pawn": 4108,
+            "x": 4,
+            "y": 6,
+            "level": 2
+          },
+          {
+            "pawn": 4102,
+            "x": 5,
+            "y": 4,
+            "level": 2
+          },
+          {
+            "pawn": 4108,
+            "x": 6,
+            "y": 6,
+            "level": 2
+          }
+        ]
+      }
+    },
+    {
+      "id": 1006,
+      "plotLevel": 1,
+      "hp": 3,
+      "size": "1x1",
+      "uiLv": 2003,
+      "stamina": 1,
+      "garrisonSeconds": 90,
+      "armys": {
+        "3": [
+          {
+            "pawn": 4108,
+            "x": 4,
+            "y": 4,
+            "level": 2
+          },
+          {
+            "pawn": 4108,
+            "x": 6,
+            "y": 4,
+            "level": 2
+          },
+          {
+            "pawn": 4102,
+            "x": 6,
+            "y": 6,
+            "level": 2
+          },
+          {
+            "pawn": 4102,
+            "x": 4,
+            "y": 6,
+            "level": 2
+          }
+        ]
+      }
+    },
+    {
+      "id": 1007,
+      "plotLevel": 1,
+      "hp": 3,
+      "size": "1x1",
+      "uiLv": 3001,
+      "stamina": 1,
+      "garrisonSeconds": 180,
+      "armys": {
+        "3": [
+          {
+            "pawn": 4107,
+            "x": 4,
+            "y": 4,
+            "level": 3
+          },
+          {
+            "pawn": 4107,
+            "x": 6,
+            "y": 4,
+            "level": 3
+          },
+          {
+            "pawn": 4107,
+            "x": 6,
+            "y": 6,
+            "level": 3
+          },
+          {
+            "pawn": 4107,
+            "x": 4,
+            "y": 6,
+            "level": 3
+          }
+        ],
+        "4": [
+          {
+            "pawn": 4105,
+            "x": 4,
+            "y": 4,
+            "level": 3
+          },
+          {
+            "pawn": 4105,
+            "x": 6,
+            "y": 4,
+            "level": 3
+          },
+          {
+            "pawn": 4105,
+            "x": 6,
+            "y": 6,
+            "level": 3
+          },
+          {
+            "pawn": 4105,
+            "x": 4,
+            "y": 6,
+            "level": 3
+          }
+        ],
+        "5": [
+          {
+            "pawn": 4106,
+            "x": 4,
+            "y": 4,
+            "level": 3
+          },
+          {
+            "pawn": 4106,
+            "x": 6,
+            "y": 4,
+            "level": 3
+          },
+          {
+            "pawn": 4106,
+            "x": 6,
+            "y": 6,
+            "level": 3
+          },
+          {
+            "pawn": 4106,
+            "x": 4,
+            "y": 6,
+            "level": 3
+          }
+        ]
+      }
+    },
+    {
+      "id": 1008,
+      "plotLevel": 1,
+      "hp": 3,
+      "size": "1x1",
+      "uiLv": 3001,
+      "stamina": 1,
+      "garrisonSeconds": 180,
+      "armys": {
+        "3": [
+          {
+            "pawn": 4107,
+            "x": 4,
+            "y": 4,
+            "level": 3
+          },
+          {
+            "pawn": 4107,
+            "x": 6,
+            "y": 4,
+            "level": 3
+          },
+          {
+            "pawn": 4107,
+            "x": 6,
+            "y": 6,
+            "level": 3
+          },
+          {
+            "pawn": 4107,
+            "x": 4,
+            "y": 6,
+            "level": 3
+          }
+        ],
+        "4": [
+          {
+            "pawn": 4105,
+            "x": 4,
+            "y": 4,
+            "level": 3
+          },
+          {
+            "pawn": 4105,
+            "x": 6,
+            "y": 4,
+            "level": 3
+          },
+          {
+            "pawn": 4105,
+            "x": 6,
+            "y": 6,
+            "level": 3
+          },
+          {
+            "pawn": 4105,
+            "x": 4,
+            "y": 6,
+            "level": 3
+          }
+        ],
+        "5": [
+          {
+            "pawn": 4106,
+            "x": 4,
+            "y": 4,
+            "level": 3
+          },
+          {
+            "pawn": 4106,
+            "x": 6,
+            "y": 4,
+            "level": 3
+          },
+          {
+            "pawn": 4106,
+            "x": 6,
+            "y": 6,
+            "level": 3
+          },
+          {
+            "pawn": 4106,
+            "x": 4,
+            "y": 6,
+            "level": 3
+          }
+        ]
+      }
+    },
+    {
+      "id": 1009,
+      "plotLevel": 1,
+      "hp": 3,
+      "size": "1x1",
+      "uiLv": 3001,
+      "stamina": 1,
+      "garrisonSeconds": 180,
+      "armys": {
+        "3": [
+          {
+            "pawn": 4107,
+            "x": 4,
+            "y": 4,
+            "level": 3
+          },
+          {
+            "pawn": 4107,
+            "x": 6,
+            "y": 4,
+            "level": 3
+          },
+          {
+            "pawn": 4107,
+            "x": 6,
+            "y": 6,
+            "level": 3
+          },
+          {
+            "pawn": 4107,
+            "x": 4,
+            "y": 6,
+            "level": 3
+          }
+        ],
+        "4": [
+          {
+            "pawn": 4105,
+            "x": 4,
+            "y": 4,
+            "level": 3
+          },
+          {
+            "pawn": 4105,
+            "x": 6,
+            "y": 4,
+            "level": 3
+          },
+          {
+            "pawn": 4105,
+            "x": 6,
+            "y": 6,
+            "level": 3
+          },
+          {
+            "pawn": 4105,
+            "x": 4,
+            "y": 6,
+            "level": 3
+          }
+        ],
+        "5": [
+          {
+            "pawn": 4106,
+            "x": 4,
+            "y": 4,
+            "level": 3
+          },
+          {
+            "pawn": 4106,
+            "x": 6,
+            "y": 4,
+            "level": 3
+          },
+          {
+            "pawn": 4106,
+            "x": 6,
+            "y": 6,
+            "level": 3
+          },
+          {
+            "pawn": 4106,
+            "x": 4,
+            "y": 6,
+            "level": 3
+          }
+        ]
+      }
+    },
+    {
+      "id": 1010,
+      "plotLevel": 1,
+      "hp": 3,
+      "size": "1x1",
+      "uiLv": 3001,
+      "stamina": 1,
+      "garrisonSeconds": 180,
+      "armys": {
+        "3": [
+          {
+            "pawn": 4107,
+            "x": 4,
+            "y": 4,
+            "level": 3
+          },
+          {
+            "pawn": 4107,
+            "x": 6,
+            "y": 4,
+            "level": 3
+          },
+          {
+            "pawn": 4107,
+            "x": 6,
+            "y": 6,
+            "level": 3
+          },
+          {
+            "pawn": 4107,
+            "x": 4,
+            "y": 6,
+            "level": 3
+          }
+        ],
+        "4": [
+          {
+            "pawn": 4105,
+            "x": 4,
+            "y": 4,
+            "level": 3
+          },
+          {
+            "pawn": 4105,
+            "x": 6,
+            "y": 4,
+            "level": 3
+          },
+          {
+            "pawn": 4105,
+            "x": 6,
+            "y": 6,
+            "level": 3
+          },
+          {
+            "pawn": 4105,
+            "x": 4,
+            "y": 6,
+            "level": 3
+          }
+        ],
+        "5": [
+          {
+            "pawn": 4106,
+            "x": 4,
+            "y": 4,
+            "level": 3
+          },
+          {
+            "pawn": 4106,
+            "x": 6,
+            "y": 4,
+            "level": 3
+          },
+          {
+            "pawn": 4106,
+            "x": 6,
+            "y": 6,
+            "level": 3
+          },
+          {
+            "pawn": 4106,
+            "x": 4,
+            "y": 6,
+            "level": 3
+          }
+        ]
+      }
+    },
+    {
+      "id": 1011,
+      "plotLevel": 1,
+      "hp": 3,
+      "size": "1x1",
+      "uiLv": 3001,
+      "stamina": 1,
+      "garrisonSeconds": 180,
+      "armys": {
+        "3": [
+          {
+            "pawn": 4107,
+            "x": 4,
+            "y": 4,
+            "level": 3
+          },
+          {
+            "pawn": 4107,
+            "x": 6,
+            "y": 4,
+            "level": 3
+          },
+          {
+            "pawn": 4107,
+            "x": 6,
+            "y": 6,
+            "level": 3
+          },
+          {
+            "pawn": 4107,
+            "x": 4,
+            "y": 6,
+            "level": 3
+          }
+        ],
+        "4": [
+          {
+            "pawn": 4105,
+            "x": 4,
+            "y": 4,
+            "level": 3
+          },
+          {
+            "pawn": 4105,
+            "x": 6,
+            "y": 4,
+            "level": 3
+          },
+          {
+            "pawn": 4105,
+            "x": 6,
+            "y": 6,
+            "level": 3
+          },
+          {
+            "pawn": 4105,
+            "x": 4,
+            "y": 6,
+            "level": 3
+          }
+        ],
+        "5": [
+          {
+            "pawn": 4106,
+            "x": 4,
+            "y": 4,
+            "level": 3
+          },
+          {
+            "pawn": 4106,
+            "x": 6,
+            "y": 4,
+            "level": 3
+          },
+          {
+            "pawn": 4106,
+            "x": 6,
+            "y": 6,
+            "level": 3
+          },
+          {
+            "pawn": 4106,
+            "x": 4,
+            "y": 6,
+            "level": 3
+          }
+        ]
+      }
+    },
+    {
+      "id": 1012,
+      "plotLevel": 1,
+      "hp": 3,
+      "size": "1x1",
+      "uiLv": 3003,
+      "stamina": 1,
+      "garrisonSeconds": 180,
+      "armys": {
+        "3": [
+          {
+            "pawn": 4107,
+            "x": 4,
+            "y": 4,
+            "level": 4
+          },
+          {
+            "pawn": 4107,
+            "x": 6,
+            "y": 4,
+            "level": 4
+          },
+          {
+            "pawn": 4107,
+            "x": 6,
+            "y": 6,
+            "level": 4
+          },
+          {
+            "pawn": 4107,
+            "x": 4,
+            "y": 6,
+            "level": 4
+          }
+        ],
+        "4": [
+          {
+            "pawn": 4105,
+            "x": 4,
+            "y": 4,
+            "level": 4
+          },
+          {
+            "pawn": 4105,
+            "x": 6,
+            "y": 4,
+            "level": 4
+          },
+          {
+            "pawn": 4105,
+            "x": 6,
+            "y": 6,
+            "level": 4
+          },
+          {
+            "pawn": 4105,
+            "x": 4,
+            "y": 6,
+            "level": 4
+          }
+        ],
+        "5": [
+          {
+            "pawn": 4106,
+            "x": 4,
+            "y": 4,
+            "level": 4
+          },
+          {
+            "pawn": 4106,
+            "x": 6,
+            "y": 4,
+            "level": 4
+          },
+          {
+            "pawn": 4106,
+            "x": 6,
+            "y": 6,
+            "level": 4
+          },
+          {
+            "pawn": 4106,
+            "x": 4,
+            "y": 6,
+            "level": 4
+          }
+        ]
+      }
+    },
+    {
+      "id": 2001,
+      "plotLevel": 2,
+      "hp": 3,
+      "size": "1x1",
+      "uiLv": 1003,
+      "stamina": 1,
+      "garrisonSeconds": 240,
+      "armys": {
+        "3": [
+          {
+            "pawn": 4117,
+            "x": 4,
+            "y": 6,
+            "level": 1
+          },
+          {
+            "pawn": 4117,
+            "x": 5,
+            "y": 4,
+            "level": 1
+          },
+          {
+            "pawn": 4117,
+            "x": 6,
+            "y": 6,
+            "level": 1
+          }
+        ],
+        "4": [
+          {
+            "pawn": 4116,
+            "x": 4,
+            "y": 6,
+            "level": 1
+          },
+          {
+            "pawn": 4116,
+            "x": 5,
+            "y": 4,
+            "level": 1
+          },
+          {
+            "pawn": 4116,
+            "x": 6,
+            "y": 6,
+            "level": 1
+          }
+        ],
+        "5": [
+          {
+            "pawn": 4118,
+            "x": 4,
+            "y": 6,
+            "level": 1
+          },
+          {
+            "pawn": 4118,
+            "x": 5,
+            "y": 4,
+            "level": 1
+          },
+          {
+            "pawn": 4118,
+            "x": 6,
+            "y": 6,
+            "level": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": 2002,
+      "plotLevel": 2,
+      "hp": 3,
+      "size": "1x1",
+      "uiLv": 1003,
+      "stamina": 1,
+      "garrisonSeconds": 240,
+      "armys": {
+        "3": [
+          {
+            "pawn": 4117,
+            "x": 4,
+            "y": 6,
+            "level": 1
+          },
+          {
+            "pawn": 4117,
+            "x": 5,
+            "y": 4,
+            "level": 1
+          },
+          {
+            "pawn": 4117,
+            "x": 6,
+            "y": 6,
+            "level": 1
+          }
+        ],
+        "4": [
+          {
+            "pawn": 4116,
+            "x": 4,
+            "y": 6,
+            "level": 1
+          },
+          {
+            "pawn": 4116,
+            "x": 5,
+            "y": 4,
+            "level": 1
+          },
+          {
+            "pawn": 4116,
+            "x": 6,
+            "y": 6,
+            "level": 1
+          }
+        ],
+        "5": [
+          {
+            "pawn": 4118,
+            "x": 4,
+            "y": 6,
+            "level": 1
+          },
+          {
+            "pawn": 4118,
+            "x": 5,
+            "y": 4,
+            "level": 1
+          },
+          {
+            "pawn": 4118,
+            "x": 6,
+            "y": 6,
+            "level": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": 2003,
+      "plotLevel": 2,
+      "hp": 4,
+      "size": "1x1",
+      "uiLv": 2003,
+      "stamina": 1,
+      "garrisonSeconds": 240,
+      "armys": {
+        "3": [
+          {
+            "pawn": 4117,
+            "x": 4,
+            "y": 4,
+            "level": 2
+          },
+          {
+            "pawn": 4117,
+            "x": 6,
+            "y": 4,
+            "level": 2
+          },
+          {
+            "pawn": 4117,
+            "x": 6,
+            "y": 6,
+            "level": 2
+          },
+          {
+            "pawn": 4117,
+            "x": 4,
+            "y": 6,
+            "level": 2
+          }
+        ],
+        "4": [
+          {
+            "pawn": 4116,
+            "x": 4,
+            "y": 4,
+            "level": 2
+          },
+          {
+            "pawn": 4116,
+            "x": 6,
+            "y": 4,
+            "level": 2
+          },
+          {
+            "pawn": 4116,
+            "x": 6,
+            "y": 6,
+            "level": 2
+          },
+          {
+            "pawn": 4116,
+            "x": 4,
+            "y": 6,
+            "level": 2
+          }
+        ],
+        "5": [
+          {
+            "pawn": 4118,
+            "x": 4,
+            "y": 4,
+            "level": 2
+          },
+          {
+            "pawn": 4118,
+            "x": 6,
+            "y": 4,
+            "level": 2
+          },
+          {
+            "pawn": 4118,
+            "x": 6,
+            "y": 6,
+            "level": 2
+          },
+          {
+            "pawn": 4118,
+            "x": 4,
+            "y": 6,
+            "level": 2
+          }
+        ]
+      }
+    },
+    {
+      "id": 2004,
+      "plotLevel": 2,
+      "hp": 4,
+      "size": "1x1",
+      "uiLv": 2003,
+      "stamina": 1,
+      "garrisonSeconds": 240,
+      "armys": {
+        "3": [
+          {
+            "pawn": 4117,
+            "x": 4,
+            "y": 4,
+            "level": 2
+          },
+          {
+            "pawn": 4117,
+            "x": 6,
+            "y": 4,
+            "level": 2
+          },
+          {
+            "pawn": 4117,
+            "x": 6,
+            "y": 6,
+            "level": 2
+          },
+          {
+            "pawn": 4117,
+            "x": 4,
+            "y": 6,
+            "level": 2
+          }
+        ],
+        "4": [
+          {
+            "pawn": 4116,
+            "x": 4,
+            "y": 4,
+            "level": 2
+          },
+          {
+            "pawn": 4116,
+            "x": 6,
+            "y": 4,
+            "level": 2
+          },
+          {
+            "pawn": 4116,
+            "x": 6,
+            "y": 6,
+            "level": 2
+          },
+          {
+            "pawn": 4116,
+            "x": 4,
+            "y": 6,
+            "level": 2
+          }
+        ],
+        "5": [
+          {
+            "pawn": 4118,
+            "x": 4,
+            "y": 4,
+            "level": 2
+          },
+          {
+            "pawn": 4118,
+            "x": 6,
+            "y": 4,
+            "level": 2
+          },
+          {
+            "pawn": 4118,
+            "x": 6,
+            "y": 6,
+            "level": 2
+          },
+          {
+            "pawn": 4118,
+            "x": 4,
+            "y": 6,
+            "level": 2
+          }
+        ]
+      }
+    },
+    {
+      "id": 2005,
+      "plotLevel": 2,
+      "hp": 4,
+      "size": "1x1",
+      "uiLv": 3002,
+      "stamina": 1,
+      "garrisonSeconds": 300,
+      "armys": {
+        "3": [
+          {
+            "pawn": 4110,
+            "x": 4,
+            "y": 4,
+            "level": 3
+          },
+          {
+            "pawn": 4110,
+            "x": 6,
+            "y": 4,
+            "level": 3
+          },
+          {
+            "pawn": 4110,
+            "x": 6,
+            "y": 6,
+            "level": 3
+          },
+          {
+            "pawn": 4110,
+            "x": 4,
+            "y": 6,
+            "level": 3
+          }
+        ],
+        "4": [
+          {
+            "pawn": 4103,
+            "x": 4,
+            "y": 4,
+            "level": 3
+          },
+          {
+            "pawn": 4103,
+            "x": 6,
+            "y": 4,
+            "level": 3
+          },
+          {
+            "pawn": 4103,
+            "x": 6,
+            "y": 6,
+            "level": 3
+          },
+          {
+            "pawn": 4103,
+            "x": 4,
+            "y": 6,
+            "level": 3
+          }
+        ],
+        "5": [
+          {
+            "pawn": 4104,
+            "x": 4,
+            "y": 4,
+            "level": 3
+          },
+          {
+            "pawn": 4104,
+            "x": 6,
+            "y": 4,
+            "level": 3
+          },
+          {
+            "pawn": 4104,
+            "x": 6,
+            "y": 6,
+            "level": 3
+          },
+          {
+            "pawn": 4104,
+            "x": 4,
+            "y": 6,
+            "level": 3
+          }
+        ]
+      }
+    },
+    {
+      "id": 2006,
+      "plotLevel": 2,
+      "hp": 4,
+      "size": "1x1",
+      "uiLv": 3002,
+      "stamina": 1,
+      "garrisonSeconds": 300,
+      "armys": {
+        "3": [
+          {
+            "pawn": 4110,
+            "x": 4,
+            "y": 4,
+            "level": 3
+          },
+          {
+            "pawn": 4110,
+            "x": 6,
+            "y": 4,
+            "level": 3
+          },
+          {
+            "pawn": 4110,
+            "x": 6,
+            "y": 6,
+            "level": 3
+          },
+          {
+            "pawn": 4110,
+            "x": 4,
+            "y": 6,
+            "level": 3
+          }
+        ],
+        "4": [
+          {
+            "pawn": 4103,
+            "x": 4,
+            "y": 4,
+            "level": 3
+          },
+          {
+            "pawn": 4103,
+            "x": 6,
+            "y": 4,
+            "level": 3
+          },
+          {
+            "pawn": 4103,
+            "x": 6,
+            "y": 6,
+            "level": 3
+          },
+          {
+            "pawn": 4103,
+            "x": 4,
+            "y": 6,
+            "level": 3
+          }
+        ],
+        "5": [
+          {
+            "pawn": 4104,
+            "x": 4,
+            "y": 4,
+            "level": 3
+          },
+          {
+            "pawn": 4104,
+            "x": 6,
+            "y": 4,
+            "level": 3
+          },
+          {
+            "pawn": 4104,
+            "x": 6,
+            "y": 6,
+            "level": 3
+          },
+          {
+            "pawn": 4104,
+            "x": 4,
+            "y": 6,
+            "level": 3
+          }
+        ]
+      }
+    },
+    {
+      "id": 2007,
+      "plotLevel": 2,
+      "hp": 4,
+      "size": "1x1",
+      "uiLv": 3003,
+      "stamina": 1,
+      "garrisonSeconds": 300,
+      "armys": {
+        "3": [
+          {
+            "pawn": 4110,
+            "x": 4,
+            "y": 4,
+            "level": 3
+          },
+          {
+            "pawn": 4110,
+            "x": 4,
+            "y": 6,
+            "level": 3
+          },
+          {
+            "pawn": 4110,
+            "x": 6,
+            "y": 6,
+            "level": 3
+          },
+          {
+            "pawn": 4110,
+            "x": 6,
+            "y": 4,
+            "level": 3
+          },
+          {
+            "pawn": 4109,
+            "x": 5,
+            "y": 4,
+            "level": 3
+          },
+          {
+            "pawn": 4109,
+            "x": 5,
+            "y": 6,
+            "level": 3
+          }
+        ],
+        "4": [
+          {
+            "pawn": 4103,
+            "x": 4,
+            "y": 4,
+            "level": 3
+          },
+          {
+            "pawn": 4103,
+            "x": 4,
+            "y": 6,
+            "level": 3
+          },
+          {
+            "pawn": 4103,
+            "x": 6,
+            "y": 6,
+            "level": 3
+          },
+          {
+            "pawn": 4103,
+            "x": 6,
+            "y": 4,
+            "level": 3
+          },
+          {
+            "pawn": 4109,
+            "x": 5,
+            "y": 4,
+            "level": 3
+          },
+          {
+            "pawn": 4109,
+            "x": 5,
+            "y": 6,
+            "level": 3
+          }
+        ],
+        "5": [
+          {
+            "pawn": 4104,
+            "x": 4,
+            "y": 4,
+            "level": 3
+          },
+          {
+            "pawn": 4104,
+            "x": 4,
+            "y": 6,
+            "level": 3
+          },
+          {
+            "pawn": 4104,
+            "x": 6,
+            "y": 6,
+            "level": 3
+          },
+          {
+            "pawn": 4104,
+            "x": 6,
+            "y": 4,
+            "level": 3
+          },
+          {
+            "pawn": 4109,
+            "x": 5,
+            "y": 4,
+            "level": 3
+          },
+          {
+            "pawn": 4109,
+            "x": 5,
+            "y": 6,
+            "level": 3
+          }
+        ]
+      }
+    },
+    {
+      "id": 2008,
+      "plotLevel": 2,
+      "hp": 4,
+      "size": "1x1",
+      "uiLv": 3003,
+      "stamina": 1,
+      "garrisonSeconds": 300,
+      "armys": {
+        "3": [
+          {
+            "pawn": 4110,
+            "x": 4,
+            "y": 4,
+            "level": 3
+          },
+          {
+            "pawn": 4110,
+            "x": 4,
+            "y": 6,
+            "level": 3
+          },
+          {
+            "pawn": 4110,
+            "x": 6,
+            "y": 6,
+            "level": 3
+          },
+          {
+            "pawn": 4110,
+            "x": 6,
+            "y": 4,
+            "level": 3
+          },
+          {
+            "pawn": 4109,
+            "x": 5,
+            "y": 4,
+            "level": 3
+          },
+          {
+            "pawn": 4109,
+            "x": 5,
+            "y": 6,
+            "level": 3
+          }
+        ],
+        "4": [
+          {
+            "pawn": 4103,
+            "x": 4,
+            "y": 4,
+            "level": 3
+          },
+          {
+            "pawn": 4103,
+            "x": 4,
+            "y": 6,
+            "level": 3
+          },
+          {
+            "pawn": 4103,
+            "x": 6,
+            "y": 6,
+            "level": 3
+          },
+          {
+            "pawn": 4103,
+            "x": 6,
+            "y": 4,
+            "level": 3
+          },
+          {
+            "pawn": 4109,
+            "x": 5,
+            "y": 4,
+            "level": 3
+          },
+          {
+            "pawn": 4109,
+            "x": 5,
+            "y": 6,
+            "level": 3
+          }
+        ],
+        "5": [
+          {
+            "pawn": 4104,
+            "x": 4,
+            "y": 4,
+            "level": 3
+          },
+          {
+            "pawn": 4104,
+            "x": 4,
+            "y": 6,
+            "level": 3
+          },
+          {
+            "pawn": 4104,
+            "x": 6,
+            "y": 6,
+            "level": 3
+          },
+          {
+            "pawn": 4104,
+            "x": 6,
+            "y": 4,
+            "level": 3
+          },
+          {
+            "pawn": 4109,
+            "x": 5,
+            "y": 4,
+            "level": 3
+          },
+          {
+            "pawn": 4109,
+            "x": 5,
+            "y": 6,
+            "level": 3
+          }
+        ]
+      }
+    },
+    {
+      "id": 2009,
+      "plotLevel": 2,
+      "hp": 4,
+      "size": "1x1",
+      "uiLv": 3004,
+      "stamina": 1,
+      "garrisonSeconds": 300,
+      "armys": {
+        "3": [
+          {
+            "pawn": 4110,
+            "x": 4,
+            "y": 4,
+            "level": 4
+          },
+          {
+            "pawn": 4110,
+            "x": 4,
+            "y": 6,
+            "level": 3
+          },
+          {
+            "pawn": 4110,
+            "x": 6,
+            "y": 6,
+            "level": 4
+          },
+          {
+            "pawn": 4110,
+            "x": 6,
+            "y": 4,
+            "level": 3
+          },
+          {
+            "pawn": 4109,
+            "x": 5,
+            "y": 4,
+            "level": 3
+          },
+          {
+            "pawn": 4109,
+            "x": 5,
+            "y": 6,
+            "level": 3
+          }
+        ],
+        "4": [
+          {
+            "pawn": 4103,
+            "x": 4,
+            "y": 4,
+            "level": 4
+          },
+          {
+            "pawn": 4103,
+            "x": 4,
+            "y": 6,
+            "level": 3
+          },
+          {
+            "pawn": 4103,
+            "x": 6,
+            "y": 6,
+            "level": 4
+          },
+          {
+            "pawn": 4103,
+            "x": 6,
+            "y": 4,
+            "level": 3
+          },
+          {
+            "pawn": 4109,
+            "x": 5,
+            "y": 4,
+            "level": 3
+          },
+          {
+            "pawn": 4109,
+            "x": 5,
+            "y": 6,
+            "level": 3
+          }
+        ],
+        "5": [
+          {
+            "pawn": 4104,
+            "x": 4,
+            "y": 4,
+            "level": 4
+          },
+          {
+            "pawn": 4104,
+            "x": 4,
+            "y": 6,
+            "level": 3
+          },
+          {
+            "pawn": 4104,
+            "x": 6,
+            "y": 6,
+            "level": 4
+          },
+          {
+            "pawn": 4104,
+            "x": 6,
+            "y": 4,
+            "level": 3
+          },
+          {
+            "pawn": 4109,
+            "x": 5,
+            "y": 4,
+            "level": 3
+          },
+          {
+            "pawn": 4109,
+            "x": 5,
+            "y": 6,
+            "level": 3
+          }
+        ]
+      }
+    },
+    {
+      "id": 2010,
+      "plotLevel": 2,
+      "hp": 4,
+      "size": "1x1",
+      "uiLv": 3004,
+      "stamina": 1,
+      "garrisonSeconds": 300,
+      "armys": {
+        "3": [
+          {
+            "pawn": 4110,
+            "x": 4,
+            "y": 4,
+            "level": 4
+          },
+          {
+            "pawn": 4110,
+            "x": 4,
+            "y": 6,
+            "level": 3
+          },
+          {
+            "pawn": 4110,
+            "x": 6,
+            "y": 6,
+            "level": 4
+          },
+          {
+            "pawn": 4110,
+            "x": 6,
+            "y": 4,
+            "level": 3
+          },
+          {
+            "pawn": 4109,
+            "x": 5,
+            "y": 4,
+            "level": 3
+          },
+          {
+            "pawn": 4109,
+            "x": 5,
+            "y": 6,
+            "level": 3
+          }
+        ],
+        "4": [
+          {
+            "pawn": 4103,
+            "x": 4,
+            "y": 4,
+            "level": 4
+          },
+          {
+            "pawn": 4103,
+            "x": 4,
+            "y": 6,
+            "level": 3
+          },
+          {
+            "pawn": 4103,
+            "x": 6,
+            "y": 6,
+            "level": 4
+          },
+          {
+            "pawn": 4103,
+            "x": 6,
+            "y": 4,
+            "level": 3
+          },
+          {
+            "pawn": 4109,
+            "x": 5,
+            "y": 4,
+            "level": 3
+          },
+          {
+            "pawn": 4109,
+            "x": 5,
+            "y": 6,
+            "level": 3
+          }
+        ],
+        "5": [
+          {
+            "pawn": 4104,
+            "x": 4,
+            "y": 4,
+            "level": 4
+          },
+          {
+            "pawn": 4104,
+            "x": 4,
+            "y": 6,
+            "level": 3
+          },
+          {
+            "pawn": 4104,
+            "x": 6,
+            "y": 6,
+            "level": 4
+          },
+          {
+            "pawn": 4104,
+            "x": 6,
+            "y": 4,
+            "level": 3
+          },
+          {
+            "pawn": 4109,
+            "x": 5,
+            "y": 4,
+            "level": 3
+          },
+          {
+            "pawn": 4109,
+            "x": 5,
+            "y": 6,
+            "level": 3
+          }
+        ]
+      }
+    },
+    {
+      "id": 2011,
+      "plotLevel": 2,
+      "hp": 4,
+      "size": "1x1",
+      "uiLv": 3004,
+      "stamina": 1,
+      "garrisonSeconds": 300,
+      "armys": {
+        "3": [
+          {
+            "pawn": 4110,
+            "x": 4,
+            "y": 4,
+            "level": 4
+          },
+          {
+            "pawn": 4110,
+            "x": 4,
+            "y": 6,
+            "level": 3
+          },
+          {
+            "pawn": 4110,
+            "x": 6,
+            "y": 6,
+            "level": 4
+          },
+          {
+            "pawn": 4110,
+            "x": 6,
+            "y": 4,
+            "level": 3
+          },
+          {
+            "pawn": 4109,
+            "x": 5,
+            "y": 4,
+            "level": 3
+          },
+          {
+            "pawn": 4109,
+            "x": 5,
+            "y": 6,
+            "level": 3
+          }
+        ],
+        "4": [
+          {
+            "pawn": 4103,
+            "x": 4,
+            "y": 4,
+            "level": 4
+          },
+          {
+            "pawn": 4103,
+            "x": 4,
+            "y": 6,
+            "level": 3
+          },
+          {
+            "pawn": 4103,
+            "x": 6,
+            "y": 6,
+            "level": 4
+          },
+          {
+            "pawn": 4103,
+            "x": 6,
+            "y": 4,
+            "level": 3
+          },
+          {
+            "pawn": 4109,
+            "x": 5,
+            "y": 4,
+            "level": 3
+          },
+          {
+            "pawn": 4109,
+            "x": 5,
+            "y": 6,
+            "level": 3
+          }
+        ],
+        "5": [
+          {
+            "pawn": 4104,
+            "x": 4,
+            "y": 4,
+            "level": 4
+          },
+          {
+            "pawn": 4104,
+            "x": 4,
+            "y": 6,
+            "level": 3
+          },
+          {
+            "pawn": 4104,
+            "x": 6,
+            "y": 6,
+            "level": 4
+          },
+          {
+            "pawn": 4104,
+            "x": 6,
+            "y": 4,
+            "level": 3
+          },
+          {
+            "pawn": 4109,
+            "x": 5,
+            "y": 4,
+            "level": 3
+          },
+          {
+            "pawn": 4109,
+            "x": 5,
+            "y": 6,
+            "level": 3
+          }
+        ]
+      }
+    },
+    {
+      "id": 2012,
+      "plotLevel": 2,
+      "hp": 4,
+      "size": "1x1",
+      "uiLv": 3005,
+      "stamina": 1,
+      "garrisonSeconds": 300,
+      "armys": {
+        "3": [
+          {
+            "pawn": 4110,
+            "x": 4,
+            "y": 4,
+            "level": 4
+          },
+          {
+            "pawn": 4110,
+            "x": 4,
+            "y": 6,
+            "level": 4
+          },
+          {
+            "pawn": 4110,
+            "x": 6,
+            "y": 6,
+            "level": 4
+          },
+          {
+            "pawn": 4110,
+            "x": 6,
+            "y": 4,
+            "level": 4
+          },
+          {
+            "pawn": 4109,
+            "x": 5,
+            "y": 4,
+            "level": 4
+          },
+          {
+            "pawn": 4109,
+            "x": 5,
+            "y": 6,
+            "level": 4
+          }
+        ],
+        "4": [
+          {
+            "pawn": 4103,
+            "x": 4,
+            "y": 4,
+            "level": 4
+          },
+          {
+            "pawn": 4103,
+            "x": 4,
+            "y": 6,
+            "level": 4
+          },
+          {
+            "pawn": 4103,
+            "x": 6,
+            "y": 6,
+            "level": 4
+          },
+          {
+            "pawn": 4103,
+            "x": 6,
+            "y": 4,
+            "level": 4
+          },
+          {
+            "pawn": 4109,
+            "x": 5,
+            "y": 4,
+            "level": 4
+          },
+          {
+            "pawn": 4109,
+            "x": 5,
+            "y": 6,
+            "level": 4
+          }
+        ],
+        "5": [
+          {
+            "pawn": 4104,
+            "x": 4,
+            "y": 4,
+            "level": 4
+          },
+          {
+            "pawn": 4104,
+            "x": 4,
+            "y": 6,
+            "level": 4
+          },
+          {
+            "pawn": 4104,
+            "x": 6,
+            "y": 6,
+            "level": 4
+          },
+          {
+            "pawn": 4104,
+            "x": 6,
+            "y": 4,
+            "level": 4
+          },
+          {
+            "pawn": 4109,
+            "x": 5,
+            "y": 4,
+            "level": 4
+          },
+          {
+            "pawn": 4109,
+            "x": 5,
+            "y": 6,
+            "level": 4
+          }
+        ]
+      }
+    },
+    {
+      "id": 3001,
+      "plotLevel": 3,
+      "hp": 6,
+      "size": "1x1",
+      "uiLv": 4001,
+      "stamina": 1,
+      "garrisonSeconds": 400,
+      "armys": {
+        "3": [
+          {
+            "pawn": 4111,
+            "x": 4,
+            "y": 4,
+            "level": 5
+          },
+          {
+            "pawn": 4111,
+            "x": 6,
+            "y": 4,
+            "level": 5
+          },
+          {
+            "pawn": 4111,
+            "x": 6,
+            "y": 6,
+            "level": 5
+          },
+          {
+            "pawn": 4111,
+            "x": 4,
+            "y": 6,
+            "level": 5
+          }
+        ],
+        "4": [
+          {
+            "pawn": 4112,
+            "x": 4,
+            "y": 4,
+            "level": 5
+          },
+          {
+            "pawn": 4112,
+            "x": 6,
+            "y": 4,
+            "level": 5
+          },
+          {
+            "pawn": 4112,
+            "x": 6,
+            "y": 6,
+            "level": 5
+          },
+          {
+            "pawn": 4112,
+            "x": 4,
+            "y": 6,
+            "level": 5
+          }
+        ],
+        "5": [
+          {
+            "pawn": 4119,
+            "x": 4,
+            "y": 4,
+            "level": 5
+          },
+          {
+            "pawn": 4119,
+            "x": 6,
+            "y": 4,
+            "level": 5
+          },
+          {
+            "pawn": 4119,
+            "x": 6,
+            "y": 6,
+            "level": 5
+          },
+          {
+            "pawn": 4119,
+            "x": 4,
+            "y": 6,
+            "level": 5
+          }
+        ]
+      }
+    },
+    {
+      "id": 3002,
+      "plotLevel": 3,
+      "hp": 6,
+      "size": "1x1",
+      "uiLv": 4001,
+      "stamina": 1,
+      "garrisonSeconds": 400,
+      "armys": {
+        "3": [
+          {
+            "pawn": 4111,
+            "x": 4,
+            "y": 4,
+            "level": 5
+          },
+          {
+            "pawn": 4111,
+            "x": 6,
+            "y": 4,
+            "level": 5
+          },
+          {
+            "pawn": 4111,
+            "x": 6,
+            "y": 6,
+            "level": 5
+          },
+          {
+            "pawn": 4111,
+            "x": 4,
+            "y": 6,
+            "level": 5
+          }
+        ],
+        "4": [
+          {
+            "pawn": 4112,
+            "x": 4,
+            "y": 4,
+            "level": 5
+          },
+          {
+            "pawn": 4112,
+            "x": 6,
+            "y": 4,
+            "level": 5
+          },
+          {
+            "pawn": 4112,
+            "x": 6,
+            "y": 6,
+            "level": 5
+          },
+          {
+            "pawn": 4112,
+            "x": 4,
+            "y": 6,
+            "level": 5
+          }
+        ],
+        "5": [
+          {
+            "pawn": 4119,
+            "x": 4,
+            "y": 4,
+            "level": 5
+          },
+          {
+            "pawn": 4119,
+            "x": 6,
+            "y": 4,
+            "level": 5
+          },
+          {
+            "pawn": 4119,
+            "x": 6,
+            "y": 6,
+            "level": 5
+          },
+          {
+            "pawn": 4119,
+            "x": 4,
+            "y": 6,
+            "level": 5
+          }
+        ]
+      }
+    },
+    {
+      "id": 3003,
+      "plotLevel": 3,
+      "hp": 6,
+      "size": "1x1",
+      "uiLv": 4001,
+      "stamina": 1,
+      "garrisonSeconds": 400,
+      "armys": {
+        "3": [
+          {
+            "pawn": 4111,
+            "x": 4,
+            "y": 4,
+            "level": 5
+          },
+          {
+            "pawn": 4111,
+            "x": 6,
+            "y": 4,
+            "level": 5
+          },
+          {
+            "pawn": 4111,
+            "x": 6,
+            "y": 6,
+            "level": 5
+          },
+          {
+            "pawn": 4111,
+            "x": 4,
+            "y": 6,
+            "level": 5
+          }
+        ],
+        "4": [
+          {
+            "pawn": 4112,
+            "x": 4,
+            "y": 4,
+            "level": 5
+          },
+          {
+            "pawn": 4112,
+            "x": 6,
+            "y": 4,
+            "level": 5
+          },
+          {
+            "pawn": 4112,
+            "x": 6,
+            "y": 6,
+            "level": 5
+          },
+          {
+            "pawn": 4112,
+            "x": 4,
+            "y": 6,
+            "level": 5
+          }
+        ],
+        "5": [
+          {
+            "pawn": 4119,
+            "x": 4,
+            "y": 4,
+            "level": 5
+          },
+          {
+            "pawn": 4119,
+            "x": 6,
+            "y": 4,
+            "level": 5
+          },
+          {
+            "pawn": 4119,
+            "x": 6,
+            "y": 6,
+            "level": 5
+          },
+          {
+            "pawn": 4119,
+            "x": 4,
+            "y": 6,
+            "level": 5
+          }
+        ]
+      }
+    },
+    {
+      "id": 3004,
+      "plotLevel": 3,
+      "hp": 6,
+      "size": "1x1",
+      "uiLv": 4001,
+      "stamina": 1,
+      "garrisonSeconds": 400,
+      "armys": {
+        "3": [
+          {
+            "pawn": 4111,
+            "x": 4,
+            "y": 4,
+            "level": 5
+          },
+          {
+            "pawn": 4111,
+            "x": 6,
+            "y": 4,
+            "level": 5
+          },
+          {
+            "pawn": 4111,
+            "x": 6,
+            "y": 6,
+            "level": 5
+          },
+          {
+            "pawn": 4111,
+            "x": 4,
+            "y": 6,
+            "level": 5
+          }
+        ],
+        "4": [
+          {
+            "pawn": 4112,
+            "x": 4,
+            "y": 4,
+            "level": 5
+          },
+          {
+            "pawn": 4112,
+            "x": 6,
+            "y": 4,
+            "level": 5
+          },
+          {
+            "pawn": 4112,
+            "x": 6,
+            "y": 6,
+            "level": 5
+          },
+          {
+            "pawn": 4112,
+            "x": 4,
+            "y": 6,
+            "level": 5
+          }
+        ],
+        "5": [
+          {
+            "pawn": 4119,
+            "x": 4,
+            "y": 4,
+            "level": 5
+          },
+          {
+            "pawn": 4119,
+            "x": 6,
+            "y": 4,
+            "level": 5
+          },
+          {
+            "pawn": 4119,
+            "x": 6,
+            "y": 6,
+            "level": 5
+          },
+          {
+            "pawn": 4119,
+            "x": 4,
+            "y": 6,
+            "level": 5
+          }
+        ]
+      }
+    },
+    {
+      "id": 3005,
+      "plotLevel": 3,
+      "hp": 6,
+      "size": "1x1",
+      "uiLv": 4001,
+      "stamina": 1,
+      "garrisonSeconds": 400,
+      "armys": {
+        "3": [
+          {
+            "pawn": 4111,
+            "x": 4,
+            "y": 4,
+            "level": 5
+          },
+          {
+            "pawn": 4111,
+            "x": 6,
+            "y": 4,
+            "level": 5
+          },
+          {
+            "pawn": 4111,
+            "x": 6,
+            "y": 6,
+            "level": 5
+          },
+          {
+            "pawn": 4111,
+            "x": 4,
+            "y": 6,
+            "level": 5
+          }
+        ],
+        "4": [
+          {
+            "pawn": 4112,
+            "x": 4,
+            "y": 4,
+            "level": 5
+          },
+          {
+            "pawn": 4112,
+            "x": 6,
+            "y": 4,
+            "level": 5
+          },
+          {
+            "pawn": 4112,
+            "x": 6,
+            "y": 6,
+            "level": 5
+          },
+          {
+            "pawn": 4112,
+            "x": 4,
+            "y": 6,
+            "level": 5
+          }
+        ],
+        "5": [
+          {
+            "pawn": 4119,
+            "x": 4,
+            "y": 4,
+            "level": 5
+          },
+          {
+            "pawn": 4119,
+            "x": 6,
+            "y": 4,
+            "level": 5
+          },
+          {
+            "pawn": 4119,
+            "x": 6,
+            "y": 6,
+            "level": 5
+          },
+          {
+            "pawn": 4119,
+            "x": 4,
+            "y": 6,
+            "level": 5
+          }
+        ]
+      }
+    },
+    {
+      "id": 3006,
+      "plotLevel": 3,
+      "hp": 6,
+      "size": "1x1",
+      "uiLv": 4001,
+      "stamina": 1,
+      "garrisonSeconds": 400,
+      "armys": {
+        "3": [
+          {
+            "pawn": 4111,
+            "x": 4,
+            "y": 4,
+            "level": 5
+          },
+          {
+            "pawn": 4111,
+            "x": 6,
+            "y": 4,
+            "level": 5
+          },
+          {
+            "pawn": 4111,
+            "x": 6,
+            "y": 6,
+            "level": 5
+          },
+          {
+            "pawn": 4111,
+            "x": 4,
+            "y": 6,
+            "level": 5
+          }
+        ],
+        "4": [
+          {
+            "pawn": 4112,
+            "x": 4,
+            "y": 4,
+            "level": 5
+          },
+          {
+            "pawn": 4112,
+            "x": 6,
+            "y": 4,
+            "level": 5
+          },
+          {
+            "pawn": 4112,
+            "x": 6,
+            "y": 6,
+            "level": 5
+          },
+          {
+            "pawn": 4112,
+            "x": 4,
+            "y": 6,
+            "level": 5
+          }
+        ],
+        "5": [
+          {
+            "pawn": 4119,
+            "x": 4,
+            "y": 4,
+            "level": 5
+          },
+          {
+            "pawn": 4119,
+            "x": 6,
+            "y": 4,
+            "level": 5
+          },
+          {
+            "pawn": 4119,
+            "x": 6,
+            "y": 6,
+            "level": 5
+          },
+          {
+            "pawn": 4119,
+            "x": 4,
+            "y": 6,
+            "level": 5
+          }
+        ]
+      }
+    },
+    {
+      "id": 3007,
+      "plotLevel": 3,
+      "hp": 6,
+      "size": "1x1",
+      "uiLv": 4002,
+      "stamina": 1,
+      "garrisonSeconds": 600,
+      "armys": {
+        "3": [
+          {
+            "pawn": 4111,
+            "x": 5,
+            "y": 4,
+            "level": 5
+          },
+          {
+            "pawn": 4111,
+            "x": 6,
+            "y": 5,
+            "level": 5
+          },
+          {
+            "pawn": 4111,
+            "x": 5,
+            "y": 6,
+            "level": 5
+          },
+          {
+            "pawn": 4111,
+            "x": 4,
+            "y": 5,
+            "level": 5
+          },
+          {
+            "pawn": 4109,
+            "x": 4,
+            "y": 4,
+            "level": 5
+          },
+          {
+            "pawn": 4109,
+            "x": 6,
+            "y": 4,
+            "level": 5
+          },
+          {
+            "pawn": 4109,
+            "x": 6,
+            "y": 6,
+            "level": 5
+          },
+          {
+            "pawn": 4109,
+            "x": 4,
+            "y": 6,
+            "level": 5
+          }
+        ],
+        "4": [
+          {
+            "pawn": 4112,
+            "x": 5,
+            "y": 4,
+            "level": 5
+          },
+          {
+            "pawn": 4112,
+            "x": 6,
+            "y": 5,
+            "level": 5
+          },
+          {
+            "pawn": 4112,
+            "x": 5,
+            "y": 6,
+            "level": 5
+          },
+          {
+            "pawn": 4112,
+            "x": 4,
+            "y": 5,
+            "level": 5
+          },
+          {
+            "pawn": 4109,
+            "x": 4,
+            "y": 4,
+            "level": 5
+          },
+          {
+            "pawn": 4109,
+            "x": 6,
+            "y": 4,
+            "level": 5
+          },
+          {
+            "pawn": 4109,
+            "x": 6,
+            "y": 6,
+            "level": 5
+          },
+          {
+            "pawn": 4109,
+            "x": 4,
+            "y": 6,
+            "level": 5
+          }
+        ],
+        "5": [
+          {
+            "pawn": 4104,
+            "x": 5,
+            "y": 4,
+            "level": 5
+          },
+          {
+            "pawn": 4104,
+            "x": 6,
+            "y": 5,
+            "level": 5
+          },
+          {
+            "pawn": 4104,
+            "x": 5,
+            "y": 6,
+            "level": 5
+          },
+          {
+            "pawn": 4104,
+            "x": 4,
+            "y": 5,
+            "level": 5
+          },
+          {
+            "pawn": 4109,
+            "x": 4,
+            "y": 4,
+            "level": 5
+          },
+          {
+            "pawn": 4109,
+            "x": 6,
+            "y": 4,
+            "level": 5
+          },
+          {
+            "pawn": 4109,
+            "x": 6,
+            "y": 6,
+            "level": 5
+          },
+          {
+            "pawn": 4109,
+            "x": 4,
+            "y": 6,
+            "level": 5
+          }
+        ]
+      }
+    },
+    {
+      "id": 3008,
+      "plotLevel": 3,
+      "hp": 6,
+      "size": "1x1",
+      "uiLv": 4002,
+      "stamina": 1,
+      "garrisonSeconds": 600,
+      "armys": {
+        "3": [
+          {
+            "pawn": 4111,
+            "x": 5,
+            "y": 4,
+            "level": 5
+          },
+          {
+            "pawn": 4111,
+            "x": 6,
+            "y": 5,
+            "level": 5
+          },
+          {
+            "pawn": 4111,
+            "x": 5,
+            "y": 6,
+            "level": 5
+          },
+          {
+            "pawn": 4111,
+            "x": 4,
+            "y": 5,
+            "level": 5
+          },
+          {
+            "pawn": 4109,
+            "x": 4,
+            "y": 4,
+            "level": 5
+          },
+          {
+            "pawn": 4109,
+            "x": 6,
+            "y": 4,
+            "level": 5
+          },
+          {
+            "pawn": 4109,
+            "x": 6,
+            "y": 6,
+            "level": 5
+          },
+          {
+            "pawn": 4109,
+            "x": 4,
+            "y": 6,
+            "level": 5
+          }
+        ],
+        "4": [
+          {
+            "pawn": 4112,
+            "x": 5,
+            "y": 4,
+            "level": 5
+          },
+          {
+            "pawn": 4112,
+            "x": 6,
+            "y": 5,
+            "level": 5
+          },
+          {
+            "pawn": 4112,
+            "x": 5,
+            "y": 6,
+            "level": 5
+          },
+          {
+            "pawn": 4112,
+            "x": 4,
+            "y": 5,
+            "level": 5
+          },
+          {
+            "pawn": 4109,
+            "x": 4,
+            "y": 4,
+            "level": 5
+          },
+          {
+            "pawn": 4109,
+            "x": 6,
+            "y": 4,
+            "level": 5
+          },
+          {
+            "pawn": 4109,
+            "x": 6,
+            "y": 6,
+            "level": 5
+          },
+          {
+            "pawn": 4109,
+            "x": 4,
+            "y": 6,
+            "level": 5
+          }
+        ],
+        "5": [
+          {
+            "pawn": 4104,
+            "x": 5,
+            "y": 4,
+            "level": 5
+          },
+          {
+            "pawn": 4104,
+            "x": 6,
+            "y": 5,
+            "level": 5
+          },
+          {
+            "pawn": 4104,
+            "x": 5,
+            "y": 6,
+            "level": 5
+          },
+          {
+            "pawn": 4104,
+            "x": 4,
+            "y": 5,
+            "level": 5
+          },
+          {
+            "pawn": 4109,
+            "x": 4,
+            "y": 4,
+            "level": 5
+          },
+          {
+            "pawn": 4109,
+            "x": 6,
+            "y": 4,
+            "level": 5
+          },
+          {
+            "pawn": 4109,
+            "x": 6,
+            "y": 6,
+            "level": 5
+          },
+          {
+            "pawn": 4109,
+            "x": 4,
+            "y": 6,
+            "level": 5
+          }
+        ]
+      }
+    },
+    {
+      "id": 3009,
+      "plotLevel": 3,
+      "hp": 6,
+      "size": "1x1",
+      "uiLv": 4002,
+      "stamina": 1,
+      "garrisonSeconds": 600,
+      "armys": {
+        "3": [
+          {
+            "pawn": 4111,
+            "x": 5,
+            "y": 4,
+            "level": 5
+          },
+          {
+            "pawn": 4111,
+            "x": 6,
+            "y": 5,
+            "level": 5
+          },
+          {
+            "pawn": 4111,
+            "x": 5,
+            "y": 6,
+            "level": 5
+          },
+          {
+            "pawn": 4111,
+            "x": 4,
+            "y": 5,
+            "level": 5
+          },
+          {
+            "pawn": 4109,
+            "x": 4,
+            "y": 4,
+            "level": 5
+          },
+          {
+            "pawn": 4109,
+            "x": 6,
+            "y": 4,
+            "level": 5
+          },
+          {
+            "pawn": 4109,
+            "x": 6,
+            "y": 6,
+            "level": 5
+          },
+          {
+            "pawn": 4109,
+            "x": 4,
+            "y": 6,
+            "level": 5
+          }
+        ],
+        "4": [
+          {
+            "pawn": 4112,
+            "x": 5,
+            "y": 4,
+            "level": 5
+          },
+          {
+            "pawn": 4112,
+            "x": 6,
+            "y": 5,
+            "level": 5
+          },
+          {
+            "pawn": 4112,
+            "x": 5,
+            "y": 6,
+            "level": 5
+          },
+          {
+            "pawn": 4112,
+            "x": 4,
+            "y": 5,
+            "level": 5
+          },
+          {
+            "pawn": 4109,
+            "x": 4,
+            "y": 4,
+            "level": 5
+          },
+          {
+            "pawn": 4109,
+            "x": 6,
+            "y": 4,
+            "level": 5
+          },
+          {
+            "pawn": 4109,
+            "x": 6,
+            "y": 6,
+            "level": 5
+          },
+          {
+            "pawn": 4109,
+            "x": 4,
+            "y": 6,
+            "level": 5
+          }
+        ],
+        "5": [
+          {
+            "pawn": 4104,
+            "x": 5,
+            "y": 4,
+            "level": 5
+          },
+          {
+            "pawn": 4104,
+            "x": 6,
+            "y": 5,
+            "level": 5
+          },
+          {
+            "pawn": 4104,
+            "x": 5,
+            "y": 6,
+            "level": 5
+          },
+          {
+            "pawn": 4104,
+            "x": 4,
+            "y": 5,
+            "level": 5
+          },
+          {
+            "pawn": 4109,
+            "x": 4,
+            "y": 4,
+            "level": 5
+          },
+          {
+            "pawn": 4109,
+            "x": 6,
+            "y": 4,
+            "level": 5
+          },
+          {
+            "pawn": 4109,
+            "x": 6,
+            "y": 6,
+            "level": 5
+          },
+          {
+            "pawn": 4109,
+            "x": 4,
+            "y": 6,
+            "level": 5
+          }
+        ]
+      }
+    },
+    {
+      "id": 3010,
+      "plotLevel": 3,
+      "hp": 6,
+      "size": "1x1",
+      "uiLv": 4002,
+      "stamina": 1,
+      "garrisonSeconds": 600,
+      "armys": {
+        "3": [
+          {
+            "pawn": 4111,
+            "x": 5,
+            "y": 4,
+            "level": 5
+          },
+          {
+            "pawn": 4111,
+            "x": 6,
+            "y": 5,
+            "level": 5
+          },
+          {
+            "pawn": 4111,
+            "x": 5,
+            "y": 6,
+            "level": 5
+          },
+          {
+            "pawn": 4111,
+            "x": 4,
+            "y": 5,
+            "level": 5
+          },
+          {
+            "pawn": 4109,
+            "x": 4,
+            "y": 4,
+            "level": 5
+          },
+          {
+            "pawn": 4109,
+            "x": 6,
+            "y": 4,
+            "level": 5
+          },
+          {
+            "pawn": 4109,
+            "x": 6,
+            "y": 6,
+            "level": 5
+          },
+          {
+            "pawn": 4109,
+            "x": 4,
+            "y": 6,
+            "level": 5
+          }
+        ],
+        "4": [
+          {
+            "pawn": 4112,
+            "x": 5,
+            "y": 4,
+            "level": 5
+          },
+          {
+            "pawn": 4112,
+            "x": 6,
+            "y": 5,
+            "level": 5
+          },
+          {
+            "pawn": 4112,
+            "x": 5,
+            "y": 6,
+            "level": 5
+          },
+          {
+            "pawn": 4112,
+            "x": 4,
+            "y": 5,
+            "level": 5
+          },
+          {
+            "pawn": 4109,
+            "x": 4,
+            "y": 4,
+            "level": 5
+          },
+          {
+            "pawn": 4109,
+            "x": 6,
+            "y": 4,
+            "level": 5
+          },
+          {
+            "pawn": 4109,
+            "x": 6,
+            "y": 6,
+            "level": 5
+          },
+          {
+            "pawn": 4109,
+            "x": 4,
+            "y": 6,
+            "level": 5
+          }
+        ],
+        "5": [
+          {
+            "pawn": 4104,
+            "x": 5,
+            "y": 4,
+            "level": 5
+          },
+          {
+            "pawn": 4104,
+            "x": 6,
+            "y": 5,
+            "level": 5
+          },
+          {
+            "pawn": 4104,
+            "x": 5,
+            "y": 6,
+            "level": 5
+          },
+          {
+            "pawn": 4104,
+            "x": 4,
+            "y": 5,
+            "level": 5
+          },
+          {
+            "pawn": 4109,
+            "x": 4,
+            "y": 4,
+            "level": 5
+          },
+          {
+            "pawn": 4109,
+            "x": 6,
+            "y": 4,
+            "level": 5
+          },
+          {
+            "pawn": 4109,
+            "x": 6,
+            "y": 6,
+            "level": 5
+          },
+          {
+            "pawn": 4109,
+            "x": 4,
+            "y": 6,
+            "level": 5
+          }
+        ]
+      }
+    },
+    {
+      "id": 3011,
+      "plotLevel": 3,
+      "hp": 6,
+      "size": "1x1",
+      "uiLv": 4002,
+      "stamina": 1,
+      "garrisonSeconds": 600,
+      "armys": {
+        "3": [
+          {
+            "pawn": 4111,
+            "x": 5,
+            "y": 4,
+            "level": 5
+          },
+          {
+            "pawn": 4111,
+            "x": 6,
+            "y": 5,
+            "level": 5
+          },
+          {
+            "pawn": 4111,
+            "x": 5,
+            "y": 6,
+            "level": 5
+          },
+          {
+            "pawn": 4111,
+            "x": 4,
+            "y": 5,
+            "level": 5
+          },
+          {
+            "pawn": 4109,
+            "x": 4,
+            "y": 4,
+            "level": 5
+          },
+          {
+            "pawn": 4109,
+            "x": 6,
+            "y": 4,
+            "level": 5
+          },
+          {
+            "pawn": 4109,
+            "x": 6,
+            "y": 6,
+            "level": 5
+          },
+          {
+            "pawn": 4109,
+            "x": 4,
+            "y": 6,
+            "level": 5
+          }
+        ],
+        "4": [
+          {
+            "pawn": 4112,
+            "x": 5,
+            "y": 4,
+            "level": 5
+          },
+          {
+            "pawn": 4112,
+            "x": 6,
+            "y": 5,
+            "level": 5
+          },
+          {
+            "pawn": 4112,
+            "x": 5,
+            "y": 6,
+            "level": 5
+          },
+          {
+            "pawn": 4112,
+            "x": 4,
+            "y": 5,
+            "level": 5
+          },
+          {
+            "pawn": 4109,
+            "x": 4,
+            "y": 4,
+            "level": 5
+          },
+          {
+            "pawn": 4109,
+            "x": 6,
+            "y": 4,
+            "level": 5
+          },
+          {
+            "pawn": 4109,
+            "x": 6,
+            "y": 6,
+            "level": 5
+          },
+          {
+            "pawn": 4109,
+            "x": 4,
+            "y": 6,
+            "level": 5
+          }
+        ],
+        "5": [
+          {
+            "pawn": 4104,
+            "x": 5,
+            "y": 4,
+            "level": 5
+          },
+          {
+            "pawn": 4104,
+            "x": 6,
+            "y": 5,
+            "level": 5
+          },
+          {
+            "pawn": 4104,
+            "x": 5,
+            "y": 6,
+            "level": 5
+          },
+          {
+            "pawn": 4104,
+            "x": 4,
+            "y": 5,
+            "level": 5
+          },
+          {
+            "pawn": 4109,
+            "x": 4,
+            "y": 4,
+            "level": 5
+          },
+          {
+            "pawn": 4109,
+            "x": 6,
+            "y": 4,
+            "level": 5
+          },
+          {
+            "pawn": 4109,
+            "x": 6,
+            "y": 6,
+            "level": 5
+          },
+          {
+            "pawn": 4109,
+            "x": 4,
+            "y": 6,
+            "level": 5
+          }
+        ]
+      }
+    },
+    {
+      "id": 3012,
+      "plotLevel": 3,
+      "hp": -1,
+      "size": "3x3",
+      "uiLv": 4003,
+      "stamina": 1,
+      "garrisonSeconds": 900,
+      "armys": {
+        "3": [
+          {
+            "pawn": 4113,
+            "x": 5,
+            "y": 5,
+            "level": 8
+          }
+        ],
+        "4": [
+          {
+            "pawn": 4114,
+            "x": 5,
+            "y": 5,
+            "level": 8
+          }
+        ],
+        "5": [
+          {
+            "pawn": 4115,
+            "x": 5,
+            "y": 5,
+            "level": 8
+          }
+        ]
+      }
+    },
+    {
+      "id": 4001,
+      "plotLevel": 4,
+      "hp": 8,
+      "size": "1x1",
+      "uiLv": 5001,
+      "stamina": 2,
+      "garrisonSeconds": 1200,
+      "armys": {
+        "3": [
+          {
+            "pawn": 4201,
+            "x": 4,
+            "y": 4,
+            "level": 6
+          },
+          {
+            "pawn": 4201,
+            "x": 6,
+            "y": 4,
+            "level": 6
+          },
+          {
+            "pawn": 4201,
+            "x": 4,
+            "y": 6,
+            "level": 6
+          },
+          {
+            "pawn": 4201,
+            "x": 6,
+            "y": 6,
+            "level": 6
+          },
+          {
+            "pawn": 4203,
+            "x": 5,
+            "y": 4,
+            "level": 6
+          },
+          {
+            "pawn": 4203,
+            "x": 5,
+            "y": 6,
+            "level": 6
+          },
+          {
+            "pawn": 4203,
+            "x": 4,
+            "y": 5,
+            "level": 6
+          },
+          {
+            "pawn": 4203,
+            "x": 6,
+            "y": 5,
+            "level": 6
+          }
+        ]
+      }
+    },
+    {
+      "id": 4002,
+      "plotLevel": 4,
+      "hp": 8,
+      "size": "1x1",
+      "uiLv": 5001,
+      "stamina": 2,
+      "garrisonSeconds": 1200,
+      "armys": {
+        "3": [
+          {
+            "pawn": 4201,
+            "x": 4,
+            "y": 4,
+            "level": 6
+          },
+          {
+            "pawn": 4201,
+            "x": 6,
+            "y": 4,
+            "level": 6
+          },
+          {
+            "pawn": 4201,
+            "x": 4,
+            "y": 6,
+            "level": 6
+          },
+          {
+            "pawn": 4201,
+            "x": 6,
+            "y": 6,
+            "level": 6
+          },
+          {
+            "pawn": 4203,
+            "x": 5,
+            "y": 4,
+            "level": 6
+          },
+          {
+            "pawn": 4203,
+            "x": 5,
+            "y": 6,
+            "level": 6
+          },
+          {
+            "pawn": 4203,
+            "x": 4,
+            "y": 5,
+            "level": 6
+          },
+          {
+            "pawn": 4203,
+            "x": 6,
+            "y": 5,
+            "level": 6
+          }
+        ]
+      }
+    },
+    {
+      "id": 4003,
+      "plotLevel": 4,
+      "hp": 8,
+      "size": "1x1",
+      "uiLv": 5001,
+      "stamina": 2,
+      "garrisonSeconds": 1200,
+      "armys": {
+        "3": [
+          {
+            "pawn": 4201,
+            "x": 4,
+            "y": 4,
+            "level": 6
+          },
+          {
+            "pawn": 4201,
+            "x": 6,
+            "y": 4,
+            "level": 6
+          },
+          {
+            "pawn": 4201,
+            "x": 4,
+            "y": 6,
+            "level": 6
+          },
+          {
+            "pawn": 4201,
+            "x": 6,
+            "y": 6,
+            "level": 6
+          },
+          {
+            "pawn": 4203,
+            "x": 5,
+            "y": 4,
+            "level": 6
+          },
+          {
+            "pawn": 4203,
+            "x": 5,
+            "y": 6,
+            "level": 6
+          },
+          {
+            "pawn": 4203,
+            "x": 4,
+            "y": 5,
+            "level": 6
+          },
+          {
+            "pawn": 4203,
+            "x": 6,
+            "y": 5,
+            "level": 6
+          }
+        ]
+      }
+    },
+    {
+      "id": 4004,
+      "plotLevel": 4,
+      "hp": 8,
+      "size": "1x1",
+      "uiLv": 5001,
+      "stamina": 2,
+      "garrisonSeconds": 1200,
+      "armys": {
+        "3": [
+          {
+            "pawn": 4201,
+            "x": 4,
+            "y": 4,
+            "level": 6
+          },
+          {
+            "pawn": 4201,
+            "x": 6,
+            "y": 4,
+            "level": 6
+          },
+          {
+            "pawn": 4201,
+            "x": 4,
+            "y": 6,
+            "level": 6
+          },
+          {
+            "pawn": 4201,
+            "x": 6,
+            "y": 6,
+            "level": 6
+          },
+          {
+            "pawn": 4203,
+            "x": 5,
+            "y": 4,
+            "level": 6
+          },
+          {
+            "pawn": 4203,
+            "x": 5,
+            "y": 6,
+            "level": 6
+          },
+          {
+            "pawn": 4203,
+            "x": 4,
+            "y": 5,
+            "level": 6
+          },
+          {
+            "pawn": 4203,
+            "x": 6,
+            "y": 5,
+            "level": 6
+          }
+        ]
+      }
+    },
+    {
+      "id": 4005,
+      "plotLevel": 4,
+      "hp": 8,
+      "size": "1x1",
+      "uiLv": 5001,
+      "stamina": 2,
+      "garrisonSeconds": 1200,
+      "armys": {
+        "3": [
+          {
+            "pawn": 4201,
+            "x": 4,
+            "y": 4,
+            "level": 6
+          },
+          {
+            "pawn": 4201,
+            "x": 6,
+            "y": 4,
+            "level": 6
+          },
+          {
+            "pawn": 4201,
+            "x": 4,
+            "y": 6,
+            "level": 6
+          },
+          {
+            "pawn": 4201,
+            "x": 6,
+            "y": 6,
+            "level": 6
+          },
+          {
+            "pawn": 4203,
+            "x": 5,
+            "y": 4,
+            "level": 6
+          },
+          {
+            "pawn": 4203,
+            "x": 5,
+            "y": 6,
+            "level": 6
+          },
+          {
+            "pawn": 4203,
+            "x": 4,
+            "y": 5,
+            "level": 6
+          },
+          {
+            "pawn": 4203,
+            "x": 6,
+            "y": 5,
+            "level": 6
+          }
+        ]
+      }
+    },
+    {
+      "id": 4006,
+      "plotLevel": 4,
+      "hp": 8,
+      "size": "1x1",
+      "uiLv": 5001,
+      "stamina": 2,
+      "garrisonSeconds": 1200,
+      "armys": {
+        "3": [
+          {
+            "pawn": 4201,
+            "x": 4,
+            "y": 4,
+            "level": 6
+          },
+          {
+            "pawn": 4201,
+            "x": 6,
+            "y": 4,
+            "level": 6
+          },
+          {
+            "pawn": 4201,
+            "x": 4,
+            "y": 6,
+            "level": 6
+          },
+          {
+            "pawn": 4201,
+            "x": 6,
+            "y": 6,
+            "level": 6
+          },
+          {
+            "pawn": 4203,
+            "x": 5,
+            "y": 4,
+            "level": 6
+          },
+          {
+            "pawn": 4203,
+            "x": 5,
+            "y": 6,
+            "level": 6
+          },
+          {
+            "pawn": 4203,
+            "x": 4,
+            "y": 5,
+            "level": 6
+          },
+          {
+            "pawn": 4203,
+            "x": 6,
+            "y": 5,
+            "level": 6
+          }
+        ]
+      }
+    },
+    {
+      "id": 4007,
+      "plotLevel": 4,
+      "hp": 8,
+      "size": "1x1",
+      "uiLv": 5001,
+      "stamina": 2,
+      "garrisonSeconds": 1200,
+      "armys": {
+        "3": [
+          {
+            "pawn": 4201,
+            "x": 4,
+            "y": 4,
+            "level": 6
+          },
+          {
+            "pawn": 4201,
+            "x": 6,
+            "y": 4,
+            "level": 6
+          },
+          {
+            "pawn": 4201,
+            "x": 4,
+            "y": 6,
+            "level": 6
+          },
+          {
+            "pawn": 4201,
+            "x": 6,
+            "y": 6,
+            "level": 6
+          },
+          {
+            "pawn": 4203,
+            "x": 5,
+            "y": 4,
+            "level": 6
+          },
+          {
+            "pawn": 4203,
+            "x": 5,
+            "y": 6,
+            "level": 6
+          },
+          {
+            "pawn": 4203,
+            "x": 4,
+            "y": 5,
+            "level": 6
+          },
+          {
+            "pawn": 4203,
+            "x": 6,
+            "y": 5,
+            "level": 6
+          }
+        ]
+      }
+    },
+    {
+      "id": 4008,
+      "plotLevel": 4,
+      "hp": 8,
+      "size": "1x1",
+      "uiLv": 5001,
+      "stamina": 2,
+      "garrisonSeconds": 1200,
+      "armys": {
+        "3": [
+          {
+            "pawn": 4201,
+            "x": 4,
+            "y": 4,
+            "level": 6
+          },
+          {
+            "pawn": 4201,
+            "x": 6,
+            "y": 4,
+            "level": 6
+          },
+          {
+            "pawn": 4201,
+            "x": 4,
+            "y": 6,
+            "level": 6
+          },
+          {
+            "pawn": 4201,
+            "x": 6,
+            "y": 6,
+            "level": 6
+          },
+          {
+            "pawn": 4203,
+            "x": 5,
+            "y": 4,
+            "level": 6
+          },
+          {
+            "pawn": 4203,
+            "x": 5,
+            "y": 6,
+            "level": 6
+          },
+          {
+            "pawn": 4203,
+            "x": 4,
+            "y": 5,
+            "level": 6
+          },
+          {
+            "pawn": 4203,
+            "x": 6,
+            "y": 5,
+            "level": 6
+          }
+        ]
+      }
+    },
+    {
+      "id": 4009,
+      "plotLevel": 4,
+      "hp": 8,
+      "size": "1x1",
+      "uiLv": 5002,
+      "stamina": 2,
+      "garrisonSeconds": 1800,
+      "armys": {
+        "3": [
+          {
+            "pawn": 4205,
+            "x": 5,
+            "y": 3,
+            "level": 6
+          },
+          {
+            "pawn": 4205,
+            "x": 5,
+            "y": 7,
+            "level": 6
+          },
+          {
+            "pawn": 4204,
+            "x": 5,
+            "y": 4,
+            "level": 6
+          },
+          {
+            "pawn": 4204,
+            "x": 5,
+            "y": 6,
+            "level": 6
+          },
+          {
+            "pawn": 4204,
+            "x": 4,
+            "y": 5,
+            "level": 6
+          },
+          {
+            "pawn": 4204,
+            "x": 6,
+            "y": 5,
+            "level": 6
+          },
+          {
+            "pawn": 4202,
+            "x": 3,
+            "y": 4,
+            "level": 6
+          },
+          {
+            "pawn": 4202,
+            "x": 7,
+            "y": 4,
+            "level": 6
+          },
+          {
+            "pawn": 4201,
+            "x": 3,
+            "y": 6,
+            "level": 6
+          },
+          {
+            "pawn": 4201,
+            "x": 7,
+            "y": 6,
+            "level": 6
+          }
+        ]
+      }
+    },
+    {
+      "id": 4010,
+      "plotLevel": 4,
+      "hp": 8,
+      "size": "1x1",
+      "uiLv": 5002,
+      "stamina": 2,
+      "garrisonSeconds": 1800,
+      "armys": {
+        "3": [
+          {
+            "pawn": 4205,
+            "x": 5,
+            "y": 3,
+            "level": 6
+          },
+          {
+            "pawn": 4205,
+            "x": 5,
+            "y": 7,
+            "level": 6
+          },
+          {
+            "pawn": 4204,
+            "x": 5,
+            "y": 4,
+            "level": 6
+          },
+          {
+            "pawn": 4204,
+            "x": 5,
+            "y": 6,
+            "level": 6
+          },
+          {
+            "pawn": 4204,
+            "x": 4,
+            "y": 5,
+            "level": 6
+          },
+          {
+            "pawn": 4204,
+            "x": 6,
+            "y": 5,
+            "level": 6
+          },
+          {
+            "pawn": 4202,
+            "x": 3,
+            "y": 4,
+            "level": 6
+          },
+          {
+            "pawn": 4202,
+            "x": 7,
+            "y": 4,
+            "level": 6
+          },
+          {
+            "pawn": 4201,
+            "x": 3,
+            "y": 6,
+            "level": 6
+          },
+          {
+            "pawn": 4201,
+            "x": 7,
+            "y": 6,
+            "level": 6
+          }
+        ]
+      }
+    },
+    {
+      "id": 4011,
+      "plotLevel": 4,
+      "hp": 8,
+      "size": "1x1",
+      "uiLv": 5002,
+      "stamina": 2,
+      "garrisonSeconds": 1800,
+      "armys": {
+        "3": [
+          {
+            "pawn": 4205,
+            "x": 5,
+            "y": 3,
+            "level": 6
+          },
+          {
+            "pawn": 4205,
+            "x": 5,
+            "y": 7,
+            "level": 6
+          },
+          {
+            "pawn": 4204,
+            "x": 5,
+            "y": 4,
+            "level": 6
+          },
+          {
+            "pawn": 4204,
+            "x": 5,
+            "y": 6,
+            "level": 6
+          },
+          {
+            "pawn": 4204,
+            "x": 4,
+            "y": 5,
+            "level": 6
+          },
+          {
+            "pawn": 4204,
+            "x": 6,
+            "y": 5,
+            "level": 6
+          },
+          {
+            "pawn": 4202,
+            "x": 3,
+            "y": 4,
+            "level": 6
+          },
+          {
+            "pawn": 4202,
+            "x": 7,
+            "y": 4,
+            "level": 6
+          },
+          {
+            "pawn": 4201,
+            "x": 3,
+            "y": 6,
+            "level": 6
+          },
+          {
+            "pawn": 4201,
+            "x": 7,
+            "y": 6,
+            "level": 6
+          }
+        ]
+      }
+    },
+    {
+      "id": 4012,
+      "plotLevel": 4,
+      "hp": 8,
+      "size": "1x1",
+      "uiLv": 5002,
+      "stamina": 2,
+      "garrisonSeconds": 1800,
+      "armys": {
+        "3": [
+          {
+            "pawn": 4205,
+            "x": 5,
+            "y": 3,
+            "level": 6
+          },
+          {
+            "pawn": 4205,
+            "x": 5,
+            "y": 7,
+            "level": 6
+          },
+          {
+            "pawn": 4204,
+            "x": 5,
+            "y": 4,
+            "level": 6
+          },
+          {
+            "pawn": 4204,
+            "x": 5,
+            "y": 6,
+            "level": 6
+          },
+          {
+            "pawn": 4204,
+            "x": 4,
+            "y": 5,
+            "level": 6
+          },
+          {
+            "pawn": 4204,
+            "x": 6,
+            "y": 5,
+            "level": 6
+          },
+          {
+            "pawn": 4202,
+            "x": 3,
+            "y": 4,
+            "level": 6
+          },
+          {
+            "pawn": 4202,
+            "x": 7,
+            "y": 4,
+            "level": 6
+          },
+          {
+            "pawn": 4201,
+            "x": 3,
+            "y": 6,
+            "level": 6
+          },
+          {
+            "pawn": 4201,
+            "x": 7,
+            "y": 6,
+            "level": 6
+          }
+        ]
+      }
+    },
+    {
+      "id": 4013,
+      "plotLevel": 4,
+      "hp": 8,
+      "size": "1x1",
+      "uiLv": 5002,
+      "stamina": 2,
+      "garrisonSeconds": 1800,
+      "armys": {
+        "3": [
+          {
+            "pawn": 4205,
+            "x": 5,
+            "y": 3,
+            "level": 6
+          },
+          {
+            "pawn": 4205,
+            "x": 5,
+            "y": 7,
+            "level": 6
+          },
+          {
+            "pawn": 4204,
+            "x": 5,
+            "y": 4,
+            "level": 6
+          },
+          {
+            "pawn": 4204,
+            "x": 5,
+            "y": 6,
+            "level": 6
+          },
+          {
+            "pawn": 4204,
+            "x": 4,
+            "y": 5,
+            "level": 6
+          },
+          {
+            "pawn": 4204,
+            "x": 6,
+            "y": 5,
+            "level": 6
+          },
+          {
+            "pawn": 4202,
+            "x": 3,
+            "y": 4,
+            "level": 6
+          },
+          {
+            "pawn": 4202,
+            "x": 7,
+            "y": 4,
+            "level": 6
+          },
+          {
+            "pawn": 4201,
+            "x": 3,
+            "y": 6,
+            "level": 6
+          },
+          {
+            "pawn": 4201,
+            "x": 7,
+            "y": 6,
+            "level": 6
+          }
+        ]
+      }
+    },
+    {
+      "id": 4014,
+      "plotLevel": 4,
+      "hp": 8,
+      "size": "1x1",
+      "uiLv": 5002,
+      "stamina": 2,
+      "garrisonSeconds": 1800,
+      "armys": {
+        "3": [
+          {
+            "pawn": 4205,
+            "x": 5,
+            "y": 3,
+            "level": 6
+          },
+          {
+            "pawn": 4205,
+            "x": 5,
+            "y": 7,
+            "level": 6
+          },
+          {
+            "pawn": 4204,
+            "x": 5,
+            "y": 4,
+            "level": 6
+          },
+          {
+            "pawn": 4204,
+            "x": 5,
+            "y": 6,
+            "level": 6
+          },
+          {
+            "pawn": 4204,
+            "x": 4,
+            "y": 5,
+            "level": 6
+          },
+          {
+            "pawn": 4204,
+            "x": 6,
+            "y": 5,
+            "level": 6
+          },
+          {
+            "pawn": 4202,
+            "x": 3,
+            "y": 4,
+            "level": 6
+          },
+          {
+            "pawn": 4202,
+            "x": 7,
+            "y": 4,
+            "level": 6
+          },
+          {
+            "pawn": 4201,
+            "x": 3,
+            "y": 6,
+            "level": 6
+          },
+          {
+            "pawn": 4201,
+            "x": 7,
+            "y": 6,
+            "level": 6
+          }
+        ]
+      }
+    },
+    {
+      "id": 4015,
+      "plotLevel": 4,
+      "hp": 8,
+      "size": "1x1",
+      "uiLv": 5003,
+      "stamina": 2,
+      "garrisonSeconds": 2400,
+      "armys": {
+        "3": [
+          {
+            "pawn": 4205,
+            "x": 5,
+            "y": 3,
+            "level": 7
+          },
+          {
+            "pawn": 4205,
+            "x": 5,
+            "y": 7,
+            "level": 7
+          },
+          {
+            "pawn": 4204,
+            "x": 5,
+            "y": 4,
+            "level": 7
+          },
+          {
+            "pawn": 4204,
+            "x": 5,
+            "y": 6,
+            "level": 7
+          },
+          {
+            "pawn": 4204,
+            "x": 4,
+            "y": 5,
+            "level": 7
+          },
+          {
+            "pawn": 4204,
+            "x": 6,
+            "y": 5,
+            "level": 7
+          },
+          {
+            "pawn": 4203,
+            "x": 3,
+            "y": 4,
+            "level": 7
+          },
+          {
+            "pawn": 4203,
+            "x": 7,
+            "y": 4,
+            "level": 7
+          },
+          {
+            "pawn": 4202,
+            "x": 3,
+            "y": 6,
+            "level": 7
+          },
+          {
+            "pawn": 4202,
+            "x": 7,
+            "y": 6,
+            "level": 7
+          }
+        ]
+      }
+    },
+    {
+      "id": 5001,
+      "plotLevel": 5,
+      "hp": 10,
+      "size": "1x1",
+      "uiLv": 6001,
+      "stamina": 3,
+      "garrisonSeconds": 3000,
+      "armys": {
+        "3": [
+          {
+            "pawn": 4201,
+            "x": 2,
+            "y": 2,
+            "level": 6
+          },
+          {
+            "pawn": 4201,
+            "x": 8,
+            "y": 2,
+            "level": 6
+          },
+          {
+            "pawn": 4201,
+            "x": 2,
+            "y": 8,
+            "level": 6
+          },
+          {
+            "pawn": 4201,
+            "x": 8,
+            "y": 8,
+            "level": 6
+          },
+          {
+            "pawn": 4202,
+            "x": 4,
+            "y": 8,
+            "level": 6
+          },
+          {
+            "pawn": 4202,
+            "x": 6,
+            "y": 8,
+            "level": 6
+          },
+          {
+            "pawn": 4202,
+            "x": 4,
+            "y": 2,
+            "level": 6
+          },
+          {
+            "pawn": 4202,
+            "x": 6,
+            "y": 2,
+            "level": 6
+          },
+          {
+            "pawn": 4202,
+            "x": 2,
+            "y": 4,
+            "level": 6
+          },
+          {
+            "pawn": 4202,
+            "x": 8,
+            "y": 4,
+            "level": 6
+          },
+          {
+            "pawn": 4202,
+            "x": 2,
+            "y": 6,
+            "level": 6
+          },
+          {
+            "pawn": 4202,
+            "x": 8,
+            "y": 6,
+            "level": 6
+          },
+          {
+            "pawn": 4205,
+            "x": 5,
+            "y": 3,
+            "level": 6
+          },
+          {
+            "pawn": 4205,
+            "x": 5,
+            "y": 7,
+            "level": 6
+          },
+          {
+            "pawn": 4205,
+            "x": 3,
+            "y": 5,
+            "level": 6
+          },
+          {
+            "pawn": 4205,
+            "x": 7,
+            "y": 5,
+            "level": 6
+          },
+          {
+            "pawn": 4204,
+            "x": 5,
+            "y": 4,
+            "level": 6
+          },
+          {
+            "pawn": 4204,
+            "x": 5,
+            "y": 6,
+            "level": 6
+          },
+          {
+            "pawn": 4204,
+            "x": 4,
+            "y": 5,
+            "level": 6
+          },
+          {
+            "pawn": 4204,
+            "x": 6,
+            "y": 5,
+            "level": 6
+          }
+        ]
+      }
+    },
+    {
+      "id": 5002,
+      "plotLevel": 5,
+      "hp": 10,
+      "size": "1x1",
+      "uiLv": 6001,
+      "stamina": 3,
+      "garrisonSeconds": 3000,
+      "armys": {
+        "3": [
+          {
+            "pawn": 4201,
+            "x": 2,
+            "y": 2,
+            "level": 6
+          },
+          {
+            "pawn": 4201,
+            "x": 8,
+            "y": 2,
+            "level": 6
+          },
+          {
+            "pawn": 4201,
+            "x": 2,
+            "y": 8,
+            "level": 6
+          },
+          {
+            "pawn": 4201,
+            "x": 8,
+            "y": 8,
+            "level": 6
+          },
+          {
+            "pawn": 4202,
+            "x": 4,
+            "y": 8,
+            "level": 6
+          },
+          {
+            "pawn": 4202,
+            "x": 6,
+            "y": 8,
+            "level": 6
+          },
+          {
+            "pawn": 4202,
+            "x": 4,
+            "y": 2,
+            "level": 6
+          },
+          {
+            "pawn": 4202,
+            "x": 6,
+            "y": 2,
+            "level": 6
+          },
+          {
+            "pawn": 4202,
+            "x": 2,
+            "y": 4,
+            "level": 6
+          },
+          {
+            "pawn": 4202,
+            "x": 8,
+            "y": 4,
+            "level": 6
+          },
+          {
+            "pawn": 4202,
+            "x": 2,
+            "y": 6,
+            "level": 6
+          },
+          {
+            "pawn": 4202,
+            "x": 8,
+            "y": 6,
+            "level": 6
+          },
+          {
+            "pawn": 4205,
+            "x": 5,
+            "y": 3,
+            "level": 6
+          },
+          {
+            "pawn": 4205,
+            "x": 5,
+            "y": 7,
+            "level": 6
+          },
+          {
+            "pawn": 4205,
+            "x": 3,
+            "y": 5,
+            "level": 6
+          },
+          {
+            "pawn": 4205,
+            "x": 7,
+            "y": 5,
+            "level": 6
+          },
+          {
+            "pawn": 4204,
+            "x": 5,
+            "y": 4,
+            "level": 6
+          },
+          {
+            "pawn": 4204,
+            "x": 5,
+            "y": 6,
+            "level": 6
+          },
+          {
+            "pawn": 4204,
+            "x": 4,
+            "y": 5,
+            "level": 6
+          },
+          {
+            "pawn": 4204,
+            "x": 6,
+            "y": 5,
+            "level": 6
+          }
+        ]
+      }
+    },
+    {
+      "id": 5003,
+      "plotLevel": 5,
+      "hp": 10,
+      "size": "1x1",
+      "uiLv": 6001,
+      "stamina": 3,
+      "garrisonSeconds": 3000,
+      "armys": {
+        "3": [
+          {
+            "pawn": 4201,
+            "x": 2,
+            "y": 2,
+            "level": 6
+          },
+          {
+            "pawn": 4201,
+            "x": 8,
+            "y": 2,
+            "level": 6
+          },
+          {
+            "pawn": 4201,
+            "x": 2,
+            "y": 8,
+            "level": 6
+          },
+          {
+            "pawn": 4201,
+            "x": 8,
+            "y": 8,
+            "level": 6
+          },
+          {
+            "pawn": 4202,
+            "x": 4,
+            "y": 8,
+            "level": 6
+          },
+          {
+            "pawn": 4202,
+            "x": 6,
+            "y": 8,
+            "level": 6
+          },
+          {
+            "pawn": 4202,
+            "x": 4,
+            "y": 2,
+            "level": 6
+          },
+          {
+            "pawn": 4202,
+            "x": 6,
+            "y": 2,
+            "level": 6
+          },
+          {
+            "pawn": 4202,
+            "x": 2,
+            "y": 4,
+            "level": 6
+          },
+          {
+            "pawn": 4202,
+            "x": 8,
+            "y": 4,
+            "level": 6
+          },
+          {
+            "pawn": 4202,
+            "x": 2,
+            "y": 6,
+            "level": 6
+          },
+          {
+            "pawn": 4202,
+            "x": 8,
+            "y": 6,
+            "level": 6
+          },
+          {
+            "pawn": 4205,
+            "x": 5,
+            "y": 3,
+            "level": 6
+          },
+          {
+            "pawn": 4205,
+            "x": 5,
+            "y": 7,
+            "level": 6
+          },
+          {
+            "pawn": 4205,
+            "x": 3,
+            "y": 5,
+            "level": 6
+          },
+          {
+            "pawn": 4205,
+            "x": 7,
+            "y": 5,
+            "level": 6
+          },
+          {
+            "pawn": 4204,
+            "x": 5,
+            "y": 4,
+            "level": 6
+          },
+          {
+            "pawn": 4204,
+            "x": 5,
+            "y": 6,
+            "level": 6
+          },
+          {
+            "pawn": 4204,
+            "x": 4,
+            "y": 5,
+            "level": 6
+          },
+          {
+            "pawn": 4204,
+            "x": 6,
+            "y": 5,
+            "level": 6
+          }
+        ]
+      }
+    },
+    {
+      "id": 5004,
+      "plotLevel": 5,
+      "hp": 10,
+      "size": "1x1",
+      "uiLv": 6001,
+      "stamina": 3,
+      "garrisonSeconds": 3000,
+      "armys": {
+        "3": [
+          {
+            "pawn": 4201,
+            "x": 2,
+            "y": 2,
+            "level": 6
+          },
+          {
+            "pawn": 4201,
+            "x": 8,
+            "y": 2,
+            "level": 6
+          },
+          {
+            "pawn": 4201,
+            "x": 2,
+            "y": 8,
+            "level": 6
+          },
+          {
+            "pawn": 4201,
+            "x": 8,
+            "y": 8,
+            "level": 6
+          },
+          {
+            "pawn": 4202,
+            "x": 4,
+            "y": 8,
+            "level": 6
+          },
+          {
+            "pawn": 4202,
+            "x": 6,
+            "y": 8,
+            "level": 6
+          },
+          {
+            "pawn": 4202,
+            "x": 4,
+            "y": 2,
+            "level": 6
+          },
+          {
+            "pawn": 4202,
+            "x": 6,
+            "y": 2,
+            "level": 6
+          },
+          {
+            "pawn": 4202,
+            "x": 2,
+            "y": 4,
+            "level": 6
+          },
+          {
+            "pawn": 4202,
+            "x": 8,
+            "y": 4,
+            "level": 6
+          },
+          {
+            "pawn": 4202,
+            "x": 2,
+            "y": 6,
+            "level": 6
+          },
+          {
+            "pawn": 4202,
+            "x": 8,
+            "y": 6,
+            "level": 6
+          },
+          {
+            "pawn": 4205,
+            "x": 5,
+            "y": 3,
+            "level": 6
+          },
+          {
+            "pawn": 4205,
+            "x": 5,
+            "y": 7,
+            "level": 6
+          },
+          {
+            "pawn": 4205,
+            "x": 3,
+            "y": 5,
+            "level": 6
+          },
+          {
+            "pawn": 4205,
+            "x": 7,
+            "y": 5,
+            "level": 6
+          },
+          {
+            "pawn": 4204,
+            "x": 5,
+            "y": 4,
+            "level": 6
+          },
+          {
+            "pawn": 4204,
+            "x": 5,
+            "y": 6,
+            "level": 6
+          },
+          {
+            "pawn": 4204,
+            "x": 4,
+            "y": 5,
+            "level": 6
+          },
+          {
+            "pawn": 4204,
+            "x": 6,
+            "y": 5,
+            "level": 6
+          }
+        ]
+      }
+    },
+    {
+      "id": 5005,
+      "plotLevel": 5,
+      "hp": 10,
+      "size": "1x1",
+      "uiLv": 6001,
+      "stamina": 3,
+      "garrisonSeconds": 3000,
+      "armys": {
+        "3": [
+          {
+            "pawn": 4201,
+            "x": 2,
+            "y": 2,
+            "level": 6
+          },
+          {
+            "pawn": 4201,
+            "x": 8,
+            "y": 2,
+            "level": 6
+          },
+          {
+            "pawn": 4201,
+            "x": 2,
+            "y": 8,
+            "level": 6
+          },
+          {
+            "pawn": 4201,
+            "x": 8,
+            "y": 8,
+            "level": 6
+          },
+          {
+            "pawn": 4202,
+            "x": 4,
+            "y": 8,
+            "level": 6
+          },
+          {
+            "pawn": 4202,
+            "x": 6,
+            "y": 8,
+            "level": 6
+          },
+          {
+            "pawn": 4202,
+            "x": 4,
+            "y": 2,
+            "level": 6
+          },
+          {
+            "pawn": 4202,
+            "x": 6,
+            "y": 2,
+            "level": 6
+          },
+          {
+            "pawn": 4202,
+            "x": 2,
+            "y": 4,
+            "level": 6
+          },
+          {
+            "pawn": 4202,
+            "x": 8,
+            "y": 4,
+            "level": 6
+          },
+          {
+            "pawn": 4202,
+            "x": 2,
+            "y": 6,
+            "level": 6
+          },
+          {
+            "pawn": 4202,
+            "x": 8,
+            "y": 6,
+            "level": 6
+          },
+          {
+            "pawn": 4205,
+            "x": 5,
+            "y": 3,
+            "level": 6
+          },
+          {
+            "pawn": 4205,
+            "x": 5,
+            "y": 7,
+            "level": 6
+          },
+          {
+            "pawn": 4205,
+            "x": 3,
+            "y": 5,
+            "level": 6
+          },
+          {
+            "pawn": 4205,
+            "x": 7,
+            "y": 5,
+            "level": 6
+          },
+          {
+            "pawn": 4204,
+            "x": 5,
+            "y": 4,
+            "level": 6
+          },
+          {
+            "pawn": 4204,
+            "x": 5,
+            "y": 6,
+            "level": 6
+          },
+          {
+            "pawn": 4204,
+            "x": 4,
+            "y": 5,
+            "level": 6
+          },
+          {
+            "pawn": 4204,
+            "x": 6,
+            "y": 5,
+            "level": 6
+          }
+        ]
+      }
+    },
+    {
+      "id": 5006,
+      "plotLevel": 5,
+      "hp": 10,
+      "size": "1x1",
+      "uiLv": 6001,
+      "stamina": 3,
+      "garrisonSeconds": 3000,
+      "armys": {
+        "3": [
+          {
+            "pawn": 4201,
+            "x": 2,
+            "y": 2,
+            "level": 6
+          },
+          {
+            "pawn": 4201,
+            "x": 8,
+            "y": 2,
+            "level": 6
+          },
+          {
+            "pawn": 4201,
+            "x": 2,
+            "y": 8,
+            "level": 6
+          },
+          {
+            "pawn": 4201,
+            "x": 8,
+            "y": 8,
+            "level": 6
+          },
+          {
+            "pawn": 4202,
+            "x": 4,
+            "y": 8,
+            "level": 6
+          },
+          {
+            "pawn": 4202,
+            "x": 6,
+            "y": 8,
+            "level": 6
+          },
+          {
+            "pawn": 4202,
+            "x": 4,
+            "y": 2,
+            "level": 6
+          },
+          {
+            "pawn": 4202,
+            "x": 6,
+            "y": 2,
+            "level": 6
+          },
+          {
+            "pawn": 4202,
+            "x": 2,
+            "y": 4,
+            "level": 6
+          },
+          {
+            "pawn": 4202,
+            "x": 8,
+            "y": 4,
+            "level": 6
+          },
+          {
+            "pawn": 4202,
+            "x": 2,
+            "y": 6,
+            "level": 6
+          },
+          {
+            "pawn": 4202,
+            "x": 8,
+            "y": 6,
+            "level": 6
+          },
+          {
+            "pawn": 4205,
+            "x": 5,
+            "y": 3,
+            "level": 6
+          },
+          {
+            "pawn": 4205,
+            "x": 5,
+            "y": 7,
+            "level": 6
+          },
+          {
+            "pawn": 4205,
+            "x": 3,
+            "y": 5,
+            "level": 6
+          },
+          {
+            "pawn": 4205,
+            "x": 7,
+            "y": 5,
+            "level": 6
+          },
+          {
+            "pawn": 4204,
+            "x": 5,
+            "y": 4,
+            "level": 6
+          },
+          {
+            "pawn": 4204,
+            "x": 5,
+            "y": 6,
+            "level": 6
+          },
+          {
+            "pawn": 4204,
+            "x": 4,
+            "y": 5,
+            "level": 6
+          },
+          {
+            "pawn": 4204,
+            "x": 6,
+            "y": 5,
+            "level": 6
+          }
+        ]
+      }
+    },
+    {
+      "id": 5007,
+      "plotLevel": 5,
+      "hp": 10,
+      "size": "1x1",
+      "uiLv": 6001,
+      "stamina": 3,
+      "garrisonSeconds": 3000,
+      "armys": {
+        "3": [
+          {
+            "pawn": 4201,
+            "x": 2,
+            "y": 2,
+            "level": 6
+          },
+          {
+            "pawn": 4201,
+            "x": 8,
+            "y": 2,
+            "level": 6
+          },
+          {
+            "pawn": 4201,
+            "x": 2,
+            "y": 8,
+            "level": 6
+          },
+          {
+            "pawn": 4201,
+            "x": 8,
+            "y": 8,
+            "level": 6
+          },
+          {
+            "pawn": 4202,
+            "x": 4,
+            "y": 8,
+            "level": 6
+          },
+          {
+            "pawn": 4202,
+            "x": 6,
+            "y": 8,
+            "level": 6
+          },
+          {
+            "pawn": 4202,
+            "x": 4,
+            "y": 2,
+            "level": 6
+          },
+          {
+            "pawn": 4202,
+            "x": 6,
+            "y": 2,
+            "level": 6
+          },
+          {
+            "pawn": 4202,
+            "x": 2,
+            "y": 4,
+            "level": 6
+          },
+          {
+            "pawn": 4202,
+            "x": 8,
+            "y": 4,
+            "level": 6
+          },
+          {
+            "pawn": 4202,
+            "x": 2,
+            "y": 6,
+            "level": 6
+          },
+          {
+            "pawn": 4202,
+            "x": 8,
+            "y": 6,
+            "level": 6
+          },
+          {
+            "pawn": 4205,
+            "x": 5,
+            "y": 3,
+            "level": 6
+          },
+          {
+            "pawn": 4205,
+            "x": 5,
+            "y": 7,
+            "level": 6
+          },
+          {
+            "pawn": 4205,
+            "x": 3,
+            "y": 5,
+            "level": 6
+          },
+          {
+            "pawn": 4205,
+            "x": 7,
+            "y": 5,
+            "level": 6
+          },
+          {
+            "pawn": 4204,
+            "x": 5,
+            "y": 4,
+            "level": 6
+          },
+          {
+            "pawn": 4204,
+            "x": 5,
+            "y": 6,
+            "level": 6
+          },
+          {
+            "pawn": 4204,
+            "x": 4,
+            "y": 5,
+            "level": 6
+          },
+          {
+            "pawn": 4204,
+            "x": 6,
+            "y": 5,
+            "level": 6
+          }
+        ]
+      }
+    },
+    {
+      "id": 5008,
+      "plotLevel": 5,
+      "hp": 10,
+      "size": "1x1",
+      "uiLv": 6001,
+      "stamina": 3,
+      "garrisonSeconds": 3000,
+      "armys": {
+        "3": [
+          {
+            "pawn": 4201,
+            "x": 2,
+            "y": 2,
+            "level": 6
+          },
+          {
+            "pawn": 4201,
+            "x": 8,
+            "y": 2,
+            "level": 6
+          },
+          {
+            "pawn": 4201,
+            "x": 2,
+            "y": 8,
+            "level": 6
+          },
+          {
+            "pawn": 4201,
+            "x": 8,
+            "y": 8,
+            "level": 6
+          },
+          {
+            "pawn": 4202,
+            "x": 4,
+            "y": 8,
+            "level": 6
+          },
+          {
+            "pawn": 4202,
+            "x": 6,
+            "y": 8,
+            "level": 6
+          },
+          {
+            "pawn": 4202,
+            "x": 4,
+            "y": 2,
+            "level": 6
+          },
+          {
+            "pawn": 4202,
+            "x": 6,
+            "y": 2,
+            "level": 6
+          },
+          {
+            "pawn": 4202,
+            "x": 2,
+            "y": 4,
+            "level": 6
+          },
+          {
+            "pawn": 4202,
+            "x": 8,
+            "y": 4,
+            "level": 6
+          },
+          {
+            "pawn": 4202,
+            "x": 2,
+            "y": 6,
+            "level": 6
+          },
+          {
+            "pawn": 4202,
+            "x": 8,
+            "y": 6,
+            "level": 6
+          },
+          {
+            "pawn": 4205,
+            "x": 5,
+            "y": 3,
+            "level": 6
+          },
+          {
+            "pawn": 4205,
+            "x": 5,
+            "y": 7,
+            "level": 6
+          },
+          {
+            "pawn": 4205,
+            "x": 3,
+            "y": 5,
+            "level": 6
+          },
+          {
+            "pawn": 4205,
+            "x": 7,
+            "y": 5,
+            "level": 6
+          },
+          {
+            "pawn": 4204,
+            "x": 5,
+            "y": 4,
+            "level": 6
+          },
+          {
+            "pawn": 4204,
+            "x": 5,
+            "y": 6,
+            "level": 6
+          },
+          {
+            "pawn": 4204,
+            "x": 4,
+            "y": 5,
+            "level": 6
+          },
+          {
+            "pawn": 4204,
+            "x": 6,
+            "y": 5,
+            "level": 6
+          }
+        ]
+      }
+    },
+    {
+      "id": 5009,
+      "plotLevel": 5,
+      "hp": 10,
+      "size": "1x1",
+      "uiLv": 6001,
+      "stamina": 3,
+      "garrisonSeconds": 3000,
+      "armys": {
+        "3": [
+          {
+            "pawn": 4201,
+            "x": 2,
+            "y": 2,
+            "level": 6
+          },
+          {
+            "pawn": 4201,
+            "x": 8,
+            "y": 2,
+            "level": 6
+          },
+          {
+            "pawn": 4201,
+            "x": 2,
+            "y": 8,
+            "level": 6
+          },
+          {
+            "pawn": 4201,
+            "x": 8,
+            "y": 8,
+            "level": 6
+          },
+          {
+            "pawn": 4202,
+            "x": 4,
+            "y": 8,
+            "level": 6
+          },
+          {
+            "pawn": 4202,
+            "x": 6,
+            "y": 8,
+            "level": 6
+          },
+          {
+            "pawn": 4202,
+            "x": 4,
+            "y": 2,
+            "level": 6
+          },
+          {
+            "pawn": 4202,
+            "x": 6,
+            "y": 2,
+            "level": 6
+          },
+          {
+            "pawn": 4202,
+            "x": 2,
+            "y": 4,
+            "level": 6
+          },
+          {
+            "pawn": 4202,
+            "x": 8,
+            "y": 4,
+            "level": 6
+          },
+          {
+            "pawn": 4202,
+            "x": 2,
+            "y": 6,
+            "level": 6
+          },
+          {
+            "pawn": 4202,
+            "x": 8,
+            "y": 6,
+            "level": 6
+          },
+          {
+            "pawn": 4205,
+            "x": 5,
+            "y": 3,
+            "level": 6
+          },
+          {
+            "pawn": 4205,
+            "x": 5,
+            "y": 7,
+            "level": 6
+          },
+          {
+            "pawn": 4205,
+            "x": 3,
+            "y": 5,
+            "level": 6
+          },
+          {
+            "pawn": 4205,
+            "x": 7,
+            "y": 5,
+            "level": 6
+          },
+          {
+            "pawn": 4204,
+            "x": 5,
+            "y": 4,
+            "level": 6
+          },
+          {
+            "pawn": 4204,
+            "x": 5,
+            "y": 6,
+            "level": 6
+          },
+          {
+            "pawn": 4204,
+            "x": 4,
+            "y": 5,
+            "level": 6
+          },
+          {
+            "pawn": 4204,
+            "x": 6,
+            "y": 5,
+            "level": 6
+          }
+        ]
+      }
+    },
+    {
+      "id": 5010,
+      "plotLevel": 5,
+      "hp": 10,
+      "size": "1x1",
+      "uiLv": 6001,
+      "stamina": 3,
+      "garrisonSeconds": 3000,
+      "armys": {
+        "3": [
+          {
+            "pawn": 4201,
+            "x": 2,
+            "y": 2,
+            "level": 6
+          },
+          {
+            "pawn": 4201,
+            "x": 8,
+            "y": 2,
+            "level": 6
+          },
+          {
+            "pawn": 4201,
+            "x": 2,
+            "y": 8,
+            "level": 6
+          },
+          {
+            "pawn": 4201,
+            "x": 8,
+            "y": 8,
+            "level": 6
+          },
+          {
+            "pawn": 4202,
+            "x": 4,
+            "y": 8,
+            "level": 6
+          },
+          {
+            "pawn": 4202,
+            "x": 6,
+            "y": 8,
+            "level": 6
+          },
+          {
+            "pawn": 4202,
+            "x": 4,
+            "y": 2,
+            "level": 6
+          },
+          {
+            "pawn": 4202,
+            "x": 6,
+            "y": 2,
+            "level": 6
+          },
+          {
+            "pawn": 4202,
+            "x": 2,
+            "y": 4,
+            "level": 6
+          },
+          {
+            "pawn": 4202,
+            "x": 8,
+            "y": 4,
+            "level": 6
+          },
+          {
+            "pawn": 4202,
+            "x": 2,
+            "y": 6,
+            "level": 6
+          },
+          {
+            "pawn": 4202,
+            "x": 8,
+            "y": 6,
+            "level": 6
+          },
+          {
+            "pawn": 4205,
+            "x": 5,
+            "y": 3,
+            "level": 6
+          },
+          {
+            "pawn": 4205,
+            "x": 5,
+            "y": 7,
+            "level": 6
+          },
+          {
+            "pawn": 4205,
+            "x": 3,
+            "y": 5,
+            "level": 6
+          },
+          {
+            "pawn": 4205,
+            "x": 7,
+            "y": 5,
+            "level": 6
+          },
+          {
+            "pawn": 4204,
+            "x": 5,
+            "y": 4,
+            "level": 6
+          },
+          {
+            "pawn": 4204,
+            "x": 5,
+            "y": 6,
+            "level": 6
+          },
+          {
+            "pawn": 4204,
+            "x": 4,
+            "y": 5,
+            "level": 6
+          },
+          {
+            "pawn": 4204,
+            "x": 6,
+            "y": 5,
+            "level": 6
+          }
+        ]
+      }
+    },
+    {
+      "id": 5011,
+      "plotLevel": 5,
+      "hp": 10,
+      "size": "1x1",
+      "uiLv": 6001,
+      "stamina": 3,
+      "garrisonSeconds": 3000,
+      "armys": {
+        "3": [
+          {
+            "pawn": 4201,
+            "x": 2,
+            "y": 2,
+            "level": 6
+          },
+          {
+            "pawn": 4201,
+            "x": 8,
+            "y": 2,
+            "level": 6
+          },
+          {
+            "pawn": 4201,
+            "x": 2,
+            "y": 8,
+            "level": 6
+          },
+          {
+            "pawn": 4201,
+            "x": 8,
+            "y": 8,
+            "level": 6
+          },
+          {
+            "pawn": 4202,
+            "x": 4,
+            "y": 8,
+            "level": 6
+          },
+          {
+            "pawn": 4202,
+            "x": 6,
+            "y": 8,
+            "level": 6
+          },
+          {
+            "pawn": 4202,
+            "x": 4,
+            "y": 2,
+            "level": 6
+          },
+          {
+            "pawn": 4202,
+            "x": 6,
+            "y": 2,
+            "level": 6
+          },
+          {
+            "pawn": 4202,
+            "x": 2,
+            "y": 4,
+            "level": 6
+          },
+          {
+            "pawn": 4202,
+            "x": 8,
+            "y": 4,
+            "level": 6
+          },
+          {
+            "pawn": 4202,
+            "x": 2,
+            "y": 6,
+            "level": 6
+          },
+          {
+            "pawn": 4202,
+            "x": 8,
+            "y": 6,
+            "level": 6
+          },
+          {
+            "pawn": 4205,
+            "x": 5,
+            "y": 3,
+            "level": 6
+          },
+          {
+            "pawn": 4205,
+            "x": 5,
+            "y": 7,
+            "level": 6
+          },
+          {
+            "pawn": 4205,
+            "x": 3,
+            "y": 5,
+            "level": 6
+          },
+          {
+            "pawn": 4205,
+            "x": 7,
+            "y": 5,
+            "level": 6
+          },
+          {
+            "pawn": 4204,
+            "x": 5,
+            "y": 4,
+            "level": 6
+          },
+          {
+            "pawn": 4204,
+            "x": 5,
+            "y": 6,
+            "level": 6
+          },
+          {
+            "pawn": 4204,
+            "x": 4,
+            "y": 5,
+            "level": 6
+          },
+          {
+            "pawn": 4204,
+            "x": 6,
+            "y": 5,
+            "level": 6
+          }
+        ]
+      }
+    },
+    {
+      "id": 5012,
+      "plotLevel": 5,
+      "hp": 10,
+      "size": "1x1",
+      "uiLv": 6001,
+      "stamina": 3,
+      "garrisonSeconds": 3000,
+      "armys": {
+        "3": [
+          {
+            "pawn": 4201,
+            "x": 2,
+            "y": 2,
+            "level": 6
+          },
+          {
+            "pawn": 4201,
+            "x": 8,
+            "y": 2,
+            "level": 6
+          },
+          {
+            "pawn": 4201,
+            "x": 2,
+            "y": 8,
+            "level": 6
+          },
+          {
+            "pawn": 4201,
+            "x": 8,
+            "y": 8,
+            "level": 6
+          },
+          {
+            "pawn": 4202,
+            "x": 4,
+            "y": 8,
+            "level": 6
+          },
+          {
+            "pawn": 4202,
+            "x": 6,
+            "y": 8,
+            "level": 6
+          },
+          {
+            "pawn": 4202,
+            "x": 4,
+            "y": 2,
+            "level": 6
+          },
+          {
+            "pawn": 4202,
+            "x": 6,
+            "y": 2,
+            "level": 6
+          },
+          {
+            "pawn": 4202,
+            "x": 2,
+            "y": 4,
+            "level": 6
+          },
+          {
+            "pawn": 4202,
+            "x": 8,
+            "y": 4,
+            "level": 6
+          },
+          {
+            "pawn": 4202,
+            "x": 2,
+            "y": 6,
+            "level": 6
+          },
+          {
+            "pawn": 4202,
+            "x": 8,
+            "y": 6,
+            "level": 6
+          },
+          {
+            "pawn": 4205,
+            "x": 5,
+            "y": 3,
+            "level": 6
+          },
+          {
+            "pawn": 4205,
+            "x": 5,
+            "y": 7,
+            "level": 6
+          },
+          {
+            "pawn": 4205,
+            "x": 3,
+            "y": 5,
+            "level": 6
+          },
+          {
+            "pawn": 4205,
+            "x": 7,
+            "y": 5,
+            "level": 6
+          },
+          {
+            "pawn": 4204,
+            "x": 5,
+            "y": 4,
+            "level": 6
+          },
+          {
+            "pawn": 4204,
+            "x": 5,
+            "y": 6,
+            "level": 6
+          },
+          {
+            "pawn": 4204,
+            "x": 4,
+            "y": 5,
+            "level": 6
+          },
+          {
+            "pawn": 4204,
+            "x": 6,
+            "y": 5,
+            "level": 6
+          }
+        ]
+      }
+    },
+    {
+      "id": 5013,
+      "plotLevel": 5,
+      "hp": 10,
+      "size": "1x1",
+      "uiLv": 6001,
+      "stamina": 3,
+      "garrisonSeconds": 3000,
+      "armys": {
+        "3": [
+          {
+            "pawn": 4201,
+            "x": 2,
+            "y": 2,
+            "level": 6
+          },
+          {
+            "pawn": 4201,
+            "x": 8,
+            "y": 2,
+            "level": 6
+          },
+          {
+            "pawn": 4201,
+            "x": 2,
+            "y": 8,
+            "level": 6
+          },
+          {
+            "pawn": 4201,
+            "x": 8,
+            "y": 8,
+            "level": 6
+          },
+          {
+            "pawn": 4202,
+            "x": 4,
+            "y": 8,
+            "level": 6
+          },
+          {
+            "pawn": 4202,
+            "x": 6,
+            "y": 8,
+            "level": 6
+          },
+          {
+            "pawn": 4202,
+            "x": 4,
+            "y": 2,
+            "level": 6
+          },
+          {
+            "pawn": 4202,
+            "x": 6,
+            "y": 2,
+            "level": 6
+          },
+          {
+            "pawn": 4202,
+            "x": 2,
+            "y": 4,
+            "level": 6
+          },
+          {
+            "pawn": 4202,
+            "x": 8,
+            "y": 4,
+            "level": 6
+          },
+          {
+            "pawn": 4202,
+            "x": 2,
+            "y": 6,
+            "level": 6
+          },
+          {
+            "pawn": 4202,
+            "x": 8,
+            "y": 6,
+            "level": 6
+          },
+          {
+            "pawn": 4205,
+            "x": 5,
+            "y": 3,
+            "level": 6
+          },
+          {
+            "pawn": 4205,
+            "x": 5,
+            "y": 7,
+            "level": 6
+          },
+          {
+            "pawn": 4205,
+            "x": 3,
+            "y": 5,
+            "level": 6
+          },
+          {
+            "pawn": 4205,
+            "x": 7,
+            "y": 5,
+            "level": 6
+          },
+          {
+            "pawn": 4204,
+            "x": 5,
+            "y": 4,
+            "level": 6
+          },
+          {
+            "pawn": 4204,
+            "x": 5,
+            "y": 6,
+            "level": 6
+          },
+          {
+            "pawn": 4204,
+            "x": 4,
+            "y": 5,
+            "level": 6
+          },
+          {
+            "pawn": 4204,
+            "x": 6,
+            "y": 5,
+            "level": 6
+          }
+        ]
+      }
+    },
+    {
+      "id": 5014,
+      "plotLevel": 5,
+      "hp": 10,
+      "size": "1x1",
+      "uiLv": 6001,
+      "stamina": 3,
+      "garrisonSeconds": 3000,
+      "armys": {
+        "3": [
+          {
+            "pawn": 4201,
+            "x": 2,
+            "y": 2,
+            "level": 6
+          },
+          {
+            "pawn": 4201,
+            "x": 8,
+            "y": 2,
+            "level": 6
+          },
+          {
+            "pawn": 4201,
+            "x": 2,
+            "y": 8,
+            "level": 6
+          },
+          {
+            "pawn": 4201,
+            "x": 8,
+            "y": 8,
+            "level": 6
+          },
+          {
+            "pawn": 4202,
+            "x": 4,
+            "y": 8,
+            "level": 6
+          },
+          {
+            "pawn": 4202,
+            "x": 6,
+            "y": 8,
+            "level": 6
+          },
+          {
+            "pawn": 4202,
+            "x": 4,
+            "y": 2,
+            "level": 6
+          },
+          {
+            "pawn": 4202,
+            "x": 6,
+            "y": 2,
+            "level": 6
+          },
+          {
+            "pawn": 4202,
+            "x": 2,
+            "y": 4,
+            "level": 6
+          },
+          {
+            "pawn": 4202,
+            "x": 8,
+            "y": 4,
+            "level": 6
+          },
+          {
+            "pawn": 4202,
+            "x": 2,
+            "y": 6,
+            "level": 6
+          },
+          {
+            "pawn": 4202,
+            "x": 8,
+            "y": 6,
+            "level": 6
+          },
+          {
+            "pawn": 4205,
+            "x": 5,
+            "y": 3,
+            "level": 6
+          },
+          {
+            "pawn": 4205,
+            "x": 5,
+            "y": 7,
+            "level": 6
+          },
+          {
+            "pawn": 4205,
+            "x": 3,
+            "y": 5,
+            "level": 6
+          },
+          {
+            "pawn": 4205,
+            "x": 7,
+            "y": 5,
+            "level": 6
+          },
+          {
+            "pawn": 4204,
+            "x": 5,
+            "y": 4,
+            "level": 6
+          },
+          {
+            "pawn": 4204,
+            "x": 5,
+            "y": 6,
+            "level": 6
+          },
+          {
+            "pawn": 4204,
+            "x": 4,
+            "y": 5,
+            "level": 6
+          },
+          {
+            "pawn": 4204,
+            "x": 6,
+            "y": 5,
+            "level": 6
+          }
+        ]
+      }
+    },
+    {
+      "id": 5015,
+      "plotLevel": 5,
+      "hp": 10,
+      "size": "1x1",
+      "uiLv": 6001,
+      "stamina": 3,
+      "garrisonSeconds": 3000,
+      "armys": {
+        "3": [
+          {
+            "pawn": 4201,
+            "x": 2,
+            "y": 2,
+            "level": 6
+          },
+          {
+            "pawn": 4201,
+            "x": 8,
+            "y": 2,
+            "level": 6
+          },
+          {
+            "pawn": 4201,
+            "x": 2,
+            "y": 8,
+            "level": 6
+          },
+          {
+            "pawn": 4201,
+            "x": 8,
+            "y": 8,
+            "level": 6
+          },
+          {
+            "pawn": 4202,
+            "x": 4,
+            "y": 8,
+            "level": 6
+          },
+          {
+            "pawn": 4202,
+            "x": 6,
+            "y": 8,
+            "level": 6
+          },
+          {
+            "pawn": 4202,
+            "x": 4,
+            "y": 2,
+            "level": 6
+          },
+          {
+            "pawn": 4202,
+            "x": 6,
+            "y": 2,
+            "level": 6
+          },
+          {
+            "pawn": 4202,
+            "x": 2,
+            "y": 4,
+            "level": 6
+          },
+          {
+            "pawn": 4202,
+            "x": 8,
+            "y": 4,
+            "level": 6
+          },
+          {
+            "pawn": 4202,
+            "x": 2,
+            "y": 6,
+            "level": 6
+          },
+          {
+            "pawn": 4202,
+            "x": 8,
+            "y": 6,
+            "level": 6
+          },
+          {
+            "pawn": 4205,
+            "x": 5,
+            "y": 3,
+            "level": 6
+          },
+          {
+            "pawn": 4205,
+            "x": 5,
+            "y": 7,
+            "level": 6
+          },
+          {
+            "pawn": 4205,
+            "x": 3,
+            "y": 5,
+            "level": 6
+          },
+          {
+            "pawn": 4205,
+            "x": 7,
+            "y": 5,
+            "level": 6
+          },
+          {
+            "pawn": 4204,
+            "x": 5,
+            "y": 4,
+            "level": 6
+          },
+          {
+            "pawn": 4204,
+            "x": 5,
+            "y": 6,
+            "level": 6
+          },
+          {
+            "pawn": 4204,
+            "x": 4,
+            "y": 5,
+            "level": 6
+          },
+          {
+            "pawn": 4204,
+            "x": 6,
+            "y": 5,
+            "level": 6
+          }
+        ]
+      }
+    },
+    {
+      "id": 5016,
+      "plotLevel": 5,
+      "hp": -1,
+      "size": "3x3",
+      "uiLv": 6002,
+      "stamina": 3,
+      "garrisonSeconds": 3600,
+      "armys": {
+        "3": [
+          {
+            "pawn": 4206,
+            "x": 5,
+            "y": 5,
+            "level": 10
+          },
+          {
+            "pawn": 4205,
+            "x": 5,
+            "y": 7,
+            "level": 7
+          },
+          {
+            "pawn": 4205,
+            "x": 7,
+            "y": 5,
+            "level": 7
+          },
+          {
+            "pawn": 4205,
+            "x": 5,
+            "y": 3,
+            "level": 7
+          },
+          {
+            "pawn": 4205,
+            "x": 3,
+            "y": 5,
+            "level": 7
+          }
+        ]
+      }
+    }
+  ]
+}
