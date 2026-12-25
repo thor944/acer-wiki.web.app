@@ -2,6 +2,7 @@
  * v2 월드맵 화면 모델(순수 함수). DOM·캔버스 없이 게임 상태에서 HUD·타일 카드에 보일 값만 뽑는다.
  * 게임 규칙 판단(점령 가능 여부 등)은 `src/core` 와 기존 `tileInfo` 결과를 그대로 따른다.
  */
+import { landArmySummary } from '../core/lands';
 import { betrayalMultiplier, casusBelliFactor, isAttackForbidden } from '../core/diplomacy';
 import { hasCasusBelli } from '../core/embassy';
 import { canClaim } from '../core/game';
@@ -272,7 +273,7 @@ export function tileCardModel(skin: Skin, state: GameState, index: number | null
     index: info.index,
     kind,
     name,
-    portrait: tile.beast ? monsterPortrait(skin, tile.beast.name) : null,
+    portrait: tile.beast ? monsterPortrait(skin, landArmySummary(state, tile.index)?.lead.name ?? tile.beast.name) : null,
     coords: info.coords,
     heading: `${name} ${info.coords}`,
     hp: hpRow === '—' ? null : hpRow,

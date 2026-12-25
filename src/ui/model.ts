@@ -1,3 +1,4 @@
+import { landArmySummary } from '../core/lands';
 import { specs } from '../spec';
 import { durationText, nowMinutes } from '../core/economy';
 import { canClaim, plotCounts } from '../core/game';
@@ -532,7 +533,9 @@ export function tileInfo(skin: Skin, state: GameState, index: number | null): Ti
   if (isCapital && isLeader(capitalFaction)) title = `맹주 ${title}`;
   const ruin = ruinAt(state, tile.index);
 
-  const hp = tile.beast ? String(tile.beast.hp) : plot ? String(plot.defenseBase) : '—';
+  // 원작 수비 편성이 있으면 그 총 HP(원작 landAttr·pawnAttr)
+  const land = tile.beast && state.phase === 'playing' ? landArmySummary(state, tile.index) : null;
+  const hp = land ? String(land.totalHp) : tile.beast ? String(tile.beast.hp) : plot ? String(plot.defenseBase) : '—';
   // 영토 레벨(점령 난이도). 자원지 레벨은 제목에 붙는다.
   const levelNum = state.phase === 'playing' ? tileLevel(state, tile.index) : 0;
   const level = levelNum > 0 ? tileLevelLabel(levelNum) : '—';

@@ -3,6 +3,7 @@ import heroesJson from '../../data/specs/heroes.json';
 import equipmentJson from '../../data/specs/equipment.json';
 import policiesJson from '../../data/specs/policies.json';
 import monstersJson from '../../data/specs/monsters.json';
+import landsJson from '../../data/specs/lands.json';
 import battleJson from '../../data/specs/battle.json';
 import mapJson from '../../data/specs/map.json';
 import difficultyJson from '../../data/specs/difficulty.json';
@@ -44,6 +45,7 @@ export const specs: SpecSet = {
   equipment: equipmentJson as unknown as SpecSet['equipment'],
   policies: policiesJson as unknown as SpecSet['policies'],
   monsters: monstersJson as unknown as SpecSet['monsters'],
+  lands: landsJson as unknown as SpecSet['lands'],
   battle: battleJson as unknown as SpecSet['battle'],
   map: mapJson as unknown as SpecSet['map'],
   difficulty: difficultyJson as unknown as SpecSet['difficulty'],

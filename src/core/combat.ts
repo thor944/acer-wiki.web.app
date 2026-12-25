@@ -12,6 +12,7 @@ import { activeJointOn, jointCapturedByAlly, limitDefenders, notePlayerJointBatt
 import { isLeader, victoryTick } from './victory';
 import { guardOutpostDefense, guardSoldierLevel, holdingAt, holdingLevel, outpostDefense, tileGuards, tileLevel, wallDefense } from './territory';
 import { aiOutpostDefense } from './ai-outpost';
+import { landArmySummary, landArmyUnits } from './lands';
 import { fightingSquads } from './squads';
 import { awardMerit, meritSourceForTile } from './politics';
 import {
@@ -94,6 +95,19 @@ export function garrisonSide(state: GameState, index: number, nameOf?: (soldierI
 
 export function defenderSide(state: GameState, tile: Tile, nameOf?: (soldierId: string) => string): BattleSide {
   const defense = terrainDefense(tile) + structureDefense(tile);
+  // 원작 동일화 2단계: 자원지 수비는 원작 landAttr 편성(짐승·산적 여러 부대, 원작 좌표·레벨·수치).
+  const land = tile.beast ? landArmyUnits(state, tile.index) : [];
+  if (land.length > 0) {
+    const squads = new Map<string, BattleSide['squads'][number]>();
+    for (const u of land) {
+      const id = `${u.soldierId}:${u.level}`;
+      const prev = squads.get(id);
+      if (prev) prev.count += 1;
+      else squads.set(id, { id, name: u.name, level: u.level, count: 1, heroId: null, heroName: null, equipmentNames: [] });
+    }
+    const lead = landArmySummary(state, tile.index)?.lead.name ?? tile.beast!.name;
+    return { units: land, squads: [...squads.values()], label: lead, defense };
+  }
   if (tile.beast) {
     const beast = tile.beast;
     return {
