@@ -143,10 +143,23 @@ export interface LandPawn {
   moveRange: number;
   rageMax: number;
   rageStart: number;
+  /** 모든 레벨 skill 의 합집합(보고용). 전투는 levels[].skills 를 쓴다. */
   skills: number[];
-  /** 레벨마다 skill 이 다르면(호박벌) 그 레벨의 skill */
-  skillsByLevel?: Record<string, number[]>;
-  levels: Array<{ level: number; hp: number; atk: number }>;
+  /** 레벨별 HP·공격·skill(호박벌은 레벨마다 11501/11502/11503) */
+  levels: Array<{ level: number; hp: number; atk: number; skills: number[] }>;
+}
+
+/** 원작 pawnSkill 한 행(짐승·산적 사용분). use_type 0 = 상시(패시브), 1 = 분노가 차면 시전. */
+export interface PawnSkillDef {
+  id: number;
+  name: string;
+  type: number;
+  useType: number;
+  target: number | null;
+  value: number | null;
+  params: number[];
+  descParams: string[];
+  desc: string;
 }
 
 /** 원작 landAttr 편성 한 칸: 짐승·산적 id, 9×9 전장 좌표(1~9), 레벨. */
@@ -177,6 +190,7 @@ export interface LandsSpec {
   specVersion: string;
   armyByPlotKind: Record<string, '3' | '4' | '5'>;
   pawns: LandPawn[];
+  skillDefs: PawnSkillDef[];
   lands: LandRow[];
 }
 

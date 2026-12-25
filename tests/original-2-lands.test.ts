@@ -29,7 +29,7 @@ describe('pawnAttr 원작 수치', () => {
     expect(boar).toMatchObject({ name: '멧돼지', attackRange: 1, moveRange: 3, rageMax: 8, rageStart: 5 });
     expect(boar.levels.map((l) => l.hp)).toEqual([25, 50, 101, 201, 301, 404]);
     expect(boar.levels.map((l) => l.atk)).toEqual([13, 15, 17, 20, 24, 28]);
-    expect(pawnLevelStats(boar, 3)).toEqual({ level: 3, hp: 101, atk: 17 });
+    expect(pawnLevelStats(boar, 3)).toEqual({ level: 3, hp: 101, atk: 17, skills: [31101] });
   });
 });
 

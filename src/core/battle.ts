@@ -9,7 +9,23 @@ import {
   soldierLevelStats,
   specs,
 } from '../spec';
-import type { BattleSpec, HeroEffectDef, Monster, Soldier } from '../spec/types';
+import type { BattleSpec, HeroEffectDef, Monster, PawnSkillDef, Soldier } from '../spec/types';
+import {
+  castPawnSkill,
+  pawnActive,
+  pawnAfterHit,
+  pawnBonusDamage,
+  pawnEvades,
+  pawnFrenzyAttack,
+  pawnHealMul,
+  pawnOffense,
+  pawnRooted,
+  pawnRoundEnd,
+  pawnRoundStart,
+  pawnTakenMul,
+  type PawnCastContext,
+  type PawnFx,
+} from './pawn-skills';
 import type { BattleReport, BattleReportLine, BattleSummaryUnit } from './types';
 import type { Rng } from './rng';
 import { attackGap, gridGap, groupKeyOf, planMove, startSpots, type GridSpot } from './battle-grid';
@@ -176,6 +192,10 @@ export interface Unit {
   kit: CombatKit;
   /** M4: 재능·장비 효과의 전투 중 상태 */
   fx: UnitFx;
+  /** 원작 짐승·산적 스킬(pawnSkill, 레벨별). 있으면 범용 몬스터 스킬 대신 이것을 쓴다. */
+  pawnSkills?: PawnSkillDef[];
+  /** 짐승 스킬 전투 상태(전염병·출혈·중독·버프 등 — 플레이어 유닛에도 붙는다) */
+  pawnFx?: PawnFx;
 }
 
 /** 재능·장비 효과의 전투 중 상태(전투마다 새로 만든다). */
@@ -889,7 +909,7 @@ export function simulateBattle(
   rng: Rng,
   options: BattleOptions = {},
 ): BattleReport {
-  const clone = (u: Unit): Unit => ({ ...u, auras: u.auras.map((a) => ({ ...a })), mods: { ...u.mods }, fx: freshFx() });
+  const clone = (u: Unit): Unit => ({ ...u, auras: u.auras.map((a) => ({ ...a })), mods: { ...u.mods }, fx: freshFx(), pawnFx: undefined });
   const atk = attackers.map(clone);
   const def = defenders.map(clone);
   // 전장 칸: 부대마다 시작 칸 하나(같은 부대 유닛은 같은 칸 객체를 함께 쓴다).
@@ -953,6 +973,63 @@ export function simulateBattle(
 
   const ctxBase = { frontDistance, spacing, defenderDefense, attackerDefense, rules };
 
+  /** 피해 반사(고슴도치 10501)·전염병 감염(쥐 12101). */
+  const pawnReflect = (unit: Unit, target: Unit, total: number, round: number): void => {
+    const back = pawnAfterHit(unit, target, total);
+    if (back > 0) {
+      const killed = dealDamage(unit, back);
+      push({ round, attacker: target.id, attackerName: target.name, target: unit.id, targetName: unit.name, damage: back, skill: '피해 반사', killed, action: 'attack' });
+    }
+  };
+
+  /** 짐승 액티브 스킬이 쓰는 피해·기절 도구. */
+  const pawnContext = (unit: Unit, round: number, enemySide: Unit[], ownSide: Unit[]): PawnCastContext => {
+    const skillName = pawnActive(unit)?.name ?? null;
+    const targetDefense = unit.side === 'attacker' ? defenderDefense : attackerDefense;
+    const line = (target: Unit, damage: number, killed: boolean, action: BattleReportLine['action']) =>
+      push({ round, attacker: unit.id, attackerName: unit.name, target: target.id, targetName: target.name, damage, skill: skillName, killed, action });
+    return {
+      round,
+      rng,
+      enemies: alive(enemySide),
+      allies: alive(ownSide),
+      strike: (target, coef, opts) => {
+        if (target.hp <= 0) return 0;
+        const result = damageTo(unit, target, coef, rules, targetDefense, round, sideRigs(ownSide), sideRigs(enemySide), rng, 0, {
+          distance: distanceBetween(unit, target, frontDistance, spacing),
+          outnumbered: false,
+          isSkill: true,
+          alliesAlive: alive(ownSide).length,
+        });
+        const total = result.damage + result.bonusDamage;
+        let killed: boolean;
+        if (opts?.ignoreShield) {
+          target.hp = Math.max(0, target.hp - total);
+          killed = target.hp <= 0;
+        } else {
+          killed = dealDamage(target, total);
+        }
+        line(target, total, killed, 'skill');
+        if (!killed && target.rage !== null && target.rageMax !== null) {
+          target.rage = Math.min(target.rageMax, target.rage + rules.verified.rageGainOnHit);
+        }
+        pawnReflect(unit, target, total, round);
+        return total;
+      },
+      fixed: (target, amount) => {
+        if (target.hp <= 0 || amount <= 0) return;
+        const killed = dealDamage(target, Math.round(amount));
+        line(target, Math.round(amount), killed, 'skill');
+      },
+      note: () => line(unit, 0, false, 'heal'),
+      stun: (target) => {
+        if (resistsDebuff(target, rng)) return;
+        target.stunUntilRound = Math.max(target.stunUntilRound, round + 1);
+        line(target, 0, false, 'stun');
+      },
+    };
+  };
+
   /** 유닛 1명의 행동 1회. 상대 편이 전멸하면 true. */
   const performAction = (unit: Unit, round: number): boolean => {
     const enemySide = unit.side === 'attacker' ? def : atk;
@@ -967,8 +1044,26 @@ export function simulateBattle(
           strikeDistance(unit, a, frontDistance, spacing, lineOnly) - strikeDistance(unit, b, frontDistance, spacing, lineOnly),
       );
 
+    // 원작 짐승·산적 스킬(3단계): 분노가 차면 그 스킬, 격노 중이면 격노 공격. 쓸 대상이 없으면 기본 행동.
+    if (unit.pawnSkills) {
+      const pawnCtx = pawnContext(unit, round, enemySide, ownSide);
+      const active = pawnActive(unit);
+      const ready =
+        !!active && unit.rage !== null && unit.rageMax !== null && unit.rageMax > 0 && unit.rage >= unit.rageMax && round >= unit.skillReadyRound;
+      if (ready && active && castPawnSkill(unit, active, inRange, pawnCtx)) {
+        unit.rage = 0;
+        unit.skillReadyRound = round + Math.max(1, specs.management.battle.skillCooldownRounds);
+        return alive(enemySide).length === 0;
+      }
+      if (pawnFrenzyAttack(unit, pawnCtx)) {
+        if (unit.rage !== null && unit.rageMax !== null) unit.rage = Math.min(unit.rageMax, unit.rage + rules.verified.rageGainOnAttack);
+        return alive(enemySide).length === 0;
+      }
+    }
+
     // 분노가 찬 액티브 스킬은 줄 제한 없이 스킬 특성(대상 수·사거리 칸 수)대로 대상을 고른다.
     const skillReady =
+      !unit.pawnSkills &&
       unit.rage !== null && unit.rageMax !== null && unit.rage >= unit.rageMax && round >= unit.skillReadyRound;
     const skillPool = skillReady
       ? enemies
@@ -981,7 +1076,7 @@ export function simulateBattle(
     if (inRange.length === 0 && skillPool.length === 0) {
       // 사거리 밖 — 부대가 이번 라운드에 아직 안 움직였으면 한 칸씩 걸어 사거리에 닿는 칸까지 간다.
       const squad = squadOf.get(unit);
-      if (!unit.spot || !squad || squadMoved.get(squad) === round) return false;
+      if (!unit.spot || !squad || squadMoved.get(squad) === round || pawnRooted(unit)) return false;
       const foeSpots = [...new Set(enemies.map((e) => e.spot).filter((p): p is GridSpot => !!p))];
       const blocked = [...squadUnits.entries()]
         .filter(([key, us]) => key !== squad && us[0].side === unit.side && squadAlive(key))
@@ -1041,7 +1136,7 @@ export function simulateBattle(
     for (const target of targets) {
       // 회피(재능·장비) — 회피 수치가 있을 때만 난수를 쓴다(기존 전투 결정론 유지).
       const evasion = evasionOf(target, round) - kv(unit.kit, 'ignoreEvasionPct');
-      if (evasion > 0 && rng() * 100 < evasion) {
+      if (pawnEvades(target, rng) || (evasion > 0 && rng() * 100 < evasion)) {
         onEvade(target);
         push({
           round,
@@ -1092,6 +1187,7 @@ export function simulateBattle(
         if (heal > 0) healUnit(unit, heal, true);
       }
       onHit(unit, target, round, rng);
+      pawnReflect(unit, target, total, round);
       afterHitKit(unit, target, round, rng, {
         damage: total,
         fixed: damage.fixed,
@@ -1163,6 +1259,18 @@ export function simulateBattle(
     // 영웅 스킬 주기 효과(기절·회복·광역·디버프)
     heroPeriodic(atk, def, { ...ctxBase, round, lines, applied, rng });
     heroPeriodic(def, atk, { ...ctxBase, round, lines, applied, rng });
+    // 짐승 스킬 지속 피해(전염병·출혈·중독)·철벽 회복
+    for (const unit of [...alive(atk), ...alive(def)]) {
+      const tick = pawnRoundStart(unit);
+      if (tick.damage > 0) {
+        const killed = dealDamage(unit, tick.damage);
+        push({ round, attacker: unit.id, attackerName: unit.name, target: unit.id, targetName: unit.name, damage: tick.damage, skill: '지속 피해', killed, action: 'debuff' });
+      }
+      if (tick.heal > 0 && unit.hp > 0) {
+        const heal = healUnit(unit, tick.heal);
+        if (heal > 0) push({ round, attacker: unit.id, attackerName: unit.name, target: unit.id, targetName: unit.name, damage: -heal, skill: '철벽', killed: false, action: 'heal' });
+      }
+    }
     // 재능·장비 턴 시작 효과(보호막·주변 피해·아군 회복)
     kitRoundStart(atk, def, round, rng, push);
     kitRoundStart(def, atk, round, rng, push);
@@ -1208,6 +1316,7 @@ export function simulateBattle(
         break;
       }
     }
+    for (const unit of [...atk, ...def]) pawnRoundEnd(unit);
     if (wiped || alive(atk).length === 0 || alive(def).length === 0) break;
   }
 
@@ -1325,8 +1434,13 @@ function damageTo(
   let mul = 1 + counter.atkModPct / 100;
 
   // 피격 피해 감소: 대상의 정책·장비·영웅 − 압도 무시분 − 재능 무시분(0 아래로는 안 내려간다)
+  // 원작 짐승·산적 상시 스킬(압도·치명타·요지부동·늑대 울음)
+  const pawnOff = attacker.pawnSkills || attacker.pawnFx ? pawnOffense(attacker, target, rng) : { mul: 1, flat: 0, ignore: 0 };
+  mul *= pawnOff.mul;
+
   let reduction = dynamicReduction(target, round, enemyRigs);
   reduction = applyIgnoreReduction(reduction, counter.ignoreDmgReductionPct / 100);
+  if (pawnOff.ignore > 0) reduction = applyIgnoreReduction(reduction, pawnOff.ignore);
   reduction -= kv(attacker.kit, 'ignoreReductionPct') / 100;
   reduction = Math.min(1, Math.max(0, reduction));
 
@@ -1353,7 +1467,7 @@ function damageTo(
   const crit = ke(attacker, 'critChancePct');
   if (crit && rng() * 100 < crit.value) mul *= Math.max(1, (crit.extra || 150) / 100);
 
-  const atkPower = attacker.atk + counter.flatAtkBonus + dynamicAtkFlat(attacker) + attacker.fx.killAtk +
+  const atkPower = attacker.atk + pawnOff.flat + counter.flatAtkBonus + dynamicAtkFlat(attacker) + attacker.fx.killAtk +
     (target.atk * kv(attacker.kit, 'targetAtkBonusPct')) / 100;
   const base = atkPower * coef * mul;
   const fixedShare = Math.min(1, Math.max(0, kv(attacker.kit, 'fixedConvertPct') / 100));
@@ -1368,6 +1482,7 @@ function damageTo(
     bonusDamage += ((attacker.atk * proc.value) / 100) * Math.max(0, 1 + counter.atkModPct / 100);
     fixed = true;
   }
+  if (attacker.pawnSkills) bonusDamage += pawnBonusDamage(attacker, target);
   const cur = kv(attacker.kit, 'currentHpBonusPct');
   if (cur > 0) bonusDamage += (target.hp * cur) / 100;
   const maxHpFixed = ke(attacker, 'maxHpFixedPct');
@@ -1409,7 +1524,8 @@ function damageTo(
   }
 
   const takenPct = dynamicTakenPct(target, round, enemyRigs) + kitTakenPct(attacker, target, round);
-  let damage = Math.max(rules.design.damage.minDamage, Math.round(raw * Math.max(0, 1 + takenPct / 100)));
+  const pawnTaken = target.pawnSkills || target.pawnFx ? pawnTakenMul(attacker, target) : 1;
+  let damage = Math.max(rules.design.damage.minDamage, Math.round(raw * pawnTaken * Math.max(0, 1 + takenPct / 100)));
   const flat = kv(target.kit, 'flatDamageTaken');
   if (flat > 0) damage = Math.max(rules.design.damage.minDamage, damage - Math.round(flat));
   return { damage, bonusDamage, fixed };
@@ -1422,7 +1538,7 @@ type PushLine = (line: BattleReportLine) => void;
 /** 받는 회복 증감을 반영해 회복하고, 실제 회복량을 돌려준다. overflowToShield 면 흡혈검 규칙. */
 function healUnit(unit: Unit, amount: number, fromLifesteal = false): number {
   if (amount <= 0 || unit.hp <= 0) return 0;
-  const boosted = Math.round(amount * Math.max(0, 1 + kv(unit.kit, 'healReceivedPct') / 100));
+  const boosted = Math.round(amount * Math.max(0, 1 + kv(unit.kit, 'healReceivedPct') / 100) * pawnHealMul(unit));
   const before = unit.hp;
   unit.hp = Math.min(unit.hpMax, unit.hp + boosted);
   const overflow = boosted - (unit.hp - before);
