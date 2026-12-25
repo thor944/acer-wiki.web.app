@@ -1,4 +1,4 @@
-import { landArmySummary } from '../core/lands';
+import { landArmySummary, landGarrisonSeconds, landHpLeft, landStaminaCost, staminaNow } from '../core/lands';
 import { specs } from '../spec';
 import { durationText, nowMinutes } from '../core/economy';
 import { canClaim, plotCounts } from '../core/game';
@@ -575,6 +575,13 @@ export function tileInfo(skin: Skin, state: GameState, index: number | null): Ti
   // 짐승이 지키는 자원지는 자원지로 보인다(짐승은 그림으로만).
   if (tile.beast && !plot) kind = t(skin, 'beastKind', '야수');
   if (isCapital) kind = t(skin, 'capitalKind', '거점');
+  // 원작 땅 정보(3단계): 체력 소모 · 둔전 시간 · 남은 내구도
+  if (land && tile.owner === null) {
+    const hpLeft = landHpLeft(state, tile.index);
+    const parts = [`체력 ${landStaminaCost(state, tile.index)}/${staminaNow(state)}`, `둔전 ${durationText(landGarrisonSeconds(state, tile.index) / 60)}`];
+    if (hpLeft !== null) parts.push(hpLeft < 0 ? '보스 땅' : `내구도 ${hpLeft}`);
+    kind = `${kind} · ${parts.join(' · ')}`;
+  }
   const perHour = tilePerHour(tile);
   const yieldText = perHour > 0 && plot ? `+${perHour} ${resourceName(skin, plot.resource, t(skin, plot.resource, plot.resource))}/${t(skin, 'hourShort', '시간')}` : '—';
 
