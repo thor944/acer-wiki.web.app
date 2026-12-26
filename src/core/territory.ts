@@ -405,6 +405,12 @@ export function territoryTileCount(state: GameState, factionId = state.playerId)
   return square > 1 ? owned - (square - 1) : owned;
 }
 
+/** 첫 퀘스트([영지] 10칸으로 확장) 진행도: 거점 2×2(4칸)는 아예 세지 않는다(대표 지시 2026-12-26, 시작 0/10). */
+export function expansionTileCount(state: GameState, factionId = state.playerId): number {
+  const owned = state.tiles.reduce((n, t) => n + (t.owner === factionId ? 1 : 0), 0);
+  return Math.max(0, owned - capitalTiles(state, factionId).length);
+}
+
 /** 내 타일이면서 본성(거점 2×2)이 아닌가(외부 영토). */
 export function isHoldingTile(state: GameState, index: number): boolean {
   const tile = state.tiles[index];

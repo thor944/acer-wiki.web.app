@@ -454,6 +454,17 @@ export function chooseStart(state: GameState, index: number): GameState {
   return state;
 }
 
+/**
+ * 대표 지시(2026-12-26): 거점은 플레이어가 고르지 않고 시작할 때 랜덤 위치에 자동으로 세운다.
+ * 시작 후보(2×2 를 놓을 수 있게 고른 칸) 중 하나를 시드로 고른다 — 같은 시드면 같은 자리.
+ */
+export function autoStart(state: GameState): GameState {
+  if (state.phase !== 'choose-start' || state.startCandidates.length === 0) return state;
+  const rng = mulberry32((state.seed ^ 0x5bd1e995) >>> 0);
+  const pick = state.startCandidates[Math.floor(rng() * state.startCandidates.length)] ?? state.startCandidates[0];
+  return chooseStart(state, pick);
+}
+
 export interface ClaimResult {
   state: GameState;
   report: BattleReport | null;

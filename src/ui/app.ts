@@ -2,7 +2,7 @@ import { specs } from '../spec';
 import { buildRuin } from '../core/victory';
 import { buildResultOverlay } from './result-view';
 import { skinDom, skinText } from './naming';
-import { advanceSeconds, advanceTime, canClaim, chooseStart, createGame, factionTerritoryCount, passable } from '../core/game';
+import { advanceSeconds, advanceTime, autoStart, canClaim, chooseStart, createGame, factionTerritoryCount, passable } from '../core/game';
 import { rerollOptions, toggleOptionLock } from '../core/exclusive';
 import { pickDraft, rerollDraft } from '../core/draft';
 import { proclaimPolicy } from '../core/governance';
@@ -408,7 +408,7 @@ export class App {
       const btn = el('button', {}, [
         el('b', { textContent: difficultyName(this.skin, d) }),
         el('small', {
-          textContent: `시작 후보 ${d.startCandidates}곳 · AI 세력 소형 ${d.aiLordCount.small}/중형 ${d.aiLordCount.medium}/대형 ${d.aiLordCount.large} · 공격성 ×${d.aiAggression.toFixed(2)} · 성장 ×${d.aiGrowthPerHour}`,
+          textContent: `AI 세력 소형 ${d.aiLordCount.small}/중형 ${d.aiLordCount.medium}/대형 ${d.aiLordCount.large} · 공격성 ×${d.aiAggression.toFixed(2)} · 성장 ×${d.aiGrowthPerHour}`,
         }),
       ]);
       btn.dataset.difficulty = d.id;
@@ -454,14 +454,16 @@ export class App {
   protected newGame(difficultyId: string): void {
     this.soundMark = null;
     const seed = (Date.now() ^ Math.floor(Math.random() * 0x7fffffff)) >>> 0;
-    this.state = createGame(difficultyId, seed);
-    const cap = this.state.startCandidates[0];
+    // 거점은 고르지 않고 랜덤 위치에 바로 세운다(대표 지시 2026-12-26).
+    this.state = autoStart(createGame(difficultyId, seed));
+    const cap = this.state.factions.find((f) => f.id === this.state?.playerId)?.capital ?? this.state.startCandidates[0];
     // 기본 타일 크기에서 세로 화면에 10~12칸이 들어오도록 줌 1 로 시작한다.
     if (cap !== undefined) this.camera = { x: this.state.tiles[cap].x, y: this.state.tiles[cap].y, zoom: 1 };
     this.viewMode = 'field';
     this.panel = null;
     this.panelHistory = [];
     this.resultDismissed = false;
+    void this.persist(this.state);
     this.renderGame();
   }
 
