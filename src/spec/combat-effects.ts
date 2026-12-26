@@ -128,6 +128,41 @@ export const DYNAMIC_EFFECT_KINDS = [
   'chopReservePct',
   /** 화궁 요원: 화염이 터질 때 주변(1칸) 화염도 추가로 터지고, 추가될 때마다 그 회차 피해 +value% */
   'fireChainPct',
+  // 영웅 재능 ④-1 일반 조건(2026-12-27)
+  /** 기병(창) 재능: 공격받아 고정 피해를 받으면 그 고정 피해의 value% 회복 */
+  'healOnFixedTakenPct',
+  /** 도끼&방패 재능: 잃은 HP extra% 마다 흡혈 +value% */
+  'lifestealPerMissingHp',
+  /** 기병(도끼) 재능: everyRounds 번째 공격마다 그 공격 피해 +value% */
+  'everyNthAttackDealtPct',
+  /** 칼&방패 재능: 보호막이 있는 동안 받는 피해 value% */
+  'takenWhileShieldedPct',
+  /** 기병(활) 재능: 분노가 가득 찬 뒤 다음 공격(액티브 스킬) 피해 +value% */
+  'dealtOnFullRagePct',
+  /** 주변(1칸)에 아군이 없는 대상에게 주는 피해 +value% */
+  'dealtVsIsolatedPct',
+  /** 자신 주변(1칸)에 아군이 없을 때 받는 피해 value% */
+  'takenWhenIsolatedPct',
+  /** 자신 주변(1칸)에 아군이 없을 때 주는 피해 value% */
+  'dealtWhenIsolatedPct',
+  /** 적이 전사하면 그 자리 extra칸 내 아군 최대 targets 명 공격력 +value(최대 maxStacks 회) */
+  'enemyDeathAtkFlat',
+  /** 적이 전사하면 그 자리 extra칸 내 HP(%) 가장 낮은 아군이 최대 HP value% 회복 */
+  'enemyDeathHealLowestPct',
+  /** 아군이 전사하면 그 자리 extra칸 내 아군 최대 targets 명 최대 HP +value(최대 maxStacks 회) */
+  'allyDeathHpFlat',
+  /** 1칸 이동할 때마다 공격력 +value%(최대 maxStacks 회) */
+  'atkPctPerMove',
+  /** 분노를 상한보다 더 모을 수 있다(스킬 뒤 넘친 분노를 남긴다, 최대 상한의 2배) */
+  'rageOverflow',
+  /** 건물(성벽·봉수대·국경 수비대)의 공격을 value% 확률로 회피 */
+  'evadeBuildingPct',
+  /** 대상 보호막에 준 피해의 value% 만큼 보호막 획득 */
+  'shieldStealPct',
+  /** 보호막을 깨뜨리면 대상 extra칸 내 적 최대 targets 명에게 깨진 보호막의 value% 고정 피해 */
+  'shieldBreakSplashPct',
+  /** 병과 압도의 공격력 ±% 를 value% 로 바꾼다(맥도) */
+  'counterAtkPctSet',
 ] as const;
 
 export type StaticEffectKind = (typeof STATIC_EFFECT_KINDS)[number];

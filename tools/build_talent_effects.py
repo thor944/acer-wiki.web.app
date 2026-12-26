@@ -196,7 +196,48 @@ WHOLE = [
      lambda m: ({"scope": "army"}, [eff("dealtWhenOutnumberedPct", num(m[1]))])),
     (rf"^턴 시작 시마다 아군 전체는 HP를 {N} 회복한다$",
      lambda m: ({"scope": "army"}, [eff("regenFlat", num(m[1]))])),
+    # ── 재능 ④-1 일반 조건(2026-12-27): 병종 스킬 없이 엔진 조건으로 재현 ──
+    (rf"^(기병\(창\))이 피격당해 고정 피해를 받을 시, 그 피해의 {N}%에 해당하는 HP를 회복한다$",
+     lambda m: (subj(m[1]), [eff("healOnFixedTakenPct", num(m[2]))])),
+    (rf"^(병사\(도끼&방패\))가 HP를 {N}% 잃을 때마다 흡혈을 {N}% 획득한다$",
+     lambda m: (subj(m[1]), [eff("lifestealPerMissingHp", num(m[3]), extra=num(m[2]))])),
+    (rf"^(기병\(도끼\))이 공격을 {N}회 진행할 때마다 해당 회차 공격으로 주는 피해가 {N}% 증가한다$",
+     lambda m: (subj(m[1]), [eff("everyNthAttackDealtPct", num(m[3]), everyRounds=int(num(m[2])))])),
+    (rf"^(병사\(칼&방패\))가 보호막 보유 시 받는 피해가 {N}% 감소한다$",
+     lambda m: (subj(m[1]), [eff("takenWhileShieldedPct", -num(m[2]))])),
+    (rf"^(기병\(활\))의 분노치가 가득 찬 후, 다음 공격으로 주는 피해가 {N}% 증가한다$",
+     lambda m: (subj(m[1]), [eff("dealtOnFullRagePct", num(m[2]))])),
+    (rf"^(기병)이 주변에 아군이 없는 대상에게 주는 피해 \+{N}%$",
+     lambda m: (subj(m[1]), [eff("dealtVsIsolatedPct", num(m[2]))])),
+    (rf"^(방패병) 주변에 아군이 없을 시 받는 피해 -{N}%$",
+     lambda m: (subj(m[1]), [eff("takenWhenIsolatedPct", -num(m[2]))])),
+    (rf"^(병사\(창&방패\))가 주변에 아군이 없을 시 주는 피해 -{N}%$",
+     lambda m: (subj(m[1]), [eff("dealtWhenIsolatedPct", -num(m[2]))])),
+    (rf"^적이 전사할 시,? {N}칸 내 최대 {N}명의 아군 공격력 \+{N} ?\(최대 {N}회 중첩 가능\)$",
+     lambda m: ({"scope": "army"}, [eff("enemyDeathAtkFlat", num(m[3]), extra=num(m[1]), targets=int(num(m[2])), maxStacks=int(num(m[4])))])),
+    (rf"^적이 전사할 시,? {N}칸 범위 내 HP\(%\)가 가장 낮은 아군에게 \[최대 HP\*{N}%\]에 해당하는 HP를 회복시킨다$",
+     lambda m: ({"scope": "army"}, [eff("enemyDeathHealLowestPct", num(m[2]), extra=num(m[1]))])),
+    (rf"^아군이 전사할 시,? {N}칸 범위 내 최대 {N}명의 최대 HP \+{N} ?\(최대 {N}회 중첩 가능\)$",
+     lambda m: ({"scope": "army"}, [eff("allyDeathHpFlat", num(m[3]), extra=num(m[1]), targets=int(num(m[2])), maxStacks=int(num(m[4])))])),
+    (rf"^(기병\(활\))이 1칸 이동할 때마다 공격력 \+{N}% ?\(최대 {N}회 중첩 가능\)$",
+     lambda m: (subj(m[1]), [eff("atkPctPerMove", num(m[2]), maxStacks=int(num(m[3])))])),
+    (r"^모든 아군이 분노치를 상한을 초과하도록 획득할 수 있다$",
+     lambda m: ({"scope": "army"}, [eff("rageOverflow", 1)])),
+    (rf"^아군 전원이 {N}% 확률로 건물의 공격을 회피한다$",
+     lambda m: ({"scope": "army"}, [eff("evadeBuildingPct", num(m[1]))])),
+    (r"^(기병\(도끼\))이 대상의 보호막에 피해를 줄 시, 피해량에 해당하는 보호막을 획득한다$",
+     lambda m: (subj(m[1]), [eff("shieldStealPct", 100)])),
+    (rf"^(기병\(도끼\))이 보호막을 파괴할 시, 대상 주변 {N}칸 범위 내 최대 {N}명의 적에게 보호막의 {N}%에 해당하는 추가 고정 피해를 입힌다$",
+     lambda m: (subj(m[1]), [eff("shieldBreakSplashPct", num(m[4]), extra=num(m[2]), targets=int(num(m[3])))])),
+    (rf"^(병사\(맥도\))의 기병 압도 효과를 {N}%\(으\)로 변경한다$",
+     lambda m: (subj(m[1]), [eff("counterAtkPctSet", num(m[2]))])),
 ]
+
+
+def subj(prefix):
+    """문장 앞 주어(병사(장검)·기병·방패병 …) → subject dict."""
+    subject, _ = split_subject(prefix)
+    return subject or {"scope": "unit"}
 
 
 def parse_talent(text):

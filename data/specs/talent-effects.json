@@ -12,7 +12,7 @@
   ],
   "coverage": {
     "total": 1311,
-    "mapped": 1191
+    "mapped": 1214
   },
   "heroes": [
     {
@@ -564,8 +564,14 @@
           {
             "text": "병사(창&방패)가 주변에 아군이 없을 시 주는 피해 -20%",
             "maxStack": 1,
-            "effects": [],
-            "inert": "병종 고유 동작('주변에 아군이 없')은 그리드 전장 단계에서 연결합니다"
+            "effects": [
+              {
+                "kind": "dealtWhenIsolatedPct",
+                "value": -20,
+                "scope": "army",
+                "soldierId": "spear_shield"
+              }
+            ]
           }
         ]
       }
@@ -1700,8 +1706,14 @@
           {
             "text": "적이 전사할 시, 3칸 범위 내 HP(%)가 가장 낮은 아군에게 [최대 HP*5%]에 해당하는 HP를 회복시킨다",
             "maxStack": 1,
-            "effects": [],
-            "inert": "병종 고유 동작('적이 전사할 시')은 그리드 전장 단계에서 연결합니다"
+            "effects": [
+              {
+                "kind": "enemyDeathHealLowestPct",
+                "value": 5,
+                "extra": 3,
+                "scope": "army"
+              }
+            ]
           }
         ]
       }
@@ -2213,8 +2225,14 @@
           {
             "text": "기병(창)이 피격당해 고정 피해를 받을 시, 그 피해의 30%에 해당하는 HP를 회복한다",
             "maxStack": 1,
-            "effects": [],
-            "inert": "현재 엔진이 지원하지 않는 서술입니다"
+            "effects": [
+              {
+                "kind": "healOnFixedTakenPct",
+                "value": 30,
+                "scope": "army",
+                "soldierId": "cavalry_spear"
+              }
+            ]
           },
           {
             "text": "기병(창)이 스킬 시전 후, 분노가 2 보류된다",
@@ -3394,8 +3412,16 @@
           {
             "text": "적이 전사할 시 1칸 내 최대 4명의 아군 공격력 +1 (최대 20회 중첩 가능)",
             "maxStack": 1,
-            "effects": [],
-            "inert": "병종 고유 동작('적이 전사할 시')은 그리드 전장 단계에서 연결합니다"
+            "effects": [
+              {
+                "kind": "enemyDeathAtkFlat",
+                "value": 1,
+                "extra": 1,
+                "targets": 4,
+                "maxStacks": 20,
+                "scope": "army"
+              }
+            ]
           }
         ]
       }
@@ -3684,8 +3710,15 @@
           {
             "text": "병사(도끼&방패)가 HP를 2% 잃을 때마다 흡혈을 1% 획득한다",
             "maxStack": 1,
-            "effects": [],
-            "inert": "현재 엔진이 지원하지 않는 서술입니다"
+            "effects": [
+              {
+                "kind": "lifestealPerMissingHp",
+                "value": 1,
+                "extra": 2,
+                "scope": "army",
+                "soldierId": "axe_shield"
+              }
+            ]
           }
         ]
       }
@@ -3890,14 +3923,28 @@
           {
             "text": "기병(도끼)이 대상의 보호막에 피해를 줄 시, 피해량에 해당하는 보호막을 획득한다",
             "maxStack": 1,
-            "effects": [],
-            "inert": "병종 고유 동작('보호막에 피해')은 그리드 전장 단계에서 연결합니다"
+            "effects": [
+              {
+                "kind": "shieldStealPct",
+                "value": 100,
+                "scope": "army",
+                "soldierId": "cavalry_axe"
+              }
+            ]
           },
           {
             "text": "기병(도끼)이 보호막을 파괴할 시, 대상 주변 1칸 범위 내 최대 4명의 적에게 보호막의 100%에 해당하는 추가 고정 피해를 입힌다",
             "maxStack": 1,
-            "effects": [],
-            "inert": "병종 고유 동작('보호막을 파괴')은 그리드 전장 단계에서 연결합니다"
+            "effects": [
+              {
+                "kind": "shieldBreakSplashPct",
+                "value": 100,
+                "extra": 1,
+                "targets": 4,
+                "scope": "army",
+                "soldierId": "cavalry_axe"
+              }
+            ]
           },
           {
             "text": "기병이 공격할 시, 대상에게 현재 HP의 2%에 해당하는 추가 피해를 입힌다",
@@ -3926,8 +3973,15 @@
           {
             "text": "기병(도끼)이 공격을 3회 진행할 때마다 해당 회차 공격으로 주는 피해가 50% 증가한다",
             "maxStack": 1,
-            "effects": [],
-            "inert": "현재 엔진이 지원하지 않는 서술입니다"
+            "effects": [
+              {
+                "kind": "everyNthAttackDealtPct",
+                "value": 50,
+                "everyRounds": 3,
+                "scope": "army",
+                "soldierId": "cavalry_axe"
+              }
+            ]
           }
         ]
       }
@@ -4197,8 +4251,13 @@
           {
             "text": "모든 아군이 분노치를 상한을 초과하도록 획득할 수 있다",
             "maxStack": 1,
-            "effects": [],
-            "inert": "병종 고유 동작('분노치를 상한을 초과')은 그리드 전장 단계에서 연결합니다"
+            "effects": [
+              {
+                "kind": "rageOverflow",
+                "value": 1,
+                "scope": "army"
+              }
+            ]
           }
         ]
       }
@@ -4944,8 +5003,14 @@
           {
             "text": "병사(칼&방패)가 보호막 보유 시 받는 피해가 20% 감소한다",
             "maxStack": 1,
-            "effects": [],
-            "inert": "현재 엔진이 지원하지 않는 서술입니다"
+            "effects": [
+              {
+                "kind": "takenWhileShieldedPct",
+                "value": -20,
+                "scope": "army",
+                "soldierId": "sword_shield"
+              }
+            ]
           },
           {
             "text": "방패병이 공격 시 분노치가 1 추가 증가한다",
@@ -4988,8 +5053,13 @@
           {
             "text": "아군 전원이 20% 확률로 건물의 공격을 회피한다",
             "maxStack": 1,
-            "effects": [],
-            "inert": "병종 고유 동작('건물')은 그리드 전장 단계에서 연결합니다"
+            "effects": [
+              {
+                "kind": "evadeBuildingPct",
+                "value": 20,
+                "scope": "army"
+              }
+            ]
           }
         ]
       }
@@ -6329,8 +6399,14 @@
           {
             "text": "기병(창)이 피격당해 고정 피해를 받을 시, 그 피해의 30%에 해당하는 HP를 회복한다",
             "maxStack": 1,
-            "effects": [],
-            "inert": "현재 엔진이 지원하지 않는 서술입니다"
+            "effects": [
+              {
+                "kind": "healOnFixedTakenPct",
+                "value": 30,
+                "scope": "army",
+                "soldierId": "cavalry_spear"
+              }
+            ]
           },
           {
             "text": "기병(창)이 스킬 시전 후, 분노가 2 보류된다",
@@ -8759,8 +8835,14 @@
           {
             "text": "병사(맥도)의 기병 압도 효과를 60%(으)로 변경한다",
             "maxStack": 1,
-            "effects": [],
-            "inert": "병종 고유 동작('압도 효과')은 그리드 전장 단계에서 연결합니다"
+            "effects": [
+              {
+                "kind": "counterAtkPctSet",
+                "value": 60,
+                "scope": "army",
+                "soldierId": "mo_dao"
+              }
+            ]
           }
         ]
       }
@@ -9309,8 +9391,14 @@
           {
             "text": "기병이 주변에 아군이 없는 대상에게 주는 피해 +20%",
             "maxStack": 1,
-            "effects": [],
-            "inert": "병종 고유 동작('주변에 아군이 없')은 그리드 전장 단계에서 연결합니다"
+            "effects": [
+              {
+                "kind": "dealtVsIsolatedPct",
+                "value": 20,
+                "scope": "army",
+                "classId": "cavalry"
+              }
+            ]
           }
         ]
       }
@@ -9587,8 +9675,14 @@
           {
             "text": "방패병 주변에 아군이 없을 시 받는 피해 -20%",
             "maxStack": 1,
-            "effects": [],
-            "inert": "병종 고유 동작('주변에 아군이 없')은 그리드 전장 단계에서 연결합니다"
+            "effects": [
+              {
+                "kind": "takenWhenIsolatedPct",
+                "value": -20,
+                "scope": "army",
+                "classId": "shield"
+              }
+            ]
           }
         ]
       }
@@ -10329,14 +10423,28 @@
           {
             "text": "기병(도끼)이 대상의 보호막에 피해를 줄 시, 피해량에 해당하는 보호막을 획득한다",
             "maxStack": 1,
-            "effects": [],
-            "inert": "병종 고유 동작('보호막에 피해')은 그리드 전장 단계에서 연결합니다"
+            "effects": [
+              {
+                "kind": "shieldStealPct",
+                "value": 100,
+                "scope": "army",
+                "soldierId": "cavalry_axe"
+              }
+            ]
           },
           {
             "text": "기병(도끼)이 보호막을 파괴할 시, 대상 주변 1칸 범위 내 최대 4명의 적에게 보호막의 100%에 해당하는 추가 고정 피해를 입힌다",
             "maxStack": 1,
-            "effects": [],
-            "inert": "병종 고유 동작('보호막을 파괴')은 그리드 전장 단계에서 연결합니다"
+            "effects": [
+              {
+                "kind": "shieldBreakSplashPct",
+                "value": 100,
+                "extra": 1,
+                "targets": 4,
+                "scope": "army",
+                "soldierId": "cavalry_axe"
+              }
+            ]
           },
           {
             "text": "기병이 공격할 시, 대상에게 현재 HP의 2%에 해당하는 추가 피해를 입힌다",
@@ -13942,8 +14050,14 @@
           {
             "text": "기병(활)의 분노치가 가득 찬 후, 다음 공격으로 주는 피해가 30% 증가한다",
             "maxStack": 1,
-            "effects": [],
-            "inert": "현재 엔진이 지원하지 않는 서술입니다"
+            "effects": [
+              {
+                "kind": "dealtOnFullRagePct",
+                "value": 30,
+                "scope": "army",
+                "soldierId": "cavalry_bow"
+              }
+            ]
           }
         ]
       }
@@ -14181,8 +14295,14 @@
           {
             "text": "병사(칼&방패)가 보호막 보유 시 받는 피해가 20% 감소한다",
             "maxStack": 1,
-            "effects": [],
-            "inert": "현재 엔진이 지원하지 않는 서술입니다"
+            "effects": [
+              {
+                "kind": "takenWhileShieldedPct",
+                "value": -20,
+                "scope": "army",
+                "soldierId": "sword_shield"
+              }
+            ]
           },
           {
             "text": "방패병이 공격 시 분노치가 1 추가 증가한다",
@@ -14522,8 +14642,15 @@
           {
             "text": "기병(활)이 1칸 이동할 때마다 공격력 +1% (최대 50회 중첩 가능)",
             "maxStack": 1,
-            "effects": [],
-            "inert": "병종 고유 동작('칸 이동할 때마다')은 그리드 전장 단계에서 연결합니다"
+            "effects": [
+              {
+                "kind": "atkPctPerMove",
+                "value": 1,
+                "maxStacks": 50,
+                "scope": "army",
+                "soldierId": "cavalry_bow"
+              }
+            ]
           }
         ]
       }
@@ -15035,8 +15162,14 @@
           {
             "text": "기병(창)이 피격당해 고정 피해를 받을 시, 그 피해의 30%에 해당하는 HP를 회복한다",
             "maxStack": 1,
-            "effects": [],
-            "inert": "현재 엔진이 지원하지 않는 서술입니다"
+            "effects": [
+              {
+                "kind": "healOnFixedTakenPct",
+                "value": 30,
+                "scope": "army",
+                "soldierId": "cavalry_spear"
+              }
+            ]
           },
           {
             "text": "기병(창)이 스킬 시전 후, 분노가 2 보류된다",
@@ -15333,8 +15466,14 @@
           {
             "text": "병사(칼&방패)가 보호막 보유 시 받는 피해가 20% 감소한다",
             "maxStack": 1,
-            "effects": [],
-            "inert": "현재 엔진이 지원하지 않는 서술입니다"
+            "effects": [
+              {
+                "kind": "takenWhileShieldedPct",
+                "value": -20,
+                "scope": "army",
+                "soldierId": "sword_shield"
+              }
+            ]
           },
           {
             "text": "방패병이 공격 시 분노치가 1 추가 증가한다",
@@ -15925,8 +16064,16 @@
           {
             "text": "아군이 전사할 시, 1칸 범위 내 최대 4명의 최대 HP +10(최대 20회 중첩 가능)",
             "maxStack": 1,
-            "effects": [],
-            "inert": "병종 고유 동작('아군이 전사할 시')은 그리드 전장 단계에서 연결합니다"
+            "effects": [
+              {
+                "kind": "allyDeathHpFlat",
+                "value": 10,
+                "extra": 1,
+                "targets": 4,
+                "maxStacks": 20,
+                "scope": "army"
+              }
+            ]
           }
         ]
       }

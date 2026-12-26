@@ -193,7 +193,24 @@
             "seasonGrowth",
             "parryRoundsBonus",
             "chopReservePct",
-            "fireChainPct"
+            "fireChainPct",
+            "healOnFixedTakenPct",
+            "lifestealPerMissingHp",
+            "everyNthAttackDealtPct",
+            "takenWhileShieldedPct",
+            "dealtOnFullRagePct",
+            "dealtVsIsolatedPct",
+            "takenWhenIsolatedPct",
+            "dealtWhenIsolatedPct",
+            "enemyDeathAtkFlat",
+            "enemyDeathHealLowestPct",
+            "allyDeathHpFlat",
+            "atkPctPerMove",
+            "rageOverflow",
+            "evadeBuildingPct",
+            "shieldStealPct",
+            "shieldBreakSplashPct",
+            "counterAtkPctSet"
           ]
         },
         "value": {
