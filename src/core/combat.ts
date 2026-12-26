@@ -10,7 +10,7 @@ import { neighbors } from './mapgen';
 import { onPlayerAttackFaction } from './embassy';
 import { activeJointOn, jointCapturedByAlly, limitDefenders, notePlayerJointBattle } from './joint-attack';
 import { isLeader, victoryTick } from './victory';
-import { guardOutpostDefense, guardSoldierLevel, holdingAt, holdingLevel, outpostDefense, tileGuards, tileLevel, wallDefense } from './territory';
+import { guardOutpostDefense, guardSoldierLevel, holdingAt, holdingBuildingDef, holdingLevel, outpostDefense, tileGuards, tileLevel, wallDefense } from './territory';
 import { aiOutpostDefense } from './ai-outpost';
 import { landArmySummary, landArmyUnits } from './lands';
 import { fightingSquads } from './squads';
@@ -257,9 +257,17 @@ export function buildingDefenseLayers(state: GameState, tile: Tile): { id: strin
 }
 
 /** 외부 영토는 초소 레벨(성주성 보너스 포함)만큼 수비가 오른다(본성은 성벽 — 따로 곱하는 층). */
+function outpostDefensePerLevel(): number {
+  return holdingBuildingDef('outpost')?.defensePerLevel ?? 0;
+}
+
 export function territoryDefense(state: GameState, tile: Tile): number {
   if (isPlayerCapital(state, tile)) return 0;
-  return outpostDefense(holdingAt(state, tile.index));
+  const holding = holdingAt(state, tile.index);
+  const base = outpostDefense(holding);
+  if (base <= 0) return 0;
+  // 수호의 심장(정책): 초소 레벨 +N 만큼 수비가 더 오른다(레벨당 초소 수비 피해 감소).
+  return base + outpostDefensePerLevel() * policyValueByKind(state, 'outpostLevelFlat');
 }
 
 /** 수비 층: 기본(지형+구조물+목책) · 성벽(내성) · 수비 건물. 층마다 layerCap. */
@@ -490,6 +498,8 @@ function buildingPawnUnit(state: GameState, wall: import('../spec/types').Buildi
     'defender',
     'wall',
   );
+  // 성루연봉(정책): 같은 대상을 연속으로 칠수록 피해 증가
+  unit.mods = { ...unit.mods, sameTargetRampPct: policyValueByKind(state, 'structureRampPct') };
   unit.id = `wall:${wall.pawn}#0`;
   unit.soldierId = `wall:${wall.pawn}`;
   unit.classId = 'building';

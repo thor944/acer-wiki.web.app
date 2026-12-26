@@ -1332,6 +1332,12 @@ export function squadBattleMods(state: GameState, squad: SquadUnit, side: 'attac
       case 'atkFlatAll':
         parts.push({ atkFlat: value });
         break;
+      case 'buildingDamageChance':
+        if (side === 'attacker') parts.push({ buildingAtkChancePct: value });
+        break;
+      case 'siegeUnlock':
+        if (side === 'attacker' && squad.soldierId === 'catapult') parts.push({ buildingAtkFlat: value });
+        break;
       case 'level1StatPct':
         if (squad.level === 1) parts.push({ hpMul: 1 + value / 100, atkMul: 1 + value / 100 });
         break;

@@ -626,6 +626,10 @@ export type PolicyEffectKind =
   | 'garrisonChestFlat'
   | 'seasonScroll'
   | 'seasonFixer'
+  | 'outpostLevelFlat'
+  | 'buildingDamageChance'
+  | 'siegeUnlock'
+  | 'structureRampPct'
   | 'inert';
 
 export interface PolicyEffectDef {
