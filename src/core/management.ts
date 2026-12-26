@@ -19,6 +19,7 @@ import type {
   TrainingOrder,
 } from './types';
 import { buildDurationMinutes, durationText, econ, econCost, econInt, nowMinutes } from './economy';
+import { ownedIndexes } from './owner-index';
 
 /**
  * 영지 경영(M2) — 건물·생산·저장·징집·영웅·장비·정책.
@@ -83,6 +84,9 @@ export function playerTiles(state: GameState) {
 }
 
 export function territoryCount(state: GameState, factionId = state.playerId): number {
+  // AI 턴 중에는 세력별 영지 색인을 쓴다(owner-index).
+  const indexed = ownedIndexes(state, factionId);
+  if (indexed) return indexed.length;
   return state.tiles.reduce((n, t) => (t.owner === factionId ? n + 1 : n), 0);
 }
 

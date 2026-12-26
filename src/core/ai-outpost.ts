@@ -12,6 +12,7 @@ import { specs } from '../spec';
 import { neighbors } from './mapgen';
 import { aiOutpostBuildMinutes, holdingBuildCostRaw, lordCastleLevel } from './territory';
 import { territoryCount } from './management';
+import { ownedTilesOf } from './owner-index';
 import type { AiOutpost, Faction, GameState } from './types';
 
 const O = () => specs.territory.outpost;
@@ -74,8 +75,8 @@ export function pickAiOutpostSite(state: GameState, faction: Faction): number | 
   const height = state.mapSpec.grid.mvpHeight;
   const anchors = [faction.capital, ...aiOutposts(faction).map((o) => o.index)];
   let best: { index: number; score: number } | null = null;
-  for (const tile of state.tiles) {
-    if (tile.owner !== faction.id || tile.index === faction.capital || !passable(state, tile.index)) continue;
+  for (const tile of ownedTilesOf(state, faction.id)) {
+    if (tile.index === faction.capital || !passable(state, tile.index)) continue;
     if (anchors.some((a) => chebyshev(state, a, tile.index) < spacing)) continue;
     const border = neighbors(tile.index, width, height).some((nb) => {
       const owner = state.tiles[nb].owner;

@@ -14,6 +14,7 @@ import { mulberry32 } from './rng';
 import type { BattleReport, DefenseRecord, Faction, GameState, InvasionState, PendingInvasion, Tile, TroopStack } from './types';
 import { admitWounded } from './hospital';
 import { adjustAiRelation } from './diplomacy';
+import { beginOwnerIndex, endOwnerIndex, invalidateOwnerIndex, noteOwnerChange, ownedTilesOf } from './owner-index';
 import { aiMayAttackPlayer, applyAllyReinforcements } from './embassy';
 import { awardMerit } from './politics';
 import { lordDefended, lordLevy } from './rebellion';
@@ -89,8 +90,7 @@ function playerTarget(state: GameState, faction: Faction): number | null {
   const width = state.mapSpec.grid.mvpWidth;
   const height = state.mapSpec.grid.mvpHeight;
   const candidates: { index: number; score: number }[] = [];
-  for (const tile of state.tiles) {
-    if (tile.owner !== faction.id) continue;
+  for (const tile of ownedTilesOf(state, faction.id)) {
     for (const nb of neighbors(tile.index, width, height)) {
       const target = state.tiles[nb];
       if (target.owner !== state.playerId) continue;
@@ -120,8 +120,7 @@ function rivalTarget(state: GameState, faction: Faction): { index: number; owner
   const width = state.mapSpec.grid.mvpWidth;
   const height = state.mapSpec.grid.mvpHeight;
   const candidates: { index: number; owner: string }[] = [];
-  for (const tile of state.tiles) {
-    if (tile.owner !== faction.id) continue;
+  for (const tile of ownedTilesOf(state, faction.id)) {
     for (const nb of neighbors(tile.index, width, height)) {
       const target = state.tiles[nb];
       if (!target.owner || target.owner === state.playerId || target.owner === faction.id) continue;
@@ -172,8 +171,7 @@ export function aiExpand(state: GameState, faction: Faction, minutes: number): v
   for (let n = 0; n < wanted; n += 1) {
     if (faction.food < g.expansionFoodCost) return;
     const frontier: number[] = [];
-    for (const tile of state.tiles) {
-      if (tile.owner !== faction.id) continue;
+    for (const tile of ownedTilesOf(state, faction.id)) {
       for (const nb of neighbors(tile.index, width, height)) {
         const target = state.tiles[nb];
         if (target.owner !== null || target.beast !== null) continue;
@@ -187,6 +185,7 @@ export function aiExpand(state: GameState, faction: Faction, minutes: number): v
     faction.food -= g.expansionFoodCost;
     state.tiles[pick].owner = faction.id;
     state.tiles[pick].protectionUntil = 0;
+    noteOwnerChange(pick, null, faction.id);
   }
 }
 
@@ -421,6 +420,7 @@ function aiSkirmish(state: GameState, faction: Faction): void {
   const tile = state.tiles[target.index];
   tile.owner = faction.id;
   tile.protectionUntil = state.clockMinutes + inv.captureProtectionMinutes;
+  invalidateOwnerIndex();
   const wasCapital = rival.capital === tile.index;
   state.log.push({
     at: state.clockMinutes,
@@ -442,6 +442,16 @@ function aiSkirmish(state: GameState, faction: Faction): void {
  * 순서: 성장·확장 → 새 침공 계획 → 경보 로그 → 도착분 방어전 → AI 간 교전.
  */
 export function aiTick(state: GameState, minutes: number): void {
+  // 5단계 선행 최적화: 이 턴 동안 세력별 영지 색인을 쓴다(세력마다 지도 전체를 훑지 않는다).
+  beginOwnerIndex(state);
+  try {
+    aiTickInner(state, minutes);
+  } finally {
+    endOwnerIndex();
+  }
+}
+
+function aiTickInner(state: GameState, minutes: number): void {
   const aiFactions = state.factions.filter((f) => f.kind === 'ai');
   // 초소 자재 수입용 영지 칸 수: 세력마다 다시 세지 않게 틱 처음에 한 번 센다.
   const owned = new Map<string, number>();
@@ -459,7 +469,12 @@ export function aiTick(state: GameState, minutes: number): void {
   logDetections(state);
   const due = state.invasion.threats.filter((t) => t.arrivesAt <= state.clockMinutes);
   state.invasion.threats = state.invasion.threats.filter((t) => t.arrivesAt > state.clockMinutes);
-  for (const threat of due) resolvePlayerInvasion(state, threat);
+  // 방어전은 다른 모듈(전투·손실·함락)이 주인을 바꿀 수 있어 그동안은 색인을 끈다.
+  if (due.length > 0) {
+    endOwnerIndex();
+    for (const threat of due) resolvePlayerInvasion(state, threat);
+    beginOwnerIndex(state);
+  }
   for (const faction of aiFactions) if (!faction.rebel) aiSkirmish(state, faction);
 }
 
