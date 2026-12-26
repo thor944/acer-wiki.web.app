@@ -179,7 +179,7 @@
       "name": "곡궁",
       "kind": "exclusive",
       "slot": "exclusive_weapon",
-      "forSoldierId": null,
+      "forSoldierId": "cavalry_bow",
       "unlock": {
         "smithyLevel": null,
         "note": "전용 무기: 대장간 Lv.10·18에 해금(나무위키)"

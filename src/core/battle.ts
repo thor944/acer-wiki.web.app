@@ -224,6 +224,14 @@ export interface UnitFx {
   bleeds: Array<{ dmg: number; left: number; src: string }>;
   /** 대검: 이번 행동 뒤 스킬을 한 번 더 시전한다 */
   recast: boolean;
+  /** 쌍창 난무: 일반 공격 받아넘기기 확률·지속 */
+  parryPct: number;
+  parryUntilRound: number;
+  /** 대도 찍기: 같은 대상 중첩(대상이 바뀔 때까지) */
+  chopTarget: string;
+  chopStacks: number;
+  /** 화궁 불길: 이 유닛이 선 땅의 불(레벨 1~3, 3 에 닿으면 줄어들다 꺼진다) */
+  fire: { level: number; waning: boolean; dmgPerLevel: number; src: string } | null;
 }
 
 export function freshFx(): UnitFx {
@@ -247,6 +255,11 @@ export function freshFx(): UnitFx {
     distract: [],
     bleeds: [],
     recast: false,
+    parryPct: 0,
+    parryUntilRound: 0,
+    chopTarget: '',
+    chopStacks: 0,
+    fire: null,
   };
 }
 
@@ -1164,8 +1177,9 @@ export function simulateBattle(
     for (const target of targets) {
       // 회피(재능·장비) — 회피 수치가 있을 때만 난수를 쓴다(기존 전투 결정론 유지).
       const evasion = evasionOf(target, round) - kv(unit.kit, 'ignoreEvasionPct');
-      if (pawnEvades(target, rng) || (evasion > 0 && rng() * 100 < evasion)) {
-        onEvade(target);
+      const parried = !isSkill && target.fx.parryUntilRound >= round && rng() * 100 < target.fx.parryPct;
+      if (parried || pawnEvades(target, rng) || (evasion > 0 && rng() * 100 < evasion)) {
+        if (!parried) onEvade(target);
         push({
           round,
           attacker: unit.id,
@@ -1246,6 +1260,11 @@ export function simulateBattle(
       }
     }
     if (isSkill) afterSkillKit(unit, hits, alive(ownSide), rng);
+    if (isSkill && unit.soldierId === SOLDIER_SKILLS.parry.soldierId) {
+      // 쌍창 난무: Lv 별 확률로 1턴(+쌍극) 동안 일반 공격 피해를 받아넘긴다.
+      unit.fx.parryPct = skillLevelPct(unit, SOLDIER_SKILLS.parry.skill, /(\d+)% 확률/);
+      unit.fx.parryUntilRound = round + 1 + Math.round(kv(unit.kit, 'parryRoundsBonus'));
+    }
     if (isSkill) {
       // 무거운 방패 방어 자세: 주위(1칸) 적 1명당 받는 피해 -N%, 다음 행동까지.
       const guard = ke(unit, 'skillGuardPerAdjacentPct');
@@ -1717,6 +1736,23 @@ function kitRoundStart(acting: Unit[], enemies: Unit[], round: number, rng: Rng,
   }
 }
 
+/** 병종 액티브 스킬 고유 동작(위키 병사 도감, 2026-12-26 원작 동일화). */
+const SOLDIER_SKILLS = {
+  parry: { soldierId: 'twin_spear', skill: '난무' },
+  chop: { soldierId: 'cavalry_saber', skill: '찍기' },
+  fire: { soldierId: 'fire_bow', skill: '불화살' },
+} as const;
+
+/** 병종 스킬 레벨 표 문장에서 % 수치를 읽는다(그 레벨 행이 없으면 마지막 행). */
+function skillLevelPct(unit: Unit, skillName: string, pattern: RegExp): number {
+  const skill = soldierById(unit.soldierId).skills.find((s) => s.name === skillName);
+  const rows = (skill?.levels ?? []) as Array<Record<string, string>>;
+  const row = rows[Math.min(rows.length, Math.max(1, unit.level)) - 1];
+  const text = row ? Object.values(row).join(' ') : '';
+  const m = pattern.exec(text);
+  return m ? Number(m[1]) : 0;
+}
+
 /** 장검 폭풍참 출혈(위키 병사 도감 장검). */
 const STORM_SLASH = { soldierId: 'long_sword', skill: '폭풍참', rounds: 3 } as const;
 
@@ -1753,6 +1789,25 @@ function kitDamageOverTime(acting: Unit[], enemies: Unit[], round: number, push:
         for (const ally of near) line(ally, spread, dealDamage(ally, spread), '분심 확산');
       }
       unit.fx.distract = unit.fx.distract.map((d) => ({ ...d, left: d.left - 1 })).filter((d) => d.left > 0);
+    }
+    if (unit.hp > 0 && unit.fx.fire) {
+      const fire = unit.fx.fire;
+      const dmg = Math.max(1, Math.round(fire.dmgPerLevel * fire.level));
+      line(unit, dmg, dealDamage(unit, dmg), '불길');
+      // 화궁 요원: 주변(1칸) 다른 불도 추가로 터지고, 추가될 때마다 그 회차 피해 +N%.
+      const src = enemies.find((e) => e.id === fire.src);
+      const chain = src ? ke(src, 'fireChainPct') : undefined;
+      if (chain) {
+        let k = 0;
+        for (const other of alive(acting)) {
+          if (other.id === unit.id || !other.fx.fire || nearness(other, unit) > 1) continue;
+          k += 1;
+          const extra = Math.max(1, Math.round(other.fx.fire.dmgPerLevel * other.fx.fire.level * (1 + (chain.value * k) / 100)));
+          line(other, extra, dealDamage(other, extra), '불길 연쇄');
+        }
+      }
+      if (fire.waning) fire.level -= 1;
+      if (fire.level <= 0) unit.fx.fire = null;
     }
     if (unit.hp > 0 && unit.fx.bleeds.length > 0) {
       for (const b of unit.fx.bleeds) {
@@ -1831,6 +1886,29 @@ function afterHitKit(unit: Unit, target: Unit, round: number, rng: Rng, ctx: Aft
         spread: unit.level * 10,
         targets: Math.max(1, distract.targets),
       });
+    }
+    // 대도 찍기(위키): [Lv% × 공격력] 추가 고정 피해, 같은 대상을 벨수록 중첩(대상이 바뀌면 0 — 언월도는 50% 비축).
+    if (unit.soldierId === SOLDIER_SKILLS.chop.soldierId) {
+      if (unit.fx.chopTarget !== target.id) {
+        unit.fx.chopStacks = Math.floor((unit.fx.chopStacks * kv(unit.kit, 'chopReservePct')) / 100);
+        unit.fx.chopTarget = target.id;
+      }
+      unit.fx.chopStacks += 1;
+      const pct = skillLevelPct(unit, SOLDIER_SKILLS.chop.skill, /\[(\d+)% × 공격력\]/);
+      // 공격력 기반 고정 피해라 병과 압도 배율을 받는다(PR #68 규칙).
+      const chop = Math.round(((unit.atk * pct) / 100) * unit.fx.chopStacks * affinityMul(specs.battle, classOf(unit), classOf(target)));
+      if (chop > 0 && target.hp > 0) {
+        const killed = dealDamage(target, chop);
+        ctx.push({ round, attacker: unit.id, attackerName: unit.name, target: target.id, targetName: target.name, damage: chop, skill: SOLDIER_SKILLS.chop.skill, killed, action: 'skill' });
+      }
+    }
+    // 화궁 불화살(위키): 대상 땅에 불 — 턴마다 [공격력 × Lv% × 불길 레벨] 고정 피해. 불길은 맞을 때마다 +1, 3 이면 줄어들다 꺼진다.
+    if (unit.soldierId === SOLDIER_SKILLS.fire.soldierId && target.hp > 0) {
+      const pct = skillLevelPct(unit, SOLDIER_SKILLS.fire.skill, /공격력 × (\d+)%/);
+      const cur = target.fx.fire;
+      target.fx.fire = cur && !cur.waning
+        ? { ...cur, level: Math.min(3, cur.level + 1), waning: cur.level + 1 >= 3, dmgPerLevel: Math.max(cur.dmgPerLevel, (unit.atk * pct) / 100), src: unit.id }
+        : { level: 1, waning: false, dmgPerLevel: (unit.atk * pct) / 100, src: unit.id };
     }
     // 장검 폭풍참(위키): 출혈 — 턴마다 같은 계수의 공격력 기반 고정 피해, 3턴.
     if (unit.soldierId === STORM_SLASH.soldierId && unit.skillName === STORM_SLASH.skill) {

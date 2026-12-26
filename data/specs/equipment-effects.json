@@ -11,7 +11,7 @@
   ],
   "coverage": {
     "total": 66,
-    "mapped": 61
+    "mapped": 64
   },
   "items": [
     {
@@ -603,8 +603,13 @@
       "name": "쌍극",
       "kind": "exclusive",
       "source": "난무 : 난무 시전 후 [받아넘기기] 지속시간 +1턴",
-      "effects": [],
-      "inert": "받아넘기기는 그리드 전장(칸 단위 배치) 단계에서 연결합니다"
+      "effects": [
+        {
+          "kind": "parryRoundsBonus",
+          "scope": "unit",
+          "value": 1
+        }
+      ]
     },
     {
       "id": "eq_039",
@@ -647,8 +652,13 @@
       "name": "언월도",
       "kind": "exclusive",
       "source": "찍기 : 대상을 변경할 시 중첩된 피해의 50%를 비축한다.",
-      "effects": [],
-      "inert": "찍기 비축은 그리드 전장(칸 단위 배치) 단계에서 연결합니다"
+      "effects": [
+        {
+          "kind": "chopReservePct",
+          "scope": "unit",
+          "value": 50
+        }
+      ]
     },
     {
       "id": "eq_042",
@@ -1000,8 +1010,13 @@
       "name": "화궁",
       "kind": "exclusive",
       "source": "요원 : 화염 발동 시 추가로 주변 아군의 화염을 추가 발동시킨다. 1회 추가 발동 될 때마다 해당 회차의 화염 피해가 20% 증가한다.",
-      "effects": [],
-      "inert": "화염 연쇄는 상태이상 단계에서 연결합니다"
+      "effects": [
+        {
+          "kind": "fireChainPct",
+          "scope": "unit",
+          "value": 20
+        }
+      ]
     },
     {
       "id": "eq_061",

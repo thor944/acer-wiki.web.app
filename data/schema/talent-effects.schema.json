@@ -190,7 +190,10 @@
             "skillGuardPerAdjacentPct",
             "skillDistractPct",
             "bleedHealPct",
-            "seasonGrowth"
+            "seasonGrowth",
+            "parryRoundsBonus",
+            "chopReservePct",
+            "fireChainPct"
           ]
         },
         "value": {

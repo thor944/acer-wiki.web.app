@@ -196,6 +196,7 @@ EXCLUSIVE_OWNER = {
     "양손검": "장검",
     "언월도": "기병 대도",
     "장극": "기병 창",
+    "곡궁": "기병 활",  # Gamerch 장비표: 弓騎兵専用(토르 확인)
 }
 
 CLASS_SLUGS = {"창병": "spear", "방패병": "shield", "궁병": "bow", "기병": "cavalry", "병기": "siege"}

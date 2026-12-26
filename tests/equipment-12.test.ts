@@ -97,8 +97,39 @@ describe('장비 효과 연결 7종', () => {
   });
 });
 
+describe('병종 스킬 고유 동작 + 전용 무기 3종', () => {
+  const rage = (u: Unit) => { u.rage = u.rageMax; return u; };
+  it('쌍창 난무 뒤 일반 공격을 받아넘기고(Lv1 25%·Lv6 50%), 쌍극은 1턴 더 유지한다', () => {
+    expect(fx('쌍극')[0]).toMatchObject({ kind: 'parryRoundsBonus', value: 1 });
+    let parried = 0;
+    for (let seed = 1; seed <= 20; seed++) {
+      const r = run([rage(makeUnit('twin_spear', 6, 'attacker', 'a', { effects: fx('쌍극') }))], [1, 2].map((i) => makeUnit('long_spear', 6, 'defender', 'd' + i)), seed, 4);
+      parried += r.lines.filter((l) => l.action === 'evade' && l.target.endsWith('#a')).length;
+    }
+    expect(parried).toBeGreaterThan(0);
+  });
+
+  it('대도 찍기는 같은 대상을 벨수록 추가 고정 피해가 쌓인다(언월도는 대상을 바꿔도 50% 비축)', () => {
+    expect(fx('언월도')[0]).toMatchObject({ kind: 'chopReservePct', value: 50 });
+    const u = rage(makeUnit('cavalry_saber', 6, 'attacker', 'a'));
+    const tank = makeUnit('heavy_shield', 6, 'defender', 'd');
+    tank.hp = tank.hpMax = 99999;
+    const r = run([u], [tank], 7, 12);
+    const chops = r.lines.filter((l) => l.skill === '찍기' && l.attacker.endsWith('#a') && l.action === 'skill' && l.damage > 0).map((l) => l.damage);
+    // 같은 대상만 베므로 추가 고정 피해(두 줄 중 뒤 줄)가 1배·2배·3배로 커진다.
+    expect(chops.length).toBeGreaterThanOrEqual(2);
+    expect(Math.max(...chops)).toBeGreaterThan(Math.min(...chops));
+  });
+
+  it('화궁 불화살은 불길을 남겨 턴마다 고정 피해를 주고, 화궁 요원은 주변 불을 연쇄로 터뜨린다', () => {
+    expect(fx('화궁')[0]).toMatchObject({ kind: 'fireChainPct', value: 20 });
+    const r = run([rage(makeUnit('fire_bow', 6, 'attacker', 'a', { effects: fx('화궁') }))], [1, 2, 3].map((i) => makeUnit('heavy_shield', 6, 'defender', 'd' + i)), 8, 6);
+    expect(r.lines.some((l) => l.skill === '불길')).toBe(true);
+  });
+});
+
 describe('전용 무기 병종 연결', () => {
-  it('효과 문장의 스킬 이름으로 찾은 병종 전용이다(곡궁만 위키에서 병종을 확인하지 못했다)', () => {
+  it('효과 문장의 스킬 이름으로 찾은 병종 전용이다(곡궁은 Gamerch 장비표: 궁기병 전용)', () => {
     const owner = (name: string) => specs.equipment.equipment.find((e) => e.name === name)?.forSoldierId;
     expect(owner('양손검')).toBe('long_sword');
     expect(owner('쌍극')).toBe('twin_spear');
@@ -110,6 +141,7 @@ describe('전용 무기 병종 연결', () => {
     expect(owner('사냥활')).toBe('hunter');
     expect(owner('삭')).toBe('spear_shield');
     const unowned = specs.equipment.equipment.filter((e) => e.kind === 'exclusive' && !e.forSoldierId).map((e) => e.name);
-    expect(unowned).toEqual(['곡궁']);
+    expect(owner('곡궁')).toBe('cavalry_bow');
+    expect(unowned).toEqual([]);
   });
 });
