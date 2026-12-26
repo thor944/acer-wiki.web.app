@@ -12,7 +12,7 @@
   ],
   "coverage": {
     "total": 1311,
-    "mapped": 1214
+    "mapped": 1244
   },
   "heroes": [
     {
@@ -238,14 +238,26 @@
           {
             "text": "병사(장검) 전용 장비 효과가 피해량의 60%에 해당하는 HP를 회복하는 것으로 변경된다",
             "maxStack": 1,
-            "effects": [],
-            "inert": "병종 고유 동작('전용 장비')은 그리드 전장 단계에서 연결합니다"
+            "effects": [
+              {
+                "kind": "bleedHealPctSet",
+                "value": 60,
+                "scope": "army",
+                "soldierId": "long_sword"
+              }
+            ]
           },
           {
             "text": "병사(장검)가 출혈 효과 부여 시, 추가로 대상의 HP 회복 효과를 50% 차감한다",
             "maxStack": 1,
-            "effects": [],
-            "inert": "병종 고유 동작('출혈')은 그리드 전장 단계에서 연결합니다"
+            "effects": [
+              {
+                "kind": "bleedHealCutPct",
+                "value": 50,
+                "scope": "army",
+                "soldierId": "long_sword"
+              }
+            ]
           },
           {
             "text": "창병의 공격 범위 +1",
@@ -2809,20 +2821,38 @@
           {
             "text": "병사(쌍창)가 난무 시전 후 공격 받아넘기기 확률 +10%",
             "maxStack": 1,
-            "effects": [],
-            "inert": "병종 고유 동작('난무')은 그리드 전장 단계에서 연결합니다"
+            "effects": [
+              {
+                "kind": "parryPctBonus",
+                "value": 10,
+                "scope": "army",
+                "soldierId": "twin_spear"
+              }
+            ]
           },
           {
             "text": "병사(쌍창)의 난무 피해 10%",
             "maxStack": 1,
-            "effects": [],
-            "inert": "병종 고유 동작('난무')은 그리드 전장 단계에서 연결합니다"
+            "effects": [
+              {
+                "kind": "skillDealtPct",
+                "value": 10,
+                "scope": "army",
+                "soldierId": "twin_spear"
+              }
+            ]
           },
           {
             "text": "병사(쌍창)의 난무 돌진 범위 +1",
             "maxStack": 1,
-            "effects": [],
-            "inert": "병종 고유 동작('난무')은 그리드 전장 단계에서 연결합니다"
+            "effects": [
+              {
+                "kind": "skillReachBonus",
+                "value": 1,
+                "scope": "army",
+                "soldierId": "twin_spear"
+              }
+            ]
           },
           {
             "text": "창병의 공격 범위 +1",
@@ -2851,8 +2881,20 @@
           {
             "text": "병사(쌍창)가 난무 시전 후 공격 받아넘기기 확률이 5% 증가하고, 받아넘기기 후 분노치가 1 증가한다",
             "maxStack": 1,
-            "effects": [],
-            "inert": "병종 고유 동작('난무')은 그리드 전장 단계에서 연결합니다"
+            "effects": [
+              {
+                "kind": "parryPctBonus",
+                "value": 5,
+                "scope": "army",
+                "soldierId": "twin_spear"
+              },
+              {
+                "kind": "rageOnParry",
+                "value": 1,
+                "scope": "army",
+                "soldierId": "twin_spear"
+              }
+            ]
           }
         ]
       }
@@ -3370,8 +3412,13 @@
           {
             "text": "전체 아군이 무장 해제된 대상에게 주는 피해 +20%",
             "maxStack": 1,
-            "effects": [],
-            "inert": "병종 고유 동작('무장 해제')은 그리드 전장 단계에서 연결합니다"
+            "effects": [
+              {
+                "kind": "dealtVsDisarmedPct",
+                "value": 20,
+                "scope": "army"
+              }
+            ]
           },
           {
             "text": "병사(장과)의 초기 분노치가 최대치로 적용",
@@ -4722,14 +4769,26 @@
           {
             "text": "병사(장검) 전용 장비 효과가 피해량의 60%에 해당하는 HP를 회복하는 것으로 변경된다",
             "maxStack": 1,
-            "effects": [],
-            "inert": "병종 고유 동작('전용 장비')은 그리드 전장 단계에서 연결합니다"
+            "effects": [
+              {
+                "kind": "bleedHealPctSet",
+                "value": 60,
+                "scope": "army",
+                "soldierId": "long_sword"
+              }
+            ]
           },
           {
             "text": "병사(장검)가 출혈 효과 부여 시, 추가로 대상의 HP 회복 효과를 50% 차감한다",
             "maxStack": 1,
-            "effects": [],
-            "inert": "병종 고유 동작('출혈')은 그리드 전장 단계에서 연결합니다"
+            "effects": [
+              {
+                "kind": "bleedHealCutPct",
+                "value": 50,
+                "scope": "army",
+                "soldierId": "long_sword"
+              }
+            ]
           },
           {
             "text": "창병의 공격 범위 +1",
@@ -5287,8 +5346,14 @@
           {
             "text": "병사(장창)가 찌르기 공격 시전 시, HP 회복 효과는 [50%*이미 손실한 HP]에 해당하는 값으로 변경된다",
             "maxStack": 1,
-            "effects": [],
-            "inert": "병종 고유 동작('찌르기')은 그리드 전장 단계에서 연결합니다"
+            "effects": [
+              {
+                "kind": "skillHealMissingPct",
+                "value": 50,
+                "scope": "army",
+                "soldierId": "long_spear"
+              }
+            ]
           },
           {
             "text": "창병이 공격 시 (5*자신의 레벨)에 해당하는 HP를 회복한다",
@@ -6126,14 +6191,26 @@
           {
             "text": "병사(장검) 전용 장비 효과가 피해량의 60%에 해당하는 HP를 회복하는 것으로 변경된다",
             "maxStack": 1,
-            "effects": [],
-            "inert": "병종 고유 동작('전용 장비')은 그리드 전장 단계에서 연결합니다"
+            "effects": [
+              {
+                "kind": "bleedHealPctSet",
+                "value": 60,
+                "scope": "army",
+                "soldierId": "long_sword"
+              }
+            ]
           },
           {
             "text": "병사(장검)가 출혈 효과 부여 시, 추가로 대상의 HP 회복 효과를 50% 차감한다",
             "maxStack": 1,
-            "effects": [],
-            "inert": "병종 고유 동작('출혈')은 그리드 전장 단계에서 연결합니다"
+            "effects": [
+              {
+                "kind": "bleedHealCutPct",
+                "value": 50,
+                "scope": "army",
+                "soldierId": "long_sword"
+              }
+            ]
           },
           {
             "text": "창병의 공격 범위 +1",
@@ -8547,8 +8624,13 @@
           {
             "text": "전체 아군이 무장 해제된 대상에게 주는 피해 +20%",
             "maxStack": 1,
-            "effects": [],
-            "inert": "병종 고유 동작('무장 해제')은 그리드 전장 단계에서 연결합니다"
+            "effects": [
+              {
+                "kind": "dealtVsDisarmedPct",
+                "value": 20,
+                "scope": "army"
+              }
+            ]
           },
           {
             "text": "병사(장과)의 초기 분노치가 최대치로 적용",
@@ -9910,14 +9992,26 @@
           {
             "text": "병사(긴창)의 전용 장비 효과는 고정적으로 40명의 병사를 기준으로 계산된다",
             "maxStack": 1,
-            "effects": [],
-            "inert": "병종 고유 동작('전용 장비')은 그리드 전장 단계에서 연결합니다"
+            "effects": [
+              {
+                "kind": "skillAlliesFixed",
+                "value": 40,
+                "scope": "army",
+                "soldierId": "long_pike"
+              }
+            ]
           },
           {
             "text": "병사(긴창) 투사 범위 +1",
             "maxStack": 1,
-            "effects": [],
-            "inert": "병종 고유 동작('투사')은 그리드 전장 단계에서 연결합니다"
+            "effects": [
+              {
+                "kind": "skillReachBonus",
+                "value": 1,
+                "scope": "army",
+                "soldierId": "long_pike"
+              }
+            ]
           },
           {
             "text": "창병의 공격 범위 +1",
@@ -9946,8 +10040,14 @@
           {
             "text": "병사(긴창)의 투창 피해 +20%",
             "maxStack": 1,
-            "effects": [],
-            "inert": "병종 고유 동작('투창')은 그리드 전장 단계에서 연결합니다"
+            "effects": [
+              {
+                "kind": "skillDealtPct",
+                "value": 20,
+                "scope": "army",
+                "soldierId": "long_pike"
+              }
+            ]
           }
         ]
       }
@@ -10175,20 +10275,38 @@
           {
             "text": "병사(쌍창)가 난무 시전 후 공격 받아넘기기 확률 +10%",
             "maxStack": 1,
-            "effects": [],
-            "inert": "병종 고유 동작('난무')은 그리드 전장 단계에서 연결합니다"
+            "effects": [
+              {
+                "kind": "parryPctBonus",
+                "value": 10,
+                "scope": "army",
+                "soldierId": "twin_spear"
+              }
+            ]
           },
           {
             "text": "병사(쌍창)의 난무 피해 10%",
             "maxStack": 1,
-            "effects": [],
-            "inert": "병종 고유 동작('난무')은 그리드 전장 단계에서 연결합니다"
+            "effects": [
+              {
+                "kind": "skillDealtPct",
+                "value": 10,
+                "scope": "army",
+                "soldierId": "twin_spear"
+              }
+            ]
           },
           {
             "text": "병사(쌍창)의 난무 돌진 범위 +1",
             "maxStack": 1,
-            "effects": [],
-            "inert": "병종 고유 동작('난무')은 그리드 전장 단계에서 연결합니다"
+            "effects": [
+              {
+                "kind": "skillReachBonus",
+                "value": 1,
+                "scope": "army",
+                "soldierId": "twin_spear"
+              }
+            ]
           },
           {
             "text": "창병의 공격 범위 +1",
@@ -10217,8 +10335,14 @@
           {
             "text": "병사(쌍창) 난무 공격 단계 +1",
             "maxStack": 1,
-            "effects": [],
-            "inert": "병종 고유 동작('난무')은 그리드 전장 단계에서 연결합니다"
+            "effects": [
+              {
+                "kind": "skillHitsBonus",
+                "value": 1,
+                "scope": "army",
+                "soldierId": "twin_spear"
+              }
+            ]
           }
         ]
       }
@@ -10714,8 +10838,14 @@
           {
             "text": "병사(장창)가 찌르기 공격 시전 시, HP 회복 효과는 [50%*이미 손실한 HP]에 해당하는 값으로 변경된다",
             "maxStack": 1,
-            "effects": [],
-            "inert": "병종 고유 동작('찌르기')은 그리드 전장 단계에서 연결합니다"
+            "effects": [
+              {
+                "kind": "skillHealMissingPct",
+                "value": 50,
+                "scope": "army",
+                "soldierId": "long_spear"
+              }
+            ]
           },
           {
             "text": "창병이 공격 시 (5*자신의 레벨)에 해당하는 HP를 회복한다",
@@ -12070,8 +12200,13 @@
           {
             "text": "전체 아군이 무장 해제된 대상에게 주는 피해 +20%",
             "maxStack": 1,
-            "effects": [],
-            "inert": "병종 고유 동작('무장 해제')은 그리드 전장 단계에서 연결합니다"
+            "effects": [
+              {
+                "kind": "dealtVsDisarmedPct",
+                "value": 20,
+                "scope": "army"
+              }
+            ]
           },
           {
             "text": "병사(장과)의 초기 분노치가 최대치로 적용",
@@ -12627,20 +12762,38 @@
           {
             "text": "병사(쌍창)가 난무 시전 후 공격 받아넘기기 확률 +10%",
             "maxStack": 1,
-            "effects": [],
-            "inert": "병종 고유 동작('난무')은 그리드 전장 단계에서 연결합니다"
+            "effects": [
+              {
+                "kind": "parryPctBonus",
+                "value": 10,
+                "scope": "army",
+                "soldierId": "twin_spear"
+              }
+            ]
           },
           {
             "text": "병사(쌍창)의 난무 피해 10%",
             "maxStack": 1,
-            "effects": [],
-            "inert": "병종 고유 동작('난무')은 그리드 전장 단계에서 연결합니다"
+            "effects": [
+              {
+                "kind": "skillDealtPct",
+                "value": 10,
+                "scope": "army",
+                "soldierId": "twin_spear"
+              }
+            ]
           },
           {
             "text": "병사(쌍창)의 난무 돌진 범위 +1",
             "maxStack": 1,
-            "effects": [],
-            "inert": "병종 고유 동작('난무')은 그리드 전장 단계에서 연결합니다"
+            "effects": [
+              {
+                "kind": "skillReachBonus",
+                "value": 1,
+                "scope": "army",
+                "soldierId": "twin_spear"
+              }
+            ]
           },
           {
             "text": "창병의 공격 범위 +1",
@@ -12904,8 +13057,14 @@
           {
             "text": "병사(장창)가 찌르기 공격 시전 시, HP 회복 효과는 [50%*이미 손실한 HP]에 해당하는 값으로 변경된다",
             "maxStack": 1,
-            "effects": [],
-            "inert": "병종 고유 동작('찌르기')은 그리드 전장 단계에서 연결합니다"
+            "effects": [
+              {
+                "kind": "skillHealMissingPct",
+                "value": 50,
+                "scope": "army",
+                "soldierId": "long_spear"
+              }
+            ]
           },
           {
             "text": "창병이 공격 시 (5*자신의 레벨)에 해당하는 HP를 회복한다",
@@ -12959,8 +13118,14 @@
           {
             "text": "병사(장창)가 찌르기 공격 시전 시, 소속 군대 중 HP(%)가 가장 낮은 병사에게 손실된 HP의 20%에 해당하는 HP를 회복시킨다",
             "maxStack": 1,
-            "effects": [],
-            "inert": "병종 고유 동작('찌르기')은 그리드 전장 단계에서 연결합니다"
+            "effects": [
+              {
+                "kind": "skillHealLowestAlly",
+                "value": 20,
+                "scope": "army",
+                "soldierId": "long_spear"
+              }
+            ]
           }
         ]
       }
@@ -13188,14 +13353,26 @@
           {
             "text": "병사(긴창)의 전용 장비 효과는 고정적으로 40명의 병사를 기준으로 계산된다",
             "maxStack": 1,
-            "effects": [],
-            "inert": "병종 고유 동작('전용 장비')은 그리드 전장 단계에서 연결합니다"
+            "effects": [
+              {
+                "kind": "skillAlliesFixed",
+                "value": 40,
+                "scope": "army",
+                "soldierId": "long_pike"
+              }
+            ]
           },
           {
             "text": "병사(긴창) 투사 범위 +1",
             "maxStack": 1,
-            "effects": [],
-            "inert": "병종 고유 동작('투사')은 그리드 전장 단계에서 연결합니다"
+            "effects": [
+              {
+                "kind": "skillReachBonus",
+                "value": 1,
+                "scope": "army",
+                "soldierId": "long_pike"
+              }
+            ]
           },
           {
             "text": "창병의 공격 범위 +1",
@@ -13224,8 +13401,14 @@
           {
             "text": "병사(긴창)가 투사 공격으로 대상을 처치한 후 분노치 +2",
             "maxStack": 1,
-            "effects": [],
-            "inert": "병종 고유 동작('투사')은 그리드 전장 단계에서 연결합니다"
+            "effects": [
+              {
+                "kind": "skillKillRage",
+                "value": 2,
+                "scope": "army",
+                "soldierId": "long_pike"
+              }
+            ]
           }
         ]
       }
