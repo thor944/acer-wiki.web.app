@@ -651,43 +651,54 @@
       ],
       "appliesTo": "원작 landAttr 시작 좌표가 없는 전투(영지 공격·방어·토착 수비군·공동 공격). 짐승·산적 전투(원작 자원지 편성·보스전)는 원작 편성 좌표 91곳이 이 칸과 겹쳐 같은 전장일 수 없어 쓰지 않는다."
     },
-    "wallPawn": {
-      "pawn": 7003,
-      "building": "castleWall",
-      "buildBase": 2000,
-      "name": "성벽",
-      "attackRange": 6,
-      "moveRange": 0,
-      "rageMax": 0,
-      "hpBase": 200,
-      "hpPerLevel": 20,
-      "atkBase": 22,
-      "atkPerLevel": 3,
-      "maxLevel": 20,
-      "provenance": "original"
-    },
-    "referencePawns": {
-      "7001": {
-        "building": 2012,
-        "name": "이정속",
-        "hpBase": 40,
-        "hpPerLevel": 5,
-        "atkBase": 12,
-        "atkPerLevel": 2,
-        "maxLevel": 29,
-        "attackRange": 6
+    "buildingPawns": [
+      {
+        "pawn": 7003,
+        "building": "castleWall",
+        "buildBase": 2000,
+        "name": "성벽",
+        "attackRange": 6,
+        "moveRange": 0,
+        "rageMax": 0,
+        "hpBase": 200,
+        "hpPerLevel": 20,
+        "atkBase": 22,
+        "atkPerLevel": 3,
+        "maxLevel": 20,
+        "provenance": "original"
       },
-      "7002": {
-        "building": 2013,
+      {
+        "pawn": 7002,
+        "building": "frontier",
+        "buildBase": 2013,
         "name": "변새막사",
+        "attackRange": 6,
+        "moveRange": 0,
+        "rageMax": 0,
         "hpBase": 80,
         "hpPerLevel": 10,
         "atkBase": 16,
         "atkPerLevel": 2,
         "maxLevel": 20,
-        "attackRange": 6
+        "provenance": "original"
       },
-      "note": "참고(아직 대응 건물 연결 안 함)"
-    }
+      {
+        "pawn": 7001,
+        "building": "watchtower",
+        "buildBase": 2012,
+        "name": "이정속",
+        "attackRange": 6,
+        "moveRange": 0,
+        "rageMax": 0,
+        "hpBase": 40,
+        "hpPerLevel": 5,
+        "atkBase": 12,
+        "atkPerLevel": 2,
+        "maxLevel": 29,
+        "provenance": "original",
+        "mappingNote": "원작 이정속(2012, 최대 Lv29)은 아사달 봉수대(watchtower, 최대 Lv20)에 연결(가정). 레벨은 건물 레벨(최대 20)을 그대로 쓴다."
+      }
+    ],
+    "buildingPawnsNote": "원작 수비 건물 유닛: 해당 건물을 지은 내 본성 방어전에 건물마다 1기(이동 0·사거리 6·분노 없음, 병사 손실 제외). HP = hpBase + hpPerLevel×(레벨−1), 공격 = atkBase + atkPerLevel×(레벨−1). 변새막사(2013)는 국경 수비대(frontier), 이정속(2012)은 봉수대(watchtower)에 연결(가정)."
   }
 }

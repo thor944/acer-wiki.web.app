@@ -439,7 +439,12 @@ export interface BattlefieldSpec {
     walls: Array<[number, number]>;
     appliesTo: string;
   };
-  wallPawn: {
+  /** 수비 건물 유닛(성벽 7003·변새막사 7002·이정속 7001) */
+  buildingPawns: BuildingPawnSpec[];
+  buildingPawnsNote: string;
+}
+
+export interface BuildingPawnSpec {
     pawn: number;
     building: string;
     buildBase: number;
@@ -453,8 +458,7 @@ export interface BattlefieldSpec {
     atkPerLevel: number;
     maxLevel: number;
     provenance: string;
-  };
-  referencePawns: Record<string, unknown>;
+    mappingNote?: string;
 }
 
 export interface ManagementSpec {
