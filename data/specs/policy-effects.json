@@ -64,8 +64,8 @@
       "kind": "recruitQueue"
     },
     "policy_018": {
-      "kind": "inert",
-      "reason": "성 공성·방어 구조물 전투는 M5(유적·최후 혈전)에서 연결합니다"
+      "kind": "outpostLevelFlat",
+      "note": "내 초소(요새·성주성) 수비 계산 레벨 +[3/6/9](수비 피해 감소 +5%/레벨)"
     },
     "policy_019": {
       "kind": "byproductPct",
@@ -156,8 +156,8 @@
       "kind": "monsterDamagePct"
     },
     "policy_042": {
-      "kind": "inert",
-      "reason": "성 공성·방어 구조물 전투는 M5(유적·최후 혈전)에서 연결합니다"
+      "kind": "buildingDamageChance",
+      "note": "[30/40/50]% 확률로 전체 병사가 건물(수비 구조물·요새화된 칸)에 주는 고정 공격력 +1"
     },
     "policy_043": {
       "kind": "regenPerTurn"
@@ -169,12 +169,12 @@
       "kind": "levelGapDamagePct"
     },
     "policy_046": {
-      "kind": "inert",
-      "reason": "성 공성·방어 구조물 전투는 M5(유적·최후 혈전)에서 연결합니다"
+      "kind": "siegeUnlock",
+      "note": "반포 즉시 투석차 해제, 투석차가 건물에 주는 고정 공격력 +[1/2/3]"
     },
     "policy_047": {
-      "kind": "inert",
-      "reason": "성 공성·방어 구조물 전투는 M5(유적·최후 혈전)에서 연결합니다"
+      "kind": "structureRampPct",
+      "note": "성벽·봉수대·국경 수비대가 같은 대상을 연속으로 칠 때마다 피해 +[4/8/12]%(최대 20회)"
     },
     "policy_048": {
       "kind": "classLifestealPct",

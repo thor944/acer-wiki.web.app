@@ -1,6 +1,7 @@
 import { policyEffect, specs } from '../spec';
 import { policyDef, policyValueByKind } from './management';
 import { hashSeed, mulberry32 } from './rng';
+import { ensureDraft } from './draft';
 import { holdingLevel } from './territory';
 import type { GameState } from './types';
 
@@ -41,6 +42,13 @@ function extrasOf(state: GameState): PolicyExtrasState {
 export function grantPolicyImmediate(state: GameState, policyId: string, fromLevel: number): void {
   if (fromLevel > 0) return;
   const kind = policyEffect(policyId)?.kind;
+  if (kind === 'siegeUnlock') {
+    // 공성악지: 반포 즉시 투석차 해제
+    const draft = ensureDraft(state);
+    if (!draft.unlocked.includes('catapult')) draft.unlocked.push('catapult');
+    state.log.push({ at: state.clockMinutes, text: `${policyDef(policyId)?.name ?? policyId}: 투석차 해제.`, kind: 'info' });
+    return;
+  }
   const item = kind === 'seasonScroll' ? 'scroll' : kind === 'seasonFixer' ? 'fixer' : null;
   if (!item) return;
   state.resources[item] = (state.resources[item] ?? 0) + IMMEDIATE;

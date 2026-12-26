@@ -73,6 +73,12 @@ export interface UnitMods {
   damageVsLowerLevelPct: number;
   /** 최대 레벨 병사의 주는 피해 +% */
   damageAtMaxLevelPct: number;
+  /** 공성의 달인(정책): 건물을 칠 때 이 확률(%)로 고정 공격력 +1 */
+  buildingAtkChancePct: number;
+  /** 공성악지(정책): 건물을 칠 때 고정 공격력 +N(투석차) */
+  buildingAtkFlat: number;
+  /** 성루연봉(정책): 같은 대상을 연속으로 칠 때마다 피해 +N%(최대 20회) */
+  sameTargetRampPct: number;
 }
 
 export const DEFAULT_MODS: UnitMods = {
@@ -87,6 +93,9 @@ export const DEFAULT_MODS: UnitMods = {
   damageVsMonsterPct: 0,
   damageVsLowerLevelPct: 0,
   damageAtMaxLevelPct: 0,
+  buildingAtkChancePct: 0,
+  buildingAtkFlat: 0,
+  sameTargetRampPct: 0,
 };
 
 /** 합산표에서 kind 의 값(없으면 0). */
@@ -114,6 +123,9 @@ export function mergeMods(...parts: (Partial<UnitMods> | undefined)[]): UnitMods
     out.damageVsMonsterPct += part.damageVsMonsterPct ?? 0;
     out.damageVsLowerLevelPct += part.damageVsLowerLevelPct ?? 0;
     out.damageAtMaxLevelPct += part.damageAtMaxLevelPct ?? 0;
+    out.buildingAtkChancePct += part.buildingAtkChancePct ?? 0;
+    out.buildingAtkFlat += part.buildingAtkFlat ?? 0;
+    out.sameTargetRampPct += part.sameTargetRampPct ?? 0;
   }
   return out;
 }
@@ -225,6 +237,8 @@ export interface UnitFx {
   bleeds: Array<{ dmg: number; left: number; src: string }>;
   /** 대검: 이번 행동 뒤 스킬을 한 번 더 시전한다 */
   recast: boolean;
+  /** 성루연봉: 같은 대상 연속 타격 수 */
+  sameTargetHits: number;
   /** 쌍창 난무: 일반 공격 받아넘기기 확률·지속 */
   parryPct: number;
   parryUntilRound: number;
@@ -256,6 +270,7 @@ export function freshFx(): UnitFx {
     distract: [],
     bleeds: [],
     recast: false,
+    sameTargetHits: 0,
     parryPct: 0,
     parryUntilRound: 0,
     chopTarget: '',
@@ -1543,11 +1558,22 @@ function damageTo(
 
   // 재능·장비(M4): 주는 피해 조건부 증가
   incPct += kitOffensePct(attacker, target, round, ctx);
+  // 성루연봉: 같은 대상을 연속으로 칠수록 피해 +N%(최대 20회)
+  if (attacker.mods.sameTargetRampPct > 0) {
+    attacker.fx.sameTargetHits = attacker.fx.lastTarget === target.id ? Math.min(STRUCTURE_RAMP_MAX, attacker.fx.sameTargetHits + 1) : 0;
+    incPct += attacker.mods.sameTargetRampPct * attacker.fx.sameTargetHits;
+  }
+  // 공성의 달인·공성악지: 건물을 칠 때 고정 공격력
+  let buildingFlat = 0;
+  if (ctx.vsBuilding) {
+    buildingFlat += attacker.mods.buildingAtkFlat;
+    if (attacker.mods.buildingAtkChancePct > 0 && rng() * 100 < attacker.mods.buildingAtkChancePct) buildingFlat += 1;
+  }
   // 치명타(회심)
   const crit = ke(attacker, 'critChancePct');
   const critMul = crit && rng() * 100 < crit.value ? Math.max(1, (crit.extra || 150) / 100) : 1;
 
-  const atkPower = attacker.atk + pawnOff.flat + counter.flatAtkBonus + dynamicAtkFlat(attacker) + attacker.fx.killAtk +
+  const atkPower = attacker.atk + pawnOff.flat + counter.flatAtkBonus + buildingFlat + dynamicAtkFlat(attacker) + attacker.fx.killAtk +
     (target.atk * kv(attacker.kit, 'targetAtkBonusPct')) / 100;
   const scale = Math.max(0.1 * coef, coef + incPct / 100);
   const base = critMul * atkPower * atkMul * scale;
@@ -1751,6 +1777,9 @@ function kitRoundStart(acting: Unit[], enemies: Unit[], round: number, rng: Rng,
     }
   }
 }
+
+/** 성루연봉 최대 중첩(위키). */
+const STRUCTURE_RAMP_MAX = 20;
 
 /** 병종 액티브 스킬 고유 동작(위키 병사 도감, 2026-12-26 원작 동일화). */
 const SOLDIER_SKILLS = {

@@ -74,6 +74,10 @@
               "garrisonChestFlat",
               "seasonScroll",
               "seasonFixer",
+              "outpostLevelFlat",
+              "buildingDamageChance",
+              "siegeUnlock",
+              "structureRampPct",
               "inert"
             ]
           },
