@@ -57,13 +57,8 @@ export function tutorialBase(state: GameState): TutorialBase {
   };
 }
 
+// 거점은 시작할 때 랜덤 위치에 자동으로 세워지므로(대표 지시 2026-12-26) '거점 세우기' 단계는 없다.
 export const TUTORIAL_STEPS: readonly TutorialStep[] = [
-  {
-    id: 'start',
-    title: '거점 세우기',
-    text: '지도에 빛나는 후보지 중 한 곳을 눌러 거점(본성)을 세우세요. 거점이 무너지면 대전에서 집니다.',
-    done: (state) => state.phase !== 'choose-start',
-  },
   {
     id: 'select',
     title: '땅 살펴보기',

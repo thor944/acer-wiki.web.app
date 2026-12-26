@@ -35,7 +35,7 @@ function started(seed = 4242): GameState {
 }
 
 describe('1·5. 거점 2×2 는 1칸', () => {
-  it('4칸 어디를 눌러도 거점을 고르고, 외부 영토가 아니며, 영지 수·첫 퀘스트는 1칸으로 센다', () => {
+  it('4칸 어디를 눌러도 거점을 고르고, 외부 영토가 아니며, 영지 수는 1칸, 첫 퀘스트는 거점을 빼고 0 에서 센다', () => {
     const state = started();
     const square = capitalTiles(state);
     expect(square).toHaveLength(4);
@@ -46,7 +46,8 @@ describe('1·5. 거점 2×2 는 1칸', () => {
     }
     expect(state.tiles.filter((t) => t.owner === state.playerId)).toHaveLength(4);
     expect(territoryTileCount(state)).toBe(1);
-    expect(buildQuests(state).find((q) => q.id === 'territory')?.current).toBe(1);
+    // 대표 지시(2026-12-26): 첫 퀘스트는 거점 4칸을 빼고 0/10 에서 시작한다.
+    expect(buildQuests(state).find((q) => q.id === 'territory')?.current).toBe(0);
     // 거점 밖 칸은 그대로
     const out = state.tiles.find((t) => t.owner === null && isAdjacentToFaction(state, t.index))!;
     expect(capitalAnchor(state, out.index)).toBe(out.index);

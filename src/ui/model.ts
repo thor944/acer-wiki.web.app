@@ -22,7 +22,7 @@ import {
 } from '../core/march';
 import { idleSquads } from '../core/squads';
 import type { GameState, Tile } from '../core/types';
-import { guardOutpostDefense, plotYield, territoryTileCount, tileGuards, tileLevel, tileLevelLabel, tileLevelTier } from '../core/territory';
+import { expansionTileCount, guardOutpostDefense, plotYield, territoryTileCount, tileGuards, tileLevel, tileLevelLabel, tileLevelTier } from '../core/territory';
 import {
   SEASON_ORDER,
   buildingName,
@@ -359,7 +359,7 @@ export function constructingCount(state: GameState): number {
 
 /** 실제 상태에서 계산되는 목표(영지·자원지·건물·부대). */
 export function buildQuests(state: GameState): QuestModel[] {
-  const tiles = territoryTileCount(state);
+  const tiles = expansionTileCount(state);
   const plots = Object.values(plotCounts(state)).reduce((a, b) => a + b, 0);
   const capital = buildingLevel(state, 'capital');
   const soldiers = state.army.reduce((n, squad) => n + squad.count, 0);

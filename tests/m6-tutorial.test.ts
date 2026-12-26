@@ -18,7 +18,7 @@ import type { GameState } from '../src/core/types';
 
 /**
  * M6 ③ 튜토리얼: 안내 카드가 한 단계씩 할 일을 알려 주고, 실제로 하면(상태가 바뀌면) 저절로 넘어간다.
- * 거점 세우기 → 땅 살펴보기 → 땅 넓히기 → 본성 들어가기 → 건물 짓기 → 병사 모집 → 시간 보내기 → 준비 끝
+ * (거점은 시작할 때 자동으로 선다) 땅 살펴보기 → 땅 넓히기 → 본성 들어가기 → 건물 짓기 → 병사 모집 → 시간 보내기 → 준비 끝
  */
 
 function playing(seed = 4242): GameState {
@@ -34,8 +34,8 @@ function otherTile(state: GameState): number {
 const ids = (p: TutorialProgress) => TUTORIAL_STEPS[p.step]?.id ?? 'end';
 
 describe('튜토리얼 단계(순수 함수)', () => {
-  it('8단계이고 마지막(준비 끝)만 [완료]로 넘기는 수동 단계다', () => {
-    expect(TUTORIAL_STEPS.map((s) => s.id)).toEqual(['start', 'select', 'claim', 'castle', 'build', 'recruit', 'time', 'finish']);
+  it('7단계이고 마지막(준비 끝)만 [완료]로 넘기는 수동 단계다', () => {
+    expect(TUTORIAL_STEPS.map((s) => s.id)).toEqual(['select', 'claim', 'castle', 'build', 'recruit', 'time', 'finish']);
     expect(TUTORIAL_STEPS.filter((s) => !s.done).map((s) => s.id)).toEqual(['finish']);
   });
 
@@ -48,10 +48,8 @@ describe('튜토리얼 단계(순수 함수)', () => {
 
   it('할 일을 하면 차례로 넘어가고, 단계마다 기준값을 다시 잰다', () => {
     const state = createGame('normal', 4242);
-    let p = advanceTutorial(NEW_TUTORIAL, state, 'field');
-    expect(ids(p)).toBe('start');
     chooseStart(state, state.startCandidates[0]);
-    p = advanceTutorial(p, state, 'field');
+    let p = advanceTutorial(NEW_TUTORIAL, state, 'field');
     expect(ids(p)).toBe('select');
 
     // 내 땅을 고르면 그대로, 남의(빈) 땅을 고르면 넘어간다
@@ -111,7 +109,7 @@ describe('튜토리얼 단계(순수 함수)', () => {
 
   it('건너뛰면 끝, 카드 모델은 단계 번호·수동 여부를 준다', () => {
     const card = tutorialCard(NEW_TUTORIAL)!;
-    expect(card).toMatchObject({ id: 'start', progress: `1 / ${TUTORIAL_STEPS.length}`, manual: false, last: false });
+    expect(card).toMatchObject({ id: 'select', progress: `1 / ${TUTORIAL_STEPS.length}`, manual: false, last: false });
     const last = tutorialCard({ step: TUTORIAL_STEPS.length - 1, done: false, base: null })!;
     expect(last).toMatchObject({ id: 'finish', manual: true, last: true });
     expect(skipTutorial(NEW_TUTORIAL).done).toBe(true);
@@ -139,14 +137,14 @@ describe('앱: 안내 카드', () => {
 
   const card = (root: ParentNode) => root.querySelector<HTMLElement>('.v2-tutorial');
 
-  it('새 대전 후보 고르기 화면에 1단계 카드가 뜬다', async () => {
+  it('새 대전은 거점이 자동으로 서고 1단계(땅 살펴보기) 카드가 뜬다', async () => {
     const root = document.getElementById('app') as HTMLElement;
     const app = new AppV2(root);
     await app.start();
     ([...root.querySelectorAll('button')].find((b) => (b.textContent ?? '').includes('쉬움')) as HTMLButtonElement).click();
     await vi.waitFor(() => expect(card(root)).toBeTruthy());
-    expect(card(root)!.dataset.step).toBe('start');
-    expect(card(root)!.textContent).toContain('거점 세우기');
+    expect(card(root)!.dataset.step).toBe('select');
+    expect(card(root)!.textContent).toContain('땅 살펴보기');
     expect(card(root)!.textContent).toContain(`1 / ${TUTORIAL_STEPS.length}`);
   });
 
@@ -155,7 +153,7 @@ describe('앱: 안내 카드', () => {
     expect(card(root)!.dataset.step).toBe('select');
     internals.selectTile(otherTile(internals.state));
     expect(card(root)!.dataset.step).toBe('claim');
-    expect(JSON.parse(localStorage.getItem(TUTORIAL_KEY)!)).toMatchObject({ step: 2, done: false });
+    expect(JSON.parse(localStorage.getItem(TUTORIAL_KEY)!)).toMatchObject({ step: 1, done: false });
   });
 
   it('창이 열려 있으면 카드를 숨긴다', async () => {
