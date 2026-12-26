@@ -209,6 +209,8 @@ export interface EquipmentInst {
   options?: ExclusiveOption[];
   /** 전용 무기 옵션 리롤 횟수(난수 시드) */
   optionRerolls?: number;
+  /** 효과를 마지막으로 굴린 시각(제작·재제작, 분). 시간 깃발의 계절 성장 기준. 없으면 0(대전 시작). */
+  effectsRolledAt?: number;
 }
 
 /** 전용 무기 랜덤 옵션 1칸: 옵션 풀 id + 굴린 수치 + 고정기 잠금 여부. */

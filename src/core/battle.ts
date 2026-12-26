@@ -213,6 +213,17 @@ export interface UnitFx {
   lifestealStacksPct: number;
   reductionStacks: number;
   killAtk: number;
+  /** 금 사슬갑옷: 상한을 넘어 미뤄 둔 피해 */
+  deferred: number;
+  /** 무거운 방패: 방어 자세로 받는 피해 감소 %(guardUntilRound 까지) */
+  guardPct: number;
+  guardUntilRound: number;
+  /** 분심계: 이 유닛에 걸린 분심(턴마다 고정 피해·확산) */
+  distract: Array<{ dmg: number; left: number; spread: number; targets: number }>;
+  /** 장검 폭풍참 출혈(턴마다 고정 피해, src = 건 유닛) */
+  bleeds: Array<{ dmg: number; left: number; src: string }>;
+  /** 대검: 이번 행동 뒤 스킬을 한 번 더 시전한다 */
+  recast: boolean;
 }
 
 export function freshFx(): UnitFx {
@@ -230,6 +241,12 @@ export function freshFx(): UnitFx {
     lifestealStacksPct: 0,
     reductionStacks: 0,
     killAtk: 0,
+    deferred: 0,
+    guardPct: 0,
+    guardUntilRound: 0,
+    distract: [],
+    bleeds: [],
+    recast: false,
   };
 }
 
@@ -1038,6 +1055,8 @@ export function simulateBattle(
   };
 
   /** 유닛 1명의 행동 1회. 상대 편이 전멸하면 true. */
+  /** 대검 재시전 중인 유닛(연쇄 방지) */
+  const recasting = new Set<string>();
   const performAction = (unit: Unit, round: number): boolean => {
     const enemySide = unit.side === 'attacker' ? def : atk;
     const ownSide = unit.side === 'attacker' ? atk : def;
@@ -1141,6 +1160,7 @@ export function simulateBattle(
     }
 
     let hits = 0;
+    let killedAny = false;
     for (const target of targets) {
       // 회피(재능·장비) — 회피 수치가 있을 때만 난수를 쓴다(기존 전투 결정론 유지).
       const evasion = evasionOf(target, round) - kv(unit.kit, 'ignoreEvasionPct');
@@ -1168,8 +1188,9 @@ export function simulateBattle(
         alliesAlive: alive(ownSide).length,
         vsBuilding,
       });
-      const total = damage.damage + damage.bonusDamage;
+      const total = capDamage(target, damage.damage + damage.bonusDamage);
       const killed = dealDamage(target, total);
+      if (killed) killedAny = true;
       push({
         round,
         attacker: unit.id,
@@ -1225,6 +1246,18 @@ export function simulateBattle(
       }
     }
     if (isSkill) afterSkillKit(unit, hits, alive(ownSide), rng);
+    if (isSkill) {
+      // 무거운 방패 방어 자세: 주위(1칸) 적 1명당 받는 피해 -N%, 다음 행동까지.
+      const guard = ke(unit, 'skillGuardPerAdjacentPct');
+      if (guard) {
+        const around = alive(enemySide).filter((e) => nearness(unit, e) <= 1).length;
+        unit.fx.guardPct = around * guard.value;
+        unit.fx.guardUntilRound = round + 1;
+      }
+      // 대검 도약 베기: 처치하면 확률로 1번 더 시전(연쇄 없이 1번).
+      const recast = ke(unit, 'skillKillRecastPct');
+      if (recast && killedAny && !recasting.has(unit.id) && rng() * 100 < recast.value) unit.fx.recast = true;
+    }
 
     if (unit.rage !== null && unit.rageMax !== null) {
       const before = unit.rage;
@@ -1316,6 +1349,18 @@ export function simulateBattle(
       if (performAction(unit, round)) {
         wiped = true;
         break;
+      }
+      if (unit.fx.recast && unit.hp > 0) {
+        unit.fx.recast = false;
+        recasting.add(unit.id);
+        if (unit.rageMax !== null) unit.rage = unit.rageMax;
+        unit.skillReadyRound = round;
+        const done = performAction(unit, round);
+        recasting.delete(unit.id);
+        if (done) {
+          wiped = true;
+          break;
+        }
       }
       // 모래시계: 확률로 같은 라운드에 한 번 더 행동한다.
       const extra = ke(unit, 'extraActionPct');
@@ -1418,6 +1463,7 @@ function kitTakenPct(attacker: Unit, target: Unit, round: number): number {
   pct += attacker.attackRange > 1 ? kv(kit, 'rangedTakenPct') : kv(kit, 'meleeTakenPct');
   const stack = ke(target, 'reductionPerHitTaken');
   if (stack) pct -= stack.value * target.fx.reductionStacks;
+  if (target.fx.guardPct > 0 && target.fx.guardUntilRound >= round) pct -= target.fx.guardPct;
   return pct;
 }
 
@@ -1633,6 +1679,7 @@ function kitRegen(unit: Unit): number {
 
 /** 턴 시작 효과: 주기 보호막(적금순), 주변 고정 피해(태양 갑옷·방패병 재능), 아군 회복(정심회). */
 function kitRoundStart(acting: Unit[], enemies: Unit[], round: number, rng: Rng, push: PushLine): void {
+  kitDamageOverTime(acting, enemies, round, push);
   for (const unit of alive(acting)) {
     if (unit.stunUntilRound >= round) continue;
     const every = ke(unit, 'shieldEvery');
@@ -1666,6 +1713,56 @@ function kitRoundStart(acting: Unit[], enemies: Unit[], round: number, rng: Rng,
           action: 'attack',
         });
       }
+    }
+  }
+}
+
+/** 장검 폭풍참 출혈(위키 병사 도감 장검). */
+const STORM_SLASH = { soldierId: 'long_sword', skill: '폭풍참', rounds: 3 } as const;
+
+/** 금 사슬갑옷: 한 번에 받는 피해를 상한까지만 받고 나머지는 미룬다. */
+function capDamage(target: Unit, damage: number): number {
+  const cap = ke(target, 'damageCapDeferred');
+  if (!cap || damage <= cap.value) return damage;
+  const limit = Math.max(1, Math.round(cap.value));
+  target.fx.deferred += damage - limit;
+  return limit;
+}
+
+/** 턴 시작 지속 피해: 금 사슬갑옷 미룬 피해, 분심(확산 포함), 폭풍참 출혈(양손검 회복 포함). */
+function kitDamageOverTime(acting: Unit[], enemies: Unit[], round: number, push: PushLine): void {
+  const line = (unit: Unit, damage: number, killed: boolean, skill: string) =>
+    push({ round, attacker: unit.id, attackerName: unit.name, target: unit.id, targetName: unit.name, damage, skill, killed, action: 'debuff' });
+  for (const unit of alive(acting)) {
+    const cap = ke(unit, 'damageCapDeferred');
+    if (unit.fx.deferred > 0) {
+      const tick = !cap || unit.fx.deferred < cap.value ? unit.fx.deferred : Math.ceil((unit.fx.deferred * (cap.extra || 50)) / 100);
+      unit.fx.deferred = Math.max(0, unit.fx.deferred - tick);
+      line(unit, tick, dealDamage(unit, tick), '금 사슬갑옷');
+    }
+    if (unit.hp > 0 && unit.fx.distract.length > 0) {
+      for (const d of unit.fx.distract) {
+        if (unit.hp <= 0) break;
+        line(unit, d.dmg, dealDamage(unit, d.dmg), '분심');
+        const spread = Math.round((d.dmg * d.spread) / 100);
+        if (spread <= 0) continue;
+        const near = alive(acting)
+          .filter((a) => a.id !== unit.id && nearness(a, unit) <= 1)
+          .sort((a, b) => nearness(a, unit) - nearness(b, unit) || a.id.localeCompare(b.id))
+          .slice(0, d.targets);
+        for (const ally of near) line(ally, spread, dealDamage(ally, spread), '분심 확산');
+      }
+      unit.fx.distract = unit.fx.distract.map((d) => ({ ...d, left: d.left - 1 })).filter((d) => d.left > 0);
+    }
+    if (unit.hp > 0 && unit.fx.bleeds.length > 0) {
+      for (const b of unit.fx.bleeds) {
+        if (unit.hp <= 0) break;
+        line(unit, b.dmg, dealDamage(unit, b.dmg), '출혈');
+        const src = enemies.find((e) => e.id === b.src && e.hp > 0);
+        const heal = src ? ke(src, 'bleedHealPct') : undefined;
+        if (src && heal && nearness(src, unit) <= 2) healUnit(src, Math.round((b.dmg * heal.value) / 100));
+      }
+      unit.fx.bleeds = unit.fx.bleeds.map((b) => ({ ...b, left: b.left - 1 })).filter((b) => b.left > 0);
     }
   }
 }
@@ -1726,6 +1823,19 @@ function afterHitKit(unit: Unit, target: Unit, round: number, rng: Rng, ctx: Aft
   }
   // 액티브 스킬 부가 효과(전용 무기)
   if (ctx.isSkill && target.hp > 0) {
+    const distract = ke(unit, 'skillDistractPct');
+    if (distract && rng() * 100 < distract.chancePct && !resistsDebuff(target, rng)) {
+      target.fx.distract.push({
+        dmg: Math.max(1, Math.round((unit.atk * distract.value) / 100)),
+        left: Math.max(1, distract.rounds),
+        spread: unit.level * 10,
+        targets: Math.max(1, distract.targets),
+      });
+    }
+    // 장검 폭풍참(위키): 출혈 — 턴마다 같은 계수의 공격력 기반 고정 피해, 3턴.
+    if (unit.soldierId === STORM_SLASH.soldierId && unit.skillName === STORM_SLASH.skill) {
+      target.fx.bleeds.push({ dmg: Math.max(1, Math.round(unit.atk * unit.skillCoef)), left: STORM_SLASH.rounds, src: unit.id });
+    }
     const stun = ke(unit, 'skillStunChancePct');
     if (stun && rng() * 100 < stun.value && !resistsDebuff(target, rng)) {
       target.stunUntilRound = Math.max(target.stunUntilRound, round + Math.max(1, stun.rounds));

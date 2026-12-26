@@ -184,7 +184,13 @@
             "skillRageRefundPct",
             "skillRageAllies",
             "skillTargetsBonus",
-            "growth"
+            "growth",
+            "damageCapDeferred",
+            "skillKillRecastPct",
+            "skillGuardPerAdjacentPct",
+            "skillDistractPct",
+            "bleedHealPct",
+            "seasonGrowth"
           ]
         },
         "value": {
