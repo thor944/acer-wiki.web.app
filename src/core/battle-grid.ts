@@ -11,7 +11,29 @@
  *   칠 수 있는 칸(줄이 맞고 사거리 안)에 닿는 첫 칸에서 멈춘다(그보다 더 다가가지 않는다).
  * - 시작 칸은 리플레이 화면과 같은 배치표(battle-field.layoutField)를 쓴다. 화면 아래 = 공격 편.
  */
+import { specs } from '../spec';
 import { FIELD_COLS, FIELD_ROWS, layoutField, type FieldMode } from './battle-field';
+
+/**
+ * 원작 전장 장애물·벽 칸(_map_scene_grid id 1, management.json battlefield.scene).
+ * point = 시작 칸(col,row), size = 가로×세로(가정). 장애물·벽 모두 이동·배치가 안 되는 차단 칸이다(HP 없음).
+ */
+export function sceneBlockedCells(): GridSpot[] {
+  const scene = specs.management.battlefield.scene;
+  const out: GridSpot[] = [];
+  const seen = new Set<string>();
+  const add = (col: number, row: number) => {
+    const k = `${col},${row}`;
+    if (seen.has(k) || col < 0 || row < 0 || col >= FIELD_COLS || row >= FIELD_ROWS) return;
+    seen.add(k);
+    out.push({ col, row, r: 0 });
+  };
+  for (const o of scene.obstacles) {
+    for (let dx = 0; dx < o.size[0]; dx += 1) for (let dy = 0; dy < o.size[1]; dy += 1) add(o.point[0] + dx, o.point[1] + dy);
+  }
+  for (const [col, row] of scene.walls) add(col, row);
+  return out;
+}
 
 export interface GridSpot {
   col: number;
@@ -154,7 +176,7 @@ export interface GridSquadInput {
  * 부대 시작 칸. 화면 아래 = 공격 편(방어 전투는 리플레이에서 위아래를 뒤집어 보여 준다 — 거리는 같다).
  * 수비 편에 짐승이 있으면 보스전 배치(첫 짐승이 가운데 3×3).
  */
-export function startSpots(squads: readonly GridSquadInput[]): Record<string, GridSpot> {
+export function startSpots(squads: readonly GridSquadInput[], obstacles: readonly GridSpot[] = []): Record<string, GridSpot> {
   // 원작 좌표로 둔 수비 편은 3×3 보스가 있을 때만 포위(boss) 배치, 아니면 공격 편이 입구로 들어온다(field).
   const fixed = squads.filter((s) => s.cell);
   const bossFixed = fixed.some((s) => s.side === 'defender' && s.beast && (s.cell?.r ?? 0) > 0);
@@ -168,10 +190,13 @@ export function startSpots(squads: readonly GridSquadInput[]): Record<string, Gr
     mode,
   );
   const out: Record<string, GridSpot> = {};
-  const taken: GridSpot[] = [];
+  // 장애물·벽 칸은 처음부터 막혀 있다.
+  const taken: GridSpot[] = [...obstacles];
   for (const s of fixed) {
-    out[s.key] = { ...(s.cell as GridSpot) };
-    taken.push(out[s.key]);
+    let spot: GridSpot = { ...(s.cell as GridSpot) };
+    if (taken.some((t) => overlaps(t, spot))) spot = freeSpotNear(spot, taken) ?? spot;
+    out[s.key] = spot;
+    taken.push(spot);
   }
   for (const s of squads) {
     if (s.cell) continue;

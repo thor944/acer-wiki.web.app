@@ -213,10 +213,18 @@ function groupNode(
 }
 
 /** 전장 바닥: 바깥 풀밭 + 황토길 둘레 + 사방 입구 길 + 9×9 체커 격자(+ 공방전 성벽 펜스, 가운데 깃발). */
-function buildGround(layout: FieldLayout): HTMLElement {
+function buildGround(layout: FieldLayout, obstacles: readonly { col: number; row: number }[] = []): HTMLElement {
   const ground = el('div', { className: 'arena-ground' });
   for (const side of ['n', 's', 'e', 'w']) ground.append(el('div', { className: `arena-gate gate-${side}` }));
-  ground.append(el('div', { className: 'arena-road' }), el('div', { className: 'arena-grid' }));
+  const grid = el('div', { className: 'arena-grid' });
+  // 원작 전장 장애물·벽(4단계): 지나갈 수 없는 칸
+  for (const o of obstacles) {
+    const block = el('div', { className: 'arena-block' });
+    block.style.left = `${(o.col * 100) / 9}%`;
+    block.style.top = `${(o.row * 100) / 9}%`;
+    grid.append(block);
+  }
+  ground.append(el('div', { className: 'arena-road' }), grid);
   if (layout.fence) {
     // 변마다 입구를 비워 두고 양쪽에 펜스 두 토막
     for (const side of ['n', 's', 'e', 'w']) {
@@ -360,7 +368,7 @@ export function buildReplayArena(
     dataset: { action: 'replay-back' },
   });
   if (!options.onBack) back.hidden = true;
-  arena.append(buildGround(layout), field, fx, roundBadge, back);
+  arena.append(buildGround(layout, timeline.obstacles ?? []), field, fx, roundBadge, back);
 
   const nodes = new Map<string, GroupNode>();
   let currentRound = 1;

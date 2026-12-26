@@ -4237,3 +4237,14 @@ img[src*="/units/"] {
 .stage[data-view='interior']:has(.build-popup) .castle-dock {
   display: none;
 }
+
+/* 원작 전장 장애물·벽 칸(4단계): 지나갈 수 없는 바위 칸 */
+.arena-block {
+  position: absolute;
+  width: calc(100% / 9);
+  height: calc(100% / 9);
+  background: radial-gradient(circle at 40% 35%, #a39a8c 0 30%, #7d7468 55%, #5e564c 100%);
+  border-radius: 22%;
+  box-shadow: inset 0 -2px 0 rgba(0, 0, 0, 0.3);
+  pointer-events: none;
+}

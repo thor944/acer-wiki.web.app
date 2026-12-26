@@ -577,5 +577,117 @@
       "provenance": "original",
       "note": "원작 둔전 시간(초)만큼 이긴 팀이 그 땅에 머문 뒤 점령이 끝난다(게임 시간 기준)."
     }
+  },
+  "battlefield": {
+    "note": "원작 동일화 4단계: 원작 v4.6.2 _map_scene_grid.json(id 1·type 1, 9×9, origin 0,0)과 성벽 수비 유닛 pawn 7003(총괄 뮤즈 Pachat #153). 장애물·벽 칸은 이동·배치가 안 되는 차단 칸(HP 없음). point = 시작 칸(col,row), size = 가로(x)×세로(y) 칸 수로 해석(가정).",
+    "scene": {
+      "id": 1,
+      "type": 1,
+      "cols": 9,
+      "rows": 9,
+      "origin": [
+        0,
+        0
+      ],
+      "obstacles": [
+        {
+          "point": [
+            1,
+            7
+          ],
+          "size": [
+            2,
+            2
+          ]
+        },
+        {
+          "point": [
+            2,
+            2
+          ],
+          "size": [
+            1,
+            3
+          ]
+        },
+        {
+          "point": [
+            3,
+            2
+          ],
+          "size": [
+            4,
+            1
+          ]
+        },
+        {
+          "point": [
+            7,
+            0
+          ],
+          "size": [
+            2,
+            4
+          ]
+        }
+      ],
+      "walls": [
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          8
+        ],
+        [
+          6,
+          0
+        ],
+        [
+          8,
+          4
+        ]
+      ],
+      "appliesTo": "원작 landAttr 시작 좌표가 없는 전투(영지 공격·방어·토착 수비군·공동 공격). 짐승·산적 전투(원작 자원지 편성·보스전)는 원작 편성 좌표 91곳이 이 칸과 겹쳐 같은 전장일 수 없어 쓰지 않는다."
+    },
+    "wallPawn": {
+      "pawn": 7003,
+      "building": "castleWall",
+      "buildBase": 2000,
+      "name": "성벽",
+      "attackRange": 6,
+      "moveRange": 0,
+      "rageMax": 0,
+      "hpBase": 200,
+      "hpPerLevel": 20,
+      "atkBase": 22,
+      "atkPerLevel": 3,
+      "maxLevel": 20,
+      "provenance": "original"
+    },
+    "referencePawns": {
+      "7001": {
+        "building": 2012,
+        "name": "이정속",
+        "hpBase": 40,
+        "hpPerLevel": 5,
+        "atkBase": 12,
+        "atkPerLevel": 2,
+        "maxLevel": 29,
+        "attackRange": 6
+      },
+      "7002": {
+        "building": 2013,
+        "name": "변새막사",
+        "hpBase": 80,
+        "hpPerLevel": 10,
+        "atkBase": 16,
+        "atkPerLevel": 2,
+        "maxLevel": 20,
+        "attackRange": 6
+      },
+      "note": "참고(아직 대응 건물 연결 안 함)"
+    }
   }
 }

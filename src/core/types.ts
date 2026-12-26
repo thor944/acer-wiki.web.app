@@ -443,6 +443,8 @@ export interface BattleReport {
    * 화면 아래 = 공격 편. 예전 보고에는 없다(리플레이가 예전 배치표로 그린다).
    */
   grid?: Record<string, [number, number, number]>;
+  /** 원작 전장 장애물·벽 칸 [col, row] (계산 기준, 4단계). 없으면 빈 전장. */
+  obstacles?: [number, number][];
   /** 점령으로 받은 보물상자 */
   chest?: ChestResult;
   /** 전장 리플레이용 출전 유닛 명단(없으면 텍스트 로그만 보여 준다) */

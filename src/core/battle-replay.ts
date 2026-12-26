@@ -105,6 +105,8 @@ export interface ReplayTimeline {
   roster: Record<string, BattleRosterUnit>;
   /** 칸 전장 보고면 부대 시작 칸(화면 기준). 예전 보고는 null(배치표로 그린다). */
   cells: Record<string, FieldCell> | null;
+  /** 원작 전장 장애물·벽 칸(화면 기준, 4단계). */
+  obstacles: { col: number; row: number }[];
 }
 
 export interface ReplayTiming {
@@ -627,6 +629,7 @@ export function buildReplayTimeline(report: BattleReport, timing: ReplayTiming =
     lastRound: endRound,
     roster: rosterById,
     cells,
+    obstacles: (report.obstacles ?? []).map(([col, row]) => ({ col, row: toScreenRow(row) })),
   };
 }
 

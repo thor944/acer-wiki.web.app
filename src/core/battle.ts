@@ -28,7 +28,7 @@ import {
 } from './pawn-skills';
 import type { BattleReport, BattleReportLine, BattleSummaryUnit } from './types';
 import type { Rng } from './rng';
-import { attackGap, gridGap, groupKeyOf, planMove, startSpots, type GridSpot } from './battle-grid';
+import { attackGap, gridGap, groupKeyOf, planMove, sceneBlockedCells, startSpots, type GridSpot } from './battle-grid';
 import {
   compileHeroRig,
   heroRegenPctMaxHp,
@@ -395,6 +395,8 @@ export interface BattleOptions {
   attackerSquads?: BattleSummaryUnit[];
   defenderSquads?: BattleSummaryUnit[];
   maxRounds?: number;
+  /** 원작 전장 장애물·벽을 쓸지. 없으면 원작 landAttr 시작 칸이 없는 전투에만 쓴다. */
+  scene?: boolean;
 }
 
 /** 공격 측 병과가 방어 측 병과를 칠 때의 공격력 배율(병과 공통, 열세면 1 미만). */
@@ -922,6 +924,10 @@ export function simulateBattle(
     if (list) list.push(u);
     else squadUnits.set(key, [u]);
   }
+  // 원작 전장 장애물·벽(4단계): 짐승·산적 전투(원작 편성 startCell·보스전)는 다른 전장이라 쓰지 않는다.
+  const useScene =
+    options.scene ?? ![...atk, ...def].some((u) => u.startCell || u.classId === 'monster' || u.id.startsWith('beast:'));
+  const obstacles = useScene ? sceneBlockedCells() : [];
   const spots = startSpots(
     [...squadUnits.entries()].map(([key, us]) => ({
       key,
@@ -930,6 +936,7 @@ export function simulateBattle(
       beast: us[0].classId === 'monster' || us[0].id.startsWith('beast:'),
       ...(us[0].startCell ? { cell: us[0].startCell } : {}),
     })),
+    obstacles,
   );
   const startGrid: Record<string, [number, number, number]> = {};
   for (const [key, us] of squadUnits) {
@@ -1076,12 +1083,13 @@ export function simulateBattle(
     if (inRange.length === 0 && skillPool.length === 0) {
       // 사거리 밖 — 부대가 이번 라운드에 아직 안 움직였으면 한 칸씩 걸어 사거리에 닿는 칸까지 간다.
       const squad = squadOf.get(unit);
-      if (!unit.spot || !squad || squadMoved.get(squad) === round || pawnRooted(unit)) return false;
+      if (!unit.spot || !squad || squadMoved.get(squad) === round || pawnRooted(unit) || unit.moveRange <= 0) return false;
       const foeSpots = [...new Set(enemies.map((e) => e.spot).filter((p): p is GridSpot => !!p))];
       const blocked = [...squadUnits.entries()]
         .filter(([key, us]) => key !== squad && us[0].side === unit.side && squadAlive(key))
         .map(([, us]) => us[0].spot)
-        .filter((p): p is GridSpot => !!p);
+        .filter((p): p is GridSpot => !!p)
+        .concat(obstacles);
       const move = planMove(unit.spot, foeSpots, blocked, Math.max(1, unit.moveRange), unit.attackRange, lineOnly);
       if (move.path.length === 0) return false;
       squadMoved.set(squad, round);
@@ -1345,6 +1353,7 @@ export function simulateBattle(
     defenderDefense,
     heroSkills: [...applied],
     grid: lines.length > 0 && lines[0].round > 1 ? (gridAtRound.get(lines[0].round) ?? startGrid) : startGrid,
+    ...(obstacles.length > 0 ? { obstacles: obstacles.map((o) => [o.col, o.row] as [number, number]) } : {}),
   };
 }
 

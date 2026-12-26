@@ -4,7 +4,7 @@ import { invasionProfile, specs } from '../spec';
 import type { MapSpec } from '../spec/types';
 import { makeUnit, simulateBattle, type Unit } from './battle';
 import { attachRoster } from './battle-replay';
-import { garrisonSide, playerArmySide, playerDefenseBonus, tileFortified } from './combat';
+import { garrisonSide, playerArmySide, playerDefenseBonus, tileFortified, wallDefenderUnit, wallLossOf } from './combat';
 import { applyGarrisonLosses, holdingAt } from './territory';
 import { buildingLevel, soldierNameOf, territoryCount } from './management';
 import { neighbors } from './mapgen';
@@ -319,9 +319,12 @@ function resolvePlayerInvasion(state: GameState, threat: PendingInvasion): void 
   const levy = lordLevy(state, tile.index);
   const levySide = levy ? lordLevySide(levy.lord.name, levy.count) : { units: [], squads: [] };
   const baseLabel = garrison.units.length > 0 ? (army.units.length > 0 ? '주둔 + 내 부대' : '주둔 부대') : army.label;
+  // 원작 성벽 수비 유닛(pawn 7003): 성벽을 지은 본성이면 함께 지킨다.
+  const wallUnit = wallDefenderUnit(state, tile);
+  const wallSquad = wallUnit ? [{ id: wallUnit.soldierId, name: wallUnit.name, level: wallUnit.level, count: 1, heroId: null, heroName: null, equipmentNames: [] }] : [];
   const defender = {
-    units: [...garrison.units, ...levySide.units, ...army.units],
-    squads: [...garrison.squads, ...levySide.squads, ...army.squads],
+    units: [...(wallUnit ? [wallUnit] : []), ...garrison.units, ...levySide.units, ...army.units],
+    squads: [...wallSquad, ...garrison.squads, ...levySide.squads, ...army.squads],
     label: levy ? `${baseLabel} + 영주 수비군` : baseLabel,
   };
   const attackUnits = aiInvasionUnits(faction, threat.troops);
@@ -338,10 +341,11 @@ function resolvePlayerInvasion(state: GameState, threat: PendingInvasion): void 
   // 리플레이용 출전 명단(기록 전용 — 전투 결과·난수 순서와 무관)
   attachRoster(report, attackUnits, defender.units);
   const lost: TroopStack[] = [];
-  const garrisonLosses = applyGarrisonLosses(holdingAt(state, tile.index), report.defenderLosses, lost);
+  const soldierLosses = report.defenderLosses - wallLossOf(report, wallUnit);
+  const garrisonLosses = applyGarrisonLosses(holdingAt(state, tile.index), soldierLosses, lost);
   // 영주 징집병 손실은 영주 몫(내 병력에서 빼지 않는다)
-  const levyLosses = Math.min(levy?.count ?? 0, Math.max(0, report.defenderLosses - garrisonLosses));
-  const playerLosses = garrisonLosses + applyDefenderLosses(state, report.defenderLosses - garrisonLosses - levyLosses, lost);
+  const levyLosses = Math.min(levy?.count ?? 0, Math.max(0, soldierLosses - garrisonLosses));
+  const playerLosses = garrisonLosses + applyDefenderLosses(state, soldierLosses - garrisonLosses - levyLosses, lost);
   // 병원: 잃은 수비 병력 일부가 부상병으로 돌아온다.
   admitWounded(state, lost);
   faction.troops = Math.max(0, faction.troops - report.attackerLosses);
