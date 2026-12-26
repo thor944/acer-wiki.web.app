@@ -945,6 +945,7 @@ export function craftEquipment(state: GameState, itemId: string): { ok: boolean;
     effects: initialEffects(state, item, equipmentRng(state, `craft:${id}`)),
     recrafts: 0,
     growth: (MGMT.craft.growthStats[itemId] ?? []).map(() => 0),
+    effectsRolledAt: state.clockMinutes,
   };
   if (item.kind === 'exclusive') {
     inst.options = initialOptions(state.seed, id);
@@ -1015,6 +1016,7 @@ export function recraftEquipment(state: GameState, instId: string): ActionResult
     detail = `${growthLabel(stats[index])} +${MGMT.craft.growthPctPerRecraft}%`;
   } else {
     inst.effects = rollPoolEffects(state, rng);
+    inst.effectsRolledAt = state.clockMinutes;
     inst.hp = rollStat(state, inst.itemId, 'hp', inst.recrafts);
     inst.atk = rollStat(state, inst.itemId, 'atk', inst.recrafts);
     detail = `효과: ${inst.effects.map((e) => equipmentDef(e.itemId)?.name ?? e.itemId).join('·') || '없음'}`;
@@ -1116,13 +1118,28 @@ export function equipmentStats(inst: EquipmentInst): { hp: number; atk: number }
   return { hp: Math.round(inst.hp * hpMul), atk: Math.round(inst.atk * mul) };
 }
 
-/** 장비 인스턴스의 전투 효과(굴림값·병사 레벨을 풀어서). 성장 장비는 성장치가 정적 효과가 된다. */
-export function equipmentCombatEffects(inst: EquipmentInst, level: number): CombatEffect[] {
+/** 시간 깃발: 효과를 굴린 뒤 지난 계절 수(계절이 바뀔 때마다 1). */
+export function seasonsHeld(state: GameState, inst: EquipmentInst): number {
+  const len = specs.victory.calendar.minutesPerSeason;
+  return Math.max(0, Math.floor(state.clockMinutes / len) - Math.floor((inst.effectsRolledAt ?? 0) / len));
+}
+
+/**
+ * 장비 인스턴스의 전투 효과(굴림값·병사 레벨을 풀어서). 성장 장비는 성장치가 정적 효과가 된다.
+ * @param seasons 시간 깃발 성장에 쓸 지난 계절 수(seasonsHeld)
+ */
+export function equipmentCombatEffects(inst: EquipmentInst, level: number, seasons = 0): CombatEffect[] {
   const out: CombatEffect[] = [];
   for (const ref of inst.effects ?? []) {
     const entry = equipmentEffectEntry(ref.itemId);
     for (const effect of entry?.effects ?? []) {
       if (effect.kind === 'growth') continue;
+      if (effect.kind === 'seasonGrowth') {
+        // 위키: HP 형(계절당 HP (3+레벨)×10) 또는 공격력 형(계절당 공격력 3+레벨) 중 하나 — 굴림값으로 정한다.
+        const per = effect.value + level;
+        if (seasons > 0) out.push(ref.roll < 0.5 ? { kind: 'hpFlat', value: per * 10 * seasons, scope: 'unit' } : { kind: 'atkFlat', value: per * seasons, scope: 'unit' });
+        continue;
+      }
       out.push(resolveEffect(effect, ref.roll, level));
     }
   }
@@ -1365,7 +1382,7 @@ export function squadBattleMods(state: GameState, squad: SquadUnit, side: 'attac
  */
 export function squadCombatEffects(state: GameState, squad: SquadUnit): CombatEffect[] {
   const out: CombatEffect[] = [];
-  for (const inst of equipmentFor(state, squad.soldierId)) out.push(...equipmentCombatEffects(inst, squad.level));
+  for (const inst of equipmentFor(state, squad.soldierId)) out.push(...equipmentCombatEffects(inst, squad.level, seasonsHeld(state, inst)));
   const classId = soldierClassOf(squad.soldierId);
   for (const leader of state.army) {
     if (!leader.heroId) continue;

@@ -11,7 +11,7 @@
   ],
   "coverage": {
     "total": 66,
-    "mapped": 54
+    "mapped": 64
   },
   "items": [
     {
@@ -165,8 +165,18 @@
       "name": "금 사슬갑옷",
       "kind": "general",
       "source": "받는 피해가 [15-30]을(를) 초과하지 않고, 초과분 피해는 이어지는 몇 턴 동안 지속적으로 계산된다(턴당 [50%*초과분 피해]만큼 HP 감소, [15-30] 미만일 경우, 한꺼번에 전부 계산).",
-      "effects": [],
-      "inert": "피해 상한·이연 피해는 M5 밸런싱에서 연결합니다"
+      "effects": [
+        {
+          "kind": "damageCapDeferred",
+          "scope": "unit",
+          "range": [
+            15,
+            30
+          ],
+          "value": 22.5,
+          "extra": 50
+        }
+      ]
     },
     {
       "id": "ex_012",
@@ -236,8 +246,13 @@
       "name": "대검",
       "kind": "exclusive",
       "source": "도약 베기 : 도약 베기로 대상을 처치하면 85% 확률로 1번 추가 시전할 수 있다.",
-      "effects": [],
-      "inert": "도약 베기 연속 시전은 그리드 전장(칸 단위 배치) 단계에서 연결합니다"
+      "effects": [
+        {
+          "kind": "skillKillRecastPct",
+          "scope": "unit",
+          "value": 85
+        }
+      ]
     },
     {
       "id": "eq_017",
@@ -262,8 +277,21 @@
       "name": "도끼&방패",
       "kind": "exclusive",
       "source": "강화 : 손도끼 투척 시 손도끼가 추가로 2회 튕긴다. 방패 공격으로 대상을 기절시키는 확률이 20% 증가한다.",
-      "effects": [],
-      "inert": "손도끼 튕김은 그리드 전장(칸 단위 배치) 단계에서 연결합니다"
+      "effects": [
+        {
+          "kind": "skillTargetsBonus",
+          "scope": "unit",
+          "value": 2,
+          "note": "손도끼 2회 추가 튕김 = 스킬 대상 +2"
+        },
+        {
+          "kind": "skillStunChancePct",
+          "scope": "unit",
+          "value": 20,
+          "rounds": 1,
+          "note": "방패 공격 기절 확률 +20%(방패 공격 기본 확률은 위키에 없어 0 기준)"
+        }
+      ]
     },
     {
       "id": "eq_019",
@@ -367,8 +395,13 @@
       "name": "무거운 방패",
       "kind": "exclusive",
       "source": "방어 자세 : 시전 시 주위의 적 1명당 받는 피해 -5%",
-      "effects": [],
-      "inert": "방어 자세(주변 적 수)는 그리드 전장(칸 단위 배치) 단계에서 연결합니다"
+      "effects": [
+        {
+          "kind": "skillGuardPerAdjacentPct",
+          "scope": "unit",
+          "value": 5
+        }
+      ]
     },
     {
       "id": "eq_026",
@@ -462,8 +495,22 @@
       "name": "분심계",
       "kind": "general",
       "source": "스킬이 대상 명중 시 50% 확률로 분심을 부여하여, 매 턴 공격력 [20-40]%의 추가 고정 피해를 준다. 또한 턴 내에 받은 고정 피해가 1칸 내 최대 4명의 적에게 (자신의 레벨x10)% 확산되며 3턴간 지속된다.",
-      "effects": [],
-      "inert": "분심(지속 피해·확산)은 상태이상 단계에서 연결합니다"
+      "effects": [
+        {
+          "kind": "skillDistractPct",
+          "scope": "unit",
+          "range": [
+            20,
+            40
+          ],
+          "value": 30,
+          "chancePct": 50,
+          "rounds": 3,
+          "extra": 0,
+          "targets": 4,
+          "note": "확산 비율 = 자신의 레벨×10% (extra 에 레벨이 더해진다)"
+        }
+      ]
     },
     {
       "id": "ex_032",
@@ -542,16 +589,27 @@
       "name": "시간 깃발",
       "kind": "general",
       "source": "다음 중 무작위로 1개 출현 HP만 제공하며, 계절당 HP가 [(3+자신 레벨)*10]만큼 증가한다. 공격력만 제공하며, 계절당 공격력이 [3+자신 레벨]만큼 증가한다.",
-      "effects": [],
-      "inert": "계절 성장은 겨울 결산(M5)에서 연결합니다"
+      "effects": [
+        {
+          "kind": "seasonGrowth",
+          "scope": "unit",
+          "value": 3,
+          "note": "HP 형: 계절마다 (3+레벨)×10, 공격력 형: 계절마다 3+레벨"
+        }
+      ]
     },
     {
       "id": "ex_038",
       "name": "쌍극",
       "kind": "exclusive",
       "source": "난무 : 난무 시전 후 [받아넘기기] 지속시간 +1턴",
-      "effects": [],
-      "inert": "받아넘기기는 그리드 전장(칸 단위 배치) 단계에서 연결합니다"
+      "effects": [
+        {
+          "kind": "parryRoundsBonus",
+          "scope": "unit",
+          "value": 1
+        }
+      ]
     },
     {
       "id": "eq_039",
@@ -581,16 +639,26 @@
       "name": "양손검",
       "kind": "exclusive",
       "source": "폭풍참 : 2칸 내 적에게 부여된 출혈 효과가 발동될 시, 자신은 해당 출혈 피해의 40%에 해당하는 HP를 회복한다.",
-      "effects": [],
-      "inert": "출혈 회복은 상태이상 단계에서 연결합니다"
+      "effects": [
+        {
+          "kind": "bleedHealPct",
+          "scope": "unit",
+          "value": 40
+        }
+      ]
     },
     {
       "id": "ex_041",
       "name": "언월도",
       "kind": "exclusive",
       "source": "찍기 : 대상을 변경할 시 중첩된 피해의 50%를 비축한다.",
-      "effects": [],
-      "inert": "찍기 비축은 그리드 전장(칸 단위 배치) 단계에서 연결합니다"
+      "effects": [
+        {
+          "kind": "chopReservePct",
+          "scope": "unit",
+          "value": 50
+        }
+      ]
     },
     {
       "id": "eq_042",
@@ -942,8 +1010,13 @@
       "name": "화궁",
       "kind": "exclusive",
       "source": "요원 : 화염 발동 시 추가로 주변 아군의 화염을 추가 발동시킨다. 1회 추가 발동 될 때마다 해당 회차의 화염 피해가 20% 증가한다.",
-      "effects": [],
-      "inert": "화염 연쇄는 상태이상 단계에서 연결합니다"
+      "effects": [
+        {
+          "kind": "fireChainPct",
+          "scope": "unit",
+          "value": 20
+        }
+      ]
     },
     {
       "id": "eq_061",

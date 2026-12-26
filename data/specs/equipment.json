@@ -100,7 +100,7 @@
       "name": "개산부",
       "kind": "exclusive",
       "slot": "exclusive_weapon",
-      "forSoldierId": null,
+      "forSoldierId": "cavalry_axe",
       "unlock": {
         "smithyLevel": null,
         "note": "전용 무기: 대장간 Lv.10·18에 해금(나무위키)"
@@ -179,7 +179,7 @@
       "name": "곡궁",
       "kind": "exclusive",
       "slot": "exclusive_weapon",
-      "forSoldierId": null,
+      "forSoldierId": "cavalry_bow",
       "unlock": {
         "smithyLevel": null,
         "note": "전용 무기: 대장간 Lv.10·18에 해금(나무위키)"
@@ -574,7 +574,7 @@
       "name": "망치",
       "kind": "exclusive",
       "slot": "exclusive_weapon",
-      "forSoldierId": null,
+      "forSoldierId": "heavy_cavalry",
       "unlock": {
         "smithyLevel": null,
         "note": "전용 무기: 대장간 Lv.10·18에 해금(나무위키)"
@@ -728,7 +728,7 @@
       "name": "무쇠망치",
       "kind": "exclusive",
       "slot": "exclusive_weapon",
-      "forSoldierId": null,
+      "forSoldierId": "mace_shield",
       "unlock": {
         "smithyLevel": null,
         "note": "전용 무기: 대장간 Lv.10·18에 해금(나무위키)"
@@ -857,7 +857,7 @@
       "name": "사냥활",
       "kind": "exclusive",
       "slot": "exclusive_weapon",
-      "forSoldierId": null,
+      "forSoldierId": "hunter",
       "unlock": {
         "smithyLevel": null,
         "note": "전용 무기: 대장간 Lv.10·18에 해금(나무위키)"
@@ -915,7 +915,7 @@
       "name": "삭",
       "kind": "exclusive",
       "slot": "exclusive_weapon",
-      "forSoldierId": null,
+      "forSoldierId": "spear_shield",
       "unlock": {
         "smithyLevel": null,
         "note": "전용 무기: 대장간 Lv.10·18에 해금(나무위키)"
@@ -1033,7 +1033,7 @@
       "name": "쌍극",
       "kind": "exclusive",
       "slot": "exclusive_weapon",
-      "forSoldierId": null,
+      "forSoldierId": "twin_spear",
       "unlock": {
         "smithyLevel": null,
         "note": "전용 무기: 대장간 Lv.10·18에 해금(나무위키)"
@@ -1088,7 +1088,7 @@
       "name": "양손검",
       "kind": "exclusive",
       "slot": "exclusive_weapon",
-      "forSoldierId": null,
+      "forSoldierId": "long_sword",
       "unlock": {
         "smithyLevel": null,
         "note": "전용 무기: 대장간 Lv.10·18에 해금(나무위키)"
@@ -1114,7 +1114,7 @@
       "name": "언월도",
       "kind": "exclusive",
       "slot": "exclusive_weapon",
-      "forSoldierId": null,
+      "forSoldierId": "cavalry_saber",
       "unlock": {
         "smithyLevel": null,
         "note": "전용 무기: 대장간 Lv.10·18에 해금(나무위키)"
@@ -1300,7 +1300,7 @@
       "name": "장극",
       "kind": "exclusive",
       "slot": "exclusive_weapon",
-      "forSoldierId": null,
+      "forSoldierId": "cavalry_spear",
       "unlock": {
         "smithyLevel": null,
         "note": "전용 무기: 대장간 Lv.10·18에 해금(나무위키)"

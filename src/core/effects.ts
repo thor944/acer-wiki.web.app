@@ -196,6 +196,18 @@ export function effectLabel(effect: CombatEffect): string {
       return `HP ${v}% 미만 즉시 처치`;
     case 'growth':
       return '재제작 성장';
+    case 'damageCapDeferred':
+      return `받는 피해 상한 ${v} (초과분은 이후 턴에 ${effect.extra ?? 50}%씩)`;
+    case 'skillKillRecastPct':
+      return `스킬로 처치 시 ${v}% 확률 재시전`;
+    case 'skillGuardPerAdjacentPct':
+      return `스킬 시전 시 주위 적 1명당 받는 피해 -${v}%`;
+    case 'skillDistractPct':
+      return `스킬 적중 시 ${chance}분심(턴마다 공격력 ${v}% 고정 피해)`;
+    case 'bleedHealPct':
+      return `2칸 내 출혈 발동 시 그 피해의 ${v}% 회복`;
+    case 'seasonGrowth':
+      return '계절마다 HP 또는 공격력 성장';
     default:
       return `${effect.kind} ${sign}${v}`;
   }
