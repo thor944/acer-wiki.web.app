@@ -14,8 +14,8 @@
       "kind": "recruitTimePct"
     },
     "policy_004": {
-      "kind": "inert",
-      "reason": "행군(필드 이동)은 싱글모드 확장 단계에서 연결합니다"
+      "kind": "marchTimePct",
+      "note": "내 행군(출정·귀환·이동) 시간 -[10/20/30]%"
     },
     "policy_005": {
       "kind": "recruitTimePct"
@@ -37,8 +37,8 @@
       "kind": "armyCap"
     },
     "policy_011": {
-      "kind": "inert",
-      "reason": "행군(필드 이동)은 싱글모드 확장 단계에서 연결합니다"
+      "kind": "outpostLinkMul",
+      "note": "요새(초소·성주성)와 거점 사이 행군 배율을 최소 [4/5/6]배로"
     },
     "policy_012": {
       "kind": "buildTimePct"
@@ -80,20 +80,20 @@
       "note": "싱글모드 대체(M4): 채석장 자원지마다 시간당 확률×byproductUnit 의 철(기댓값)"
     },
     "policy_021": {
-      "kind": "inert",
-      "reason": "경험치 두루마리 자원은 싱글모드 범위 밖입니다"
+      "kind": "lumberScrollChance",
+      "note": "벌목장마다 1시간에 [10/20/30]% 확률로 경험치 두루마리 1개"
     },
     "policy_022": {
       "kind": "hospitalQueue",
       "note": "병원 치료 대기열 +N(management.hospital.queueBase 에 더한다)"
     },
     "policy_023": {
-      "kind": "inert",
-      "reason": "건물 상한 확장은 M5 밸런싱에서 연결합니다"
+      "kind": "outpostLimitFlat",
+      "note": "아사달의 필드 건물 상한은 초소(요새) 수 — 상한 +[2/3/4]. 자원 건물은 자원지마다 1개라 상한이 없다"
     },
     "policy_024": {
-      "kind": "inert",
-      "reason": "대자연 교환은 싱글모드 범위 밖입니다"
+      "kind": "marketFeeDiscountPct",
+      "note": "저잣거리 수수료 -[30/45/60]%(비율), 하루 거래량 +1레벨분(교환 횟수 +1)"
     },
     "policy_025": {
       "kind": "defenderHpPct"
@@ -111,8 +111,8 @@
       "kind": "level1StatPct"
     },
     "policy_030": {
-      "kind": "inert",
-      "reason": "두루마리·고정기 보상은 싱글모드 범위 밖입니다"
+      "kind": "capitalFallReward",
+      "note": "대전에서 세력 거점 10곳이 무너지면(멸망 10) 두루마리 또는 고정기 [10/20/30]개(한 번)"
     },
     "policy_031": {
       "kind": "captureLootPct"
@@ -121,8 +121,8 @@
       "kind": "recruitTimePct"
     },
     "policy_033": {
-      "kind": "inert",
-      "reason": "둔전 보물상자는 싱글모드 범위 밖입니다"
+      "kind": "garrisonChestFlat",
+      "note": "둔전을 마치고 점령할 때 보물상자 +[1/2/3]"
     },
     "policy_034": {
       "kind": "healTimePct",
@@ -145,12 +145,12 @@
       "note": "싱글모드 대체(M4): 반포 레벨 값만큼 무료 훈련권 지급"
     },
     "policy_039": {
-      "kind": "inert",
-      "reason": "두루마리 보상은 싱글모드 범위 밖입니다"
+      "kind": "seasonScroll",
+      "note": "반포 즉시 두루마리 3, 계절이 바뀔 때마다 [3/6/9]"
     },
     "policy_040": {
-      "kind": "inert",
-      "reason": "고정기 보상은 싱글모드 범위 밖입니다"
+      "kind": "seasonFixer",
+      "note": "반포 즉시 고정기 3, 계절이 바뀔 때마다 [3/6/9]"
     },
     "policy_041": {
       "kind": "monsterDamagePct"

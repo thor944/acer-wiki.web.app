@@ -6,6 +6,7 @@ import {
   buildingLevel,
   missingCost,
   pay,
+  policyValueByKind,
   scaleCost,
   type ActionResult,
   type Cost,
@@ -497,8 +498,9 @@ export function outposts(state: GameState): HoldingState[] {
 }
 
 /** 초소 수 상한(성주성 포함). 거점 레벨과 상관없다. */
-export function outpostLimit(_state?: GameState): number {
-  return T().outpost.limit;
+export function outpostLimit(state?: GameState): number {
+  // 장인 정신(정책): 필드 건물(초소·요새) 상한 +N
+  return T().outpost.limit + (state ? policyValueByKind(state, 'outpostLimitFlat') : 0);
 }
 
 /** 초소가 성주성이 되는 레벨. */

@@ -2,7 +2,7 @@ import { specs } from '../spec';
 import type { Personality } from './diplomacy';
 import { adjustRelation } from './diplomacy';
 import { dayKeyOf, ensureDiplomacy, isPlayerAlly } from './embassy';
-import { buildingLevel, resourceOf, setResource, storageCapFor, type ActionResult } from './management';
+import { buildingLevel, policyValueByKind, resourceOf, setResource, storageCapFor, type ActionResult } from './management';
 import type { GameState, MarketState } from './types';
 import { ECON_RESOURCES, econ } from './economy';
 
@@ -76,6 +76,8 @@ export interface TradeInput {
   usedValue?: number;
   /** 상대가 오늘 남긴 받을 품목 재고 */
   stockLeft?: number;
+  /** 환상 할인(정책) 수수료 감소 % */
+  feeDiscountPct?: number;
 }
 
 export interface TradeQuote {
@@ -91,7 +93,11 @@ export interface TradeQuote {
 
 /** 순수 견적: 받는 양·가치·수수료와 거절 사유. */
 export function quoteTrade(input: TradeInput): TradeQuote {
-  const fee = marketFeePct(input.level, input.personality);
+  const baseFee = marketFeePct(input.level, input.personality);
+  // 환상 할인(정책): 수수료 -N%(비율), 하루 거래량 +1레벨분
+  const discount = input.feeDiscountPct ?? 0;
+  const fee = baseFee === null ? null : Math.round(baseFee * Math.max(0, 1 - discount / 100) * 100) / 100;
+  const limitBonus = discount > 0 ? econ(M().dailyValuePerLevel) : 0;
   const amount = Math.floor(input.giveAmount);
   const fail = (reason: string): TradeQuote => ({ ok: false, reason, receive: 0, valueOut: 0, valueIn: 0, feePct: fee ?? 0 });
   if (fee === null) return fail('저잣거리를 먼저 지어야 합니다');
@@ -104,7 +110,7 @@ export function quoteTrade(input: TradeInput): TradeQuote {
   const valueIn = receive * itemValue(input.wantItem);
   const base = { receive, valueOut, valueIn, feePct: fee };
   if (receive < 1) return { ok: false, reason: '받을 수 있는 양이 1 미만입니다', ...base };
-  if ((input.usedValue ?? 0) + valueOut > dailyTradeLimit(input.level) + 1e-9) {
+  if ((input.usedValue ?? 0) + valueOut > dailyTradeLimit(input.level) + limitBonus + 1e-9) {
     return { ok: false, reason: '오늘 거래량을 넘었습니다', ...base };
   }
   if (input.stockLeft !== undefined && receive > input.stockLeft) return { ok: false, reason: '상대 재고가 부족합니다', ...base };
@@ -163,6 +169,7 @@ export function quoteAllyTrade(state: GameState, factionId: string, giveItem: st
     giveAmount,
     wantItem,
     usedValue: marketOf(state).usedValue,
+    feeDiscountPct: policyValueByKind(state, 'marketFeeDiscountPct'),
     stockLeft: allyStockLeft(state, factionId)[wantItem] ?? 0,
   });
   if (!quote.ok) return quote;

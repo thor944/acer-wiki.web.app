@@ -128,8 +128,8 @@ export function addChestRewards(state: GameState, rewards: BattleRewards): void 
  * 화면 연출용으로 상자 알림(`state.chests`, 세션 메모리 전용)을 쌓아 군대 카드의
  * `보물상자*N 획득` → [열기] → [수령] 으로 내용을 보여 준다. 받은 상자(마지막 것)를 돌려준다.
  */
-export function grantCaptureChest(state: GameState, index: number): ChestResult | null {
-  const count = TR().chestsPerCapture;
+export function grantCaptureChest(state: GameState, index: number, extra = 0): ChestResult | null {
+  const count = TR().chestsPerCapture + Math.max(0, Math.round(extra));
   let last: ChestResult | null = null;
   state.chests = state.chests ?? [];
   for (let i = 0; i < count; i += 1) {
