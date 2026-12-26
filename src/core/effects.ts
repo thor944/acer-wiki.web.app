@@ -30,6 +30,8 @@ export interface KitEntry {
   targets: number;
   extra: number;
   maxStacks: number;
+  /** 출처별 값(회피처럼 독립 확률로 곱연산하는 kind 용) */
+  parts: number[];
 }
 
 export type CombatKit = Partial<Record<DynamicEffectKind, KitEntry>>;
@@ -84,7 +86,7 @@ export function staticModsOf(effects: CombatEffect[]): Partial<UnitMods> {
         mods.atkFlat = (mods.atkFlat ?? 0) + v;
         break;
       case 'atkPct':
-        mods.atkMul = (mods.atkMul ?? 1) * (1 + v / 100);
+        mods.atkMul = (mods.atkMul ?? 1) + v / 100;
         break;
       case 'hpFlat':
         mods.hpFlat = (mods.hpFlat ?? 0) + v;
@@ -122,8 +124,10 @@ export function buildKit(effects: CombatEffect[]): CombatKit {
       targets: 0,
       extra: 0,
       maxStacks: 0,
+      parts: [],
     };
     entry.value += effect.value;
+    entry.parts.push(effect.value);
     entry.chancePct = Math.min(100, prev ? entry.chancePct + (effect.chancePct ?? 0) : (effect.chancePct ?? 0));
     entry.thresholdPct = Math.max(entry.thresholdPct, effect.thresholdPct ?? 0);
     entry.rounds = Math.max(entry.rounds, effect.rounds ?? 0);

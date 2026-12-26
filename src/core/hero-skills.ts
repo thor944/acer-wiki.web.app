@@ -59,7 +59,7 @@ export function heroStaticMods(rig: HeroRig | null): Partial<UnitMods> {
     const value = effect.value ?? 0;
     switch (effect.kind) {
       case 'atkPct':
-        mods.atkMul = (mods.atkMul ?? 1) * (1 + value / 100);
+        mods.atkMul = (mods.atkMul ?? 1) + value / 100;
         break;
       case 'hpPct':
         mods.hpMul = (mods.hpMul ?? 1) * (1 + value / 100);

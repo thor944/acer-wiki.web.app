@@ -102,7 +102,8 @@ export function mergeMods(...parts: (Partial<UnitMods> | undefined)[]): UnitMods
   const out: UnitMods = { ...DEFAULT_MODS };
   for (const part of parts) {
     if (!part) continue;
-    out.atkMul *= part.atkMul ?? 1;
+    // 원작(장인은 디테일①): 공격력 × (1 + Σ%공격력) — %공격력은 합산한다.
+    out.atkMul += (part.atkMul ?? 1) - 1;
     out.hpMul *= part.hpMul ?? 1;
     out.atkFlat += part.atkFlat ?? 0;
     out.hpFlat += part.hpFlat ?? 0;
@@ -1176,7 +1177,7 @@ export function simulateBattle(
     let killedAny = false;
     for (const target of targets) {
       // 회피(재능·장비) — 회피 수치가 있을 때만 난수를 쓴다(기존 전투 결정론 유지).
-      const evasion = evasionOf(target, round) - kv(unit.kit, 'ignoreEvasionPct');
+      const evasion = evasionOf(target, round, kv(unit.kit, 'ignoreEvasionPct'));
       const parried = !isSkill && target.fx.parryUntilRound >= round && rng() * 100 < target.fx.parryPct;
       if (parried || pawnEvades(target, rng) || (evasion > 0 && rng() * 100 < evasion)) {
         if (!parried) onEvade(target);
@@ -1505,12 +1506,19 @@ function damageTo(
   //   HP %(현재/최대 HP·첫 타격·스킬 추가)·고정 수치·즉시 처치는 상성을 받지 않는다.
   const counter = getCounterModifiers(attacker, target, { rules, vsBuilding: ctx.vsBuilding });
 
-  let mul = 1 + counter.atkModPct / 100;
+  // 원작(장인은 디테일①): 데미지 = 회심 × (공격력 + 추가 피해) × (스킬 계수 + Σ피해 증가) + 독립 피해.
+  //   피해 증가는 합연산, 피해 감소는 곱연산. 타격자 버프는 고정 피해에 안 붙고, 피격자 디버프(받는 피해)는 붙는다.
+  // 병과 압도는 '공격력 ±40%'(위키 문장)라 공격력 배율로 둔다. 적의 공격력 감소 디버프도 같은 자리.
+  let atkMul = 1 + counter.atkModPct / 100;
+  if (round <= attacker.debuffAtkUntilRound) atkMul -= attacker.debuffAtkPct / 100;
+  atkMul = Math.max(0.1, atkMul);
 
   // 피격 피해 감소: 대상의 정책·장비·영웅 − 압도 무시분 − 재능 무시분(0 아래로는 안 내려간다)
   // 원작 짐승·산적 상시 스킬(압도·치명타·요지부동·늑대 울음)
   const pawnOff = attacker.pawnSkills || attacker.pawnFx ? pawnOffense(attacker, target, rng) : { mul: 1, flat: 0, ignore: 0 };
-  mul *= pawnOff.mul;
+  atkMul *= pawnOff.mul;
+  /** 피해 증가 % 합 */
+  let incPct = 0;
 
   let reduction = dynamicReduction(target, round, enemyRigs);
   reduction = applyIgnoreReduction(reduction, counter.ignoreDmgReductionPct / 100);
@@ -1519,33 +1527,33 @@ function damageTo(
   reduction = Math.min(1, Math.max(0, reduction));
 
   // 야외 몬스터 추가 피해(정책)
-  if (targetClass === 'monster') mul *= 1 + attacker.mods.damageVsMonsterPct / 100;
+  if (targetClass === 'monster') incPct += attacker.mods.damageVsMonsterPct;
 
   // 레벨 격차(정책)
   if (attacker.mods.damageVsLowerLevelPct > 0 && target.level < attacker.level) {
-    mul *= 1 + (attacker.mods.damageVsLowerLevelPct / 100) * (attacker.level - target.level);
+    incPct += attacker.mods.damageVsLowerLevelPct * (attacker.level - target.level);
   }
   // 최대 레벨 병사 추가 피해(정책)
   if (attacker.mods.damageAtMaxLevelPct > 0 && isMaxLevel(attacker)) {
-    mul *= 1 + attacker.mods.damageAtMaxLevelPct / 100;
+    incPct += attacker.mods.damageAtMaxLevelPct;
   }
 
   // 영웅 스킬: 주는 피해 증가·적 공격력 감소 디버프
-  mul *= 1 + (dynamicOffensePct(attacker, round, allies) + burstBonus) / 100;
-  if (round <= attacker.debuffAtkUntilRound) mul *= Math.max(0.1, 1 - attacker.debuffAtkPct / 100);
+  incPct += dynamicOffensePct(attacker, round, allies) + burstBonus;
 
   // 재능·장비(M4): 주는 피해 조건부 증가
-  const kitPct = kitOffensePct(attacker, target, round, ctx);
-  if (kitPct !== 0) mul *= Math.max(0.1, 1 + kitPct / 100);
-  // 치명타
+  incPct += kitOffensePct(attacker, target, round, ctx);
+  // 치명타(회심)
   const crit = ke(attacker, 'critChancePct');
-  if (crit && rng() * 100 < crit.value) mul *= Math.max(1, (crit.extra || 150) / 100);
+  const critMul = crit && rng() * 100 < crit.value ? Math.max(1, (crit.extra || 150) / 100) : 1;
 
   const atkPower = attacker.atk + pawnOff.flat + counter.flatAtkBonus + dynamicAtkFlat(attacker) + attacker.fx.killAtk +
     (target.atk * kv(attacker.kit, 'targetAtkBonusPct')) / 100;
-  const base = atkPower * coef * mul;
+  const scale = Math.max(0.1 * coef, coef + incPct / 100);
+  const base = critMul * atkPower * atkMul * scale;
   const fixedShare = Math.min(1, Math.max(0, kv(attacker.kit, 'fixedConvertPct') / 100));
-  const raw = base * (1 - fixedShare) * (1 - reduction) * (1 - targetDefense) + base * fixedShare;
+  // 고정 전환분은 타격자 피해 증가를 받지 않는다(스킬 계수만).
+  const raw = base * (1 - fixedShare) * (1 - reduction) * (1 - targetDefense) + critMul * atkPower * atkMul * coef * fixedShare;
   let fixed = fixedShare > 0;
 
   // 추가 고정 피해(재능·장비)
@@ -1599,10 +1607,12 @@ function damageTo(
 
   const takenPct = dynamicTakenPct(target, round, enemyRigs) + kitTakenPct(attacker, target, round);
   const pawnTaken = target.pawnSkills || target.pawnFx ? pawnTakenMul(attacker, target) : 1;
-  let damage = Math.max(rules.design.damage.minDamage, Math.round(raw * pawnTaken * Math.max(0, 1 + takenPct / 100)));
+  const takenMul = Math.max(0, 1 + takenPct / 100);
+  let damage = Math.max(rules.design.damage.minDamage, Math.round(raw * pawnTaken * takenMul));
   const flat = kv(target.kit, 'flatDamageTaken');
   if (flat > 0) damage = Math.max(rules.design.damage.minDamage, damage - Math.round(flat));
-  return { damage, bonusDamage, fixed };
+  // 피격자 디버프(받는 피해 증감)는 고정 피해에도 붙는다.
+  return { damage, bonusDamage: Math.round(bonusDamage * takenMul), fixed };
 }
 
 // ── 재능·장비 전투 효과(M4) ────────────────────────────────────────────────
@@ -1636,10 +1646,16 @@ function resistsDebuff(unit: Unit, rng: Rng): boolean {
   return immune > 0 && rng() * 100 < immune;
 }
 
-function evasionOf(unit: Unit, round: number): number {
-  let pct = kv(unit.kit, 'evasionPct');
-  if (unit.fx.evadeUntilRound >= round) pct += unit.fx.evadeBonusPct;
-  return Math.min(90, pct);
+/**
+ * 회피율(%) — 원작(장인은 디테일①): 회피는 출처마다 독립 판정이라 1-(1-a)(1-b)… 로 곱연산하고,
+ * 회피 무시도 각 회피율에 (1-무시) 를 곱해 줄인다.
+ */
+function evasionOf(unit: Unit, round: number, ignorePct = 0): number {
+  const parts = [...(ke(unit, 'evasionPct')?.parts ?? [])];
+  if (unit.fx.evadeUntilRound >= round && unit.fx.evadeBonusPct > 0) parts.push(unit.fx.evadeBonusPct);
+  const keep = Math.min(1, Math.max(0, 1 - ignorePct / 100));
+  const miss = parts.reduce((m, p) => m * (1 - Math.min(100, Math.max(0, p * keep)) / 100), 1);
+  return Math.min(90, (1 - miss) * 100);
 }
 
 function onEvade(unit: Unit): void {
