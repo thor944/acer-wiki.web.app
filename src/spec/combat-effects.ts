@@ -163,6 +163,31 @@ export const DYNAMIC_EFFECT_KINDS = [
   'shieldBreakSplashPct',
   /** 병과 압도의 공격력 ±% 를 value% 로 바꾼다(맥도) */
   'counterAtkPctSet',
+  // 영웅 재능 ④-2 창병 스킬(2026-12-27)
+  /** 장창 찌르기 회복을 이미 잃은 HP 의 value% 로 바꾼다 */
+  'skillHealMissingPct',
+  /** 액티브 스킬 시전 시 HP(%) 가장 낮은 아군이 잃은 HP 의 value% 회복 */
+  'skillHealLowestAlly',
+  /** 병종 스킬 사거리(투사 범위·난무 돌진 범위) +value 칸 */
+  'skillReachBonus',
+  /** 액티브 스킬로 처치하면 분노 +value */
+  'skillKillRage',
+  /** 긴창 전용 장비(아군 수 × 레벨)를 아군 value 명 기준으로 고정 */
+  'skillAlliesFixed',
+  /** 액티브 스킬 피해 +value% */
+  'skillDealtPct',
+  /** 무장 해제된 대상에게 주는 피해 +value% */
+  'dealtVsDisarmedPct',
+  /** 양손검 출혈 회복 비율을 value% 로 바꾼다 */
+  'bleedHealPctSet',
+  /** 출혈 대상의 HP 회복 -value% */
+  'bleedHealCutPct',
+  /** 난무 공격 단계 +value(대상마다 타격 횟수) */
+  'skillHitsBonus',
+  /** 난무 받아넘기기 확률 +value% */
+  'parryPctBonus',
+  /** 받아넘기기 후 분노 +value */
+  'rageOnParry',
 ] as const;
 
 export type StaticEffectKind = (typeof STATIC_EFFECT_KINDS)[number];
