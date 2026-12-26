@@ -608,6 +608,8 @@ export interface DraftState {
 
 export interface GameState {
   version: number;
+  /** 마지막 저장 실제 시각(epoch ms). 다시 켤 때 오프라인 정산에 쓴다(core/offline). */
+  savedAtMs?: number;
   /** 경제 규모(생산·비용 1/10 개편) 판. 없으면 개편 전 세이브 — 불러올 때 자원·자원 건물을 옮긴다. */
   econVersion?: number;
   seed: number;
