@@ -6,6 +6,7 @@ import { landStaminaCost, spendStamina, staminaNow } from './lands';
 import { rewardText } from './treasure';
 import { neighbors } from './mapgen';
 import { allyStepSpeedMul } from './embassy';
+import { policyValueByKind } from './management';
 import { teamRoom, teamRoomReason } from './tile-teams';
 import { idleSquads, liveSquads, marchCarries, squadAway, withSquads } from './squads';
 import {
@@ -208,13 +209,17 @@ export function planRoute(state: GameState, from: number, to: number, spt: numbe
   // 가속 구간이 붙는 끝: 출발 쪽이 거점·초소면 출발, 아니면 도착 쪽.
   const baseEnd = isBase(from) ? from : isBase(to) ? to : null;
   const leavingBase = baseEnd === from;
-  const link = baseLinkSpeedMul();
+  // 긴급 지원(정책): 요새(초소)와 거점 사이 배율을 최소 N배로.
+  const link = Math.max(baseLinkSpeedMul(), policyValueByKind(state, 'outpostLinkMul'));
+  // 급속 행군(정책): 행군 시간 -N%.
+  const hasten = Math.max(0.1, 1 - policyValueByKind(state, 'marchTimePct') / 100);
   /** baseEnd ↔ post 구간 배율 */
   const segmentMul = (post: number) => {
     const levelMul = baseEnd === capital ? outpostSpeedMul(postAt.get(post)) : 1;
     // 초소 → 본성 쪽도 같은 배율(초소 끝이 baseEnd 이고 반대 끝이 본성일 때)
     const other = post === capital ? outpostSpeedMul(postAt.get(baseEnd ?? -1)) : 1;
-    return Math.max(link, levelMul, other);
+    const emergency = baseEnd === capital || post === capital ? policyValueByKind(state, 'outpostLinkMul') : 0;
+    return Math.max(link, levelMul, other, emergency);
   };
 
   /** 경로의 칸별 시간: 가속 구간(거점·초소 쪽 끝 fastTiles 칸)과 거점 가속 구역 중 큰 배율을 쓴다. */
@@ -228,7 +233,7 @@ export function planRoute(state: GameState, from: number, to: number, spt: numbe
       const nearMul = nearCapitalMul(state, path[i]);
       if (nearMul > 1) near += 1;
       // 원교근공: 동맹 영지를 지나는 칸은 더 빠르다(정책 없거나 동맹 영지가 아니면 1)
-      steps.push(spt / (Math.max(fast ? outpostMul : 1, nearMul) * allyStepSpeedMul(state, path[i])));
+      steps.push((spt * hasten) / (Math.max(fast ? outpostMul : 1, nearMul) * allyStepSpeedMul(state, path[i])));
     }
     return { steps, near, seconds: steps.reduce((a, b) => a + b, 0) };
   };

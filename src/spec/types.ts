@@ -617,6 +617,15 @@ export type PolicyEffectKind =
   | 'productionPctIfAbove'
   | 'byproductPct'
   | 'diplomacy'
+  | 'marchTimePct'
+  | 'outpostLinkMul'
+  | 'lumberScrollChance'
+  | 'outpostLimitFlat'
+  | 'marketFeeDiscountPct'
+  | 'capitalFallReward'
+  | 'garrisonChestFlat'
+  | 'seasonScroll'
+  | 'seasonFixer'
   | 'inert';
 
 export interface PolicyEffectDef {

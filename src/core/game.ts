@@ -12,6 +12,7 @@ import {
   completeTrainings,
   hourlyProduction,
   storageCapFor,
+  policyValueByKind,
 } from './management';
 import { completeHoldingBuilds, emptyCastle, startSquare, syncCastleLayout, tileGuards, tileLevel, tileLevelLabel } from './territory';
 import { resolveMarches } from './march';
@@ -19,6 +20,7 @@ import { hitLandHp, landGarrisonSeconds } from './lands';
 import { fightingSquads } from './squads';
 import { pruneJointAttacks } from './joint-attack';
 import { grantCaptureChest, harvestChests } from './treasure';
+import { policyExtrasTick, primePolicyExtras } from './policy-extras';
 import { aiInterval } from './pace';
 import { completeHeals, emptyHospital } from './hospital';
 import { completePolicyResearch } from './policy-research';
@@ -560,7 +562,8 @@ export function claimTile(state: GameState, index: number, seed = state.seed, op
     text: `${tile.plot ? plotName(tile) : '땅'} 점령 (${tile.x}, ${tile.y})`,
     kind: 'capture',
   });
-  const chest = grantCaptureChest(state, index);
+  // 하늘의 은총(정책): 둔전을 마치고 점령하면 보물상자 +N
+  const chest = grantCaptureChest(state, index, opts.garrisonDone ? policyValueByKind(state, 'garrisonChestFlat') : 0);
   if (report && chest) report.chest = chest;
   return { state, report, claimed: true, chest };
 }
@@ -598,6 +601,7 @@ export { hourlyProduction, armyUpkeepPerHour };
 
 /** 시간 경과: 건설·모집·정책 완료 → 자원 생산 → 식량 소비 → AI 성장. */
 export function advanceTime(state: GameState, minutes: number, _mapSpec: MapSpec = specs.map): GameState {
+  if (state.phase === 'playing') primePolicyExtras(state);
   completeBuilds(state);
   completeRecruits(state);
   completeTrainings(state);
@@ -628,6 +632,8 @@ export function advanceTime(state: GameState, minutes: number, _mapSpec: MapSpec
   // v6: 이 시간 동안 도착한 행군(공격 → 전투 → 귀환)을 처리한다.
   resolveMarches(state);
   pruneJointAttacks(state);
+  // 정책 시간 보상(일타쌍피·튼튼한 기틀·벌목 달인·어부지리)
+  policyExtrasTick(state);
 
   aiTick(state, minutes);
   // 외교 턴(소문·오명·신뢰 회복·견제 연합·최후 경쟁)

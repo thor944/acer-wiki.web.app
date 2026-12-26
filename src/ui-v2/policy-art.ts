@@ -136,6 +136,16 @@ const KIND_ART: Record<string, string> = {
   freeCraftTokens: 'ingot',
   freeRecruitTokens: 'helmet',
   freeTrainTokens: 'levelUp',
+  // 원작 동일화 정책 ③-1
+  marchTimePct: 'march',
+  outpostLinkMul: 'march',
+  lumberScrollChance: 'levelUp',
+  outpostLimitFlat: 'hammer',
+  marketFeeDiscountPct: 'coin',
+  capitalFallReward: 'flag',
+  garrisonChestFlat: 'chest',
+  seasonScroll: 'levelUp',
+  seasonFixer: 'ingot',
   // 외교 정책(052~054): PNG 가 없는 스킨(default·steppe)의 자체 도트 바탕
   diplomacy: 'flag',
 };

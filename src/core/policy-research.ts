@@ -10,6 +10,7 @@ import {
   type Cost,
 } from './management';
 import type { GameState, PolicyResearchState } from './types';
+import { grantPolicyImmediate } from './policy-extras';
 
 /**
  * 연구소(관청) 정책 연구 — `management.json policy`, `buildings.research`.
@@ -139,6 +140,7 @@ export function completePolicyResearch(state: GameState): void {
     own.level = Math.min(RULES.maxLevel, Math.max(own.level, before) + 1);
     own.researchingUntil = null;
     grantPolicyTokens(state, own.id, before, effectivePolicyLevel(state, own.id));
+    grantPolicyImmediate(state, own.id, before);
     state.log.push({ at: state.clockMinutes, text: `${policyDef(own.id)?.name ?? own.id} Lv.${own.level} 연구 완료.`, kind: 'info' });
   }
 }

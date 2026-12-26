@@ -12,6 +12,7 @@ import {
   type Cost,
 } from './management';
 import { hashSeed, mulberry32, shuffle } from './rng';
+import { grantPolicyImmediate } from './policy-extras';
 import type { GameState, GovernanceState } from './types';
 
 /**
@@ -193,6 +194,7 @@ export function proclaimPolicy(state: GameState, policyId: string): ActionResult
   g.choices = [];
   g.resets = 0;
   grantPolicyTokens(state, policyId, before, effectivePolicyLevel(state, policyId));
+  grantPolicyImmediate(state, policyId, before);
   state.log.push({ at: state.clockMinutes, text: `내정: ${policyDef(policyId)?.name ?? policyId} 반포.`, kind: 'info' });
   // 다음 칸이 이미 열려 있으면 후보를 바로 준비한다.
   ensureGovernanceOffer(state);
