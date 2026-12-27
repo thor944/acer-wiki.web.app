@@ -1132,10 +1132,22 @@ export function simulateBattle(
 
   /** 재능 ④-1: 새로 쓰러진 유닛마다 적·아군 전사 반응(공격력·회복·최대 HP)을 한 번씩 낸다. */
   const fallen = new Set<string>();
+  /** 군기(장비): 전장에 떨어진 깃발 — 칸을 막고, 맞으면 HP -1, 주변 2칸 오라 */
+  const banners: Banner[] = [];
   const processDeaths = (round: number): void => {
     for (const dead of [...atk, ...def]) {
       if (dead.hp > 0 || fallen.has(dead.id)) continue;
       fallen.add(dead.id);
+      const drop = Math.round(kv(dead.kit, 'bannerDrop'));
+      if (drop > 0 && dead.spot) {
+        const cell = { col: dead.spot.col, row: dead.spot.row, r: 0 };
+        // 한 칸에는 군기 하나만
+        if (!banners.some((b) => b.hp > 0 && b.spot.col === cell.col && b.spot.row === cell.row)) {
+          const id = `banner:${dead.id}`;
+          banners.push({ id, side: dead.side, spot: cell, hp: drop });
+          push({ round, attacker: dead.id, attackerName: dead.name, target: id, targetName: '군기', damage: 0, skill: '군기', killed: false, action: 'debuff', path: [cell.col, cell.row] });
+        }
+      }
       onUnitDeath(dead, dead.side === 'attacker' ? atk : def, dead.side === 'attacker' ? def : atk, round, push);
     }
   };
@@ -1151,7 +1163,8 @@ export function simulateBattle(
     const others = [...squadUnits.values()]
       .filter((us) => us.some((u) => u.hp > 0) && us[0].spot && us[0].spot !== target.spot)
       .map((us) => us[0].spot as GridSpot)
-      .concat(obstacles);
+      .concat(obstacles)
+      .concat(banners.filter((b) => b.hp > 0).map((b) => b.spot));
     if (others.some((s) => gridGap(s, next) === 0)) return;
     target.spot.col = next.col;
     target.spot.row = next.row;
@@ -1218,6 +1231,13 @@ export function simulateBattle(
       : [];
 
     if (inRange.length === 0 && skillPool.length === 0) {
+      // 군기: 칠 적이 없으면 사거리(같은 줄) 안 적 군기를 친다 — 1타에 HP 1.
+      const flag = unit.spot ? banners.find((b) => b.hp > 0 && b.side !== unit.side && attackGap(unit.spot!, b.spot, lineOnly) <= unit.attackRange) : undefined;
+      if (flag) {
+        flag.hp -= 1;
+        push({ round, attacker: unit.id, attackerName: unit.name, target: flag.id, targetName: '군기', damage: 1, skill: null, killed: flag.hp <= 0, action: 'attack' });
+        return false;
+      }
       // 사거리 밖 — 부대가 이번 라운드에 아직 안 움직였으면 한 칸씩 걸어 사거리에 닿는 칸까지 간다.
       const squad = squadOf.get(unit);
       if (!unit.spot || !squad || squadMoved.get(squad) === round || pawnRooted(unit) || unit.fx.rootedUntil >= round || unit.moveRange <= 0) return false;
@@ -1226,7 +1246,8 @@ export function simulateBattle(
         .filter(([key, us]) => key !== squad && us[0].side === unit.side && squadAlive(key))
         .map(([, us]) => us[0].spot)
         .filter((p): p is GridSpot => !!p)
-        .concat(obstacles);
+        .concat(obstacles)
+        .concat(banners.filter((b) => b.hp > 0).map((b) => b.spot));
       const move = planMove(unit.spot, foeSpots, blocked, Math.max(1, unit.moveRange), unit.attackRange, lineOnly);
       if (move.path.length === 0) return false;
       squadMoved.set(squad, round);
@@ -1402,7 +1423,7 @@ export function simulateBattle(
         vsBuilding,
         selfIsolated: isolated(unit, ownSide),
         targetIsolated: isolated(target, enemySide),
-        bonusPct: bonusPcts ? bonusPcts[targetIdx] : 0,
+        bonusPct: (bonusPcts ? bonusPcts[targetIdx] : 0) + bannerAuraPct(unit, banners),
         pierce,
       });
       const leapExtra = leapMissingPct > 0 ? Math.round(((target.hpMax - target.hp) * leapMissingPct) / 100) : 0;
@@ -2125,6 +2146,26 @@ function skillReach(unit: Unit): number {
 
 const HEAVY_CROSSBOW = 'heavy_crossbow';
 
+/** 군기(장비) 전장 오브젝트. */
+interface Banner {
+  id: string;
+  side: Unit['side'];
+  spot: GridSpot;
+  hp: number;
+}
+
+/** 군기 오라(위키: 주변 2칸 아군 주는 피해 +20%, 적 주는 피해 -20%). 겹쳐도 진영별 1회(토르 기획안 가정값). */
+const BANNER_RANGE = 2;
+const BANNER_AURA_PCT = 20;
+function bannerAuraPct(unit: Unit, banners: readonly Banner[]): number {
+  if (!unit.spot || banners.length === 0) return 0;
+  const near = (b: Banner) => b.hp > 0 && gridGap(b.spot, unit.spot!) <= BANNER_RANGE;
+  let pct = 0;
+  if (banners.some((b) => b.side === unit.side && near(b))) pct += BANNER_AURA_PCT;
+  if (banners.some((b) => b.side !== unit.side && near(b))) pct -= BANNER_AURA_PCT;
+  return pct;
+}
+
 /** 사거리 안 가장 먼 대상부터 노리는 스킬(긴창 투사·창&방패 돌격). */
 const FARTHEST_FIRST: ReadonlySet<string> = new Set(['long_pike', 'spear_shield']);
 
@@ -2577,7 +2618,7 @@ function onUnitDeath(dead: Unit, ownSide: Unit[], enemySide: Unit[], round: numb
 }
 
 /** 테스트용: 재능 ④-1 훅(전투 밖에서 직접 확인). */
-export const talentHooks = { rageCap, isolated, shieldHitKit, onUnitDeath, skillReach, skillHitCount, healUnit, rageLocked, roundStartShieldFx, removeOneDebuff };
+export const talentHooks = { rageCap, isolated, shieldHitKit, onUnitDeath, skillReach, skillHitCount, healUnit, rageLocked, roundStartShieldFx, removeOneDebuff, bannerAuraPct };
 
 /** 액티브 스킬 시전 뒤 효과(개산부·사냥활·분노의 허리띠·무쇠망치). */
 function afterSkillKit(unit: Unit, hits: number, allies: Unit[], rng: Rng): void {

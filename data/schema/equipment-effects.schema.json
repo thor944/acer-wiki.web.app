@@ -248,7 +248,8 @@
             "dealtVsBurningPct",
             "chopDmgPct",
             "gearChopReserveBonusPct",
-            "sweepFarDealtPct"
+            "sweepFarDealtPct",
+            "bannerDrop"
           ]
         },
         "value": {

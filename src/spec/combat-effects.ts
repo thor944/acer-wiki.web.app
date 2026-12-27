@@ -245,6 +245,9 @@ export const DYNAMIC_EFFECT_KINDS = [
   'gearChopReserveBonusPct',
   /** 스위프 범위 안 가장 먼 대상 피해 +value% */
   'sweepFarDealtPct',
+  // 군기(일반 장비, 2026-12-27 토르 기획안 #233)
+  /** 군기: 전사하면 그 칸에 HP value(제작 굴림 [2-4]) 군기를 떨어뜨린다. 주변 2칸 아군 주는 피해 +20%, 적 주는 피해 -20% */
+  'bannerDrop',
 ] as const;
 
 export type StaticEffectKind = (typeof STATIC_EFFECT_KINDS)[number];
