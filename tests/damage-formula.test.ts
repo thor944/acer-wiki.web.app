@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { specs } from '../src/spec';
-import { makeUnit, simulateBattle } from '../src/core/battle';
+import { makeUnit, simulateBattle, takenMultipliers } from '../src/core/battle';
+import type { CombatEffect } from '../src/core/effects';
 
 import { soldierById, soldierLevelStats } from '../src/spec';
 import { mulberry32 } from '../src/core/rng';
@@ -45,5 +46,39 @@ describe('전투 계산식 원작 동일화', () => {
       return r.lines.find((l) => l.action === 'attack' && l.attacker.endsWith('#a'))!.damage;
     };
     expect(hit([{ kind: 'dealtPct', value: 50, scope: 'unit' }, { kind: 'dealtPct', value: 50, scope: 'unit' }])).toBe(hit([]) * 2);
+  });
+
+  // 원작 전투 메커니즘(대표 제공 화면, Muse #292)
+  it('피해 감소는 출처마다 곱연산, 받는 피해 증가는 합연산', () => {
+    expect(takenMultipliers([-30, -30, -20]).mul).toBeCloseTo(0.7 * 0.7 * 0.8, 10);
+    expect(takenMultipliers([30, 30, 20]).mul).toBeCloseTo(1.8, 10);
+    // 섞이면 (1+Σ증가) × Π(1-감소), 고정 피해용 up 은 증가분만
+    const m = takenMultipliers([20, -50]);
+    expect(m.mul).toBeCloseTo(1.2 * 0.5, 10);
+    expect(m.up).toBeCloseTo(1.2, 10);
+  });
+
+  const firstHit = (atk: CombatEffect[], def: CombatEffect[]) => {
+    const foe = makeUnit('long_spear', 6, 'defender', 'd', { effects: def });
+    foe.hp = foe.hpMax = 999999;
+    const me = makeUnit('long_spear', 6, 'attacker', 'a', { effects: atk });
+    me.atk *= 20;
+    const r = simulateBattle([me], [foe], specs.battle, mulberry32(1), { maxRounds: 3 });
+    return r.lines.find((l) => l.action === 'attack' && l.attacker.endsWith('#a'))!.damage;
+  };
+  const taken = (value: number): CombatEffect => ({ kind: 'takenPct', value, scope: 'unit' });
+
+  it('재능·장비 받는 피해 감소 30%·30%·20% = 원래의 39.2%(합연산 20% 아님)', () => {
+    const base = firstHit([], []);
+    const cut = firstHit([], [taken(-30), taken(-30), taken(-20)]);
+    expect(Math.abs(cut - base * 0.392)).toBeLessThanOrEqual(1);
+  });
+
+  it('고정 피해는 피해 감소를 받지 않고, 받는 피해 증가는 받는다', () => {
+    const fixed: CombatEffect[] = [{ kind: 'fixedConvertPct', value: 100, scope: 'unit' }];
+    const plain = firstHit(fixed, []);
+    expect(firstHit(fixed, [taken(-50)])).toBe(plain);
+    expect(firstHit(fixed, [taken(-30), taken(-30)])).toBe(plain);
+    expect(Math.abs(firstHit(fixed, [taken(50)]) - plain * 1.5)).toBeLessThanOrEqual(1);
   });
 });
