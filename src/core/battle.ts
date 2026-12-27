@@ -28,7 +28,7 @@ import {
 } from './pawn-skills';
 import type { BattleReport, BattleReportLine, BattleSummaryUnit } from './types';
 import type { Rng } from './rng';
-import { attackGap, gridGap, groupKeyOf, planMove, sceneBlockedCells, startSpots, type GridSpot } from './battle-grid';
+import { attackGap, gridGap, groupKeyOf, insideField, planMove, sceneBlockedCells, startSpots, type GridSpot } from './battle-grid';
 import {
   compileHeroRig,
   heroRegenPctMaxHp,
@@ -265,6 +265,18 @@ export interface UnitFx {
   blocks: number;
   /** 지속 시간이 있는 보호막(끝나면 남은 만큼 사라진다) */
   timedShields: Array<{ amt: number; until: number }>;
+  /** 궁병 ④-4: 독궁 중독(턴마다 최대 HP %, 회복 감소) — 대상마다 1개 */
+  poison: { pct: number; left: number; healCut: number } | null;
+  /** 사냥꾼 격려(공격력 +N, 대상마다 1번) */
+  encourageAtk: number;
+  encourageUntil: number;
+  encouraged: boolean;
+  /** 강화 쇠뇌: 활시위를 당겨 남은 사격 수 */
+  drawnShots: number;
+  /** 격퇴 뒤 이동 불가 */
+  rootedUntil: number;
+  /** 쇠뇌 사격 수(N발마다 추가 피해) */
+  shots: number;
 }
 
 export function freshFx(): UnitFx {
@@ -304,6 +316,13 @@ export function freshFx(): UnitFx {
     wardUntil: 0,
     blocks: 0,
     timedShields: [],
+    poison: null,
+    encourageAtk: 0,
+    encourageUntil: 0,
+    encouraged: false,
+    drawnShots: 0,
+    rootedUntil: 0,
+    shots: 0,
   };
 }
 
@@ -1121,6 +1140,26 @@ export function simulateBattle(
     }
   };
 
+  /** 격퇴: 공격자 반대쪽으로 1칸(큰 축 우선). 밀릴 칸이 전장 밖·다른 부대·장애물이면 제자리. 방어 자세·병기 제외. */
+  const knockback = (unit: Unit, target: Unit, round: number): void => {
+    if (!unit.spot || !target.spot || target.fx.stanceUntil >= round || target.classId === 'siege' || target.classId === 'building') return;
+    const dc = target.spot.col - unit.spot.col;
+    const dr = target.spot.row - unit.spot.row;
+    const step = Math.abs(dc) >= Math.abs(dr) ? { col: Math.sign(dc) || 1, row: 0 } : { col: 0, row: Math.sign(dr) || 1 };
+    const next = { col: target.spot.col + step.col, row: target.spot.row + step.row, r: target.spot.r };
+    if (!insideField(next)) return;
+    const others = [...squadUnits.values()]
+      .filter((us) => us.some((u) => u.hp > 0) && us[0].spot && us[0].spot !== target.spot)
+      .map((us) => us[0].spot as GridSpot)
+      .concat(obstacles);
+    if (others.some((s) => gridGap(s, next) === 0)) return;
+    target.spot.col = next.col;
+    target.spot.row = next.row;
+    const root = kv(unit.kit, 'knockbackRootRounds');
+    if (root > 0) for (const u of [...atk, ...def]) if (u.spot === target.spot) u.fx.rootedUntil = Math.max(u.fx.rootedUntil, round + root);
+    push({ round, attacker: unit.id, attackerName: unit.name, target: target.id, targetName: target.name, damage: 0, skill: '격퇴', killed: false, action: 'debuff' });
+  };
+
   /** 유닛 1명의 행동 1회. 상대 편이 전멸하면 true. */
   /** 대검 재시전 중인 유닛(연쇄 방지) */
   const recasting = new Set<string>();
@@ -1180,7 +1219,7 @@ export function simulateBattle(
     if (inRange.length === 0 && skillPool.length === 0) {
       // 사거리 밖 — 부대가 이번 라운드에 아직 안 움직였으면 한 칸씩 걸어 사거리에 닿는 칸까지 간다.
       const squad = squadOf.get(unit);
-      if (!unit.spot || !squad || squadMoved.get(squad) === round || pawnRooted(unit) || unit.moveRange <= 0) return false;
+      if (!unit.spot || !squad || squadMoved.get(squad) === round || pawnRooted(unit) || unit.fx.rootedUntil >= round || unit.moveRange <= 0) return false;
       const foeSpots = [...new Set(enemies.map((e) => e.spot).filter((p): p is GridSpot => !!p))];
       const blocked = [...squadUnits.entries()]
         .filter(([key, us]) => key !== squad && us[0].side === unit.side && squadAlive(key))
@@ -1223,10 +1262,51 @@ export function simulateBattle(
 
     const cooldown = specs.management.battle.skillCooldownRounds;
     const isSkill = skillReady && skillPool.length > 0;
+    // 강화 쇠뇌 시위 당기기(위키): 공격 전에 1턴 활시위를 당긴다(재능: 당긴 뒤 N턴 사격).
+    if (unit.soldierId === HEAVY_CROSSBOW) {
+      if (unit.fx.drawnShots <= 0) {
+        unit.fx.drawnShots = Math.max(1, kv(unit.kit, 'drawShots'));
+        push({ round, attacker: unit.id, attackerName: unit.name, target: unit.id, targetName: unit.name, damage: 0, skill: '시위 당기기', killed: false, action: 'skill' });
+        return false;
+      }
+      unit.fx.drawnShots -= 1;
+    }
     let coef = isSkill ? unit.skillCoef * skillHitCount(unit) : 1;
+    /** 대상별 계수(장궁 분산 사격: 첫 대상은 일반 공격, 추가 대상은 표의 %) */
+    let coefs: number[] | null = null;
+    let shotsFired = isSkill ? 0 : 1;
     const maxTargets = isSkill ? Math.max(1, unit.skillTargets + kv(unit.kit, 'skillTargetsBonus')) : 1;
     // 기본 공격은 같은 줄의 적, 스킬은 줄이 맞는 적을 먼저 두고 사거리 안 나머지(대각선 포함)까지.
     let targets = (isSkill ? skillPool : inRange).slice(0, maxTargets);
+    // 쇠뇌 연사(위키): 대상에게 N발 — 첫 발 A%, 후속 B%(재능: 횟수 +1, 확률 1발 더).
+    if (isSkill && unit.soldierId === SOLDIER_SKILLS.volley.soldierId) {
+      const text = skillLevelText(unit, SOLDIER_SKILLS.volley.skill);
+      const m = /(\d+)번 발사하며, 첫 공격은 (\d+)%.*?후속 공격은 (\d+)%/.exec(text);
+      if (m) {
+        const extraShot = ke(unit, 'extraShotPct');
+        const shots = Number(m[1]) + kv(unit.kit, 'skillHitsBonus') + (extraShot && rng() * 100 < extraShot.value ? 1 : 0);
+        coef = (Number(m[2]) + Number(m[3]) * Math.max(0, shots - 1)) / 100;
+        shotsFired = shots;
+      }
+      targets = targets.slice(0, 1);
+    }
+    // 장궁 분산 사격(위키): 대상 + 6칸 안 N명에게 추가 공격(표의 %). 재능: 확률로 1명 더.
+    if (isSkill && unit.soldierId === SOLDIER_SKILLS.scatter.soldierId) {
+      const m = /(\d+)칸 범위 내 대상 (\d+)명을 공격하여 (\d+)%/.exec(skillLevelText(unit, SOLDIER_SKILLS.scatter.skill));
+      if (m) {
+        const first = targets[0];
+        const bonus = ke(unit, 'extraTargetPct');
+        const count = Number(m[2]) + kv(unit.kit, 'skillTargetsBonus') + (bonus && rng() * 100 < bonus.value ? 1 : 0);
+        const extra = enemies
+          .filter((e) => e !== first && distanceBetween(unit, e, frontDistance, spacing) <= Number(m[1]))
+          .sort((a, b) => nearness(a, unit) - nearness(b, unit) || a.id.localeCompare(b.id))
+          .slice(0, count);
+        targets = [first, ...extra];
+        coefs = targets.map((_, i) => (i === 0 ? 1 : Number(m[3]) / 100));
+      }
+    }
+    // 독궁 독화살: 화살은 일반 공격 피해(표의 % 는 중독 수치라 계수가 아니다)
+    if (isSkill && unit.soldierId === SOLDIER_SKILLS.poison.soldierId) coef = 1;
     // 도끼&방패(위키): 사거리 안 무작위 대상 — 1칸 안이면 방패 공격(기절), 아니면 손도끼 투척(3칸 안으로 튕김).
     let bashStunPct = 0;
     if (isSkill && unit.soldierId === SOLDIER_SKILLS.hatchet.soldierId) {
@@ -1262,7 +1342,7 @@ export function simulateBattle(
 
     let hits = 0;
     let killedAny = false;
-    for (const target of targets) {
+    for (const [targetIdx, target] of targets.entries()) {
       // 창&방패 돌격 뒤 차단: 다음 공격 피해를 막아낸다.
       if (target.fx.blocks > 0) {
         target.fx.blocks -= 1;
@@ -1294,7 +1374,7 @@ export function simulateBattle(
       }
       hits += 1;
       const distance = distanceBetween(unit, target, frontDistance, spacing);
-      const damage = damageTo(unit, target, coef, rules, targetDefense, round, allies, sideRigs(enemySide), rng, burstBonus, {
+      const damage = damageTo(unit, target, coefs ? coefs[targetIdx] : coef, rules, targetDefense, round, allies, sideRigs(enemySide), rng, burstBonus, {
         distance,
         outnumbered,
         isSkill,
@@ -1333,6 +1413,20 @@ export function simulateBattle(
         if (heal > 0) healUnit(unit, heal, true);
       }
       onHit(unit, target, round, rng);
+      // 강화 쇠뇌(전용 무기): 최대 사거리의 대상을 1칸 격퇴
+      if (kv(unit.kit, 'knockbackAtMaxRange') > 0 && target.hp > 0 && distance >= unit.attackRange) knockback(unit, target, round);
+      // 쇠뇌 재능: N발마다 대상 최대 HP % 추가 피해
+      const nth = ke(unit, 'everyNthShotMaxHpPct');
+      if (nth && nth.everyRounds > 0 && target.hp > 0) {
+        const before = Math.floor(unit.fx.shots / nth.everyRounds);
+        unit.fx.shots += shotsFired;
+        const procs = Math.floor(unit.fx.shots / nth.everyRounds) - before;
+        const extra = Math.round(((target.hpMax * nth.value) / 100) * procs);
+        if (extra > 0) {
+          const dead = dealDamage(target, extra);
+          push({ round, attacker: unit.id, attackerName: unit.name, target: target.id, targetName: target.name, damage: extra, skill: '연사', killed: dead, action: 'attack' });
+        }
+      }
       if (bashStunPct > 0 && target.hp > 0 && rng() * 100 < bashStunPct && !resistsDebuff(target, rng)) {
         target.stunUntilRound = Math.max(target.stunUntilRound, round + 1);
       }
@@ -1606,6 +1700,13 @@ function kitOffensePct(attacker: Unit, target: Unit, round: number, ctx: DamageC
   if (nth && nth.everyRounds > 0 && (attacker.fx.attacks + 1) % nth.everyRounds === 0) pct += nth.value;
   if (ctx.isSkill) pct += kv(kit, 'dealtOnFullRagePct') + kv(kit, 'skillDealtPct');
   if (target.fx.disarmedUntil >= round) pct += kv(kit, 'dealtVsDisarmedPct');
+  if (target.fx.poison) pct += kv(kit, 'dealtVsPoisonedPct');
+  if (target.fx.fire) pct += kv(kit, 'dealtVsBurningPct');
+  // 강화 쇠뇌 끝까지 당기기(위키): 거리 1칸당 피해 +N%(재능: 항상 최대 사거리 기준)
+  if (attacker.soldierId === HEAVY_CROSSBOW) {
+    const per = skillLevelPct(attacker, '끝까지 당기기', /1칸당 피해 \+(\d+)%/);
+    pct += per * (kv(kit, 'drawMaxDistance') > 0 ? attacker.attackRange : Math.max(0, ctx.distance));
+  }
   if (ctx.targetIsolated) pct += kv(kit, 'dealtVsIsolatedPct');
   if (ctx.selfIsolated) pct += kv(kit, 'dealtWhenIsolatedPct');
   return pct;
@@ -1708,6 +1809,7 @@ function damageTo(
 
   const atkPower = attacker.atk + pawnOff.flat + counter.flatAtkBonus + buildingFlat + dynamicAtkFlat(attacker) + attacker.fx.killAtk +
     kv(attacker.kit, 'enemyDeathAtkFlat') * attacker.fx.deathAtkStacks +
+    (attacker.fx.encourageUntil >= round ? attacker.fx.encourageAtk : 0) +
     (target.atk * kv(attacker.kit, 'targetAtkBonusPct')) / 100;
   const scale = Math.max(0.1 * coef, coef + incPct / 100);
   const base = critMul * atkPower * atkMul * scale;
@@ -1793,7 +1895,7 @@ type PushLine = (line: BattleReportLine) => void;
 function healUnit(unit: Unit, amount: number, fromLifesteal = false): number {
   if (amount <= 0 || unit.hp <= 0) return 0;
   // 장검 재능: 출혈 중이면 회복 -N%
-  const cut = unit.fx.bleeds.reduce((m, b) => Math.max(m, b.healCut ?? 0), 0);
+  const cut = Math.max(unit.fx.bleeds.reduce((m, b) => Math.max(m, b.healCut ?? 0), 0), unit.fx.poison?.healCut ?? 0);
   const boosted = Math.round(amount * Math.max(0, 1 + (kv(unit.kit, 'healReceivedPct') - cut) / 100) * pawnHealMul(unit));
   const before = unit.hp;
   unit.hp = Math.min(unit.hpMax, unit.hp + boosted);
@@ -1824,6 +1926,9 @@ function resistsDebuff(unit: Unit, rng: Rng): boolean {
  */
 function evasionOf(unit: Unit, round: number, ignorePct = 0): number {
   const parts = [...(ke(unit, 'evasionPct')?.parts ?? [])];
+  // 쇠뇌 재능: 전속 장비 기본 회피 +N%(장비 회피가 있을 때만 — 첫 출처에 더한다)
+  const gearEvade = kv(unit.kit, 'gearEvasionBonusPct');
+  if (gearEvade > 0 && parts.length > 0) parts[0] += gearEvade;
   if (unit.fx.evadeUntilRound >= round && unit.fx.evadeBonusPct > 0) parts.push(unit.fx.evadeBonusPct);
   const keep = Math.min(1, Math.max(0, 1 - ignorePct / 100));
   const miss = parts.reduce((m, p) => m * (1 - Math.min(100, Math.max(0, p * keep)) / 100), 1);
@@ -1938,6 +2043,10 @@ const SOLDIER_SKILLS = {
   guardSword: { soldierId: 'greatsword_shield', skill: '수호의 검' },
   hatchet: { soldierId: 'axe_shield', skill: '손도끼 투척' },
   bash: { soldierId: 'axe_shield', skill: '방패 공격' },
+  volley: { soldierId: 'crossbow', skill: '연사' },
+  scatter: { soldierId: 'longbow', skill: '분산 사격' },
+  poison: { soldierId: 'poison_bow', skill: '독화살' },
+  encourage: { soldierId: 'hunter', skill: '격려' },
   disarm: { soldierId: 'ji_halberd', skill: '무장 해제' },
   chop: { soldierId: 'cavalry_saber', skill: '찍기' },
   fire: { soldierId: 'fire_bow', skill: '불화살' },
@@ -1967,6 +2076,7 @@ function skillLevelText(unit: Unit, skillName: string): string {
  */
 function skillReach(unit: Unit): number {
   let reach = unit.attackRange;
+  if (unit.soldierId === SOLDIER_SKILLS.scatter.soldierId) reach = Math.max(reach, skillLevelPct(unit, SOLDIER_SKILLS.scatter.skill, /(\d+)칸 범위 내 대상/));
   if (unit.soldierId === SOLDIER_SKILLS.charge.soldierId) reach = Math.max(reach, skillLevelPct(unit, SOLDIER_SKILLS.charge.skill, /(\d+)칸 내 가장 먼/));
   if (unit.soldierId === SOLDIER_SKILLS.quake.soldierId) reach = Math.max(reach, skillLevelPct(unit, SOLDIER_SKILLS.quake.skill, /(\d+)칸 내 최대/));
   if (unit.soldierId === SOLDIER_SKILLS.hatchet.soldierId) reach = Math.max(reach, skillLevelPct(unit, SOLDIER_SKILLS.hatchet.skill, /주변 (\d+)칸 범위/));
@@ -1974,6 +2084,8 @@ function skillReach(unit: Unit): number {
   if (unit.soldierId === SOLDIER_SKILLS.parry.soldierId) reach = Math.max(reach, skillLevelPct(unit, SOLDIER_SKILLS.parry.skill, /(\d+)칸 내 가장 많은/));
   return reach + kv(unit.kit, 'skillReachBonus');
 }
+
+const HEAVY_CROSSBOW = 'heavy_crossbow';
 
 /** 사거리 안 가장 먼 대상부터 노리는 스킬(긴창 투사·창&방패 돌격). */
 const FARTHEST_FIRST: ReadonlySet<string> = new Set(['long_pike', 'spear_shield']);
@@ -2014,6 +2126,23 @@ function castSupportSkill(unit: Unit, round: number, allies: Unit[], enemies: Un
     }
     return true;
   }
+  if (unit.soldierId === SOLDIER_SKILLS.encourage.soldierId) {
+    // 사냥꾼 격려(위키): 공격 범위 안 모든 아군 N턴 공격력 +M, 대상마다 1번, 병기 제외. 재능: +1턴, 확률로 디버프 1개 제거.
+    const m = /(\d+)턴 동안 공격력을 (\d+) 증가/.exec(skillLevelText(unit, SOLDIER_SKILLS.encourage.skill));
+    if (!m) return false;
+    const until = round + Number(m[1]) - 1 + kv(unit.kit, 'skillRoundsBonus');
+    const cleanse = kv(unit.kit, 'cleanseOnEncouragePct');
+    for (const ally of allies) {
+      if (ally.classId === 'siege' || nearness(ally, unit) > unit.attackRange) continue;
+      if (cleanse > 0 && hashChance(unit.id, ally.id, round) < cleanse) removeOneDebuff(ally, round);
+      if (ally.fx.encouraged) continue;
+      ally.fx.encouraged = true;
+      ally.fx.encourageAtk = Number(m[2]);
+      ally.fx.encourageUntil = until;
+      push({ round, attacker: unit.id, attackerName: unit.name, target: ally.id, targetName: ally.name, damage: 0, skill: unit.skillName, killed: false, action: 'skill' });
+    }
+    return true;
+  }
   if (unit.soldierId === SOLDIER_SKILLS.stance.soldierId) {
     const text = skillLevelText(unit, SOLDIER_SKILLS.stance.skill);
     const m = /(\d+)% 감소하고, (\d+)턴간/.exec(text);
@@ -2030,6 +2159,24 @@ function castSupportSkill(unit: Unit, round: number, allies: Unit[], enemies: Un
     return true;
   }
   return false;
+}
+
+/** 격려 디버프 제거 판정용 결정론 난수(전투 rng 순서를 건드리지 않는다). */
+function hashChance(a: string, b: string, round: number): number {
+  let h = 2166136261;
+  for (const ch of `${a}|${b}|${round}`) h = Math.imul(h ^ ch.charCodeAt(0), 16777619);
+  return ((h >>> 0) % 10000) / 100;
+}
+
+/** 디버프 1개 제거(기절 → 침묵 → 무장 해제·공격력 감소 → 중독 → 출혈 순). */
+function removeOneDebuff(unit: Unit, round: number): void {
+  if (unit.stunUntilRound >= round) unit.stunUntilRound = 0;
+  else if (unit.fx.silencedUntil >= round) unit.fx.silencedUntil = 0;
+  else if (unit.debuffAtkUntilRound >= round) {
+    unit.debuffAtkUntilRound = 0;
+    unit.fx.disarmedUntil = 0;
+  } else if (unit.fx.poison) unit.fx.poison = null;
+  else if (unit.fx.bleeds.length > 0) unit.fx.bleeds = unit.fx.bleeds.slice(1);
 }
 
 /** 턴 시작: 방어 자세 종료(재능 회복)·지속 보호막 만료. */
@@ -2118,6 +2265,13 @@ function kitDamageOverTime(acting: Unit[], enemies: Unit[], round: number, push:
       }
       if (fire.waning) fire.level -= 1;
       if (fire.level <= 0) unit.fx.fire = null;
+    }
+    if (unit.hp > 0 && unit.fx.poison) {
+      const p = unit.fx.poison;
+      const dmg = Math.max(1, Math.round((unit.hpMax * p.pct) / 100));
+      line(unit, dmg, dealDamage(unit, dmg), '중독');
+      p.left -= 1;
+      if (p.left <= 0) unit.fx.poison = null;
     }
     if (unit.hp > 0 && unit.fx.bleeds.length > 0) {
       for (const b of unit.fx.bleeds) {
@@ -2217,11 +2371,34 @@ function afterHitKit(unit: Unit, target: Unit, round: number, rng: Rng, ctx: Aft
     }
     // 화궁 불화살(위키): 대상 땅에 불 — 턴마다 [공격력 × Lv% × 불길 레벨] 고정 피해. 불길은 맞을 때마다 +1, 3 이면 줄어들다 꺼진다.
     if (unit.soldierId === SOLDIER_SKILLS.fire.soldierId && target.hp > 0) {
-      const pct = skillLevelPct(unit, SOLDIER_SKILLS.fire.skill, /공격력 × (\d+)%/);
-      const cur = target.fx.fire;
-      target.fx.fire = cur && !cur.waning
-        ? { ...cur, level: Math.min(3, cur.level + 1), waning: cur.level + 1 >= 3, dmgPerLevel: Math.max(cur.dmgPerLevel, (unit.atk * pct) / 100), src: unit.id }
-        : { level: 1, waning: false, dmgPerLevel: (unit.atk * pct) / 100, src: unit.id };
+      // 재능: 불길 최고 레벨 +1, 화염 피해 +%, 확률로 옆 칸 적에게 번짐
+      const pct = skillLevelPct(unit, SOLDIER_SKILLS.fire.skill, /공격력 × (\d+)%/) * (1 + kv(unit.kit, 'fireDmgPct') / 100);
+      const top = 3 + kv(unit.kit, 'fireMaxLevelBonus');
+      const ignite = (foe: Unit) => {
+        const cur = foe.fx.fire;
+        foe.fx.fire = cur && !cur.waning
+          ? { ...cur, level: Math.min(top, cur.level + 1), waning: cur.level + 1 >= top, dmgPerLevel: Math.max(cur.dmgPerLevel, (unit.atk * pct) / 100), src: unit.id }
+          : { level: 1, waning: false, dmgPerLevel: (unit.atk * pct) / 100, src: unit.id };
+      };
+      ignite(target);
+      const spread = kv(unit.kit, 'fireSpreadPct');
+      if (spread > 0 && rng() * 100 < spread) {
+        const next = ctx.enemies
+          .filter((e) => e !== target && e.hp > 0 && nearness(e, target) <= 1)
+          .sort((a, b) => nearness(a, target) - nearness(b, target) || a.id.localeCompare(b.id))[0];
+        if (next) ignite(next);
+      }
+    }
+    // 독궁 독화살(위키): 턴마다 [N% × 최대 HP] 고정 피해, 3턴 회복 -M%. 대상마다 1개(새로 걸면 갱신).
+    if (unit.soldierId === SOLDIER_SKILLS.poison.soldierId && target.hp > 0) {
+      const m = /\[([\d.]+)% × 최대 HP\].*?(\d+)턴 동안 해당 대상의 HP 회복량 -(\d+)%/.exec(skillLevelText(unit, SOLDIER_SKILLS.poison.skill));
+      if (m && !resistsDebuff(target, rng)) {
+        target.fx.poison = {
+          pct: Number(m[1]) * (1 + kv(unit.kit, 'poisonDmgPct') / 100),
+          left: Number(m[2]),
+          healCut: Number(m[3]) + kv(unit.kit, 'poisonHealCutPct'),
+        };
+      }
     }
     // 장검 폭풍참(위키): 출혈 — 턴마다 같은 계수의 공격력 기반 고정 피해, 3턴.
     if (unit.soldierId === STORM_SLASH.soldierId && unit.skillName === STORM_SLASH.skill) {
@@ -2242,7 +2419,7 @@ function afterHitKit(unit: Unit, target: Unit, round: number, rng: Rng, ctx: Aft
       if (m) addTimedShield(unit, Math.round((ctx.damage * Number(m[2])) / 100), round + Number(m[1]) - 1);
     }
     const stun = unit.soldierId === SOLDIER_SKILLS.hatchet.soldierId ? undefined : ke(unit, 'skillStunChancePct');
-    if (stun && rng() * 100 < stun.value && !resistsDebuff(target, rng)) {
+    if (stun && rng() * 100 < stun.value + kv(unit.kit, 'gearStunBonusPct') && !resistsDebuff(target, rng)) {
       target.stunUntilRound = Math.max(target.stunUntilRound, round + Math.max(1, stun.rounds));
     }
     const disarm = ke(unit, 'skillDisarmPct');
@@ -2360,7 +2537,7 @@ function onUnitDeath(dead: Unit, ownSide: Unit[], enemySide: Unit[], round: numb
 }
 
 /** 테스트용: 재능 ④-1 훅(전투 밖에서 직접 확인). */
-export const talentHooks = { rageCap, isolated, shieldHitKit, onUnitDeath, skillReach, skillHitCount, healUnit, rageLocked, roundStartShieldFx };
+export const talentHooks = { rageCap, isolated, shieldHitKit, onUnitDeath, skillReach, skillHitCount, healUnit, rageLocked, roundStartShieldFx, removeOneDebuff };
 
 /** 액티브 스킬 시전 뒤 효과(개산부·사냥활·분노의 허리띠·무쇠망치). */
 function afterSkillKit(unit: Unit, hits: number, allies: Unit[], rng: Rng): void {

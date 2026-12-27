@@ -203,6 +203,41 @@ export const DYNAMIC_EFFECT_KINDS = [
   'nextAttackOnHitTakenSet',
   /** 손도끼 튕김 +value 회 */
   'skillBounceBonus',
+  // 영웅 재능 ④-4 궁병 스킬(2026-12-27)
+  /** 강화 쇠뇌(전용 무기): 최대 사거리의 대상을 1칸 격퇴(방어 자세·병기 제외) */
+  'knockbackAtMaxRange',
+  /** 격퇴한 대상은 value 턴 동안 이동 불가 */
+  'knockbackRootRounds',
+  /** 강화 쇠뇌 활시위를 당긴 뒤 value 턴 사격 */
+  'drawShots',
+  /** 끝까지 당기기를 항상 최대 사거리 기준으로 계산 */
+  'drawMaxDistance',
+  /** 격려 시 아군마다 value% 확률로 디버프 1개 제거 */
+  'cleanseOnEncouragePct',
+  /** 중독된 대상에게 주는 피해 +value% */
+  'dealtVsPoisonedPct',
+  /** 중독 피해 +value% */
+  'poisonDmgPct',
+  /** 중독 대상 회복 감소 +value% */
+  'poisonHealCutPct',
+  /** 전용 장비 마비(기절) 확률 +value%(장비가 있을 때만) */
+  'gearStunBonusPct',
+  /** 연사 시 value% 확률로 1발 더 */
+  'extraShotPct',
+  /** everyRounds 발마다 대상 최대 HP value% 추가 피해 */
+  'everyNthShotMaxHpPct',
+  /** 전용 장비 회피 확률 +value%(장비가 있을 때만) */
+  'gearEvasionBonusPct',
+  /** 분산 사격 시 value% 확률로 대상 1명 추가 */
+  'extraTargetPct',
+  /** 불길 최고 레벨 +value */
+  'fireMaxLevelBonus',
+  /** 화염(불길) 피해 +value% */
+  'fireDmgPct',
+  /** 불화살이 value% 확률로 대상 옆(1칸) 적에게도 번진다 */
+  'fireSpreadPct',
+  /** 불길 안의 대상에게 주는 피해 +value% */
+  'dealtVsBurningPct',
 ] as const;
 
 export type StaticEffectKind = (typeof STATIC_EFFECT_KINDS)[number];

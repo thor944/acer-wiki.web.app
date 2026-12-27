@@ -228,7 +228,24 @@
             "skillRageCutPct",
             "breakthroughFullPct",
             "nextAttackOnHitTakenSet",
-            "skillBounceBonus"
+            "skillBounceBonus",
+            "knockbackAtMaxRange",
+            "knockbackRootRounds",
+            "drawShots",
+            "drawMaxDistance",
+            "cleanseOnEncouragePct",
+            "dealtVsPoisonedPct",
+            "poisonDmgPct",
+            "poisonHealCutPct",
+            "gearStunBonusPct",
+            "extraShotPct",
+            "everyNthShotMaxHpPct",
+            "gearEvasionBonusPct",
+            "extraTargetPct",
+            "fireMaxLevelBonus",
+            "fireDmgPct",
+            "fireSpreadPct",
+            "dealtVsBurningPct"
           ]
         },
         "value": {

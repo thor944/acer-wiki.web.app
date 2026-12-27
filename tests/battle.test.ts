@@ -48,7 +48,8 @@ describe('턴제 오토배틀 (MVP 규칙)', () => {
     const defender = makeUnit('sword_shield', 1, 'defender', 'd');
     expect(attacker.rage).toBeNull();
     const report = simulateBattle([attacker], [defender], specs.battle, rng());
-    expect(report.lines.filter((l) => l.attacker === 'heavy_crossbow#a').every((l) => l.skill === null)).toBe(true);
+    // 시위 당기기(패시브: 공격 전 1턴 당김)만 줄에 남고 액티브 스킬은 없다.
+    expect(report.lines.filter((l) => l.attacker === 'heavy_crossbow#a').every((l) => l.skill === null || l.skill === '시위 당기기')).toBe(true);
   });
 
   it('공격 속도가 높은 유닛이 먼저 때린다 (같은 턴 안에서)', () => {

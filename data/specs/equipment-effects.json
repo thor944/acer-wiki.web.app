@@ -11,7 +11,7 @@
   ],
   "coverage": {
     "total": 66,
-    "mapped": 64
+    "mapped": 65
   },
   "items": [
     {
@@ -57,8 +57,14 @@
       "name": "강화 쇠뇌",
       "kind": "exclusive",
       "source": "끝까지 당기기 : 최대 사거리 내에 있는 대상을 1칸 격퇴시킨다. (방어 자세 상태의 대상 및 병기 제외)",
-      "effects": [],
-      "inert": "격퇴(칸 밀어내기)는 그리드 전장(칸 단위 배치) 단계에서 연결합니다"
+      "effects": [
+        {
+          "kind": "knockbackAtMaxRange",
+          "scope": "unit",
+          "value": 1,
+          "note": "최대 사거리에 있는 대상만, 밀릴 칸이 막히면 제자리(토르 기획안 #233)"
+        }
+      ]
     },
     {
       "id": "ex_004",
