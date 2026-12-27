@@ -296,6 +296,15 @@ WHOLE = [
     (rf"^(병사\(화궁\))가 주는 화염 피해 \+{N}%$", lambda m: (subj(m[1]), [eff("fireDmgPct", num(m[2]))])),
     (rf"^(병사\(화궁\))가 불화살 발사 시 {N}% 확률로 공격이 적군 방향으로 1칸 확산된다$", lambda m: (subj(m[1]), [eff("fireSpreadPct", num(m[2]))])),
     (rf"^아군 화염 효과 안의 대상에게 입히는 피해가 {N}% 증가한다$", lambda m: ({"scope": "army"}, [eff("dealtVsBurningPct", num(m[1]))])),
+    # ── 재능 ④-5 기병 스킬(2026-12-27): 도약 베기·찍기·충돌·스위프 ──
+    (rf"^(기병\(검\))의 전용 스킬 도약 베기의 연속 발동 확률 \+{N}%$", lambda m: (subj(m[1]), [eff("skillKillRecastPct", num(m[2]))])),
+    (rf"^(기병\(검\))의 도약 베기 범위 \+{N}$", lambda m: (subj(m[1]), [eff("skillReachBonus", num(m[2]))])),
+    (rf"^(기병\(대도\))의 찍기 피해 \+{N}%$", lambda m: (subj(m[1]), [eff("chopDmgPct", num(m[2]))])),
+    (rf"^(기병\(대도\))의 전용 장비 변경 시 보류되는 피해 \+{N}%$", lambda m: (subj(m[1]), [eff("gearChopReserveBonusPct", num(m[2]))])),
+    (rf"^(기병\(중기병\))이 충돌로 부여하는 기절 효과 지속 시간 \+{N}턴$", lambda m: (subj(m[1]), [eff("skillRoundsBonus", num(m[2]))])),
+    (rf"^(중기병)의 충돌 피해가 {N}% 증가한다$", lambda m: (subj(m[1]), [eff("skillDealtPct", num(m[2]))])),
+    (rf"^(기병\(창\))이 스위프 시전 시 공격 범위 내 가장 먼 대상에게 주는 피해 \+{N}%$", lambda m: (subj(m[1]), [eff("sweepFarDealtPct", num(m[2]))])),
+    (rf"^(기병\(창\))이 스위프 시전 시 흡혈률이 {N}% 증가한다$", lambda m: (subj(m[1]), [eff("skillLifestealPct", num(m[2]))])),
 ]
 
 

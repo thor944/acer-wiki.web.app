@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { specs } from '../src/spec';
-import { makeBeastUnit, makeUnit, simulateBattle, type Unit } from '../src/core/battle';
+import { makeBeastUnit, makeUnit, simulateBattle, talentHooks, type Unit } from '../src/core/battle';
 import { mulberry32 } from '../src/core/rng';
 import { attackGap, gridGap, groupKeyOf, inLine, insideField, planMove, startSpots, stepsToStrike } from '../src/core/battle-grid';
 import { soldierById } from '../src/spec';
@@ -144,12 +144,21 @@ function checkReport(report: BattleReport, units: Unit[]): { moves: number; atta
         const aliveOther = units.some((u) => groupKeyOf(u.side, u.id) === other && !dead.has(u.id));
         if (aliveOther) expect(gridGap(cur, p)).toBeGreaterThan(0);
       }
+    } else if (l.skill === '격퇴' && l.path) {
+      // 격퇴(강화 쇠뇌·충돌): 대상 부대가 1칸 밀려난다
+      const key = keyOf(l.target);
+      const cur = pos.get(key)!;
+      const next = { col: l.path[0], row: l.path[1], r: cur.r };
+      expect(Math.abs(next.col - cur.col) + Math.abs(next.row - cur.row)).toBe(1);
+      expect(insideField(next)).toBe(true);
+      pos.set(key, next);
     } else if ((l.action === 'attack' || l.action === 'skill') && l.target && byId.has(l.target) && byId.get(l.target)!.side !== byId.get(l.attacker)!.side) {
       attacks += 1;
       const a = byId.get(l.attacker)!;
       const gap = gridGap(pos.get(keyOf(l.attacker))!, pos.get(keyOf(l.target))!);
       // 일반 공격·스킬은 사거리 안에서만(주기 광역 효과 등 영웅 효과 줄은 skill 이름이 영웅 스킬이라 제외하지 않는다 — 이 전투엔 영웅이 없다)
-      expect(gap).toBeLessThanOrEqual(a.attackRange);
+      // 병종 스킬은 스킬 사거리(투사·난무 돌진·충돌 등 — 위키 레벨 표)까지
+      expect(gap).toBeLessThanOrEqual(l.action === 'skill' ? talentHooks.skillReach(a) : a.attackRange);
       // 기본 공격은 대각선·비스듬한 적을 못 친다 — 같은 가로줄·세로줄만(스킬은 스킬 특성대로라 줄 제한 없음)
       if (l.action === 'attack') expect(inLine(pos.get(keyOf(l.attacker))!, pos.get(keyOf(l.target))!)).toBe(true);
     }
