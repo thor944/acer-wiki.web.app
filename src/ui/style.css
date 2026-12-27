@@ -1632,7 +1632,10 @@ button:disabled {
   box-shadow: 0 1px 0 rgba(107, 78, 56, 0.28);
 }
 
+/* 제목 화면 버튼 줄: `.controls`(HUD 하단 고정 줄, absolute) 를 물려받지 않고 시트 안 흐름에 둔다 —
+   그대로 두면 '불러오기' 가 마지막 난이도 카드 위에 겹친다(뮤즈 구동 검수 2026-12-28). */
 .title-actions {
+  position: static;
   justify-content: center;
 }
 

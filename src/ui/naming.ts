@@ -126,6 +126,13 @@ function hasFinalConsonant(word: string): boolean {
   return (last - 0xac00) % 28 !== 0;
 }
 
+/** '을(를)'·'이(가)'·'은(는)'·'과(와)' 같은 겸용 조사를 단어 받침에 맞춰 하나로 고른다. 겸용 표기가 아니면 그대로. */
+export function particleFor(word: string, particle: string): string {
+  const m = /^(.)\((.)\)$/.exec(particle);
+  if (!m) return particle;
+  return hasFinalConsonant(word) ? m[1] : m[2];
+}
+
 function withParticle(word: string, original: string, particle: string | undefined): string {
   if (!particle) return word;
   const pair = PARTICLE_PAIRS[particle];
