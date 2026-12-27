@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { specs } from '../src/spec';
-import { makeUnit, simulateBattle, takenMultipliers } from '../src/core/battle';
+import { makeUnit, simulateBattle, takenMultipliers, talentHooks } from '../src/core/battle';
 import type { CombatEffect } from '../src/core/effects';
 
 import { soldierById, soldierLevelStats } from '../src/spec';
@@ -80,5 +80,19 @@ describe('전투 계산식 원작 동일화', () => {
     expect(firstHit(fixed, [taken(-50)])).toBe(plain);
     expect(firstHit(fixed, [taken(-30), taken(-30)])).toBe(plain);
     expect(Math.abs(firstHit(fixed, [taken(50)]) - plain * 1.5)).toBeLessThanOrEqual(1);
+  });
+
+  it('회피는 장비 판정 후 스킬 판정: 장비·재능 회피를 따로 묶는다', () => {
+    const gear: CombatEffect = { kind: 'evasionPct', value: 30, scope: 'unit', origin: 'equipment' };
+    const talent: CombatEffect = { kind: 'evasionPct', value: 50, scope: 'unit' };
+    const u = makeUnit('heavy_shield', 6, 'defender', 'd', { effects: [gear, talent, { kind: 'gearEvasionBonusPct', value: 10, scope: 'unit' }] });
+    // 전속 장비 회피 보너스는 장비 묶음에만
+    expect(talentHooks.evasionOf(u, 1)).toEqual({ gear: 40, skill: 50 });
+    // 회피 무시 50% 는 두 묶음 모두 반으로
+    const ignored = talentHooks.evasionOf(u, 1, 50);
+    expect(ignored.gear).toBeCloseTo(20, 9);
+    expect(ignored.skill).toBeCloseTo(25, 9);
+    const noGear = makeUnit('heavy_shield', 6, 'defender', 'e', { effects: [talent, { kind: 'gearEvasionBonusPct', value: 10, scope: 'unit' }] });
+    expect(talentHooks.evasionOf(noGear, 1)).toEqual({ gear: 0, skill: 50 });
   });
 });

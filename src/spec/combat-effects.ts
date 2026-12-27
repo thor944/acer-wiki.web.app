@@ -277,4 +277,6 @@ export interface CombatEffect {
   chanceRange?: [number, number];
   extraRange?: [number, number];
   note?: string;
+  /** 런타임 출처 표시(데이터 JSON 에는 없다): 장비 효과면 'equipment' — 회피는 장비 판정 → 스킬 판정 순서. */
+  origin?: 'equipment';
 }
