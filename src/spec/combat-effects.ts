@@ -188,6 +188,21 @@ export const DYNAMIC_EFFECT_KINDS = [
   'parryPctBonus',
   /** 받아넘기기 후 분노 +value */
   'rageOnParry',
+  // 영웅 재능 ④-3 방패병 스킬(2026-12-27)
+  /** 병종 스킬 지속 +value 턴(방어 자세·침묵) */
+  'skillRoundsBonus',
+  /** 방어 자세가 끝나면 잃은 HP 의 value% 회복 */
+  'stanceEndHealPct',
+  /** 돌격 뒤 막아내는 공격 횟수 +value */
+  'blockBonus',
+  /** 지진 해머 대상의 현재 분노 -value% */
+  'skillRageCutPct',
+  /** 돌파가 최대 스택이면 공격력 +value%, HP +extra% */
+  'breakthroughFullPct',
+  /** 검&방패 전용 장비(피격마다 다음 공격 +%) 를 value% 로 바꾼다 */
+  'nextAttackOnHitTakenSet',
+  /** 손도끼 튕김 +value 회 */
+  'skillBounceBonus',
 ] as const;
 
 export type StaticEffectKind = (typeof STATIC_EFFECT_KINDS)[number];

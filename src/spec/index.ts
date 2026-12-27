@@ -146,7 +146,10 @@ export function activeSkill(soldier: Soldier): Soldier['skills'][number] | null 
 export function activeSkillTargets(soldier: Soldier, cap: number = Infinity): number {
   const skill = activeSkill(soldier);
   if (!skill) return 1;
-  const m = /최대\s*(\d+)\s*(?:개|명|기)?\s*대상/.exec(skill.description) ?? /(\d+)\s*(?:개|명)\s*대상/.exec(skill.description);
+  // 설명이 비어 있으면 레벨 표 마지막 행 문장에서 읽는다(쌍창 난무·망치&방패 지진 해머 등).
+  const last = skill.levels && skill.levels.length > 0 ? Object.values(skill.levels[skill.levels.length - 1]).join(' ') : '';
+  const text = skill.description || last;
+  const m = /최대\s*(\d+)\s*(?:개|명|기)?\s*(?:의\s*)?대상/.exec(text) ?? /(\d+)\s*(?:개|명)\s*대상/.exec(text);
   return Math.max(1, Math.min(cap, m ? Number(m[1]) : 1));
 }
 

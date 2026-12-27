@@ -315,11 +315,16 @@ export function resolveBattle(
   });
   // 리플레이용 출전 명단(기록 전용 — 전투 결과·난수 순서와 무관)
   attachRoster(report, attacker.units, defender.units);
+  // 검&방패 견습 용사(위키): 멧돼지 기사를 처치할 때마다 돌파 1스택(모든 검&방패)
+  const boarKills = defender.units.filter((u) => u.soldierId === BOAR_KNIGHT && report.lines.some((l) => l.killed && l.target === u.id)).length;
+  if (boarKills > 0) state.breakthroughStacks = (state.breakthroughStacks ?? 0) + boarKills;
   applyAttackerLosses(state, report.attackerLosses);
   state.lastReport = report;
   recordBattle(state, report, tile.index);
   return report;
 }
+
+const BOAR_KNIGHT = 'beast:멧돼지 기사';
 
 /** 앞 부대부터 손실을 반영한다(전장에서 앞줄이 먼저 쓰러진다). */
 export function applyAttackerLosses(state: GameState, losses: number): void {

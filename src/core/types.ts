@@ -686,4 +686,6 @@ export interface GameState {
   /** 세션 메모리 전용: 전투 보고 기록(최근 것부터). 세이브에 넣지 않는다. */
   battleLog?: BattleLogEntry[];
   battleSeq?: number;
+  /** 검&방패 견습 용사: 멧돼지 기사 처치 누적(돌파 스택, 레벨별 상한은 쓸 때 자른다) */
+  breakthroughStacks?: number;
 }

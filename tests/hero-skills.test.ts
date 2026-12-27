@@ -131,7 +131,12 @@ describe('발동 효과(주기·중첩·처형)', () => {
       defenderCount: 2,
       seed: 5,
     });
-    expect(damageBy(debuffed, 'cavalry_axe')).toBeGreaterThan(damageBy(control, 'cavalry_axe'));
+    // 피해 합은 처치가 빨라지면(칼&방패 보호막이 덜 걸리면) 줄 수 있어 타격당 평균으로 비교한다.
+    const perHit = (r: ReturnType<typeof fight>) => {
+      const hits = r.lines.filter((l) => l.damage > 0 && l.attacker.startsWith('cavalry_axe#'));
+      return hits.reduce((n, l) => n + l.damage, 0) / Math.max(1, hits.length);
+    };
+    expect(perHit(debuffed)).toBeGreaterThan(perHit(control));
   });
 
   it('재기(맹획)가 피격을 거듭할수록 주는 피해를 올린다', () => {
