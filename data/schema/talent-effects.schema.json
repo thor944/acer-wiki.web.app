@@ -210,7 +210,19 @@
             "evadeBuildingPct",
             "shieldStealPct",
             "shieldBreakSplashPct",
-            "counterAtkPctSet"
+            "counterAtkPctSet",
+            "skillHealMissingPct",
+            "skillHealLowestAlly",
+            "skillReachBonus",
+            "skillKillRage",
+            "skillAlliesFixed",
+            "skillDealtPct",
+            "dealtVsDisarmedPct",
+            "bleedHealPctSet",
+            "bleedHealCutPct",
+            "skillHitsBonus",
+            "parryPctBonus",
+            "rageOnParry"
           ]
         },
         "value": {

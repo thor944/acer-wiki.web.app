@@ -231,6 +231,28 @@ WHOLE = [
      lambda m: (subj(m[1]), [eff("shieldBreakSplashPct", num(m[4]), extra=num(m[2]), targets=int(num(m[3])))])),
     (rf"^(병사\(맥도\))의 기병 압도 효과를 {N}%\(으\)로 변경한다$",
      lambda m: (subj(m[1]), [eff("counterAtkPctSet", num(m[2]))])),
+    # ── 재능 ④-2 창병 스킬(2026-12-27): 찌르기·투사·무장 해제·폭풍참 출혈·난무 ──
+    (rf"^(병사\(장창\))가 찌르기 공격 시전 시, HP 회복 효과는 \[{N}%\*이미 손실한 HP\]에 해당하는 값으로 변경된다$",
+     lambda m: (subj(m[1]), [eff("skillHealMissingPct", num(m[2]))])),
+    (rf"^(병사\(장창\))가 찌르기 공격 시전 시, 소속 군대 중 HP\(%\)가 가장 낮은 병사에게 손실된 HP의 {N}%에 해당하는 HP를 회복시킨다$",
+     lambda m: (subj(m[1]), [eff("skillHealLowestAlly", num(m[2]))])),
+    (rf"^(병사\(긴창\)) 투사 범위 \+{N}$", lambda m: (subj(m[1]), [eff("skillReachBonus", num(m[2]))])),
+    (rf"^(병사\(긴창\))가 투사 공격으로 대상을 처치한 후 분노치 \+{N}$", lambda m: (subj(m[1]), [eff("skillKillRage", num(m[2]))])),
+    (rf"^(병사\(긴창\))의 전용 장비 효과는 고정적으로 {N}명의 병사를 기준으로 계산된다$",
+     lambda m: (subj(m[1]), [eff("skillAlliesFixed", num(m[2]))])),
+    (rf"^(병사\(긴창\))의 투창 피해 \+{N}%$", lambda m: (subj(m[1]), [eff("skillDealtPct", num(m[2]))])),
+    (rf"^전체 아군이 무장 해제된 대상에게 주는 피해 \+{N}%$",
+     lambda m: ({"scope": "army"}, [eff("dealtVsDisarmedPct", num(m[1]))])),
+    (rf"^(병사\(장검\)) 전용 장비 효과가 피해량의 {N}%에 해당하는 HP를 회복하는 것으로 변경된다$",
+     lambda m: (subj(m[1]), [eff("bleedHealPctSet", num(m[2]))])),
+    (rf"^(병사\(장검\))가 출혈 효과 부여 시, 추가로 대상의 HP 회복 효과를 {N}% 차감한다$",
+     lambda m: (subj(m[1]), [eff("bleedHealCutPct", num(m[2]))])),
+    (rf"^(병사\(쌍창\)) 난무 공격 단계 \+{N}$", lambda m: (subj(m[1]), [eff("skillHitsBonus", num(m[2]))])),
+    (rf"^(병사\(쌍창\))가 난무 시전 후 공격 받아넘기기 확률 \+{N}%$", lambda m: (subj(m[1]), [eff("parryPctBonus", num(m[2]))])),
+    (rf"^(병사\(쌍창\))가 난무 시전 후 공격 받아넘기기 확률이 {N}% 증가하고, 받아넘기기 후 분노치가 {N} 증가한다$",
+     lambda m: (subj(m[1]), [eff("parryPctBonus", num(m[2])), eff("rageOnParry", num(m[3]))])),
+    (rf"^(병사\(쌍창\))의 난무 돌진 범위 \+{N}$", lambda m: (subj(m[1]), [eff("skillReachBonus", num(m[2]))])),
+    (rf"^(병사\(쌍창\))의 난무 피해 \+?{N}%$", lambda m: (subj(m[1]), [eff("skillDealtPct", num(m[2]))])),
 ]
 
 
