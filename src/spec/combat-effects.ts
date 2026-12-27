@@ -238,6 +238,13 @@ export const DYNAMIC_EFFECT_KINDS = [
   'fireSpreadPct',
   /** 불길 안의 대상에게 주는 피해 +value% */
   'dealtVsBurningPct',
+  // 영웅 재능 ④-5 기병 스킬(2026-12-27)
+  /** 대도 찍기 피해 +value% */
+  'chopDmgPct',
+  /** 언월도(전용 무기) 찍기 비축 +value%(장비가 있을 때만) */
+  'gearChopReserveBonusPct',
+  /** 스위프 범위 안 가장 먼 대상 피해 +value% */
+  'sweepFarDealtPct',
 ] as const;
 
 export type StaticEffectKind = (typeof STATIC_EFFECT_KINDS)[number];

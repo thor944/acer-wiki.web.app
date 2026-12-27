@@ -516,6 +516,28 @@ export function buildReplayTimeline(report: BattleReport, timing: ReplayTiming =
       i = j;
       continue;
     }
+    // 격퇴(강화 쇠뇌·충돌): 밀려난 부대를 한 칸 옮긴다(path = 밀려난 칸).
+    if (first.skill === '격퇴' && target && first.path && first.path.length >= 2 && cellNow.has(target)) {
+      cellNow.set(target, { col: first.path[0], row: toScreenRow(first.path[1]) });
+      const duration = durationOf('move', timing);
+      events.push({
+        at: clock,
+        duration,
+        round: first.round,
+        kind: 'move',
+        actor: target,
+        target: null,
+        amount: 0,
+        kills: 0,
+        skill: '격퇴',
+        projectile: null,
+        text: null,
+        after: stateOf([target]),
+      });
+      clock += duration;
+      i = j;
+      continue;
+    }
     const touched = new Set<string>();
     // 부대 전진은 라운드당 한 걸음(유닛마다 한 줄씩 찍혀도 부대 그림은 한 번 나아간다).
     if (first.action === 'move' && actor && movedRound.get(actor) !== first.round) {

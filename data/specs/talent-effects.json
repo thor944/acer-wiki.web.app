@@ -12,7 +12,7 @@
   ],
   "coverage": {
     "total": 1311,
-    "mapped": 1298
+    "mapped": 1311
   },
   "heroes": [
     {
@@ -837,8 +837,14 @@
           {
             "text": "기병(검)의 전용 스킬 도약 베기의 연속 발동 확률 +15%",
             "maxStack": 1,
-            "effects": [],
-            "inert": "병종 고유 동작('도약 베기')은 그리드 전장 단계에서 연결합니다"
+            "effects": [
+              {
+                "kind": "skillKillRecastPct",
+                "value": 15,
+                "scope": "army",
+                "soldierId": "cavalry_sword"
+              }
+            ]
           },
           {
             "text": "기병이 공격 시 분노치가 1 추가 증가한다",
@@ -879,8 +885,14 @@
           {
             "text": "기병(검)의 도약 베기 범위 +1",
             "maxStack": 1,
-            "effects": [],
-            "inert": "병종 고유 동작('도약 베기')은 그리드 전장 단계에서 연결합니다"
+            "effects": [
+              {
+                "kind": "skillReachBonus",
+                "value": 1,
+                "scope": "army",
+                "soldierId": "cavalry_sword"
+              }
+            ]
           }
         ]
       }
@@ -1109,14 +1121,26 @@
           {
             "text": "기병(대도)의 찍기 피해 +20%",
             "maxStack": 1,
-            "effects": [],
-            "inert": "병종 고유 동작('찍기')은 그리드 전장 단계에서 연결합니다"
+            "effects": [
+              {
+                "kind": "chopDmgPct",
+                "value": 20,
+                "scope": "army",
+                "soldierId": "cavalry_saber"
+              }
+            ]
           },
           {
             "text": "기병(대도)의 전용 장비 변경 시 보류되는 피해 +10%",
             "maxStack": 1,
-            "effects": [],
-            "inert": "병종 고유 동작('전용 장비')은 그리드 전장 단계에서 연결합니다"
+            "effects": [
+              {
+                "kind": "gearChopReserveBonusPct",
+                "value": 10,
+                "scope": "army",
+                "soldierId": "cavalry_saber"
+              }
+            ]
           },
           {
             "text": "기병이 공격 시 분노치가 1 추가 증가한다",
@@ -1393,14 +1417,26 @@
           {
             "text": "기병(대도)의 찍기 피해 +20%",
             "maxStack": 1,
-            "effects": [],
-            "inert": "병종 고유 동작('찍기')은 그리드 전장 단계에서 연결합니다"
+            "effects": [
+              {
+                "kind": "chopDmgPct",
+                "value": 20,
+                "scope": "army",
+                "soldierId": "cavalry_saber"
+              }
+            ]
           },
           {
             "text": "기병(대도)의 전용 장비 변경 시 보류되는 피해 +10%",
             "maxStack": 1,
-            "effects": [],
-            "inert": "병종 고유 동작('전용 장비')은 그리드 전장 단계에서 연결합니다"
+            "effects": [
+              {
+                "kind": "gearChopReserveBonusPct",
+                "value": 10,
+                "scope": "army",
+                "soldierId": "cavalry_saber"
+              }
+            ]
           },
           {
             "text": "기병이 공격 시 분노치가 1 추가 증가한다",
@@ -1688,8 +1724,14 @@
           {
             "text": "기병(중기병)이 충돌로 부여하는 기절 효과 지속 시간 +1턴",
             "maxStack": 1,
-            "effects": [],
-            "inert": "병종 고유 동작('충돌')은 그리드 전장 단계에서 연결합니다"
+            "effects": [
+              {
+                "kind": "skillRoundsBonus",
+                "value": 1,
+                "scope": "army",
+                "soldierId": "heavy_cavalry"
+              }
+            ]
           },
           {
             "text": "기병이 공격 시 분노치가 1 추가 증가한다",
@@ -2322,8 +2364,14 @@
           {
             "text": "기병(창)이 스위프 시전 시 공격 범위 내 가장 먼 대상에게 주는 피해 +30%",
             "maxStack": 1,
-            "effects": [],
-            "inert": "병종 고유 동작('스위프')은 그리드 전장 단계에서 연결합니다"
+            "effects": [
+              {
+                "kind": "sweepFarDealtPct",
+                "value": 30,
+                "scope": "army",
+                "soldierId": "cavalry_spear"
+              }
+            ]
           }
         ]
       }
@@ -3184,8 +3232,14 @@
           {
             "text": "기병(중기병)이 충돌로 부여하는 기절 효과 지속 시간 +1턴",
             "maxStack": 1,
-            "effects": [],
-            "inert": "병종 고유 동작('충돌')은 그리드 전장 단계에서 연결합니다"
+            "effects": [
+              {
+                "kind": "skillRoundsBonus",
+                "value": 1,
+                "scope": "army",
+                "soldierId": "heavy_cavalry"
+              }
+            ]
           },
           {
             "text": "기병이 공격 시 분노치가 1 추가 증가한다",
@@ -6647,8 +6701,14 @@
           {
             "text": "기병(창)이 스위프 시전 시 흡혈률이 10% 증가한다",
             "maxStack": 1,
-            "effects": [],
-            "inert": "병종 고유 동작('스위프')은 그리드 전장 단계에서 연결합니다"
+            "effects": [
+              {
+                "kind": "skillLifestealPct",
+                "value": 10,
+                "scope": "army",
+                "soldierId": "cavalry_spear"
+              }
+            ]
           }
         ]
       }
@@ -9650,8 +9710,14 @@
           {
             "text": "기병(검)의 전용 스킬 도약 베기의 연속 발동 확률 +15%",
             "maxStack": 1,
-            "effects": [],
-            "inert": "병종 고유 동작('도약 베기')은 그리드 전장 단계에서 연결합니다"
+            "effects": [
+              {
+                "kind": "skillKillRecastPct",
+                "value": 15,
+                "scope": "army",
+                "soldierId": "cavalry_sword"
+              }
+            ]
           },
           {
             "text": "기병이 공격 시 분노치가 1 추가 증가한다",
@@ -16274,8 +16340,14 @@
           {
             "text": "기병(중기병)이 충돌로 부여하는 기절 효과 지속 시간 +1턴",
             "maxStack": 1,
-            "effects": [],
-            "inert": "병종 고유 동작('충돌')은 그리드 전장 단계에서 연결합니다"
+            "effects": [
+              {
+                "kind": "skillRoundsBonus",
+                "value": 1,
+                "scope": "army",
+                "soldierId": "heavy_cavalry"
+              }
+            ]
           },
           {
             "text": "기병이 공격 시 분노치가 1 추가 증가한다",
@@ -16316,8 +16388,14 @@
           {
             "text": "중기병의 충돌 피해가 30% 증가한다",
             "maxStack": 1,
-            "effects": [],
-            "inert": "병종 고유 동작('충돌')은 그리드 전장 단계에서 연결합니다"
+            "effects": [
+              {
+                "kind": "skillDealtPct",
+                "value": 30,
+                "scope": "army",
+                "soldierId": "heavy_cavalry"
+              }
+            ]
           }
         ]
       }

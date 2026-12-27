@@ -246,7 +246,10 @@
             "fireMaxLevelBonus",
             "fireDmgPct",
             "fireSpreadPct",
-            "dealtVsBurningPct"
+            "dealtVsBurningPct",
+            "chopDmgPct",
+            "gearChopReserveBonusPct",
+            "sweepFarDealtPct"
           ]
         },
         "value": {

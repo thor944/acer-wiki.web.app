@@ -1141,8 +1141,8 @@ export function simulateBattle(
   };
 
   /** 격퇴: 공격자 반대쪽으로 1칸(큰 축 우선). 밀릴 칸이 전장 밖·다른 부대·장애물이면 제자리. 방어 자세·병기 제외. */
-  const knockback = (unit: Unit, target: Unit, round: number): void => {
-    if (!unit.spot || !target.spot || target.fx.stanceUntil >= round || target.classId === 'siege' || target.classId === 'building') return;
+  const knockback = (unit: Unit, target: Unit, round: number, throughStance = false): void => {
+    if (!unit.spot || !target.spot || (!throughStance && target.fx.stanceUntil >= round) || target.classId === 'siege' || target.classId === 'building') return;
     const dc = target.spot.col - unit.spot.col;
     const dr = target.spot.row - unit.spot.row;
     const step = Math.abs(dc) >= Math.abs(dr) ? { col: Math.sign(dc) || 1, row: 0 } : { col: 0, row: Math.sign(dr) || 1 };
@@ -1157,7 +1157,8 @@ export function simulateBattle(
     target.spot.row = next.row;
     const root = kv(unit.kit, 'knockbackRootRounds');
     if (root > 0) for (const u of [...atk, ...def]) if (u.spot === target.spot) u.fx.rootedUntil = Math.max(u.fx.rootedUntil, round + root);
-    push({ round, attacker: unit.id, attackerName: unit.name, target: target.id, targetName: target.name, damage: 0, skill: '격퇴', killed: false, action: 'debuff' });
+    // path = 밀려난 칸(리플레이가 위치를 따라간다)
+    push({ round, attacker: unit.id, attackerName: unit.name, target: target.id, targetName: target.name, damage: 0, skill: '격퇴', killed: false, action: 'debuff', path: [next.col, next.row] });
   };
 
   /** 유닛 1명의 행동 1회. 상대 편이 전멸하면 true. */
@@ -1305,6 +1306,25 @@ export function simulateBattle(
         coefs = targets.map((_, i) => (i === 0 ? 1 : Number(m[3]) / 100));
       }
     }
+    // 기병(위키): 도약 베기(N칸 안 HP 가장 낮은 대상 + 잃은 HP %), 스위프(N칸 안, 1칸 안 +%·재능 가장 먼 대상 +%), 충돌(돌진 경로 위 적, 밀침·관통)
+    let bonusPcts: number[] | null = null;
+    let leapMissingPct = 0;
+    let pierce = false;
+    if (isSkill && unit.soldierId === SOLDIER_SKILLS.leap.soldierId) {
+      targets = [...skillPool].sort((a, b) => a.hp - b.hp || a.id.localeCompare(b.id)).slice(0, 1);
+      leapMissingPct = skillLevelPct(unit, SOLDIER_SKILLS.leap.skill, /손실한 HP의 (\d+)%/);
+    }
+    if (isSkill && unit.soldierId === SOLDIER_SKILLS.sweep.soldierId) {
+      const near = skillLevelPct(unit, SOLDIER_SKILLS.sweep.skill, /1칸 범위 내에 있는 대상에게 주는 피해는 (\d+)%/);
+      const dist = targets.map((t) => distanceBetween(unit, t, frontDistance, spacing));
+      const far = Math.max(...dist);
+      bonusPcts = dist.map((d) => (d <= 1 ? near : 0) + (d === far ? kv(unit.kit, 'sweepFarDealtPct') : 0));
+    }
+    if (isSkill && unit.soldierId === SOLDIER_SKILLS.crash.soldierId) {
+      const lane = skillPool.filter((e) => strikeDistance(unit, e, frontDistance, spacing, lineOnly) <= skillReach(unit));
+      targets = (lane.length > 0 ? lane : skillPool).slice(0, Math.max(1, skillLevelPct(unit, SOLDIER_SKILLS.crash.skill, /(\d+)칸 돌진/)));
+      pierce = true;
+    }
     // 독궁 독화살: 화살은 일반 공격 피해(표의 % 는 중독 수치라 계수가 아니다)
     if (isSkill && unit.soldierId === SOLDIER_SKILLS.poison.soldierId) coef = 1;
     // 도끼&방패(위키): 사거리 안 무작위 대상 — 1칸 안이면 방패 공격(기절), 아니면 손도끼 투척(3칸 안으로 튕김).
@@ -1382,10 +1402,17 @@ export function simulateBattle(
         vsBuilding,
         selfIsolated: isolated(unit, ownSide),
         targetIsolated: isolated(target, enemySide),
+        bonusPct: bonusPcts ? bonusPcts[targetIdx] : 0,
+        pierce,
       });
-      const total = capDamage(target, damage.damage + damage.bonusDamage);
+      const leapExtra = leapMissingPct > 0 ? Math.round(((target.hpMax - target.hp) * leapMissingPct) / 100) : 0;
+      const total = capDamage(target, damage.damage + damage.bonusDamage + leapExtra);
       const shieldBefore = target.shield;
+      // 충돌은 보호막을 뚫는다.
+      if (pierce) target.shield = 0;
       const killed = dealDamage(target, total);
+      if (pierce) target.shield = shieldBefore;
+      if (pierce && target.hp > 0) knockback(unit, target, round, true);
       if (shieldBefore > target.shield) shieldHitKit(unit, target, shieldBefore, round, alive(enemySide), push);
       if (killed) killedAny = true;
       push({
@@ -1668,6 +1695,10 @@ interface DamageContext {
   alliesAlive: number;
   /** 수비 측이 건물(성벽·초소·거점) 안에 있고 공격 측이 친다 — 투석차 건물 압도 */
   vsBuilding?: boolean;
+  /** 대상별 피해 증가 %(스위프 1칸 안·가장 먼 대상) */
+  bonusPct?: number;
+  /** 충돌: 보호막·방어 자세를 뚫는다 */
+  pierce?: boolean;
   /** 재능 ④-1: 공격자·대상 주변(1칸)에 아군이 없다 */
   selfIsolated?: boolean;
   targetIsolated?: boolean;
@@ -1701,6 +1732,7 @@ function kitOffensePct(attacker: Unit, target: Unit, round: number, ctx: DamageC
   if (ctx.isSkill) pct += kv(kit, 'dealtOnFullRagePct') + kv(kit, 'skillDealtPct');
   if (target.fx.disarmedUntil >= round) pct += kv(kit, 'dealtVsDisarmedPct');
   if (target.fx.poison) pct += kv(kit, 'dealtVsPoisonedPct');
+  pct += ctx.bonusPct ?? 0;
   if (target.fx.fire) pct += kv(kit, 'dealtVsBurningPct');
   // 강화 쇠뇌 끝까지 당기기(위키): 거리 1칸당 피해 +N%(재능: 항상 최대 사거리 기준)
   if (attacker.soldierId === HEAVY_CROSSBOW) {
@@ -1726,7 +1758,7 @@ function kitTakenPct(attacker: Unit, target: Unit, round: number, ctx: DamageCon
   if (stack) pct -= stack.value * target.fx.reductionStacks;
   if (target.fx.guardPct > 0 && target.fx.guardUntilRound >= round) pct -= target.fx.guardPct;
   if (target.shield > 0) pct += kv(kit, 'takenWhileShieldedPct');
-  if (target.fx.stanceUntil >= round) pct -= target.fx.stancePct;
+  if (target.fx.stanceUntil >= round && !ctx.pierce) pct -= target.fx.stancePct;
   if (ctx.targetIsolated) pct += kv(kit, 'takenWhenIsolatedPct');
   return pct;
 }
@@ -2043,6 +2075,9 @@ const SOLDIER_SKILLS = {
   guardSword: { soldierId: 'greatsword_shield', skill: '수호의 검' },
   hatchet: { soldierId: 'axe_shield', skill: '손도끼 투척' },
   bash: { soldierId: 'axe_shield', skill: '방패 공격' },
+  leap: { soldierId: 'cavalry_sword', skill: '도약 베기' },
+  sweep: { soldierId: 'cavalry_spear', skill: '스위프' },
+  crash: { soldierId: 'heavy_cavalry', skill: '충돌' },
   volley: { soldierId: 'crossbow', skill: '연사' },
   scatter: { soldierId: 'longbow', skill: '분산 사격' },
   poison: { soldierId: 'poison_bow', skill: '독화살' },
@@ -2076,6 +2111,9 @@ function skillLevelText(unit: Unit, skillName: string): string {
  */
 function skillReach(unit: Unit): number {
   let reach = unit.attackRange;
+  if (unit.soldierId === SOLDIER_SKILLS.leap.soldierId) reach = Math.max(reach, skillLevelPct(unit, SOLDIER_SKILLS.leap.skill, /(\d+)칸 내 HP가 가장 낮은/));
+  if (unit.soldierId === SOLDIER_SKILLS.sweep.soldierId) reach = Math.max(reach, skillLevelPct(unit, SOLDIER_SKILLS.sweep.skill, /(\d+)칸 범위 내 최대/));
+  if (unit.soldierId === SOLDIER_SKILLS.crash.soldierId) reach = unit.attackRange + skillLevelPct(unit, SOLDIER_SKILLS.crash.skill, /(\d+)칸 돌진/);
   if (unit.soldierId === SOLDIER_SKILLS.scatter.soldierId) reach = Math.max(reach, skillLevelPct(unit, SOLDIER_SKILLS.scatter.skill, /(\d+)칸 범위 내 대상/));
   if (unit.soldierId === SOLDIER_SKILLS.charge.soldierId) reach = Math.max(reach, skillLevelPct(unit, SOLDIER_SKILLS.charge.skill, /(\d+)칸 내 가장 먼/));
   if (unit.soldierId === SOLDIER_SKILLS.quake.soldierId) reach = Math.max(reach, skillLevelPct(unit, SOLDIER_SKILLS.quake.skill, /(\d+)칸 내 최대/));
@@ -2357,11 +2395,13 @@ function afterHitKit(unit: Unit, target: Unit, round: number, rng: Rng, ctx: Aft
     // 대도 찍기(위키): [Lv% × 공격력] 추가 고정 피해, 같은 대상을 벨수록 중첩(대상이 바뀌면 0 — 언월도는 50% 비축).
     if (unit.soldierId === SOLDIER_SKILLS.chop.soldierId) {
       if (unit.fx.chopTarget !== target.id) {
-        unit.fx.chopStacks = Math.floor((unit.fx.chopStacks * kv(unit.kit, 'chopReservePct')) / 100);
+        const gearReserve = kv(unit.kit, 'chopReservePct');
+        const reserve = gearReserve > 0 ? gearReserve + kv(unit.kit, 'gearChopReserveBonusPct') : 0;
+        unit.fx.chopStacks = Math.floor((unit.fx.chopStacks * reserve) / 100);
         unit.fx.chopTarget = target.id;
       }
       unit.fx.chopStacks += 1;
-      const pct = skillLevelPct(unit, SOLDIER_SKILLS.chop.skill, /\[(\d+)% × 공격력\]/);
+      const pct = skillLevelPct(unit, SOLDIER_SKILLS.chop.skill, /\[(\d+)% × 공격력\]/) * (1 + kv(unit.kit, 'chopDmgPct') / 100);
       // 공격력 기반 고정 피해라 병과 압도 배율을 받는다(PR #68 규칙).
       const chop = Math.round(((unit.atk * pct) / 100) * unit.fx.chopStacks * affinityMul(specs.battle, classOf(unit), classOf(target)));
       if (chop > 0 && target.hp > 0) {
@@ -2420,7 +2460,7 @@ function afterHitKit(unit: Unit, target: Unit, round: number, rng: Rng, ctx: Aft
     }
     const stun = unit.soldierId === SOLDIER_SKILLS.hatchet.soldierId ? undefined : ke(unit, 'skillStunChancePct');
     if (stun && rng() * 100 < stun.value + kv(unit.kit, 'gearStunBonusPct') && !resistsDebuff(target, rng)) {
-      target.stunUntilRound = Math.max(target.stunUntilRound, round + Math.max(1, stun.rounds));
+      target.stunUntilRound = Math.max(target.stunUntilRound, round + Math.max(1, stun.rounds) + kv(unit.kit, 'skillRoundsBonus'));
     }
     const disarm = ke(unit, 'skillDisarmPct');
     if (disarm && !resistsDebuff(target, rng)) applyDisarm(target, disarm.value, round + Math.max(1, disarm.rounds));

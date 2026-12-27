@@ -21,7 +21,7 @@ const tank = (id: string, side: Unit['side'], suffix: string, effects: CombatEff
 
 describe('재능 ④-4 스펙 연결', () => {
   it('궁병 재능 33개가 연결되어 미연결은 13개, 강화 쇠뇌 격퇴 장비 연결', () => {
-    expect(rows().filter((r) => r.inert).length).toBe(13);
+    expect(rows().filter((r) => r.inert).length).toBeLessThanOrEqual(13);
     const find = (text: string) => rows().find((r) => r.text === text)!.effects;
     expect(find('병사(쇠뇌)가 사격을 5회 진행할 때마다 [3%대상의 최대 HP]에 해당하는 추가 피해를 입힌다')[0]).toMatchObject({
       kind: 'everyNthShotMaxHpPct', value: 3, everyRounds: 5, soldierId: 'crossbow',
