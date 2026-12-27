@@ -222,7 +222,14 @@
             "bleedHealCutPct",
             "skillHitsBonus",
             "parryPctBonus",
-            "rageOnParry"
+            "rageOnParry",
+            "skillRoundsBonus",
+            "stanceEndHealPct",
+            "blockBonus",
+            "skillRageCutPct",
+            "breakthroughFullPct",
+            "nextAttackOnHitTakenSet",
+            "skillBounceBonus"
           ]
         },
         "value": {

@@ -253,6 +253,24 @@ WHOLE = [
      lambda m: (subj(m[1]), [eff("parryPctBonus", num(m[2])), eff("rageOnParry", num(m[3]))])),
     (rf"^(병사\(쌍창\))의 난무 돌진 범위 \+{N}$", lambda m: (subj(m[1]), [eff("skillReachBonus", num(m[2]))])),
     (rf"^(병사\(쌍창\))의 난무 피해 \+?{N}%$", lambda m: (subj(m[1]), [eff("skillDealtPct", num(m[2]))])),
+    # ── 재능 ④-3 방패병 스킬(2026-12-27): 보호막·방어 자세·돌격·지진 해머·수호의 검·손도끼 ──
+    (rf"^(병사\(칼&방패\))가 추가로 {N}명의 아군에게 보호막을 부여한다$", lambda m: (subj(m[1]), [eff("skillTargetsBonus", num(m[2]))])),
+    (rf"^(병사\(무거운 방패\))의 방어 자세 지속 시간 \+{N}턴$", lambda m: (subj(m[1]), [eff("skillRoundsBonus", num(m[2]))])),
+    (rf"^(병사\(무거운 방패\))가 방어자세 종료 후 \[잃은 HP\*{N}%\]에 해당하는 HP를 회복한다$",
+     lambda m: (subj(m[1]), [eff("stanceEndHealPct", num(m[2]))])),
+    (rf"^(병사\(창&방패\))가 주는 돌격 피해 \+{N}%$", lambda m: (subj(m[1]), [eff("skillDealtPct", num(m[2]))])),
+    (rf"^(병사\(창&방패\))의 차단 횟수 \+{N}$", lambda m: (subj(m[1]), [eff("blockBonus", num(m[2]))])),
+    (rf"^(병사\(망치&방패\))가 부여하는 침묵 효과 지속 시간 \+{N}턴$", lambda m: (subj(m[1]), [eff("skillRoundsBonus", num(m[2]))])),
+    (rf"^(병사\(망치&방패\))가 지진 해머 시전 시 대상의 현재 분노치를 {N}% 감소시킨다$",
+     lambda m: (subj(m[1]), [eff("skillRageCutPct", num(m[2]))])),
+    (rf"^(병사\(검&방패\))에게 돌파가 최대 스택까지 중첩된 후 HP \+{N}%, 공격력 \+{N}%$",
+     lambda m: (subj(m[1]), [eff("breakthroughFullPct", num(m[3]), extra=num(m[2]))])),
+    (rf"^(병사\(검&방패\))의 전용 장비 효과 중 피해 증가량이 {N}%\(으\)로 변경된다$",
+     lambda m: (subj(m[1]), [eff("nextAttackOnHitTakenSet", num(m[2]))])),
+    (rf"^(병사\(도끼&방패\))가 손도끼 투척 시 손도끼가 추가로 {N}회 튕긴다\. 방패 공격으로 대상을 기절시키는 확률이 {N}% 증가한다$",
+     lambda m: (subj(m[1]), [eff("skillBounceBonus", num(m[2])), eff("skillStunChancePct", num(m[3]), rounds=1)])),
+    (rf"^(병사\(도끼&방패\))의 손도끼 투척 시전 선택 범위 \+{N}, 손도끼 투척의 피해 \+{N}%$",
+     lambda m: (subj(m[1]), [eff("skillReachBonus", num(m[2])), eff("skillDealtPct", num(m[3]))])),
 ]
 
 

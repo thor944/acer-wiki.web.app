@@ -1295,6 +1295,29 @@ export interface SquadBattleInfo {
   summary: BattleSummaryUnit;
 }
 
+/** 검&방패 돌파(위키 견습 용사 레벨 표): 스택당 공격력 +0.5·HP +5, 레벨별 최대 스택. */
+export function breakthroughOf(state: GameState, squad: SquadUnit): Partial<UnitMods> | null {
+  if (squad.soldierId !== 'greatsword_shield') return null;
+  const skill = soldierById(squad.soldierId).skills.find((s) => s.name === '견습 용사');
+  const rows = (skill?.levels ?? []) as Array<Record<string, string>>;
+  const row = rows[Math.min(rows.length, Math.max(1, squad.level)) - 1];
+  const text = row ? Object.values(row).join(' ') : '';
+  const per = /공격력 \+([\d.]+), HP \+(\d+)/.exec(text);
+  const cap = /최대 (\d+)스택/.exec(text);
+  if (!per || !cap) return null;
+  const stacks = Math.min(Number(cap[1]), state.breakthroughStacks ?? 0);
+  if (stacks <= 0) return null;
+  const out: Partial<UnitMods> = { atkFlat: Number(per[1]) * stacks, hpFlat: Number(per[2]) * stacks };
+  if (stacks >= Number(cap[1])) {
+    const full = squadCombatEffects(state, squad).find((e) => e.kind === 'breakthroughFullPct');
+    if (full) {
+      out.atkMul = 1 + full.value / 100;
+      out.hpMul = 1 + (full.extra ?? full.value) / 100;
+    }
+  }
+  return out;
+}
+
 export function squadBattleMods(state: GameState, squad: SquadUnit, side: 'attacker' | 'defender'): UnitMods {
   const parts: Partial<UnitMods>[] = [];
 
@@ -1312,6 +1335,10 @@ export function squadBattleMods(state: GameState, squad: SquadUnit, side: 'attac
     atk += st.atk;
   }
   if (hp || atk) parts.push({ hpFlat: hp, atkFlat: atk });
+
+  // 검&방패 견습 용사: 돌파 스택(스택당 공격력·HP, 레벨별 상한) — 재능: 최대 스택이면 공격력·HP +%
+  const bt = breakthroughOf(state, squad);
+  if (bt) parts.push(bt);
 
   // 정책: 전투에 직접 닿는 것만
   const classId = soldierClassOf(squad.soldierId);
