@@ -644,16 +644,18 @@ function dynamicReduction(unit: Unit, round: number, allies: HeroRig[]): number 
   return Math.min(1, Math.max(0, reduction));
 }
 
-/** 추가로 받는 피해 %(취약·아군 전체 디버프). */
-function dynamicTakenPct(unit: Unit, round: number, allies: HeroRig[]): number {
-  let pct = auraSum(unit, 'damageTakenPct');
-  if (unit.vulnUntilRound >= round) pct += unit.vulnPct;
+/** 추가로 받는 피해 %(취약·아군 전체 디버프) — 출처마다 한 칸(`takenMultipliers`). */
+function dynamicTakenParts(unit: Unit, round: number, allies: HeroRig[]): number[] {
+  const parts: number[] = [];
+  const aura = auraSum(unit, 'damageTakenPct');
+  if (aura) parts.push(aura);
+  if (unit.vulnUntilRound >= round && unit.vulnPct) parts.push(unit.vulnPct);
   const own = unit.heroRig;
   if (own) {
     for (const effect of own.effects) {
       if (effect.scope !== 'self' || effect.kind !== 'damageTakenPct') continue;
       if (!effectActive(effect, unit, round)) continue;
-      pct += effect.value ?? 0;
+      if (effect.value) parts.push(effect.value);
     }
   }
   for (const rig of allies) {
@@ -661,10 +663,10 @@ function dynamicTakenPct(unit: Unit, round: number, allies: HeroRig[]): number {
     for (const effect of rig.effects) {
       if (effect.scope !== 'squad' || effect.kind !== 'damageTakenPct') continue;
       if (!effectActive(effect, unit, round)) continue;
-      pct += effect.value ?? 0;
+      if (effect.value) parts.push(effect.value);
     }
   }
-  return pct;
+  return parts;
 }
 
 /** 라운드 시작 회복량(영웅 스킬 재생). */
@@ -1478,9 +1480,11 @@ export function simulateBattle(
       if (bashStunPct > 0 && target.hp > 0 && rng() * 100 < bashStunPct && !resistsDebuff(target, rng)) {
         target.stunUntilRound = Math.max(target.stunUntilRound, round + 1);
       }
-      pawnReflect(unit, target, total, round);
+      // 원작 전투 규칙 ①: 추가 (고정) 피해는 다른 효과를 발동시키지 않는다 — 반사·적중 효과는 본 타격 피해만 본다.
+      const mainHit = Math.min(total, damage.damage);
+      pawnReflect(unit, target, mainHit, round);
       afterHitKit(unit, target, round, rng, {
-        damage: total,
+        damage: mainHit,
         fixed: damage.fixed,
         fixedDamage: damage.fixedDamage,
         killed,
@@ -1765,23 +1769,43 @@ function kitOffensePct(attacker: Unit, target: Unit, round: number, ctx: DamageC
   return pct;
 }
 
-/** 재능·장비가 더하는 '받는 피해' % (대상 기준). 음수면 감소. */
-function kitTakenPct(attacker: Unit, target: Unit, round: number, ctx: DamageContext): number {
+/**
+ * 재능·장비가 더하는 '받는 피해' % (대상 기준) — 출처(장비·재능 하나)마다 한 칸. 양수 = 받는 피해 증가, 음수 = 피해 감소.
+ * 원작 전투 규칙(대표 제공 화면, 2026-12-28): 피해 증가는 합연산, 피해 감소는 출처마다 곱연산 → `takenMultipliers`.
+ */
+function kitTakenParts(attacker: Unit, target: Unit, round: number, ctx: DamageContext): number[] {
   const kit = target.kit;
-  let pct = kv(kit, 'takenPct');
+  const parts: number[] = [];
+  const all = (kind: DynamicEffectKind) => parts.push(...(kit[kind]?.parts ?? []));
+  all('takenPct');
   const before = ke(target, 'takenBeforeRoundPct');
-  if (before && round <= before.rounds) pct += before.value;
+  if (before && round <= before.rounds) parts.push(...before.parts);
   const after = ke(target, 'takenAfterRoundPct');
-  if (after && round > after.rounds) pct += after.value;
-  if (attacker.atk > target.atk) pct += kv(kit, 'takenVsHigherAtkPct');
-  pct += attacker.attackRange > 1 ? kv(kit, 'rangedTakenPct') : kv(kit, 'meleeTakenPct');
+  if (after && round > after.rounds) parts.push(...after.parts);
+  if (attacker.atk > target.atk) all('takenVsHigherAtkPct');
+  all(attacker.attackRange > 1 ? 'rangedTakenPct' : 'meleeTakenPct');
   const stack = ke(target, 'reductionPerHitTaken');
-  if (stack) pct -= stack.value * target.fx.reductionStacks;
-  if (target.fx.guardPct > 0 && target.fx.guardUntilRound >= round) pct -= target.fx.guardPct;
-  if (target.shield > 0) pct += kv(kit, 'takenWhileShieldedPct');
-  if (target.fx.stanceUntil >= round && !ctx.pierce) pct -= target.fx.stancePct;
-  if (ctx.targetIsolated) pct += kv(kit, 'takenWhenIsolatedPct');
-  return pct;
+  if (stack && target.fx.reductionStacks > 0) parts.push(-stack.value * target.fx.reductionStacks);
+  if (target.fx.guardPct > 0 && target.fx.guardUntilRound >= round) parts.push(-target.fx.guardPct);
+  if (target.shield > 0) all('takenWhileShieldedPct');
+  if (target.fx.stanceUntil >= round && !ctx.pierce) parts.push(-target.fx.stancePct);
+  if (ctx.targetIsolated) all('takenWhenIsolatedPct');
+  return parts;
+}
+
+/**
+ * 받는 피해 % 출처들 → 배율. 증가(양수)는 합연산 1+Σ, 감소(음수)는 출처마다 (1-x) 곱연산.
+ * `up` 은 증가분만(고정 피해용 — 고정 피해는 어떤 피해 감소도 받지 않는다).
+ */
+export function takenMultipliers(parts: readonly number[]): { mul: number; up: number } {
+  let inc = 0;
+  let keep = 1;
+  for (const p of parts) {
+    if (p > 0) inc += p;
+    else if (p < 0) keep *= Math.max(0, 1 + p / 100);
+  }
+  const up = 1 + inc / 100;
+  return { mul: up * keep, up };
 }
 
 function damageTo(
@@ -1867,10 +1891,11 @@ function damageTo(
   const scale = Math.max(0.1 * coef, coef + incPct / 100);
   const base = critMul * atkPower * atkMul * scale;
   const fixedShare = Math.min(1, Math.max(0, kv(attacker.kit, 'fixedConvertPct') / 100));
-  // 고정 전환분은 타격자 피해 증가를 받지 않는다(스킬 계수만).
-  const raw = base * (1 - fixedShare) * (1 - reduction) * (1 - targetDefense) + critMul * atkPower * atkMul * coef * fixedShare;
-  let fixed = fixedShare > 0;
+  // 고정 전환분은 타격자 피해 증가를 받지 않는다(스킬 계수만). 피해 감소·방어도 받지 않는다(원작 전투 규칙 ②).
   const fixedConverted = critMul * atkPower * atkMul * coef * fixedShare;
+  const normalRaw = base * (1 - fixedShare) * (1 - reduction) * (1 - targetDefense);
+  const raw = normalRaw + fixedConverted;
+  let fixed = fixedShare > 0;
 
   // 추가 고정 피해(재능·장비)
   let bonusDamage = 0;
@@ -1929,15 +1954,19 @@ function damageTo(
     return { damage: Math.max(rules.design.damage.minDamage, Math.round(raw)), bonusDamage: target.hp + target.shield, fixed, fixedDamage: 0 };
   }
 
-  const takenPct = dynamicTakenPct(target, round, enemyRigs) + kitTakenPct(attacker, target, round, ctx);
+  // 원작 전투 규칙(대표 제공, 2026-12-28): 받는 피해 증가는 합연산, 피해 감소는 출처마다 곱연산.
+  const taken = takenMultipliers([...dynamicTakenParts(target, round, enemyRigs), ...kitTakenParts(attacker, target, round, ctx)]);
   const pawnTaken = target.pawnSkills || target.pawnFx ? pawnTakenMul(attacker, target) : 1;
-  const takenMul = Math.max(0, 1 + takenPct / 100);
-  let damage = Math.max(rules.design.damage.minDamage, Math.round(raw * pawnTaken * takenMul));
+  // 고정 피해는 어떤 피해 감소도 받지 않는다 — 받는 피해 증가(디버프)만 붙는다.
+  const fixedMul = taken.up * Math.max(1, pawnTaken);
+  let normal = Math.round(normalRaw * pawnTaken * taken.mul);
   const flat = kv(target.kit, 'flatDamageTaken');
-  if (flat > 0) damage = Math.max(rules.design.damage.minDamage, damage - Math.round(flat));
-  // 피격자 디버프(받는 피해 증감)는 고정 피해에도 붙는다.
-  const fixedDamage = Math.round(fixedConverted * pawnTaken * takenMul) + Math.round(fixedBonus * takenMul);
-  return { damage, bonusDamage: Math.round(bonusDamage * takenMul), fixed, fixedDamage };
+  if (flat > 0) normal = Math.max(0, normal - Math.round(flat));
+  const fixedPart = Math.round(fixedConverted * fixedMul);
+  const damage = Math.max(rules.design.damage.minDamage, normal + fixedPart);
+  const fixedBonusDamage = Math.round(fixedBonus * fixedMul);
+  const otherBonus = Math.round((bonusDamage - fixedBonus) * taken.mul);
+  return { damage, bonusDamage: otherBonus + fixedBonusDamage, fixed, fixedDamage: fixedPart + fixedBonusDamage };
 }
 
 // ── 재능·장비 전투 효과(M4) ────────────────────────────────────────────────
