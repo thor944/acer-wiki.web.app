@@ -212,6 +212,10 @@ export function effectLabel(effect: CombatEffect): string {
       return `2칸 내 출혈 발동 시 그 피해의 ${v}% 회복`;
     case 'seasonGrowth':
       return '계절마다 HP 또는 공격력 성장';
+    case 'knockbackAtMaxRange':
+      return '최대 사거리의 대상 1칸 격퇴';
+    case 'bannerDrop':
+      return `전사 시 HP ${Math.round(v)} 군기 드롭(주변 2칸 아군 피해 +20%·적 -20%)`;
     default:
       return `${effect.kind} ${sign}${v}`;
   }
