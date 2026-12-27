@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { readFileSync } from 'node:fs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { buildHud } from '../src/ui/hud';
 import {
@@ -56,7 +57,10 @@ describe('HUD 모델', () => {
       expect(quest.text).toMatch(/^\[[^\]]+\]\S* .+ \(\d+\/\d+\)$/);
       expect(quest.current).toBeLessThanOrEqual(quest.goal);
     }
-    expect(questText('거점', '을(를)', 'Lv.15로 업그레이드', 14, 15)).toBe('[거점]을(를) Lv.15로 업그레이드 (14/15)');
+    expect(questText('거점', '을(를)', 'Lv.15로 업그레이드', 14, 15)).toBe('[거점]을 Lv.15로 업그레이드 (14/15)');
+    // 겸용 조사는 받침에 맞춰 하나로 — '[영지]을(를)' 그대로 보이지 않는다(뮤즈 구동 검수 2026-12-28)
+    expect(questText('영지', '을(를)', '10칸으로 확장', 0, 10)).toBe('[영지]를 10칸으로 확장 (0/10)');
+    expect(questText('부대', '를', '5기로 편성', 2, 5)).toBe('[부대]를 5기로 편성 (2/5)');
   });
 
   it('날씨·계절 바는 4칸 게이지와 현재 계절 표시를 만든다', () => {
@@ -178,5 +182,13 @@ describe('구조물 타일 정보', () => {
     if (!info) return;
     expect(info.title).toMatch(/유적|요새|감시탑/);
     expect(info.actions.some((a) => a.id === 'enter')).toBe(true);
+  });
+});
+
+describe('제목 화면', () => {
+  it("'불러오기' 줄은 HUD 조작 줄(absolute)을 물려받지 않는다", () => {
+    const css = readFileSync('src/ui/style.css', 'utf8');
+    const block = /\.title-actions \{([^}]*)\}/.exec(css)?.[1] ?? '';
+    expect(block).toMatch(/position:\s*static/);
   });
 });

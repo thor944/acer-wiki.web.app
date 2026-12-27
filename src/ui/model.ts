@@ -5,6 +5,7 @@ import { canClaim, plotCounts } from '../core/game';
 import { activeBuilds, buildingDef, buildingLevel, equipmentDef, equipmentOf, hourlyProduction, storageCapFor } from '../core/management';
 import { canLockOption, canRerollOptions, exclusiveOptionsOf, lockCost, lockedCount, optionDef, optionLabel } from '../core/exclusive';
 import { optionRules } from '../core/exclusive-options';
+import { particleFor } from './naming';
 import { playerDefenseBonus } from '../core/combat';
 import { threatViews } from '../core/ai';
 import { canBuildRuin, isLeader, nextMilestone, ruinAt, ruinsOf } from '../core/victory';
@@ -174,7 +175,7 @@ export interface BadgeModel {
 
 export interface QuestModel {
   id: string;
-  /** `[영지]을(를) 10칸으로 확장 (3/10)` 형식 */
+  /** `[영지]를 10칸으로 확장 (3/10)` 형식 */
   text: string;
   current: number;
   goal: number;
@@ -319,9 +320,9 @@ export function fmtClock(minutes: number): string {
   return `${day}일 ${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
 }
 
-/** `[거점]을(를) Lv.15로 업그레이드 (14/15)` 와 같은 퀘스트 문장 형식. */
+/** `[거점]을 Lv.15로 업그레이드 (14/15)` 와 같은 퀘스트 문장 형식. 겸용 조사 '을(를)' 은 받침에 맞춰 고른다. */
 export function questText(target: string, particle: string, condition: string, current: number, goal: number): string {
-  return `[${target}]${particle} ${condition} (${Math.min(current, goal)}/${goal})`;
+  return `[${target}]${particleFor(target, particle)} ${condition} (${Math.min(current, goal)}/${goal})`;
 }
 
 /** HUD 우하단 건설 슬롯 2개: 진행 중인 건설/업그레이드와 남은 시간. */
