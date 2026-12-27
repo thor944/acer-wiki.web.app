@@ -79,6 +79,14 @@ function logLine(skin: Skin, line: BattleReportLine): HTMLElement {
     );
     return node;
   }
+  if (line.action === 'debuff' && line.skill === '군기' && line.target.startsWith('banner:')) {
+    node.append(
+      span(`${line.round}`, 'log-round'),
+      span(t(skin, 'warBanner', '군기'), 'log-kind'),
+      span(`${line.attackerName} ${t(skin, 'bannerDropped', '군기 꽂힘')} (HP ${line.damage})`, 'log-text'),
+    );
+    return node;
+  }
   if (line.action === 'debuff') {
     node.append(
       span(`${line.round}`, 'log-round'),

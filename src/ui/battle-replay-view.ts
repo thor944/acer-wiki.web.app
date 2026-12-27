@@ -18,6 +18,7 @@ import {
   type FieldLayout,
 } from '../core/battle-field';
 import {
+  bannersAt,
   buildReplayTimeline,
   groupStatusAt,
   sideAlive,
@@ -893,7 +894,38 @@ export function buildReplayArena(
 
   const finished = () => progress.time >= timeline.duration;
 
+  // 군기: 지금 시각에 서 있는 깃발과 남은 HP(꽂힘·타격·파괴는 시각으로 정해진다).
+  const bannerNodes = new Map<string, { root: HTMLElement; hp: HTMLElement; last: number }>();
+  const renderBanners = () => {
+    const live = new Set<string>();
+    for (const { banner, hp } of bannersAt(timeline, progress.time)) {
+      live.add(banner.id);
+      let node = bannerNodes.get(banner.id);
+      if (!node) {
+        const hpText = span('', 'banner-hp');
+        const root = el('div', { className: `arena-flag war-banner ${banner.left ? 'ally' : 'foe'}` }, [el('i', { className: 'flag-pole' }), el('i', { className: 'flag-cloth' }), hpText]);
+        root.dataset.banner = banner.id;
+        root.title = t(skin, 'warBanner', '군기');
+        const p = cellPercent({ col: banner.col, row: banner.row });
+        root.style.left = `${p.x}%`;
+        root.style.top = `${p.y}%`;
+        field.append(root);
+        node = { root, hp: hpText, last: hp };
+        bannerNodes.set(banner.id, node);
+      } else if (hp < node.last) restartClass(node.root, 'hit');
+      node.last = hp;
+      node.hp.textContent = String(hp);
+      node.root.dataset.hp = String(hp);
+    }
+    for (const [id, node] of bannerNodes) {
+      if (live.has(id)) continue;
+      node.root.remove();
+      bannerNodes.delete(id);
+    }
+  };
+
   const renderControls = () => {
+    renderBanners();
     const done = finished();
     playBtn.textContent = progress.playing
       ? `⏸ ${t(skin, 'replayPause', '일시정지')}`
