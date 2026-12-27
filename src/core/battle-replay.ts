@@ -85,6 +85,23 @@ export interface ReplayStatus {
   source: string | null;
 }
 
+/** 군기(eq_010): 장착자가 쓰러진 칸에 꽂힌 깃발. */
+export interface ReplayBanner {
+  id: string;
+  side: ReplaySide;
+  /** 화면 왼쪽(플레이어) 편 깃발인가 */
+  left: boolean;
+  col: number;
+  row: number;
+  hpMax: number;
+  /** 꽂힌 시각(ms, 1× 기준) */
+  at: number;
+  /** 부서진 시각(ms). 끝까지 서 있으면 null */
+  until: number | null;
+  /** 맞은 시각(ms) — 1타에 HP 1 */
+  hits: number[];
+}
+
 export interface ReplayTimeline {
   /** 플레이어 편(화면 왼쪽) */
   leftSide: ReplaySide;
@@ -107,6 +124,8 @@ export interface ReplayTimeline {
   cells: Record<string, FieldCell> | null;
   /** 원작 전장 장애물·벽 칸(화면 기준, 4단계). */
   obstacles: { col: number; row: number }[];
+  /** 군기(칸 전장 보고만) */
+  banners: ReplayBanner[];
 }
 
 export interface ReplayTiming {
@@ -470,6 +489,7 @@ export function buildReplayTimeline(report: BattleReport, timing: ReplayTiming =
     }
   };
 
+  const banners: ReplayBanner[] = [];
   let i = 0;
   while (i < lines.length) {
     const first = lines[i];
@@ -490,6 +510,40 @@ export function buildReplayTimeline(report: BattleReport, timing: ReplayTiming =
     if (first.round !== lastRound) {
       clock += timing.roundGap;
       lastRound = first.round;
+    }
+    // 군기: 꽂힘(군기 줄, path = 칸, damage = HP)과 군기 타격(1타 HP -1).
+    if (first.target.startsWith('banner:')) {
+      if (first.skill === '군기') {
+        if (cells && first.path && first.path.length >= 2) {
+          const side = units.get(first.attacker)?.side ?? 'attacker';
+          banners.push({ id: first.target, side, left: side === leftSide, col: first.path[0], row: toScreenRow(first.path[1]), hpMax: Math.max(1, first.damage), at: clock, until: null, hits: [] });
+        }
+        i += 1;
+        continue;
+      }
+      const flag = banners.find((b) => b.id === first.target);
+      const duration = durationOf(kind, timing);
+      events.push({
+        at: clock,
+        duration,
+        round: first.round,
+        kind,
+        actor,
+        target: null,
+        amount: 1,
+        kills: 0,
+        skill: '군기',
+        projectile: null,
+        text: null,
+        after: {},
+      });
+      if (flag) {
+        flag.hits.push(clock + Math.round(duration / 2));
+        if (first.killed) flag.until = clock + Math.round(duration / 2);
+      }
+      clock += duration;
+      i += 1;
+      continue;
     }
     // 칸 전장 이동: 지나간 칸마다 한 칸짜리 이동 이벤트(칸에서 칸으로 한 칸씩).
     if (first.action === 'move' && actor && first.path && first.path.length >= 2 && cellNow.has(actor)) {
@@ -652,7 +706,19 @@ export function buildReplayTimeline(report: BattleReport, timing: ReplayTiming =
     roster: rosterById,
     cells,
     obstacles: (report.obstacles ?? []).map(([col, row]) => ({ col, row: toScreenRow(row) })),
+    banners,
   };
+}
+
+/** 시각 t(ms, 1× 기준)에 서 있는 군기와 남은 HP. */
+export function bannersAt(timeline: ReplayTimeline, t: number): { banner: ReplayBanner; hp: number }[] {
+  const out: { banner: ReplayBanner; hp: number }[] = [];
+  for (const banner of timeline.banners ?? []) {
+    if (banner.at > t || (banner.until !== null && banner.until <= t)) continue;
+    const taken = banner.hits.filter((h) => h <= t).length;
+    out.push({ banner, hp: Math.max(1, banner.hpMax - taken) });
+  }
+  return out;
 }
 
 /** 시각 t(ms, 1× 기준)까지 일어난 이벤트를 반영한 부대 상태. 이벤트의 결과는 시작 시각에 반영된다. */

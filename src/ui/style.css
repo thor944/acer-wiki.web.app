@@ -3953,6 +3953,16 @@ img[src*="/units/"] {
   transform-origin: 0 50%;
 }
 @keyframes flag-wave { 50% { transform: scaleX(0.86) skewY(-4deg); } }
+/* 군기(eq_010): 쓰러진 장착자 칸에 꽂힌 깃발 — 아군 파랑 / 적 빨강, 남은 HP */
+.arena-flag.war-banner { z-index: 2; }
+.arena-flag.war-banner.ally .flag-cloth { background: #2f6fd2; }
+.arena-flag.war-banner .banner-hp {
+  position: absolute; left: 50%; bottom: 0; transform: translateX(-50%);
+  font-size: calc(10px * var(--text-scale, 1)); line-height: 1; padding: 1px 3px; border-radius: 3px;
+  background: rgba(0, 0, 0, 0.6); color: #fff;
+}
+.arena-flag.war-banner.hit { animation: banner-hit 0.3s ease-out; }
+@keyframes banner-hit { 30% { filter: brightness(1.8); transform: translate(-50%, -50%) translateX(2px); } }
 
 .arena-round { position: absolute; top: 1.4%; left: 50%; transform: translateX(-50%); z-index: 6; font-size: calc(10px * var(--text-scale, 1)); font-weight: 700; }
 

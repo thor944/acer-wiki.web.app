@@ -1145,7 +1145,7 @@ export function simulateBattle(
         if (!banners.some((b) => b.hp > 0 && b.spot.col === cell.col && b.spot.row === cell.row)) {
           const id = `banner:${dead.id}`;
           banners.push({ id, side: dead.side, spot: cell, hp: drop });
-          push({ round, attacker: dead.id, attackerName: dead.name, target: id, targetName: '군기', damage: 0, skill: '군기', killed: false, action: 'debuff', path: [cell.col, cell.row] });
+          push({ round, attacker: dead.id, attackerName: dead.name, target: id, targetName: '군기', damage: drop, skill: '군기', killed: false, action: 'debuff', path: [cell.col, cell.row] });
         }
       }
       onUnitDeath(dead, dead.side === 'attacker' ? atk : def, dead.side === 'attacker' ? def : atk, round, push);
