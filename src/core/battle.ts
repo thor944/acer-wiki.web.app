@@ -619,7 +619,9 @@ function dynamicAtkFlat(unit: Unit): number {
 
 /** 받는 피해 감소 비율(0~1) — 출처마다 곱연산으로 겹친다(원작, `stackReduction`). */
 function dynamicReduction(unit: Unit, round: number, allies: HeroRig[]): number {
-  let reduction = stackReduction(unit.mods.damageReduction, auraSum(unit, 'damageReductionPct') / 100);
+  // 원작 전투 규칙 ③: 피해 감소는 출처마다 곱연산(오라도 하나씩).
+  let reduction = unit.mods.damageReduction;
+  for (const a of unit.auras) if (a.kind === 'damageReductionPct') reduction = stackReduction(reduction, a.value / 100);
   const own = unit.heroRig;
   if (own) {
     for (const effect of own.effects) {
@@ -647,8 +649,7 @@ function dynamicReduction(unit: Unit, round: number, allies: HeroRig[]): number 
 /** 추가로 받는 피해 %(취약·아군 전체 디버프) — 출처마다 한 칸(`takenMultipliers`). */
 function dynamicTakenParts(unit: Unit, round: number, allies: HeroRig[]): number[] {
   const parts: number[] = [];
-  const aura = auraSum(unit, 'damageTakenPct');
-  if (aura) parts.push(aura);
+  for (const a of unit.auras) if (a.kind === 'damageTakenPct' && a.value) parts.push(a.value);
   if (unit.vulnUntilRound >= round && unit.vulnPct) parts.push(unit.vulnPct);
   const own = unit.heroRig;
   if (own) {
@@ -1394,11 +1395,13 @@ export function simulateBattle(
       }
       // 회피(재능·장비) — 회피 수치가 있을 때만 난수를 쓴다(기존 전투 결정론 유지).
       const evasion = evasionOf(target, round, kv(unit.kit, 'ignoreEvasionPct'));
-      const parried = !isSkill && target.fx.parryUntilRound >= round && rng() * 100 < target.fx.parryPct;
+      // 원작 전투 규칙 ⑤: 장비 회피 판정 → 실패 시 스킬 회피 판정(병기·패리 등 스킬 판정은 그 뒤)
+      const gearEvaded = evasion.gear > 0 && rng() * 100 < evasion.gear;
+      const parried = !gearEvaded && !isSkill && target.fx.parryUntilRound >= round && rng() * 100 < target.fx.parryPct;
       // 재능: 건물(성벽·봉수대·국경 수비대)의 공격을 확률로 회피
       const buildingDodge = kv(target.kit, 'evadeBuildingPct');
-      const dodged = unit.classId === 'building' && buildingDodge > 0 && rng() * 100 < buildingDodge;
-      if (dodged || parried || pawnEvades(target, rng) || (evasion > 0 && rng() * 100 < evasion)) {
+      const dodged = !gearEvaded && unit.classId === 'building' && buildingDodge > 0 && rng() * 100 < buildingDodge;
+      if (gearEvaded || dodged || parried || pawnEvades(target, rng) || (evasion.skill > 0 && rng() * 100 < evasion.skill)) {
         if (!parried) onEvade(target);
         const parryRage = kv(target.kit, 'rageOnParry');
         if (parried && parryRage > 0 && target.rage !== null) target.rage = Math.min(rageCap(target), target.rage + parryRage);
@@ -1430,13 +1433,16 @@ export function simulateBattle(
       });
       const leapExtra = leapMissingPct > 0 ? Math.round(((target.hpMax - target.hp) * leapMissingPct) / 100) : 0;
       const total = capDamage(target, damage.damage + damage.bonusDamage + leapExtra);
+      // 원작 전투 규칙 ①: 추가 (고정) 피해는 다른 효과를 발동시키지 않는다 — 본 타격을 먼저 넣고 보호막 피격 반응을 본 뒤 추가 피해를 넣는다.
+      const mainHit = Math.min(total, damage.damage);
       const shieldBefore = target.shield;
       // 충돌은 보호막을 뚫는다.
       if (pierce) target.shield = 0;
-      const killed = dealDamage(target, total);
+      let killed = dealDamage(target, mainHit);
+      if (!pierce && shieldBefore > target.shield) shieldHitKit(unit, target, shieldBefore, round, alive(enemySide), push);
+      if (!killed && total > mainHit) killed = dealDamage(target, total - mainHit);
       if (pierce) target.shield = shieldBefore;
       if (pierce && target.hp > 0) knockback(unit, target, round, true);
-      if (shieldBefore > target.shield) shieldHitKit(unit, target, shieldBefore, round, alive(enemySide), push);
       if (killed) killedAny = true;
       push({
         round,
@@ -1480,8 +1486,7 @@ export function simulateBattle(
       if (bashStunPct > 0 && target.hp > 0 && rng() * 100 < bashStunPct && !resistsDebuff(target, rng)) {
         target.stunUntilRound = Math.max(target.stunUntilRound, round + 1);
       }
-      // 원작 전투 규칙 ①: 추가 (고정) 피해는 다른 효과를 발동시키지 않는다 — 반사·적중 효과는 본 타격 피해만 본다.
-      const mainHit = Math.min(total, damage.damage);
+      // 원작 전투 규칙 ①: 반사·적중 효과도 본 타격 피해만 본다.
       pawnReflect(unit, target, mainHit, round);
       afterHitKit(unit, target, round, rng, {
         damage: mainHit,
@@ -2003,18 +2008,22 @@ function resistsDebuff(unit: Unit, rng: Rng): boolean {
 }
 
 /**
- * 회피율(%) — 원작(장인은 디테일①): 회피는 출처마다 독립 판정이라 1-(1-a)(1-b)… 로 곱연산하고,
- * 회피 무시도 각 회피율에 (1-무시) 를 곱해 줄인다.
+ * 회피율(%) — 원작 전투 규칙(대표 제공, 2026-12-28): 회피는 별개 계산 — 장비 회피를 먼저 판정하고,
+ * 실패하면 스킬(재능·버프) 회피를 판정한다. 같은 묶음 안 여러 출처는 독립 확률 1-(1-a)(1-b)….
+ * 회피 무시는 각 회피율에 (1-무시) 를 곱해 줄인다. 묶음마다 상한 90%.
  */
-function evasionOf(unit: Unit, round: number, ignorePct = 0): number {
-  const parts = [...(ke(unit, 'evasionPct')?.parts ?? [])];
-  // 쇠뇌 재능: 전속 장비 기본 회피 +N%(장비 회피가 있을 때만 — 첫 출처에 더한다)
+function evasionOf(unit: Unit, round: number, ignorePct = 0): { gear: number; skill: number } {
+  const entry = ke(unit, 'evasionPct');
+  const gear = [...(entry?.gearParts ?? [])];
+  const skill = entry ? [...entry.parts] : [];
+  for (const g of gear) skill.splice(skill.indexOf(g), 1);
+  // 쇠뇌 재능: 전속 장비 기본 회피 +N%(장비 회피가 있을 때만 — 첫 장비 출처에 더한다)
   const gearEvade = kv(unit.kit, 'gearEvasionBonusPct');
-  if (gearEvade > 0 && parts.length > 0) parts[0] += gearEvade;
-  if (unit.fx.evadeUntilRound >= round && unit.fx.evadeBonusPct > 0) parts.push(unit.fx.evadeBonusPct);
+  if (gearEvade > 0 && gear.length > 0) gear[0] += gearEvade;
+  if (unit.fx.evadeUntilRound >= round && unit.fx.evadeBonusPct > 0) skill.push(unit.fx.evadeBonusPct);
   const keep = Math.min(1, Math.max(0, 1 - ignorePct / 100));
-  const miss = parts.reduce((m, p) => m * (1 - Math.min(100, Math.max(0, p * keep)) / 100), 1);
-  return Math.min(90, (1 - miss) * 100);
+  const combine = (parts: number[]) => Math.min(90, (1 - parts.reduce((m, p) => m * (1 - Math.min(100, Math.max(0, p * keep)) / 100), 1)) * 100);
+  return { gear: combine(gear), skill: combine(skill) };
 }
 
 function onEvade(unit: Unit): void {
@@ -2647,7 +2656,7 @@ function onUnitDeath(dead: Unit, ownSide: Unit[], enemySide: Unit[], round: numb
 }
 
 /** 테스트용: 재능 ④-1 훅(전투 밖에서 직접 확인). */
-export const talentHooks = { rageCap, isolated, shieldHitKit, onUnitDeath, skillReach, skillHitCount, healUnit, rageLocked, roundStartShieldFx, removeOneDebuff, bannerAuraPct };
+export const talentHooks = { rageCap, isolated, shieldHitKit, onUnitDeath, skillReach, skillHitCount, healUnit, rageLocked, roundStartShieldFx, removeOneDebuff, bannerAuraPct, evasionOf };
 
 /** 액티브 스킬 시전 뒤 효과(개산부·사냥활·분노의 허리띠·무쇠망치). */
 function afterSkillKit(unit: Unit, hits: number, allies: Unit[], rng: Rng): void {

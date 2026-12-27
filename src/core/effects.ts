@@ -32,6 +32,8 @@ export interface KitEntry {
   maxStacks: number;
   /** 출처별 값(회피처럼 독립 확률로 곱연산하는 kind 용) */
   parts: number[];
+  /** 그중 장비 출처 값(origin = 'equipment') */
+  gearParts: number[];
 }
 
 export type CombatKit = Partial<Record<DynamicEffectKind, KitEntry>>;
@@ -125,9 +127,11 @@ export function buildKit(effects: CombatEffect[]): CombatKit {
       extra: 0,
       maxStacks: 0,
       parts: [],
+      gearParts: [],
     };
     entry.value += effect.value;
     entry.parts.push(effect.value);
+    if (effect.origin === 'equipment') entry.gearParts.push(effect.value);
     entry.chancePct = Math.min(100, prev ? entry.chancePct + (effect.chancePct ?? 0) : (effect.chancePct ?? 0));
     entry.thresholdPct = Math.max(entry.thresholdPct, effect.thresholdPct ?? 0);
     entry.rounds = Math.max(entry.rounds, effect.rounds ?? 0);

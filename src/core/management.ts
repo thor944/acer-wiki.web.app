@@ -1140,7 +1140,7 @@ export function equipmentCombatEffects(inst: EquipmentInst, level: number, seaso
         if (seasons > 0) out.push(ref.roll < 0.5 ? { kind: 'hpFlat', value: per * 10 * seasons, scope: 'unit' } : { kind: 'atkFlat', value: per * seasons, scope: 'unit' });
         continue;
       }
-      out.push(resolveEffect(effect, ref.roll, level));
+      out.push({ ...resolveEffect(effect, ref.roll, level), origin: 'equipment' });
     }
   }
   const stats = MGMT.craft.growthStats[inst.itemId] ?? [];
