@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
-import { join, relative } from 'node:path';
+import { join, relative, sep } from 'node:path';
 
 /**
  * 4레이어 단방향 의존 검사.
@@ -9,6 +9,8 @@ import { join, relative } from 'node:path';
  */
 
 const SRC = join(process.cwd(), 'src');
+/** src 기준 상대 경로(구분자는 OS 와 무관하게 '/') — Windows 에서도 같은 결과 */
+const rel = (f: string) => relative(SRC, f).split(sep).join('/');
 
 function walk(dir: string): string[] {
   const out: string[] = [];
@@ -45,24 +47,24 @@ describe('레이어 의존 규칙', () => {
   it('core 는 skins 를 import 하지 않는다', () => {
     const offenders = files
       .filter((f) => f.includes(`${'core'}`))
-      .filter((f) => relative(SRC, f).startsWith('core'))
+      .filter((f) => rel(f).startsWith('core'))
       .filter((f) => importsOf(f).some((spec) => spec.includes('skins')));
     expect(offenders).toEqual([]);
   });
 
   it('spec 은 skins·ui·core 를 모른다 (데이터에서 위로 가지 않는다)', () => {
     const offenders = files
-      .filter((f) => relative(SRC, f).startsWith('spec'))
+      .filter((f) => rel(f).startsWith('spec'))
       .filter((f) => importsOf(f).some((spec) => /skins|ui\/|core\//.test(spec)));
     expect(offenders).toEqual([]);
   });
 
   it('skins 는 core 의 타입·계산 헬퍼만 쓴다(규칙 파일을 직접 고치지 않는다)', () => {
-    const skins = files.filter((f) => relative(SRC, f).startsWith('skins'));
+    const skins = files.filter((f) => rel(f).startsWith('skins'));
     expect(skins.length).toBeGreaterThan(8);
     const allowed = ['../core/types', '../../core/types', '../core/view', '../../core/view', '../../core/rng', '../../../core/rng', '../core/rng', '../../../core/types', '../../../core/view'];
     const offenders = skins
-      .flatMap((f) => importsOf(f).filter((spec) => spec.includes('core')).map((spec) => `${relative(SRC, f)} -> ${spec}`))
+      .flatMap((f) => importsOf(f).filter((spec) => spec.includes('core')).map((spec) => `${rel(f)} -> ${spec}`))
       .filter((line) => {
         const spec = line.split(' -> ')[1];
         return !allowed.includes(spec);
@@ -71,7 +73,7 @@ describe('레이어 의존 규칙', () => {
   });
 
   it('ui 는 core·skins 를 알 수 있다(방향은 ui → skins → core → specs)', () => {
-    const app = files.find((f) => relative(SRC, f) === 'ui/app.ts');
+    const app = files.find((f) => rel(f) === 'ui/app.ts');
     expect(app).toBeTruthy();
     if (!app) return;
     const specs = importsOf(app);
