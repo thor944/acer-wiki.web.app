@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { neighbors } from '../src/core/mapgen';
 import { specs } from '../src/spec';
 import { corridor } from './support-territory';
 import { advanceSeconds, advanceTime, chooseStart, claimTile, createGame, passable } from '../src/core/game';
@@ -305,6 +306,8 @@ describe('본성 마당', () => {
   it('성벽도 건물이다: 거점 레벨을 넘지 못하고, 올리면 본성 수비가 오른다', () => {
     const state = started();
     const capital = capitalIndex(state);
+    // 숲·구릉 거점이면 지형 방어와 곱으로 겹치므로 성벽 몫만 보게 평지로 둔다.
+    state.tiles[capital].terrain = 'plain';
     expect(canBuild(state, 'castleWall').ok).toBe(true);
     const before = playerDefenseBonus(state, state.tiles[capital]);
     startConstruction(state, 'castleWall');
@@ -486,6 +489,6 @@ describe('외부 영토 — 자원 건물(농장·벌목장·채석장) · 생�
 });
 
 function isAdjacentToMe(state: GameState, index: number): boolean {
-  const t = state.tiles[index];
-  return state.tiles.some((o) => o.owner === state.playerId && Math.abs(o.x - t.x) + Math.abs(o.y - t.y) === 1);
+  const { mvpWidth, mvpHeight } = state.mapSpec.grid;
+  return neighbors(index, mvpWidth, mvpHeight).some((nb) => state.tiles[nb].owner === state.playerId);
 }

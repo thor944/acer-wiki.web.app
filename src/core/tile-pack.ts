@@ -6,7 +6,33 @@ import type { Beast, PlotId, TerrainId, Tile } from './types';
  * 300×300 지도는 타일이 9만 칸이라 객체 그대로 JSON 으로 쓰면 11MB 가 넘는다(localStorage 한도 약 5MB).
  * 지형은 칸마다 글자 하나, 나머지(자원지·구조물·야수·소유·보호 시각)는 값이 있는 칸만 평평한 배열로 적는다.
  * 좌표는 `index = y * width + x` 에서 다시 계산한다. 보통 300~500KB 로 줄어든다.
+ *
+ * v2(600×600 원작 비율 지도): 자원지·짐승이 29만 칸이라 평평한 배열이면 8MB 가 넘는다. 자원지와 짐승도 칸마다
+ * 글자 하나로 적는다. 짐승은 (이름·레벨·수치) 종류 표를 만들고, 종류가 글자 수보다 많으면(예전 지도) 나머지만 배열에 적는다.
+ * v1 세이브도 계속 읽는다.
  */
+export interface TilePackV2 {
+  v: 2;
+  width: number;
+  height: number;
+  terrain: string;
+  /** 칸마다 자원지 한 글자: 없으면 '.', 아니면 CODES[종류 × PLOT_LEVELS + 레벨 - 1] */
+  plotCodes: string;
+  /** 짐승 종류 표 [이름, level, hp, atk, moveRange, attackRange] 와 칸마다 한 글자('.' = 없음) */
+  beastKinds: [string, number, number, number, number, number][];
+  beastCodes: string;
+  /** 글자가 모자란 짐승: [index, 이름 번호, level, hp, atk, moveRange, attackRange] 반복 */
+  beastNames: string[];
+  beasts: number[];
+  structureIds: string[];
+  structures: number[];
+  ownerIds: string[];
+  owners: number[];
+  protection: number[];
+  /** [index, 남은 땅 hp] 반복 */
+  landHp: number[];
+}
+
 export interface TilePack {
   v: 1;
   width: number;
@@ -51,9 +77,18 @@ function table(): { ids: string[]; of(id: string): number } {
   };
 }
 
-export function packTiles(tiles: readonly Tile[], width: number, height: number): TilePack {
+/** JSON 에서 이스케이프되지 않는 글자(따옴표·역슬래시·빈칸 표시 '.' 제외) */
+const CODES = Array.from({ length: 94 }, (_, i) => String.fromCharCode(33 + i)).filter((c) => c !== '"' && c !== '\\' && c !== '.');
+const CODE_INDEX = new Map(CODES.map((c, i) => [c, i]));
+const PLOT_LEVELS = 20;
+
+export function packTiles(tiles: readonly Tile[], width: number, height: number): TilePackV2 {
   const terrain: string[] = new Array(tiles.length);
-  const plots: number[] = [];
+  const plotCodes: string[] = new Array(tiles.length);
+  const beastCodes: string[] = new Array(tiles.length);
+  const beastKinds: TilePackV2['beastKinds'] = [];
+  const kindIndex = new Map<string, number>();
+  const landHp: number[] = [];
   const structures = table();
   const structureRows: number[] = [];
   const beasts = table();
@@ -64,21 +99,34 @@ export function packTiles(tiles: readonly Tile[], width: number, height: number)
   for (let i = 0; i < tiles.length; i += 1) {
     const tile = tiles[i];
     terrain[i] = TERRAIN_CODES[tile.terrain] ?? 'p';
-    if (tile.plot) plots.push(i, Math.max(0, PLOT_KINDS.indexOf(tile.plot.kind)), tile.plot.level);
+    plotCodes[i] = tile.plot ? CODES[Math.max(0, PLOT_KINDS.indexOf(tile.plot.kind)) * PLOT_LEVELS + tile.plot.level - 1] : '.';
+    beastCodes[i] = '.';
     if (tile.structure) structureRows.push(i, structures.of(tile.structure));
     if (tile.beast) {
       const b = tile.beast;
-      beastRows.push(i, beasts.of(b.name), b.level, b.hp, b.atk, b.moveRange, b.attackRange);
+      const key = `${b.name}|${b.level}|${b.hp}|${b.atk}|${b.moveRange}|${b.attackRange}`;
+      let kind = kindIndex.get(key);
+      if (kind === undefined && beastKinds.length < CODES.length) {
+        kind = beastKinds.length;
+        kindIndex.set(key, kind);
+        beastKinds.push([b.name, b.level, b.hp, b.atk, b.moveRange, b.attackRange]);
+      }
+      if (kind !== undefined) beastCodes[i] = CODES[kind];
+      else beastRows.push(i, beasts.of(b.name), b.level, b.hp, b.atk, b.moveRange, b.attackRange);
     }
+    if (tile.landHp !== undefined) landHp.push(i, tile.landHp);
     if (tile.owner) ownerRows.push(i, owners.of(tile.owner));
     if (tile.protectionUntil) protection.push(i, tile.protectionUntil);
   }
   return {
-    v: 1,
+    v: 2,
     width,
     height,
     terrain: terrain.join(''),
-    plots,
+    plotCodes: plotCodes.join(''),
+    beastKinds,
+    beastCodes: beastCodes.join(''),
+    landHp,
     structureIds: structures.ids,
     structures: structureRows,
     beastNames: beasts.ids,
@@ -89,7 +137,7 @@ export function packTiles(tiles: readonly Tile[], width: number, height: number)
   };
 }
 
-export function unpackTiles(pack: TilePack): Tile[] {
+export function unpackTiles(pack: TilePack | TilePackV2): Tile[] {
   const tiles: Tile[] = new Array(pack.terrain.length);
   for (let i = 0; i < pack.terrain.length; i += 1) {
     tiles[i] = {
@@ -104,9 +152,26 @@ export function unpackTiles(pack: TilePack): Tile[] {
       protectionUntil: 0,
     };
   }
-  for (let k = 0; k + 2 < pack.plots.length; k += 3) {
-    const tile = tiles[pack.plots[k]];
-    if (tile) tile.plot = { kind: PLOT_KINDS[pack.plots[k + 1]] ?? 'crop', level: pack.plots[k + 2] };
+  if (pack.v === 2) {
+    // 같은 종류의 짐승은 얼린 객체 하나를 나눠 쓴다(29만 칸 메모리)
+    const kinds = pack.beastKinds.map(([name, level, hp, atk, moveRange, attackRange]): Beast =>
+      Object.freeze({ name, level, hp, atk, moveRange, attackRange }),
+    );
+    for (let i = 0; i < tiles.length; i += 1) {
+      const p = CODE_INDEX.get(pack.plotCodes[i]);
+      if (p !== undefined) tiles[i].plot = { kind: PLOT_KINDS[Math.floor(p / PLOT_LEVELS)] ?? 'crop', level: (p % PLOT_LEVELS) + 1 };
+      const b = CODE_INDEX.get(pack.beastCodes[i]);
+      if (b !== undefined) tiles[i].beast = kinds[b] ?? null;
+    }
+    for (let k = 0; k + 1 < pack.landHp.length; k += 2) {
+      const tile = tiles[pack.landHp[k]];
+      if (tile) tile.landHp = pack.landHp[k + 1];
+    }
+  } else {
+    for (let k = 0; k + 2 < pack.plots.length; k += 3) {
+      const tile = tiles[pack.plots[k]];
+      if (tile) tile.plot = { kind: PLOT_KINDS[pack.plots[k + 1]] ?? 'crop', level: pack.plots[k + 2] };
+    }
   }
   for (let k = 0; k + 1 < pack.structures.length; k += 2) {
     const tile = tiles[pack.structures[k]];
@@ -136,6 +201,6 @@ export function unpackTiles(pack: TilePack): Tile[] {
   return tiles;
 }
 
-export function isTilePack(value: unknown): value is TilePack {
-  return !!value && typeof value === 'object' && (value as TilePack).v === 1 && typeof (value as TilePack).terrain === 'string';
+export function isTilePack(value: unknown): value is TilePack | TilePackV2 {
+  return !!value && typeof value === 'object' && [1, 2].includes((value as TilePack).v) && typeof (value as TilePack).terrain === 'string';
 }

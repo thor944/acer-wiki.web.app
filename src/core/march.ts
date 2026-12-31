@@ -132,18 +132,25 @@ function bfs(state: GameState, start: number): Search {
   const dist = new Int32Array(n).fill(-1);
   const prev = new Int32Array(n).fill(-1);
   const queue = new Int32Array(n);
+  // 600×600 = 36만 칸: 칸마다 배열을 만들거나 지형 표를 찾지 않는다(이웃 순서는 neighbors 와 같다: 왼·오른·위·아래).
+  const open = new Set(specs.map.terrain.filter((t) => t.passable).map((t) => t.id as string));
+  const visit = (nb: number, cur: number) => {
+    if (dist[nb] !== -1 || !open.has(state.tiles[nb].terrain)) return;
+    dist[nb] = dist[cur] + 1;
+    prev[nb] = cur;
+    queue[tail++] = nb;
+  };
   let head = 0;
   let tail = 0;
   dist[start] = 0;
   queue[tail++] = start;
   while (head < tail) {
     const cur = queue[head++];
-    for (const nb of neighbors(cur, width, height)) {
-      if (dist[nb] !== -1 || !passableIndex(state, nb)) continue;
-      dist[nb] = dist[cur] + 1;
-      prev[nb] = cur;
-      queue[tail++] = nb;
-    }
+    const x = cur % width;
+    if (x > 0) visit(cur - 1, cur);
+    if (x < width - 1) visit(cur + 1, cur);
+    if (cur >= width) visit(cur - width, cur);
+    if (cur < width * (height - 1)) visit(cur + width, cur);
   }
   return { dist, prev };
 }

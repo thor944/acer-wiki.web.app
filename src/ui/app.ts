@@ -917,7 +917,7 @@ export class App {
   }
 
   // ── 캔버스 상호작용
-  /** 현재 대전 지도의 격자 크기(v4 세이브는 48×48, 새 대전은 300×300). */
+  /** 현재 대전 지도의 격자 크기(v4 세이브는 48×48, 새 대전은 600×600, 예전 세이브는 300×300). */
   protected grid(): { w: number; h: number; tilePx: number } {
     const g = this.state?.mapSpec.grid ?? specs.map.grid;
     return { w: g.mvpWidth, h: g.mvpHeight, tilePx: specs.map.grid.tilePx };

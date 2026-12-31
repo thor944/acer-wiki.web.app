@@ -1,5 +1,5 @@
-import type { MapSpec } from '../spec/types';
-import { chance, pick, rint, valueNoise, type Rng } from './rng';
+import type { LandMixSpec, MapSpec } from '../spec/types';
+import { chance, mulberry32, pick, rint, shuffle, valueNoise, type Rng } from './rng';
 import type { Beast, Plot, PlotId, TerrainId, Tile } from './types';
 
 export interface MapGenOptions {
@@ -99,8 +99,20 @@ function keepMainLandmass(terrain: TerrainId[], width: number, height: number, s
  * 레벨이 표보다 높으면 가장 높은 레벨 줄을 쓴다.
  */
 export function plotBeastNames(spec: MapSpec, plot: Plot, fallback: string[] = []): string[] {
+  // 원작 비율 지도는 자원지가 29만 칸이라 종류·레벨마다 한 번만 계산한다.
+  let cache = beastNameCache.get(spec);
+  if (!cache) beastNameCache.set(spec, (cache = new Map()));
+  const key = `${plot.kind}:${plot.level}`;
+  let names = cache.get(key);
+  if (!names) cache.set(key, (names = lookupBeastNames(spec, plot)));
+  return names.length > 0 ? names : fallback;
+}
+
+const beastNameCache = new WeakMap<MapSpec, Map<string, string[]>>();
+
+function lookupBeastNames(spec: MapSpec, plot: Plot): string[] {
   const table = spec.plotBeasts?.byLevel;
-  if (!table) return fallback;
+  if (!table) return [];
   const levels = Object.keys(table)
     .map(Number)
     .filter((l) => l <= plot.level)
@@ -109,7 +121,7 @@ export function plotBeastNames(spec: MapSpec, plot: Plot, fallback: string[] = [
     const names = (table[String(l)] ?? []).filter((e) => !e.kinds || e.kinds.includes(plot.kind)).map((e) => e.name);
     if (names.length > 0) return names;
   }
-  return fallback;
+  return [];
 }
 
 /** 그 자원지 레벨 표에서 짐승의 HP·공격력 배율(map.json plotBeasts power, 없으면 1). */
@@ -169,7 +181,170 @@ export function settlePlotBeasts(spec: MapSpec, tiles: Tile[]): number {
   return changed;
 }
 
+/** 이 대전이 원작 비율 지도(map.json landMix)를 쓰면 그 표, 아니면 null(예전 지도). */
+export function landMixOf(spec: MapSpec): LandMixSpec | null {
+  return spec.landMix && spec.grid.landMix === spec.landMix.id ? spec.landMix : null;
+}
+
+/** 원작 비율 지도에서 자원지 레벨별 칸 수(지도 크기에 맞춰 줄이거나 늘린다). */
+export function landMixCounts(mix: LandMixSpec, total: number): Record<number, number> {
+  const out: Record<number, number> = {};
+  for (const [level, n] of Object.entries(mix.plotTilesByLevel)) out[Number(level)] = Math.round((n * total) / mix.referenceTiles);
+  return out;
+}
+
+/**
+ * 원작 비율 지도의 자원지 짐승. 수비 편성은 lands.json 원작 표가 정하므로 여기 수치는 표시·예비용이고,
+ * 종류·레벨마다 값이 하나라 객체를 나눠 쓴다(29만 칸, 얼려 두어 고칠 수 없다).
+ */
+export function landMixBeast(spec: MapSpec, plot: Plot, name: string): Beast {
+  let cache = mixBeastCache.get(spec);
+  if (!cache) mixBeastCache.set(spec, (cache = new Map()));
+  const key = `${plot.kind}:${plot.level}:${name}`;
+  let beast = cache.get(key);
+  if (!beast) {
+    const dist = 1 + spec.levelDistanceScale * 0.5 * 8;
+    const power = plotBeastPower(spec, plot, name);
+    const base = 60 + 40 * (spec.plotLevelScale[String(plot.level)] ?? 1);
+    beast = Object.freeze({
+      name,
+      level: plot.level,
+      hp: Math.round(base * dist * power),
+      atk: Math.round((6 + plot.level * 3) * dist * power),
+      moveRange: 3,
+      attackRange: 1,
+    });
+    cache.set(key, beast);
+  }
+  return beast;
+}
+
+const mixBeastCache = new WeakMap<MapSpec, Map<string, Beast>>();
+
+/**
+ * 원작 비율 지도(600×600): 지형은 비율(순위)로 자르고, 자원지 칸 수를 원작 표에 정확히 맞춘다.
+ * Lv.4~5 몫은 여기서 Lv.3 으로 두고, 시작 후보를 고른 뒤 upgradeHighPlots 가 먼 곳부터 올린다.
+ */
+function generateLandMix(spec: MapSpec, mix: LandMixSpec, opts: MapGenOptions): Tile[] {
+  const { width, height } = opts;
+  const total = width * height;
+  const rng = mulberry32(opts.seed);
+  // 지형 덩어리 크기는 300×300 때와 같게(칸 수에 맞춰 노이즈 격자를 늘린다)
+  const cells = (per300: number) => Math.max(1, Math.round((per300 * Math.max(width, height)) / 300));
+  const coarse = valueNoise(rng, width, height, cells(6));
+  const detail = valueNoise(rng, width, height, cells(14));
+  const value = new Float64Array(total);
+  for (let i = 0; i < total; i += 1) value[i] = coarse[i] * 0.75 + detail[i] * 0.25;
+  const sorted = Float64Array.from(value).sort();
+  const cut = (share: number) => sorted[Math.min(total - 1, Math.max(0, Math.floor(share * total)))];
+  const water = cut(mix.waterShare);
+  const mountain = cut(mix.waterShare + mix.mountainShare);
+  const forest = cut(1 - mix.hillShare - mix.forestShare);
+  const hill = cut(1 - mix.hillShare);
+  const rough: TerrainId[] = new Array(total);
+  for (let i = 0; i < total; i += 1) {
+    const v = value[i];
+    rough[i] = v < water ? 'water' : v < mountain ? 'mountain' : v >= hill ? 'hill' : v >= forest ? 'forest' : 'plain';
+  }
+  const terrain = keepMainLandmass(rough, width, height, spec);
+
+  // 0 = 자원지가 될 땅, 1 = 비워 둘 칸(물·산·구조물·빈터)
+  const empty = new Uint8Array(total);
+  const structures = new Map<number, string>();
+  const counts = landMixCounts(mix, total);
+  let spare = total - Object.values(counts).reduce((a, b) => a + b, 0);
+  const land: number[] = [];
+  for (let i = 0; i < total; i += 1) {
+    if (terrain[i] === 'water' || terrain[i] === 'mountain') {
+      empty[i] = 1;
+      spare -= 1;
+    } else land.push(i);
+  }
+  const order = shuffle(rng, land);
+  for (const i of order) {
+    if (spare <= 0) break;
+    const r = rng();
+    if (r >= mix.structureChance) continue;
+    // 유적 : 요새 : 감시탑 = 1 : 2 : 2 (예전 지도와 같은 비율)
+    const share = r / mix.structureChance;
+    structures.set(i, share < 0.2 ? 'ruin' : share < 0.6 ? 'fortress' : 'watchtower');
+    empty[i] = 1;
+    spare -= 1;
+  }
+  // 빈터: 세력이 시작할 수 있는(짐승·산·구조물이 없는) 정사각형 땅
+  const size = mix.clearingSize;
+  for (const i of order) {
+    if (spare < size * size) break;
+    const x = i % width;
+    const y = Math.floor(i / width);
+    if (x + size > width || y + size > height) continue;
+    const block: number[] = [];
+    for (let dy = 0; dy < size; dy += 1) for (let dx = 0; dx < size; dx += 1) block.push(i + dy * width + dx);
+    if (block.some((k) => empty[k] === 1)) continue;
+    for (const k of block) empty[k] = 1;
+    spare -= block.length;
+  }
+  for (const i of order) {
+    if (spare <= 0) break;
+    if (empty[i]) continue;
+    empty[i] = 1;
+    spare -= 1;
+  }
+
+  // 자원지: 무작위 순서로 레벨별 칸 수를 채운다(Lv.3 몫에 Lv.4~5 몫을 합쳐 둔다).
+  const plotTiles = shuffle(rng, order.filter((i) => empty[i] === 0));
+  const baseMax = spec.highPlots?.baseMaxLevel ?? 3;
+  const levels = Object.keys(counts).map(Number).sort((a, b) => a - b);
+  const quota = levels.filter((l) => l <= baseMax).map((level) => ({
+    level,
+    left: level === baseMax ? levels.filter((l) => l >= baseMax).reduce((n, l) => n + counts[l], 0) : counts[level],
+  }));
+  const ironMax = Math.max(0, ...(spec.plots.find((p) => p.id === 'iron')?.levels ?? []));
+  const lowTotal = quota.filter((q) => q.level <= ironMax).reduce((n, q) => n + q.left, 0);
+  const ironChance = lowTotal > 0 ? (mix.ironShare * total) / lowTotal : 0;
+  const plots = new Map<number, Plot>();
+  let q = 0;
+  let turn = 0;
+  for (const i of plotTiles) {
+    while (q < quota.length - 1 && quota[q].left <= 0) q += 1;
+    quota[q].left -= 1;
+    const level = quota[q].level;
+    const kind: PlotId = level <= ironMax && chance(rng, ironChance) ? 'iron' : MIX_KINDS[turn++ % MIX_KINDS.length];
+    plots.set(i, { kind, level });
+  }
+
+  const tiles: Tile[] = new Array(total);
+  const beastChance = spec.plotBeasts?.chance ?? 1;
+  const fallback = opts.beastNames && opts.beastNames.length > 0 ? opts.beastNames : ['멧돼지'];
+  // 종류·레벨마다 짐승 후보를 한 번만 만든다(29만 칸)
+  const beastPool = new Map<PlotId, Beast[][]>();
+  const poolOf = (plot: Plot): Beast[] => {
+    let byLevel = beastPool.get(plot.kind);
+    if (!byLevel) beastPool.set(plot.kind, (byLevel = []));
+    return (byLevel[plot.level] ??= plotBeastNames(spec, plot, fallback).map((name) => landMixBeast(spec, plot, name)));
+  };
+  for (let i = 0; i < total; i += 1) {
+    const plot = plots.get(i) ?? null;
+    tiles[i] = {
+      index: i,
+      x: i % width,
+      y: Math.floor(i / width),
+      terrain: terrain[i],
+      plot,
+      structure: structures.get(i) ?? null,
+      beast: plot && chance(rng, beastChance) ? pick(rng, poolOf(plot)) : null,
+      owner: null,
+      protectionUntil: 0,
+    };
+  }
+  return tiles;
+}
+
+const MIX_KINDS: PlotId[] = ['crop', 'wood', 'stone'];
+
 export function generateMap(spec: MapSpec, opts: MapGenOptions): Tile[] {
+  const mix = landMixOf(spec);
+  if (mix) return generateLandMix(spec, mix, opts);
   const { width, height } = opts;
   const rng = (() => {
     let a = opts.seed >>> 0;

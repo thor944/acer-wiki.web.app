@@ -228,7 +228,7 @@ describe('앱 통합: 핀치·휠 줌, 영토 선택 강조, 결과 화면', () 
     canvas.dispatchEvent(pointer('pointerup', 1, 100, 500));
     await vi.waitFor(() => expect(root.querySelector('.popup')).toBeTruthy());
     const popup = root.querySelector('.popup') as HTMLElement;
-    expect(popup.dataset.tile).toBe(String(expected.y * 300 + expected.x));
+    expect(popup.dataset.tile).toBe(String(expected.y * specs.map.grid.mvpWidth + expected.x));
   });
 
   it('영토를 고르면 코너 브래킷 강조가 그 칸 위에서 깜빡이고, 진입/점령 토글이 뜬다', async () => {
@@ -241,7 +241,7 @@ describe('앱 통합: 핀치·휠 줌, 영토 선택 강조, 결과 화면', () 
     canvas.dispatchEvent(pointer('pointerup', 1, 120, 420));
     await vi.waitFor(() => expect(root.querySelector('.tile-highlight')).toBeTruthy());
     const mark = root.querySelector('.tile-highlight') as HTMLElement;
-    const index = expected.y * 300 + expected.x;
+    const index = expected.y * specs.map.grid.mvpWidth + expected.x;
     expect(mark.dataset.tile).toBe(String(index));
     // 칸 크기·자리가 현재 배율의 타일과 같다(브래킷은 칸 밖으로 6%씩 내어 테를 두른다)
     const cell = tilePx * camera(app).zoom;
