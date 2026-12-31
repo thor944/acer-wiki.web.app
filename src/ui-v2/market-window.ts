@@ -19,7 +19,7 @@
  */
 import { ensureDiplomacy, isPlayerAlly } from '../core/embassy';
 import { ECON_RESOURCES } from '../core/economy';
-import { allyStockLeft, dailyTradeLimit, itemName, itemValue, marketFeePct, marketLevel, marketOf, quoteAllyTrade, tradeableItems, type TradeQuote } from '../core/market';
+import { allyStockLeft, itemName, itemValue, marketFeePct, marketLevel, marketOf, merchantTripMinutes, merchantWaitMinutes, quoteAllyTrade, tradeLimitOf, tradeableItems, type TradeQuote } from '../core/market';
 import { resourceOf } from '../core/management';
 import { playerAllies } from '../core/diplomacy';
 import type { GameState } from '../core/types';
@@ -67,6 +67,9 @@ export interface MarketWindowModel {
   limit: number;
   used: number;
   left: number;
+  /** 거래 뒤 상인이 돌아오는 시간·지금 남은 대기(게임 분) */
+  tripMinutes: number;
+  waitMinutes: number;
   /** 저잣거리가 없을 때·동맹이 없을 때 안내 */
   gate: string | null;
   noAlly: string | null;
@@ -100,8 +103,7 @@ const BLOCKING = new Set(['가진 양이 부족합니다', '오늘 거래량을 
 
 /** 낼 수 있는 최대 수량: 가진 양·하루 거래량·상대 재고·창고 안에서 가장 큰 값(이분 탐색, 위 조건은 수량에 단조). 거래가 아예 안 되면 0. */
 export function maxTradeAmount(state: GameState, allyId: string, give: string, want: string): number {
-  const level = marketLevel(state);
-  const remaining = Math.max(0, dailyTradeLimit(level) - marketOf(state).usedValue);
+  const remaining = Math.max(0, tradeLimitOf(state) - marketOf(state).usedValue);
   let hi = Math.min(Math.floor(resourceOf(state, give)), Math.floor(remaining / Math.max(1e-9, itemValue(give)) + 1e-9));
   let lo = 0;
   const fits = (n: number) => {
@@ -123,7 +125,7 @@ export function maxTradeAmount(state: GameState, allyId: string, give: string, w
 export function marketWindowModel(skin: Skin, state: GameState): MarketWindowModel {
   const d = ensureDiplomacy(state);
   const level = marketLevel(state);
-  const limit = dailyTradeLimit(level);
+  const limit = tradeLimitOf(state);
   const used = marketOf(state).usedValue;
   const left = Math.max(0, limit - used);
   const items = tradeableItems();
@@ -169,6 +171,8 @@ export function marketWindowModel(skin: Skin, state: GameState): MarketWindowMod
     limit,
     used,
     left,
+    tripMinutes: merchantTripMinutes(state),
+    waitMinutes: merchantWaitMinutes(state),
     gate,
     noAlly,
     allies,
@@ -238,6 +242,7 @@ export function buildMarketWindow(skin: Skin, m: MarketWindowModel, tabs: { id: 
   body.append(ribbonHead(t(skin, 'mktTitle', '동맹 거래'), `${t(skin, 'mktLeft', '오늘 남은 거래량')} ${fmt(m.left)}/${fmt(m.limit)}`));
   const info = el('div', { className: 'dp-info' }, [span(`저잣거리 Lv.${m.level}`, 'dp-info-item')]);
   if (m.baseFeePct !== null) info.append(span(`기본 수수료 ${m.baseFeePct}%`, 'dp-info-item'));
+  info.append(span(m.waitMinutes > 0 ? `상인 복귀까지 ${m.waitMinutes}분` : `거래 후 대기 ${m.tripMinutes}분`, 'dp-info-item mk-merchant'));
   info.append(span('거래량은 내는 품목 가치로 셉니다', 'dp-info-item'));
   body.append(info);
 

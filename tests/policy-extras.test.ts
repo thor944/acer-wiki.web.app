@@ -74,9 +74,9 @@ describe('정책 ③-1', () => {
 });
 
 describe('정책 ③-2: 구조물·건물 전투', () => {
-  it('더 이상 꺼진 정책이 아니다(무역 증시만 보류)', () => {
+  it('더 이상 꺼진 정책이 아니다(모든 정책 연결)', () => {
     for (const name of ['수호의 심장', '공성의 달인', '공성악지', '성루연봉']) expect(policyEffect(id(name))?.kind).not.toBe('inert');
-    expect(policyEffect(id('무역 증시'))?.kind).toBe('inert');
+    expect(specs.policies.policies.filter((p) => (policyEffect(p.id)?.kind ?? 'inert') === 'inert').map((p) => p.name)).toEqual([]);
   });
 
   it('공성악지: 반포 즉시 투석차가 해제된다', () => {

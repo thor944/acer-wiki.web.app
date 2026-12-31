@@ -137,6 +137,12 @@
       "equipment",
       "exclusive"
     ],
+    "merchants": {
+      "count": 1,
+      "tripMinutes": 30,
+      "policyCapacityPerMerchant": 1000,
+      "note": "policyCapacityPerMerchant 는 원작 무역 증시 수치(상인 1명당 운수량 +1000, 경제 배율 costScale 적용). count(상인 1명)와 tripMinutes(거래 뒤 상인이 돌아올 때까지 게임 30분 동안 다음 거래 불가)는 원작에서 확인되지 않은 가정값이다."
+    },
     "note": "동맹과만 거래한다. 수수료 = feeBasePct - feeStepPct × (레벨-1) (Lv.1 30% → Lv.20 11%), 교역형 성격 -merchantDiscountPct%p. 받는 양 = 내는 양 × 내는 가치 × (1-수수료) ÷ 받는 가치(내림). 하루 거래량은 내는 쪽 가치 합으로 세고 Lv × dailyValuePerLevel. 상대 재고(하루) = 상대 영지 수(최소 stockMinTiles 칸으로 셈) × stockPerTile(자원: 자원지 시간당 산출의 약 2시간 분) / 영지 tilesPerItem 칸당 1개(아이템: 보물상자에서 두루마리·고정기가 승급패보다 훨씬 자주 나오는 비율). 가치 근거: 자원은 자원지 시간당 산출의 역수(식량 120·목재 90·석재 70·철 30), 동전은 보물상자에서 다른 자원의 약 1/5 수량으로 나오는 점, 고정기는 제련 1회 철 8×레벨(평균 Lv.3 = 철 24)을 대신하는 값, 두루마리는 20기 부대 Lv.2 훈련비(약 1,930)÷3개의 절반, 승급패는 같은 훈련 1회 값의 약 80%. 위안바오(유료 재화)와 장비·전용 무기(개별 옵션이 붙은 인스턴스)는 거래하지 않는다."
   },
   "jointAttack": {

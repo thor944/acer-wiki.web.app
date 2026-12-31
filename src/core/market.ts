@@ -15,6 +15,8 @@ import { ECON_RESOURCES, econ } from './economy';
  * - 수수료 = 30% − 1%p × (레벨 − 1) (Lv.20 11%), 교역형 세력 −5%p.
  * - 하루 거래량 = 레벨 × 1000(내는 쪽 가치 합, 플레이어 전체).
  * - 상대 재고(하루) = 상대 영지 수(최소 stockMinTiles) × stockPerTile(자원), 영지 tilesPerItem 칸당 1개(아이템). 그날 산 만큼 줄어든다.
+ * - 거래하면 상인이 떠나 merchants.tripMinutes(가정값) 뒤에 돌아오고, 그동안 다음 거래를 못 한다.
+ *   무역 증시(정책): 돌아오는 시간 -[20/40/60]%, 하루 거래량 + 상인 수 × 1000.
  * - 거래할 때마다(가치 100 이상) 우호도 +1, 세력마다 하루 +3 까지. 동맹이 아니면 거래할 수 없다.
  */
 
@@ -52,6 +54,30 @@ export function dailyTradeLimit(level: number): number {
   return Math.max(0, level) * econ(M().dailyValuePerLevel);
 }
 
+/** 정책으로 늘어나는 하루 거래량(가치): 환상 할인 = 1레벨분, 무역 증시 = 상인 수 × 1000. */
+function limitBonusOf(state: GameState): number {
+  const discount = policyValueByKind(state, 'marketFeeDiscountPct') > 0 ? econ(M().dailyValuePerLevel) : 0;
+  const merchants = policyValueByKind(state, 'merchantTripPct') > 0 ? econ(M().merchants.count * M().merchants.policyCapacityPerMerchant) : 0;
+  return discount + merchants;
+}
+
+/** 지금 내 하루 거래량 상한(가치, 정책 포함). 저잣거리가 없으면 0. */
+export function tradeLimitOf(state: GameState): number {
+  const level = marketLevel(state);
+  return level < 1 ? 0 : dailyTradeLimit(level) + limitBonusOf(state);
+}
+
+/** 거래 뒤 상인이 돌아올 때까지 걸리는 게임 분(정책 포함). */
+export function merchantTripMinutes(state: GameState): number {
+  const cut = Math.min(100, policyValueByKind(state, 'merchantTripPct'));
+  return Math.round(M().merchants.tripMinutes * (1 - cut / 100));
+}
+
+/** 상인이 돌아오기까지 남은 게임 분(0 = 거래 가능). */
+export function merchantWaitMinutes(state: GameState): number {
+  return Math.max(0, Math.ceil((state.market?.merchantBackAt ?? 0) - state.clockMinutes));
+}
+
 /** 영지 수로 정해지는 상대 세력의 하루 재고. */
 export function factionDailyStock(territory: number): Record<string, number> {
   const out: Record<string, number> = {};
@@ -78,6 +104,8 @@ export interface TradeInput {
   stockLeft?: number;
   /** 환상 할인(정책) 수수료 감소 % */
   feeDiscountPct?: number;
+  /** 정책으로 늘어난 하루 거래량(가치) */
+  limitBonus?: number;
 }
 
 export interface TradeQuote {
@@ -94,10 +122,10 @@ export interface TradeQuote {
 /** 순수 견적: 받는 양·가치·수수료와 거절 사유. */
 export function quoteTrade(input: TradeInput): TradeQuote {
   const baseFee = marketFeePct(input.level, input.personality);
-  // 환상 할인(정책): 수수료 -N%(비율), 하루 거래량 +1레벨분
+  // 환상 할인(정책): 수수료 -N%(비율). 늘어난 하루 거래량은 limitBonus 로 받는다(limitBonusOf).
   const discount = input.feeDiscountPct ?? 0;
   const fee = baseFee === null ? null : Math.round(baseFee * Math.max(0, 1 - discount / 100) * 100) / 100;
-  const limitBonus = discount > 0 ? econ(M().dailyValuePerLevel) : 0;
+  const limitBonus = input.limitBonus ?? 0;
   const amount = Math.floor(input.giveAmount);
   const fail = (reason: string): TradeQuote => ({ ok: false, reason, receive: 0, valueOut: 0, valueIn: 0, feePct: fee ?? 0 });
   if (fee === null) return fail('저잣거리를 먼저 지어야 합니다');
@@ -130,13 +158,19 @@ export function normalizeMarket(raw: unknown): MarketState {
     usedValue: typeof src.usedValue === 'number' ? src.usedValue : 0,
     bought: src.bought && typeof src.bought === 'object' ? src.bought : {},
     relationGained: src.relationGained && typeof src.relationGained === 'object' ? src.relationGained : {},
+    ...(typeof src.merchantBackAt === 'number' ? { merchantBackAt: src.merchantBackAt } : {}),
   };
 }
 
 /** 오늘의 거래 장부(날이 바뀌면 비운다). */
 export function marketOf(state: GameState): MarketState {
   const today = dayKeyOf(state.clockMinutes);
-  if (!state.market || state.market.day !== today) state.market = emptyMarket(today);
+  if (!state.market || state.market.day !== today) {
+    // 장부는 날마다 비우지만, 떠난 상인은 자정을 넘겨도 돌아올 때까지 기다린다.
+    const backAt = state.market?.merchantBackAt;
+    state.market = emptyMarket(today);
+    if (backAt !== undefined && backAt > state.clockMinutes) state.market.merchantBackAt = backAt;
+  }
   return state.market;
 }
 
@@ -170,6 +204,7 @@ export function quoteAllyTrade(state: GameState, factionId: string, giveItem: st
     wantItem,
     usedValue: marketOf(state).usedValue,
     feeDiscountPct: policyValueByKind(state, 'marketFeeDiscountPct'),
+    limitBonus: limitBonusOf(state),
     stockLeft: allyStockLeft(state, factionId)[wantItem] ?? 0,
   });
   if (!quote.ok) return quote;
@@ -179,6 +214,8 @@ export function quoteAllyTrade(state: GameState, factionId: string, giveItem: st
   if (CAPPED.has(wantItem) && resourceOf(state, wantItem) + quote.receive > storageCapFor(state, wantItem)) {
     return { ...quote, ok: false, reason: '창고가 부족합니다' };
   }
+  const wait = merchantWaitMinutes(state);
+  if (wait > 0) return { ...quote, ok: false, reason: `상인이 돌아오는 중입니다 (${wait}분)` };
   return quote;
 }
 
@@ -191,6 +228,8 @@ export function tradeWithAlly(state: GameState, factionId: string, giveItem: str
   setResource(state, wantItem, resourceOf(state, wantItem) + quote.receive);
   const market = marketOf(state);
   market.usedValue += quote.valueOut;
+  const trip = merchantTripMinutes(state);
+  if (trip > 0) market.merchantBackAt = state.clockMinutes + trip;
   const bought = (market.bought[factionId] = market.bought[factionId] ?? {});
   bought[wantItem] = (bought[wantItem] ?? 0) + quote.receive;
   const faction = state.factions.find((f) => f.id === factionId);

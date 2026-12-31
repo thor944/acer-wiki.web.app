@@ -30,8 +30,8 @@
       "kind": "recruitQueue"
     },
     "policy_009": {
-      "kind": "inert",
-      "reason": "상인·운송은 싱글모드 범위 밖입니다"
+      "kind": "merchantTripPct",
+      "note": "무역 증시: 거래 뒤 상인이 돌아오는 시간 -[20/40/60]%, 하루 거래량 + 상인 수 × 1000(경제 배율 적용). 상인 수·기본 대기 시간은 diplomacy.json market.merchants 의 가정값"
     },
     "policy_010": {
       "kind": "armyCap"
