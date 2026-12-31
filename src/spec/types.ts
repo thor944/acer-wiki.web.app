@@ -648,6 +648,7 @@ export type PolicyEffectKind =
   | 'lumberScrollChance'
   | 'outpostLimitFlat'
   | 'marketFeeDiscountPct'
+  | 'merchantTripPct'
   | 'capitalFallReward'
   | 'garrisonChestFlat'
   | 'seasonScroll'
@@ -1186,6 +1187,8 @@ export interface DiplomacySpec {
     /** 재고를 셀 때 영지 수의 최솟값(작은 세력도 거래가 되게) */
     stockMinTiles: number;
     excluded: string[];
+    /** 상인(무역 증시): 상인 수·거래 뒤 대기 시간은 원작에서 확인되지 않은 가정값, 1명당 운수량은 원작 값 */
+    merchants: { count: number; tripMinutes: number; policyCapacityPerMerchant: number; note?: string };
     note?: string;
   };
   /** 공동 공격: 동맹이 보내는 병력·도착 시간·요청 간격·수비 피해 이어짐 */

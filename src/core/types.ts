@@ -114,6 +114,8 @@ export interface MarketState {
   bought: Record<string, Record<string, number>>;
   /** 세력별 오늘 거래로 오른 우호도 */
   relationGained: Record<string, number>;
+  /** 상인이 돌아오는 시각(게임 분). 없거나 지났으면 거래할 수 있다. */
+  merchantBackAt?: number;
 }
 
 export interface Resources {
