@@ -1302,6 +1302,21 @@ export interface PoliticsSpec {
   };
   /** 외척 → 권신(섭정) 승격 */
   regent: { authorityBelow: number; minMarriages: number; dismissAtAuthority: number; taxPct: number };
+  /** 사망·계승: 진압된 주동 영주의 영지를 누가 잇는가(상속 재확인) */
+  succession: {
+    /** 이 턴 수가 지나도록 답이 없으면 기본값(계승 + 혼인 유지)으로 확정 */
+    confirmTurns: number;
+    deadLordsKept: number;
+    heirLoyalty: number;
+    heirAmbitionDelta: number;
+    heirMerit: number;
+    reclaim: { authority: number; sameFactionLoyalty: number };
+    marriage: {
+      keep: { noRebelTurns: number; heirLoyalty: number; othersLoyalty: number };
+      dissolve: { authority: number; heirLoyalty: number; othersLoyalty: number };
+      renegotiate: { coin: number; noRebelTurns: number; heirLoyalty: number; heirAmbition: number; authority: number };
+    };
+  };
   /** 토벌·숙청: 영지 회수, 왕권 +, 충성 낮은 영주 전원 충성 − */
   purge: { authority: number; witnessLoyaltyBelow: number; witnessLoyalty: number };
 }

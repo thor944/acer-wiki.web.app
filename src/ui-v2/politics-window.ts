@@ -17,8 +17,10 @@ import { heroName, t, type Skin } from '../skins';
 import { el, span } from '../ui/dom';
 import {
   authoritySummary,
+  canResolveSuccession,
   directSummary,
   ensurePolitics,
+  founderHeroId,
   lordPower,
   lordTroops,
   politicsTurnOf,
@@ -59,6 +61,10 @@ export interface PoliticsWindowModel {
   confirmPurge: string | null;
   authority: number;
   pending: { heroId: string; name: string; merit: number; estates: string; reason: string } | null;
+  /** 상속 재확인(없으면 null) */
+  succession: SuccessionModel | null;
+  /** 사망한 영주(최근 순) — 영웅은 남지만 다시 영주가 될 수 없다 */
+  deadLords: string[];
   /** 3단계 반란 */
   rebellion: RebellionModel;
   /** 4단계: 권신(없으면 null) · 외부 혼인 수 · 혼인·권신 세수 보정 % */
@@ -92,6 +98,8 @@ const MEMORY_LABEL: Record<MemoryTag, [string, string]> = {
   pardoned: ['polMemPardoned', '사면받음'],
   foreignMarriage: ['polMemForeign', '외국 혼인 반발'],
   regent: ['polMemRegent', '권신'],
+  succeeded: ['polMemSucceeded', '가문 계승'],
+  familyDisinherited: ['polMemDisinherited', '같은 파벌 가문 몰수'],
 };
 
 const STAGE_LABEL: Record<RebellionStage, [string, string]> = {
@@ -140,6 +148,15 @@ function memoryLabels(skin: Skin, tags: readonly MemoryTag[] | undefined): strin
   return (tags ?? []).map((tag) => t(skin, MEMORY_LABEL[tag][0], MEMORY_LABEL[tag][1]));
 }
 
+export interface SuccessionModel {
+  name: string;
+  estates: string;
+  turnsLeft: number;
+  /** 외척이었으면 혼인 처리까지 고른다 */
+  royalMarriage: boolean;
+  choices: { label: string; action: string; effect: string; tone: '' | 'is-yes' | 'is-no'; disabled: boolean; reason: string }[];
+}
+
 export interface PoliticsWindowHandlers {
   act(action: string): void;
   close(): void;
@@ -151,6 +168,13 @@ function nameOf(skin: Skin, heroId: string): string {
   } catch {
     return heroId;
   }
+}
+
+/** 영주 이름: 후계 영주는 영웅 카드가 없어 `시조 가문 n대` 로 보여 준다. */
+export function lordNameOf(skin: Skin, lord: Pick<LordState, 'heroId' | 'familyId' | 'generation'>): string {
+  const generation = lord.generation ?? 1;
+  if (generation <= 1) return nameOf(skin, lord.heroId);
+  return `${nameOf(skin, founderHeroId(lord.familyId))} ${t(skin, 'polFamily', '가문')} ${generation}${t(skin, 'polGeneration', '대')}`;
 }
 
 function factionLabel(skin: Skin, id: string): string {
@@ -192,7 +216,7 @@ function rebellionModel(skin: Skin, state: GameState): RebellionModel {
   const turn = politicsTurnOf(state.clockMinutes);
   const lordName = (id: string) => {
     const l = p.lords.find((x) => x.id === id) ?? r.war?.lords.find((x) => x.id === id);
-    return l ? nameOf(skin, l.heroId) : id;
+    return l ? lordNameOf(skin, l) : id;
   };
   const demandLords = r.demand ? p.lords.filter((l) => r.demand!.lordIds.includes(l.id)) : [];
   const marryTarget = [...demandLords].sort((a, b) => lordPower(state, b).power - lordPower(state, a).power)[0];
@@ -206,7 +230,7 @@ function rebellionModel(skin: Skin, state: GameState): RebellionModel {
     ringleader: r.ultimatum ? lordName(r.ultimatum.lordId) : r.war ? lordName(r.war.ringleaderId) : '',
     demand: r.demand
       ? {
-          names: demandLords.map((l) => nameOf(skin, l.heroId)),
+          names: demandLords.map((l) => lordNameOf(skin, l)),
           causes: memoryLabels(skin, r.demand.causes),
           canMarry: marry.ok,
           marryReason: marry.ok ? '' : (marry.reason ?? ''),
@@ -223,7 +247,7 @@ function rebellionModel(skin: Skin, state: GameState): RebellionModel {
             const bribe = canPardon(state, l.id, 'bribe');
             return {
               id: l.id,
-              name: nameOf(skin, l.heroId),
+              name: lordNameOf(skin, l),
               ringleader: l.id === r.war!.ringleaderId,
               amnesty: amnesty.ok,
               amnestyReason: amnesty.ok ? `${t(skin, 'polAuthority', '왕권')} −${rules.amnesty.authority}` : (amnesty.reason ?? ''),
@@ -238,6 +262,74 @@ function rebellionModel(skin: Skin, state: GameState): RebellionModel {
   };
 }
 
+function successionModel(skin: Skin, state: GameState, tileLabel: (i: number) => string): SuccessionModel | null {
+  const s = state.politics?.pendingSuccession;
+  if (!s) return null;
+  const rules = POLITICS_RULES.succession;
+  const authority = t(skin, 'polAuthority', '왕권');
+  const heirLoyalty = t(skin, 'polHeirLoyalty', '후계 충성');
+  const others = t(skin, 'polOthersLoyalty', '다른 영주 충성');
+  const noRebel = t(skin, 'polNoRebel', '반란 금지');
+  const turns = t(skin, 'polTurn', '턴');
+  const signed = (n: number) => (n < 0 ? `−${-n}` : `+${n}`);
+  const { keep, dissolve, renegotiate } = rules.marriage;
+  const again = canResolveSuccession(state, 'inherit', 'renegotiate');
+  const inherit: SuccessionModel['choices'] = s.hadRoyalMarriage
+    ? [
+        {
+          label: t(skin, 'polInheritKeep', '계승 · 혼인 유지'),
+          action: 'pol:succession:inherit:keep',
+          effect: `${heirLoyalty} ${rules.heirLoyalty + keep.heirLoyalty} · ${keep.noRebelTurns}${turns} ${noRebel} · ${others} ${signed(keep.othersLoyalty)}`,
+          tone: 'is-yes',
+          disabled: false,
+          reason: '',
+        },
+        {
+          label: t(skin, 'polInheritRenegotiate', '계승 · 혼인 재협상'),
+          action: 'pol:succession:inherit:renegotiate',
+          effect: `${t(skin, 'gold', '엽전')} −${renegotiate.coin} · ${heirLoyalty} ${rules.heirLoyalty + renegotiate.heirLoyalty} · ${renegotiate.noRebelTurns}${turns} ${noRebel} · ${authority} ${signed(renegotiate.authority)}`,
+          tone: '',
+          disabled: !again.ok,
+          reason: again.reason ?? '',
+        },
+        {
+          label: t(skin, 'polInheritDissolve', '계승 · 혼인 파기'),
+          action: 'pol:succession:inherit:dissolve',
+          effect: `${heirLoyalty} ${rules.heirLoyalty + dissolve.heirLoyalty} · ${authority} ${signed(dissolve.authority)} · ${others} ${signed(dissolve.othersLoyalty)}`,
+          tone: '',
+          disabled: false,
+          reason: '',
+        },
+      ]
+    : [
+        {
+          label: t(skin, 'polInherit', '가문 후계자 계승'),
+          action: 'pol:succession:inherit',
+          effect: `${heirLoyalty} ${rules.heirLoyalty}`,
+          tone: 'is-yes',
+          disabled: false,
+          reason: '',
+        },
+      ];
+  return {
+    name: lordNameOf(skin, s.deadLord),
+    estates: `${s.estateIds.length}${t(skin, 'polTiles', '칸')} ${s.estateIds.slice(0, 4).map(tileLabel).join(' ')}`,
+    turnsLeft: Math.max(0, s.expiresTurn - politicsTurnOf(state.clockMinutes)),
+    royalMarriage: s.hadRoyalMarriage,
+    choices: [
+      ...inherit,
+      {
+        label: t(skin, 'polReclaim', '직할 환수'),
+        action: 'pol:succession:reclaim',
+        effect: `${authority} ${signed(rules.reclaim.authority)} · ${t(skin, 'polSameFactionLoyalty', '같은 파벌 영주 충성')} ${signed(rules.reclaim.sameFactionLoyalty)}`,
+        tone: 'is-no',
+        disabled: false,
+        reason: '',
+      },
+    ],
+  };
+}
+
 function treatyModel(skin: Skin, state: GameState): Pick<PoliticsWindowModel, 'regent' | 'marriages' | 'treatyTaxPct'> {
   const regent = regentLord(state);
   const g = POLITICS_RULES.regent;
@@ -245,7 +337,7 @@ function treatyModel(skin: Skin, state: GameState): Pick<PoliticsWindowModel, 'r
   return {
     regent: regent
       ? {
-          name: nameOf(skin, regent.heroId),
+          name: lordNameOf(skin, regent),
           text: `${t(skin, 'polTax', '세수')} −${g.taxPct}% · ${t(skin, 'polRegentHint', '인사 간섭 · 숙청 불가')} · ${t(skin, 'polAuthority', '왕권')} ${g.dismissAtAuthority}${t(skin, 'polRegentDismiss', ' 이상이면 물러남')}`,
         }
       : null,
@@ -289,12 +381,14 @@ export function politicsWindowModel(skin: Skin, state: GameState): PoliticsWindo
           reason: pending.reason === 'vacant' ? t(skin, 'polReasonVacant', '빈 영지가 있습니다') : t(skin, 'polReasonOverflow', '직할 땅이 너무 많습니다'),
         }
       : null,
+    deadLords: [...(p.deadLords ?? [])].reverse().map((d) => lordNameOf(skin, d)),
+    succession: successionModel(skin, state, tileLabel),
     rebellion: rebellionModel(skin, state),
     ...treatyModel(skin, state),
     lords: p.lords.map((l) => ({
       id: l.id,
       heroId: l.heroId,
-      name: nameOf(skin, l.heroId),
+      name: lordNameOf(skin, l),
       loyalty: Math.round(l.loyalty),
       ambition: Math.round(l.ambition),
       merit: l.merit,
@@ -393,6 +487,28 @@ function rebellionBlock(skin: Skin, r: RebellionModel, handlers: PoliticsWindowH
   return out;
 }
 
+/** 상속 재확인 카드: 선택지마다 효과를 함께 적는다. */
+function successionCard(skin: Skin, s: SuccessionModel, handlers: PoliticsWindowHandlers): HTMLElement {
+  const card = el('div', { className: 'v2-pol-pending is-succession' });
+  card.append(
+    el('p', { className: 'v2-pol-pending-title', textContent: `${t(skin, 'polSuccession', '상속 재확인')} — ${s.name} ${t(skin, 'polDied', '사망')}` }),
+    el('p', { className: 'v2-pol-pending-text', textContent: `${t(skin, 'polEstate', '영지')} ${s.estates} · ${s.turnsLeft}${t(skin, 'polTurnsLeft', '턴 남음')}` }),
+    el('p', {
+      className: 'v2-pol-pending-text',
+      textContent: s.royalMarriage
+        ? t(skin, 'polSuccessionDefaultRoyal', '답이 없으면 후계자가 잇고 혼인은 유지됩니다.')
+        : t(skin, 'polSuccessionDefault', '답이 없으면 가문 후계자가 잇습니다.'),
+    }),
+  );
+  for (const c of s.choices) {
+    const btn = button(c.label, c.action, handlers, `v2-pol-btn ${c.tone}`.trim());
+    btn.disabled = c.disabled;
+    btn.title = c.reason;
+    card.append(el('div', { className: 'v2-pol-choice' }, [btn, span(c.disabled ? c.reason : c.effect, 'v2-pol-choice-effect')]));
+  }
+  return card;
+}
+
 export function buildPoliticsWindow(skin: Skin, m: PoliticsWindowModel, handlers: PoliticsWindowHandlers): HTMLElement {
   const overlay = el('div', { className: 'v2-pol-overlay' });
   overlay.addEventListener('click', (e) => {
@@ -429,6 +545,7 @@ export function buildPoliticsWindow(skin: Skin, m: PoliticsWindowModel, handlers
   );
 
   box.append(...rebellionBlock(skin, m.rebellion, handlers));
+  if (m.succession) box.append(successionCard(skin, m.succession, handlers));
   // 4단계: 권신 · 외부 혼인 세수
   if (m.regent) {
     box.append(el('p', { className: 'v2-pol-regent', textContent: `${t(skin, 'polRegent', '권신')} ${m.regent.name} — ${m.regent.text}` }));
@@ -511,6 +628,15 @@ export function buildPoliticsWindow(skin: Skin, m: PoliticsWindowModel, handlers
   }
   if (m.retainers.length === 0) rets.append(el('p', { className: 'v2-pol-empty', textContent: t(skin, 'polNoRetainers', '공을 세운 신하가 아직 없습니다.') }));
   box.append(rets);
+  if (m.deadLords.length > 0) {
+    const names = m.deadLords.slice(0, 5).join(', ');
+    box.append(
+      el('p', {
+        className: 'v2-pol-dead',
+        textContent: `${t(skin, 'polDeadLords', '사망한 영주')} ${names}${m.deadLords.length > 5 ? ' …' : ''} — ${t(skin, 'polDeadHint', '다시 영주로 임명할 수 없습니다')}`,
+      }),
+    );
+  }
 
   overlay.append(box);
   return overlay;

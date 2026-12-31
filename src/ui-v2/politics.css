@@ -111,6 +111,9 @@
 .v2-root .v2-pol-btn {
   min-width: calc(var(--u) * 70);
   height: calc(var(--u) * 28);
+  padding: 0 calc(var(--u) * 4);
+  line-height: 1.1;
+  white-space: nowrap;
   border: calc(var(--u) * 2) solid #5a3831;
   border-radius: calc(var(--u) * 3);
   background: #efe4cc;
@@ -309,6 +312,34 @@
 
 .v2-pol-pending.is-demand {
   border-color: #c07a1a;
+}
+
+.v2-pol-pending.is-succession {
+  border-color: #6b4a8a;
+}
+
+.v2-pol-dead {
+  margin: calc(var(--u) * 8) 0 0;
+  color: #6b5d4e;
+  font-size: calc(var(--u) * 11 * var(--text-scale, 1));
+}
+
+.v2-pol-choice {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--u) * 8);
+  margin-top: calc(var(--u) * 6);
+  text-align: left;
+}
+
+.v2-root .v2-pol-choice .v2-pol-btn {
+  flex: 0 0 calc(var(--u) * 118);
+}
+
+.v2-pol-choice-effect {
+  flex: 1;
+  color: #5a524a;
+  font-size: calc(var(--u) * 11 * var(--text-scale, 1));
 }
 
 .v2-pol-pending.is-war {
