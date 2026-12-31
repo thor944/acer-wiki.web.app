@@ -3,6 +3,7 @@ import { neighbors } from './mapgen';
 import {
   authoritySummary,
   ensurePolitics,
+  lordDies,
   lordOfTile,
   lordPower,
   lordTroops,
@@ -11,6 +12,7 @@ import {
   purgeLord,
   purgeWitness,
   remember,
+  resolveSuccession,
   returnAsRetainer,
   type AppointmentResult,
   type CivilWarState,
@@ -19,6 +21,8 @@ import {
   type PoliticsState,
   type RebellionStage,
   type RebellionState,
+  type SuccessionChoice,
+  type SuccessionMarriage,
 } from './politics';
 import type { Faction, GameState, HoldingState } from './types';
 
@@ -504,7 +508,7 @@ function restoreSeized(state: GameState, war: CivilWarState, only?: Set<number>)
   war.seized = keep;
 }
 
-/** 반란군이 땅을 모두 잃거나 본거지를 잃으면 진압: 남은 반란 영지는 돌아오고, 반란 영주는 반역파 신하가 된다. */
+/** 반란군이 땅을 모두 잃거나 본거지를 잃으면 진압: 남은 반란 영지는 돌아오고, 주동 영주는 사망하며(상속 재확인), 따르던 영주는 반역파 신하가 된다. */
 export function endCivilWar(state: GameState): void {
   const p = ensurePolitics(state);
   const r = ensureRebellion(p);
@@ -523,7 +527,7 @@ export function endCivilWar(state: GameState): void {
     state.invasion.threats = state.invasion.threats.filter((th) => th.factionId !== faction.id);
   }
   restoreSeized(state, war);
-  for (const lord of war.lords) returnAsRetainer(state, lord, 'purged');
+  for (const lord of war.lords) if (lord.id !== war.ringleaderId) returnAsRetainer(state, lord, 'purged');
   p.authority = pct(p.authority + POLITICS_RULES.purge.authority);
   r.war = null;
   r.secessionTurns = 0;
@@ -533,7 +537,16 @@ export function endCivilWar(state: GameState): void {
     text: `${faction?.name ?? '반란군'}을(를) 진압했습니다${recovered > 0 ? ` — 영지 ${recovered}칸이 돌아왔습니다` : ''}. 왕권 +${POLITICS_RULES.purge.authority}.`,
     kind: 'capture',
   });
+  const ringleader = war.lords.find((l) => l.id === war.ringleaderId);
+  if (ringleader) lordDies(state, ringleader, war.suppression ? 'suppression' : 'civil_war');
   r.stage = stageNow(state, r, authoritySummary(state).rebelRisk);
+}
+
+/** 상속 재확인에 답하고 반란 단계를 다시 정한다. */
+export function answerSuccession(state: GameState, choice: SuccessionChoice, marriage?: SuccessionMarriage): AppointmentResult {
+  const result = resolveSuccession(state, choice, marriage);
+  if (result.ok) refreshStage(state);
+  return result;
 }
 
 export type PardonVia = 'amnesty' | 'bribe';

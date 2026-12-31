@@ -59,8 +59,8 @@ import { worldMapModel } from './world-map-model';
 import { setColorVision } from './palette';
 import { buildWorldMapWindow } from './world-map-window';
 import { buildPoliticsWindow, politicsUi, politicsWindowModel, resetPoliticsUi } from './politics-window';
-import { proposeAppointment, resolveAppointment, type AppointmentChoice } from '../core/politics';
-import { answerDemand, arrangeMarriage, grantLord, pardonRebel, suppressLord, takeHostage, type DemandChoice } from '../core/rebellion';
+import { proposeAppointment, resolveAppointment, type AppointmentChoice, type SuccessionMarriage } from '../core/politics';
+import { answerDemand, answerSuccession, arrangeMarriage, grantLord, pardonRebel, suppressLord, takeHostage, type DemandChoice } from '../core/rebellion';
 import { breakTreaty } from '../core/marriage';
 import {
   NEW_TUTORIAL,
@@ -801,6 +801,14 @@ export class AppV2 extends App {
           : (result.reason ?? '실행할 수 없습니다.'),
       );
       if (result.ok) void this.persist(state);
+      this.renderGame();
+      return;
+    }
+    if (op === 'succession') {
+      if (id !== 'inherit' && id !== 'reclaim') return;
+      const result = answerSuccession(state, id, action.split(':')[3] as SuccessionMarriage | undefined);
+      this.showToast(result.ok ? (state.log[state.log.length - 1]?.text ?? t(this.skin, 'done', '완료')) : (result.reason ?? '실행할 수 없습니다.'));
+      void this.persist(state);
       this.renderGame();
       return;
     }

@@ -2,7 +2,7 @@
   "specVersion": "1.0.0",
   "provenance": "design",
   "source": {
-    "rules": "asadal_politics_diplomacy_spec.md (아사달 연대기 전용 확장 — 원작 《9만 에이커》에는 없음) 1단계 영주 분봉 · 2단계 왕권 · 3단계 반란 · 4단계 혼인/인질",
+    "rules": "asadal_politics_diplomacy_spec.md (아사달 연대기 전용 확장 — 원작 《9만 에이커》에는 없음) 1단계 영주 분봉 · 2단계 왕권 · 3단계 반란 · 4단계 혼인/인질. succession = 사망·계승 및 상속 재확인 명세 v1.0(2027-01-01, 설계 가정값)",
     "note": "턴은 외교 턴(diplomacy.json game.turnMinutes)과 같다."
   },
   "authority": { "initial": 65, "min": 0, "max": 100 },
@@ -87,5 +87,18 @@
       "break": { "trust": -30, "heirGrudge": -60 }
     }
   },
-  "regent": { "authorityBelow": 40, "minMarriages": 2, "dismissAtAuthority": 60, "taxPct": 10 }
+  "regent": { "authorityBelow": 40, "minMarriages": 2, "dismissAtAuthority": 60, "taxPct": 10 },
+  "succession": {
+    "confirmTurns": 3,
+    "deadLordsKept": 20,
+    "heirLoyalty": 45,
+    "heirAmbitionDelta": -10,
+    "heirMerit": 0,
+    "reclaim": { "authority": 5, "sameFactionLoyalty": -10 },
+    "marriage": {
+      "keep": { "noRebelTurns": 10, "heirLoyalty": 15, "othersLoyalty": -3 },
+      "dissolve": { "authority": -5, "heirLoyalty": -20, "othersLoyalty": 3 },
+      "renegotiate": { "coin": 150, "noRebelTurns": 15, "heirLoyalty": 25, "heirAmbition": -10, "authority": 3 }
+    }
+  }
 }

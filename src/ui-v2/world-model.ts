@@ -7,9 +7,7 @@ import { betrayalMultiplier, casusBelliFactor, isAttackForbidden } from '../core
 import { hasCasusBelli } from '../core/embassy';
 import { canClaim } from '../core/game';
 import { directSummary, ensurePolitics, lordOfTile, politicsTurnOf, POLITICS_RULES, topRetainer, type RebellionStage } from '../core/politics';
-import { rebellionStageLabel } from './politics-window';
-import { heroById } from '../spec';
-import { heroName } from '../skins';
+import { lordNameOf, rebellionStageLabel } from './politics-window';
 import { specs } from '../spec';
 import { nowSec, fmtDuration, squadBase } from '../core/march';
 import { squadAway } from '../core/squads';
@@ -232,12 +230,7 @@ export function tileCardButtons(skin: Skin, state: GameState, info: TileInfoMode
 export function lordButton(skin: Skin, state: GameState, index: number): TileCardButton {
   const lord = lordOfTile(state, index);
   if (lord) {
-    let name = lord.name;
-    try {
-      name = heroName(skin, heroById(lord.heroId));
-    } catch {
-      /* 스펙에 없는 영웅이면 저장된 이름 */
-    }
+    const name = lordNameOf(skin, lord);
     return { id: 'lord', label: `${t(skin, 'polLord', '영주')} ${name}`, action: 'v2:politics', disabled: false, tone: 'blue', detail: `${t(skin, 'polLoyalty', '충성')} ${Math.round(lord.loyalty)}` };
   }
   const threshold = POLITICS_RULES.appointment.meritThreshold;
@@ -348,8 +341,9 @@ export function worldHudModel(skin: Skin, state: GameState, hud: HudModel): Worl
   const rebellion = politics.rebellion;
   const stage = rebellion?.stage ?? 'calm';
   const urgent = !!rebellion && (!!rebellion.demand || !!rebellion.ultimatum || !!rebellion.war);
-  if (politics.pending || urgent) {
-    queue.push({ id: 'politics', label: urgent ? rebellionStageLabel(skin, stage) : t(skin, 'polQueue', '임명'), action: 'v2:politics', count: 1 });
+  const succession = !!politics.pendingSuccession;
+  if (politics.pending || urgent || succession) {
+    queue.push({ id: 'politics', label: urgent ? rebellionStageLabel(skin, stage) : succession ? t(skin, 'polQueueSuccession', '상속') : t(skin, 'polQueue', '임명'), action: 'v2:politics', count: 1 });
   }
   const countdown = rebellion?.ultimatum ? Math.max(0, rebellion.ultimatum.endsTurn - politicsTurnOf(state.clockMinutes)) : null;
   const badge = stage === 'calm' ? '' : countdown !== null ? `${rebellionStageLabel(skin, stage)} ${countdown}` : rebellionStageLabel(skin, stage);
@@ -369,7 +363,7 @@ export function worldHudModel(skin: Skin, state: GameState, hud: HudModel): Worl
       cap: direct.cap,
       over: direct.overflow > 0,
       authority: Math.round(politics.authority),
-      pending: !!politics.pending,
+      pending: !!politics.pending || succession,
       action: 'v2:politics',
       stage,
       badge,

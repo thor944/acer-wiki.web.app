@@ -51,6 +51,34 @@ export interface LordState {
   memories?: MemoryTag[];
   /** 3단계: 정략혼 뒤 이 턴 전까지는 반란에 가담하지 않는다 */
   noRebelUntilTurn?: number;
+  /** 사망한 영주를 이은 가문 후계자(영웅 카드가 없다 — heroId 는 `heir:` 로 시작하는 가상 id) */
+  isHeir?: boolean;
+  parentLordId?: string;
+  /** 가문 대수(시조 1대, 없으면 1) */
+  generation?: number;
+}
+
+/** 사망한 영주 기록(최근 deadLordsKept 건). */
+export interface DeadLordRecord {
+  lordId: string;
+  heroId: string;
+  name: string;
+  familyId: string;
+  factionId: PoliticalFactionId;
+  ambition: number;
+  generation: number;
+  turn: number;
+  cause: 'civil_war' | 'suppression';
+}
+
+/** 상속 재확인(모달): 사망한 주동 영주의 영지를 후계자가 잇거나 직할로 거둔다. */
+export interface PendingSuccession {
+  deadLord: DeadLordRecord;
+  estateIds: number[];
+  hadRoyalMarriage: boolean;
+  turn: number;
+  /** 이 턴이 되면 기본값(계승 + 외척이면 혼인 유지)으로 자동 확정 */
+  expiresTurn: number;
 }
 
 /** 임명 건의(모달). */
@@ -79,6 +107,10 @@ export interface PoliticsState {
   grudges?: string[];
   /** 4단계: 혼인·인질 동맹 턴 효과를 마지막으로 처리한 턴 */
   treatyTurn?: number;
+  /** 사망·계승: 사망해 다시 영주가 될 수 없는 영웅(영웅 카드는 남는다) */
+  deceasedLordHeroIds?: string[];
+  deadLords?: DeadLordRecord[];
+  pendingSuccession?: PendingSuccession | null;
 }
 
 /** 반란 4단계(+평온). 매 턴 rebellion.ts 가 판정한다. */
@@ -139,7 +171,9 @@ export type MemoryTag =
   | 'rebelled'
   | 'pardoned'
   | 'foreignMarriage'
-  | 'regent';
+  | 'regent'
+  | 'succeeded'
+  | 'familyDisinherited';
 
 export type MeritSource = keyof PoliticsSpec['merit'];
 export type AppointmentChoice = 'accept' | 'defer' | 'reject';
@@ -249,9 +283,16 @@ export function directSummary(state: GameState): DirectSummary {
   };
 }
 
-/** 영주가 없는 외부 영토(빈 영지) 칸 — 본성 제외, 내 땅인 것만. */
+/** 임명으로 나눠 줄 수 없는 칸: 이미 영지이거나, 상속 재확인을 기다리는 칸. */
+function takenTiles(state: GameState): Set<number> {
+  const out = estateTiles(state);
+  for (const i of state.politics?.pendingSuccession?.estateIds ?? []) out.add(i);
+  return out;
+}
+
+/** 영주가 없는 외부 영토(빈 영지) 칸 — 본성과 상속 대기 칸 제외, 내 땅인 것만. */
 export function vacantEstates(state: GameState): number[] {
-  const estates = estateTiles(state);
+  const estates = takenTiles(state);
   const capital = playerCapital(state);
   return (state.holdings ?? [])
     .map((h) => h.index)
@@ -302,9 +343,10 @@ function retainerOf(p: PoliticsState, heroId: string): RetainerState {
 /** 영웅들에게 공적을 준다(영주가 된 영웅은 영주 공적으로 쌓인다). */
 export function awardMerit(state: GameState, heroIds: readonly (string | null | undefined)[], source: MeritSource): number {
   const amount = POLITICS_RULES.merit[source];
-  const ids = [...new Set(heroIds.filter((id): id is string => !!id))];
-  if (ids.length === 0 || amount <= 0) return 0;
   const p = ensurePolitics(state);
+  // 사망한 영주의 영웅은 싸울 수는 있어도 신하로 돌아오지 않는다.
+  const ids = [...new Set(heroIds.filter((id): id is string => !!id && !isDeceasedHero(p, id)))];
+  if (ids.length === 0 || amount <= 0) return 0;
   for (const id of ids) {
     const lord = p.lords.find((l) => l.heroId === id);
     if (lord) lord.merit += amount;
@@ -315,7 +357,7 @@ export function awardMerit(state: GameState, heroIds: readonly (string | null | 
 
 /** 직할 칸 중 본성에서 가장 먼 칸부터(같으면 번호순) n 칸. */
 function farthestDirectTiles(state: GameState, n: number): number[] {
-  const estates = estateTiles(state);
+  const estates = takenTiles(state);
   const capital = playerCapital(state);
   const c = capital === null ? null : state.tiles[capital];
   return state.tiles
@@ -326,6 +368,19 @@ function farthestDirectTiles(state: GameState, n: number): number[] {
     .map((e) => e.i);
 }
 
+function isDeceasedHero(p: PoliticsState, heroId: string): boolean {
+  return (p.deceasedLordHeroIds ?? []).includes(heroId);
+}
+
+/** 영주로 임명할 수 있는 신하(공적은 보지 않는다): 내 영웅이고, 영주·반란 중인 영주·사망한 영주가 아니다. 공적 높은 순. */
+function appointableRetainers(state: GameState, p: PoliticsState): RetainerState[] {
+  const heroIds = new Set(state.heroes.map((h) => h.id));
+  const taken = new Set([...p.lords, ...(p.rebellion?.war?.lords ?? [])].map((l) => l.heroId));
+  return Object.values(p.retainers)
+    .filter((r) => heroIds.has(r.heroId) && !taken.has(r.heroId) && !isDeceasedHero(p, r.heroId))
+    .sort((x, y) => y.merit - x.merit || x.heroId.localeCompare(y.heroId));
+}
+
 /**
  * 임명 건의를 찾는다(상태는 바꾸지 않는다). 공적이 가장 높은 미임명 신하(같으면 id 순),
  * 영지는 빈 영지 1칸, 없으면 직할 초과분(최대 maxEstateTiles 칸)을 본성에서 먼 칸부터.
@@ -334,11 +389,7 @@ export function findAppointment(state: GameState, turn: number): AppointmentProp
   const a = POLITICS_RULES.appointment;
   const p = state.politics;
   if (!p) return null;
-  const heroIds = new Set(state.heroes.map((h) => h.id));
-  const lordHeroes = new Set(p.lords.map((l) => l.heroId));
-  const candidates = Object.values(p.retainers)
-    .filter((r) => heroIds.has(r.heroId) && !lordHeroes.has(r.heroId) && r.merit >= a.meritThreshold && r.nextEligibleTurn <= turn)
-    .sort((x, y) => y.merit - x.merit || x.heroId.localeCompare(y.heroId));
+  const candidates = appointableRetainers(state, p).filter((r) => r.merit >= a.meritThreshold && r.nextEligibleTurn <= turn);
   if (candidates.length === 0) return null;
   const vacant = vacantEstates(state);
   if (vacant.length > 0) return { heroId: candidates[0].heroId, estateIds: [vacant[0]], reason: 'vacant', turn };
@@ -446,6 +497,7 @@ export function politicsTick(state: GameState): void {
     if (drain > 0) p.authority = pct(p.authority - drain * turns);
   }
   p.lastTurn = turn;
+  successionTick(state, p, turn);
   if (!p.pending) {
     const proposal = findAppointment(state, turn);
     if (proposal) {
@@ -469,11 +521,7 @@ export function topRetainer(state: GameState): { eligible: RetainerState | null;
   const p = state.politics;
   if (!p) return { eligible: null, bestMerit: 0 };
   const turn = politicsTurnOf(state.clockMinutes);
-  const heroIds = new Set(state.heroes.map((h) => h.id));
-  const lordHeroes = new Set(p.lords.map((l) => l.heroId));
-  const list = Object.values(p.retainers)
-    .filter((r) => heroIds.has(r.heroId) && !lordHeroes.has(r.heroId))
-    .sort((x, y) => y.merit - x.merit || x.heroId.localeCompare(y.heroId));
+  const list = appointableRetainers(state, p);
   const eligible = list.find((r) => r.merit >= POLITICS_RULES.appointment.meritThreshold && r.nextEligibleTurn <= turn) ?? null;
   return { eligible, bestMerit: list[0]?.merit ?? 0 };
 }
@@ -486,6 +534,7 @@ export function proposeAppointment(state: GameState, index: number): Appointment
   if (!tile || tile.owner !== state.playerId) return { ok: false, reason: '내 땅이 아닙니다' };
   if (playerCapital(state) === index) return { ok: false, reason: '본성은 나눠 줄 수 없습니다' };
   if (lordOfTile(state, index)) return { ok: false, reason: '이미 영주가 있는 영지입니다' };
+  if (p.pendingSuccession?.estateIds.includes(index)) return { ok: false, reason: '상속 재확인을 기다리는 영지입니다' };
   const { eligible } = topRetainer(state);
   if (!eligible) return { ok: false, reason: `공적 ${POLITICS_RULES.appointment.meritThreshold} 이상인 신하가 없습니다` };
   p.pending = { heroId: eligible.heroId, estateIds: [index], reason: 'vacant', turn: politicsTurnOf(state.clockMinutes) };
@@ -575,9 +624,10 @@ export function syncLordTroops(state: GameState): void {
   for (const lord of state.politics?.lords ?? []) lord.troopCount = lordTroops(state, lord);
 }
 
-/** 영주에서 물러난 영웅을 공적 0의 반역파 신하로 되돌린다(3턴 동안 다시 건의하지 않는다). */
-export function returnAsRetainer(state: GameState, lord: LordState, tag: MemoryTag): RetainerState {
+/** 영주에서 물러난 영웅을 공적 0의 반역파 신하로 되돌린다(3턴 동안 다시 건의하지 않는다). 영웅 카드가 없는 후계 영주는 그냥 떠난다. */
+export function returnAsRetainer(state: GameState, lord: LordState, tag: MemoryTag): RetainerState | null {
   const p = ensurePolitics(state);
+  if (lord.isHeir) return null;
   const back: RetainerState = {
     heroId: lord.heroId,
     merit: 0,
@@ -619,4 +669,188 @@ export function purgeLord(state: GameState, lordId: string): AppointmentResult {
   returnAsRetainer(state, lord, 'purged');
   state.log.push({ at: state.clockMinutes, text: `${lord.name}을(를) 숙청하고 영지 ${lord.estateIds.length}칸을 거두었습니다.`, kind: 'info' });
   return { ok: true, reason: null };
+}
+
+/* ── 사망·계승 (명세 v1.0) ── */
+
+export type SuccessionChoice = 'inherit' | 'reclaim';
+export type SuccessionMarriage = 'keep' | 'dissolve' | 'renegotiate';
+
+/** 왕실과의 혼인이 끝났다: 외척 → 권신 승격 조건에 쓰는 정략혼 횟수에서 뺀다. */
+function endInternalMarriage(p: PoliticsState): void {
+  p.internalMarriages = Math.max(0, (p.internalMarriages ?? 0) - 1);
+}
+
+/**
+ * 내전·토벌전에서 진압된 주동 영주가 사망한다(rebellion.endCivilWar 가 땅을 되찾은 뒤 부른다).
+ * 영웅 카드는 남지만 다시 영주가 될 수 없다. 돌아온 영지가 있으면 상속 재확인이 올라오고, 없으면 그대로 끝난다.
+ */
+export function lordDies(state: GameState, lord: LordState, cause: DeadLordRecord['cause']): void {
+  const p = ensurePolitics(state);
+  const rules = POLITICS_RULES.succession;
+  const turn = politicsTurnOf(state.clockMinutes);
+  const deadLord: DeadLordRecord = {
+    lordId: lord.id,
+    heroId: lord.heroId,
+    name: lord.name,
+    familyId: lord.familyId,
+    factionId: lord.factionId,
+    ambition: lord.ambition,
+    generation: lord.generation ?? 1,
+    turn,
+    cause,
+  };
+  p.deadLords = [...(p.deadLords ?? []), deadLord].slice(-rules.deadLordsKept);
+  if (!lord.isHeir) {
+    p.deceasedLordHeroIds = [...new Set([...(p.deceasedLordHeroIds ?? []), lord.heroId])];
+    delete p.retainers[lord.heroId];
+    if (p.pending?.heroId === lord.heroId) p.pending = null;
+  }
+  if (p.regent?.lordId === lord.id) p.regent = null;
+  state.log.push({ at: state.clockMinutes, text: `주동 영주 ${lord.name}이(가) 사망했습니다.`, kind: 'info' });
+
+  // 앞선 재확인이 남아 있으면 기본값으로 먼저 확정한다.
+  if (p.pendingSuccession) confirmDefaultSuccession(state, p.pendingSuccession);
+
+  const estates = estateTiles(state);
+  const estateIds = lord.estateIds.filter((i) => state.tiles[i]?.owner === state.playerId && !estates.has(i));
+  const hadRoyalMarriage = lord.marriageLink === 'royal';
+  if (estateIds.length === 0) {
+    if (hadRoyalMarriage) endInternalMarriage(p);
+    return;
+  }
+  p.pendingSuccession = { deadLord, estateIds, hadRoyalMarriage, turn, expiresTurn: turn + rules.confirmTurns };
+  // 내전 중 되찾은 칸으로 올라와 있던 임명 건의는 물린다(상속이 먼저다).
+  if (p.pending?.estateIds.some((i) => estateIds.includes(i))) p.pending = null;
+  state.log.push({
+    at: state.clockMinutes,
+    text: `${lord.name}의 영지 ${estateIds.length}칸을 누가 이을지 정하세요 — ${rules.confirmTurns}턴 안에 답이 없으면 가문 후계자가 잇습니다.`,
+    kind: 'invasion',
+  });
+}
+
+export function canResolveSuccession(state: GameState, choice: SuccessionChoice, marriage?: SuccessionMarriage): AppointmentResult {
+  const s = state.politics?.pendingSuccession;
+  if (!s) return { ok: false, reason: '상속 재확인이 없습니다' };
+  if (choice === 'reclaim' || !s.hadRoyalMarriage) return { ok: true, reason: null };
+  if (!marriage) return { ok: false, reason: '왕실과의 혼인을 어떻게 할지 먼저 고르세요' };
+  const { coin } = POLITICS_RULES.succession.marriage.renegotiate;
+  if (marriage === 'renegotiate' && state.resources.coin < coin) return { ok: false, reason: `엽전 ${coin}이 필요합니다` };
+  return { ok: true, reason: null };
+}
+
+/** 상속 재확인에 답한다. marriage 는 외척이던 영주를 후계자가 이을 때만 쓴다. */
+export function resolveSuccession(state: GameState, choice: SuccessionChoice, marriage?: SuccessionMarriage): AppointmentResult {
+  const check = canResolveSuccession(state, choice, marriage);
+  if (!check.ok) return check;
+  const p = ensurePolitics(state);
+  const s = p.pendingSuccession!;
+  const rules = POLITICS_RULES.succession;
+  const dead = s.deadLord;
+  const estates = estateTiles(state);
+  const estateIds = s.estateIds.filter((i) => state.tiles[i]?.owner === state.playerId && !estates.has(i));
+  if (estateIds.length === 0) {
+    dropSuccession(state, p, s);
+    return { ok: false, reason: '이을 영지가 남아 있지 않습니다' };
+  }
+  p.pendingSuccession = null;
+
+  if (choice === 'reclaim') {
+    if (s.hadRoyalMarriage) endInternalMarriage(p);
+    p.authority = pct(p.authority + rules.reclaim.authority);
+    for (const other of p.lords) {
+      if (other.factionId !== dead.factionId) continue;
+      other.loyalty = pct(other.loyalty + rules.reclaim.sameFactionLoyalty);
+      remember(other, 'familyDisinherited');
+    }
+    state.log.push({ at: state.clockMinutes, text: `${dead.name}의 영지 ${estateIds.length}칸을 직할로 거두었습니다 — 왕권 +${rules.reclaim.authority}.`, kind: 'info' });
+    return { ok: true, reason: null };
+  }
+
+  p.lordSeq += 1;
+  const id = `lord-${p.lordSeq}`;
+  const generation = dead.generation + 1;
+  const heir: LordState = {
+    id,
+    heroId: `heir:${id}`,
+    name: `${heroName(founderHeroId(dead.familyId))} 가문 ${generation}대`,
+    familyId: dead.familyId,
+    estateIds,
+    troopCount: 0,
+    loyalty: pct(rules.heirLoyalty),
+    ambition: pct(dead.ambition + rules.heirAmbitionDelta),
+    merit: rules.heirMerit,
+    factionId: dead.factionId,
+    marriageLink: null,
+    hostageAtCapital: false,
+    appointedAt: state.clockMinutes,
+    memories: ['succeeded', 'purgeWitness'],
+    isHeir: true,
+    parentLordId: dead.lordId,
+    generation,
+  };
+  const others = [...p.lords];
+  p.lords.push(heir);
+  let note = '';
+  if (s.hadRoyalMarriage && marriage) {
+    const turn = politicsTurnOf(state.clockMinutes);
+    const shift = (delta: number) => {
+      for (const other of others) other.loyalty = pct(other.loyalty + delta);
+    };
+    if (marriage === 'dissolve') {
+      const m = rules.marriage.dissolve;
+      endInternalMarriage(p);
+      p.authority = pct(p.authority + m.authority);
+      heir.loyalty = pct(heir.loyalty + m.heirLoyalty);
+      shift(m.othersLoyalty);
+      note = '(혼인 파기)';
+    } else {
+      heir.marriageLink = 'royal';
+      if (marriage === 'keep') {
+        const m = rules.marriage.keep;
+        heir.noRebelUntilTurn = turn + m.noRebelTurns;
+        heir.loyalty = pct(heir.loyalty + m.heirLoyalty);
+        shift(m.othersLoyalty);
+        note = '(혼인 유지)';
+      } else {
+        const m = rules.marriage.renegotiate;
+        state.resources.coin -= m.coin;
+        heir.noRebelUntilTurn = turn + m.noRebelTurns;
+        heir.loyalty = pct(heir.loyalty + m.heirLoyalty);
+        heir.ambition = pct(heir.ambition + m.heirAmbition);
+        p.authority = pct(p.authority + m.authority);
+        note = `(혼인 재협상 · 엽전 −${m.coin})`;
+      }
+    }
+  }
+  syncLordTroops(state);
+  state.log.push({ at: state.clockMinutes, text: `${heir.name}이(가) 영지 ${estateIds.length}칸을 이었습니다${note}.`, kind: 'info' });
+  return { ok: true, reason: null, lord: heir };
+}
+
+/** 가문 시조 영웅 id(`family-<heroId>`). */
+export function founderHeroId(familyId: string): string {
+  return familyId.replace(/^family-/, '');
+}
+
+/** 기본값(계승, 외척이면 혼인 유지)으로 확정한다. */
+function confirmDefaultSuccession(state: GameState, s: PendingSuccession): void {
+  const result = resolveSuccession(state, 'inherit', s.hadRoyalMarriage ? 'keep' : undefined);
+  if (result.ok) state.log.push({ at: state.clockMinutes, text: `답이 없어 ${s.deadLord.name}의 상속을 기본값(가문 계승)으로 확정했습니다.`, kind: 'info' });
+}
+
+/** 기다리는 동안 영지를 모두 잃었다: 이을 것이 없어 끝난다. */
+function dropSuccession(state: GameState, p: PoliticsState, s: PendingSuccession): void {
+  p.pendingSuccession = null;
+  if (s.hadRoyalMarriage) endInternalMarriage(p);
+  state.log.push({ at: state.clockMinutes, text: `${s.deadLord.name}의 영지를 모두 잃어 상속이 없던 일이 되었습니다.`, kind: 'info' });
+}
+
+/** politicsTick 이 부른다: 잃은 영지를 빼고, 기한이 지났으면 기본값으로 확정한다. */
+function successionTick(state: GameState, p: PoliticsState, turn: number): void {
+  const s = p.pendingSuccession;
+  if (!s) return;
+  s.estateIds = s.estateIds.filter((i) => state.tiles[i]?.owner === state.playerId);
+  if (s.estateIds.length === 0) dropSuccession(state, p, s);
+  else if (turn >= s.expiresTurn) confirmDefaultSuccession(state, s);
 }
