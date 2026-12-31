@@ -58,12 +58,12 @@ describe('대전 달력', () => {
   });
 });
 
-describe('맵 300×300 · 세력 · 유적 배치', () => {
-  it('새 대전은 300×300 맵이고 난이도가 높을수록 AI 세력이 많다', () => {
+describe('맵 600×600 · 세력 · 유적 배치', () => {
+  it('새 대전은 600×600 맵이고 난이도가 높을수록 AI 세력이 많다', () => {
     const counts = specs.difficulty.difficulties.map((d) => {
       const state = createGame(d.id, 7);
-      expect(state.mapSpec.grid.mvpWidth).toBe(300);
-      expect(state.tiles).toHaveLength(300 * 300);
+      expect(state.mapSpec.grid.mvpWidth).toBe(600);
+      expect(state.tiles).toHaveLength(600 * 600);
       return state.factions.filter((f) => f.kind === 'ai').length;
     });
     for (let i = 1; i < counts.length; i += 1) expect(counts[i]).toBeGreaterThan(counts[i - 1]);

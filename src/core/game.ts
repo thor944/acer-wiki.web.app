@@ -1,7 +1,7 @@
 import { specs } from '../spec';
 import type { DifficultyDef, MapSpec } from '../spec/types';
-import { beastFor, generateMap, neighbors } from './mapgen';
-import { mulberry32, shuffle, type Rng } from './rng';
+import { beastFor, generateMap, landMixBeast, landMixCounts, landMixOf, neighbors, plotBeastNames } from './mapgen';
+import { mulberry32, pick, shuffle, type Rng } from './rng';
 import { addBeastRewards, resolveBattle } from './combat';
 import { aiTick, emptyInvasionState } from './ai';
 import { assignAlliances, ensureMinRuins, initVictoryState, victoryTick } from './victory';
@@ -220,6 +220,29 @@ export function upgradeHighPlots(spec: MapSpec, tiles: Tile[], startCandidates: 
   const cy = (height - 1) / 2;
   const maxDist = Math.hypot(cx, cy);
   const levels = [...rule.levels].sort((a, b) => b.level - a.level);
+  const mix = landMixOf(spec);
+  if (mix) {
+    // 원작 비율: Lv.3 자원지 중 시작 후보에서 충분히 먼 칸을 무작위로 골라 원작 칸 수만큼 정확히 올린다.
+    const target = landMixCounts(mix, tiles.length);
+    const rng = mulberry32((seed ^ 0x9e3779b9) >>> 0);
+    const pool = shuffle(rng, tiles.filter((t) => t.plot?.level === rule.baseMaxLevel && rule.kinds.includes(t.plot.kind)));
+    const used = new Set<number>();
+    for (const l of levels) {
+      let left = target[l.level] ?? 0;
+      for (const tile of pool) {
+        if (left <= 0) break;
+        if (!tile.plot || used.has(tile.index)) continue;
+        const at = { x0: tile.x, y0: tile.y, x1: tile.x, y1: tile.y };
+        if (boxes.some((b) => boxGap(at, b) < l.minStartDistance)) continue;
+        used.add(tile.index);
+        tile.plot = { kind: tile.plot.kind, level: l.level };
+        if (tile.beast) tile.beast = landMixBeast(spec, tile.plot, pick(rng, plotBeastNames(spec, tile.plot, [tile.beast.name])));
+        counts[l.level] = (counts[l.level] ?? 0) + 1;
+        left -= 1;
+      }
+    }
+    return counts;
+  }
   for (const tile of tiles) {
     const plot = tile.plot;
     if (!plot || !rule.kinds.includes(plot.kind)) continue;

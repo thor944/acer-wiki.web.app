@@ -57,7 +57,7 @@ export class BrowserStorage implements StorageAdapter {
 
 export const SAVE_KEY = 'save:current';
 
-/** 세이브 직렬화: 타일은 `tilePack` 으로 압축한다(300×300 = 9만 칸, §tile-pack). */
+/** 세이브 직렬화: 타일은 `tilePack` 으로 압축한다(600×600 = 36만 칸, §tile-pack). */
 export function serializeState(state: GameState): string {
   // 미수령 보물상자 알림·전투 보고 기록은 세션 메모리 전용이라 세이브에 넣지 않는다(저장 구조 유지).
   // eslint-disable-next-line @typescript-eslint/no-unused-vars

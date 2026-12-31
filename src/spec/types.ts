@@ -251,9 +251,35 @@ export interface BuildingDef {
   effect: string;
 }
 
+export interface LandMixSpec {
+  id: string;
+  referenceTiles: number;
+  plotTilesByLevel: Record<string, number>;
+  ironShare: number;
+  waterShare: number;
+  mountainShare: number;
+  hillShare: number;
+  forestShare: number;
+  structureChance: number;
+  clearingSize: number;
+  note?: string;
+}
+
 export interface MapSpec {
   specVersion: string;
-  grid: { width: number; height: number; mvpWidth: number; mvpHeight: number; tilePx: number };
+  grid: {
+    width: number;
+    height: number;
+    mvpWidth: number;
+    mvpHeight: number;
+    tilePx: number;
+    /** 원작 비율 지도(map.json landMix)로 만든 대전. 없으면 예전 300×300 규칙. */
+    landMix?: string;
+    /** AI 가 짐승이 지키는 자원지로 넓힐 수 있는 최고 레벨(없으면 짐승 칸은 못 넓힌다). */
+    aiClaimPlotMaxLevel?: number;
+  };
+  /** 원작 지도 칸 비율 */
+  landMix?: LandMixSpec;
   terrain: TerrainDef[];
   plots: PlotDef[];
   plotLevelScale: Record<string, number>;

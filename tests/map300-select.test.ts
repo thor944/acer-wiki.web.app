@@ -9,8 +9,8 @@ import { getSkin } from '../src/skins';
 import { specs } from '../src/spec';
 
 /**
- * 300×300 지도와 영토 선택(진입/점령 토글).
- * - 9만 칸 세이브는 tilePack 으로 압축해 localStorage 한도(약 5MB) 안에 들어간다.
+ * 600×600 지도 세이브와 영토 선택(진입/점령 토글).
+ * - 36만 칸 세이브는 tilePack 으로 압축해 localStorage 한도(약 5MB) 안에 들어간다.
  * - 영토를 선택했을 때 팝업에는 [진입 | 점령] 토글이 항상 같은 자리에 뜬다.
  */
 
@@ -22,23 +22,23 @@ function playing() {
   return state;
 }
 
-describe('300×300 지도 세이브', () => {
-  it('스펙 지도 크기는 300×300 이다', () => {
-    expect(specs.map.grid.mvpWidth).toBe(300);
-    expect(specs.map.grid.mvpHeight).toBe(300);
+describe('600×600 지도 세이브', () => {
+  it('스펙 지도 크기는 600×600 이다', () => {
+    expect(specs.map.grid.mvpWidth).toBe(600);
+    expect(specs.map.grid.mvpHeight).toBe(600);
   });
 
-  it('압축 세이브는 1MB 미만이고, 타일이 정확히 되돌아온다', async () => {
+  it('압축 세이브는 1.5MB 미만(백업까지 두 벌이어도 localStorage 5MB 안)이고, 타일이 정확히 되돌아온다', async () => {
     const state = playing();
     const raw = serializeState(state);
-    expect(raw.length).toBeLessThan(1_000_000);
+    expect(raw.length).toBeLessThan(1_500_000);
     expect(JSON.stringify(state).length).toBeGreaterThan(5_000_000);
     const back = deserializeState(raw)!;
     expect(back.tiles).toEqual(state.tiles);
     const storage = new MemoryStorage();
     await saveGame(state, storage);
     const loaded = (await loadGame(storage))!;
-    expect(loaded.tiles).toHaveLength(300 * 300);
+    expect(loaded.tiles).toHaveLength(600 * 600);
     expect(loaded.tiles[12345]).toEqual(state.tiles[12345]);
     expect(loaded.victory.ruins).toEqual(state.victory.ruins);
   });
@@ -53,7 +53,8 @@ describe('300×300 지도 세이브', () => {
 
   it('tilePack: 자원지·구조물·야수·소유·보호 시각을 모두 보존한다', () => {
     const state = playing();
-    const tiles = state.tiles.slice(0, 900);
+    const tiles = state.tiles.slice(0, 900).map((t, i) => ({ ...t, x: i % 300, y: Math.floor(i / 300) }));
+    tiles[7].landHp = 2;
     tiles[5].protectionUntil = 777;
     tiles[6].owner = 'ai:3';
     const pack = packTiles(tiles, 300, 3);
