@@ -174,6 +174,15 @@ describe('원작 명칭 전수 스캔', () => {
     expect(box.textContent).toBe('들소 · 신라 낭도 검병');
   });
 
+  it('무기·방어구를 뜻하는 `장비` 는 영웅 이름으로 바꾸지 않는다', () => {
+    const smithy = specs.map.buildings.find((b) => b.id === 'smithy')!;
+    expect(smithy.effect).toContain('장비');
+    expect(skinText(korea, smithy.effect)).toContain('장비 제작');
+    for (const text of ['장비를 제작하고 정련하는 곳.', '장비를 뺐습니다.', '알 수 없는 장비', '무료 장비 제작', '장비가 없습니다']) expect(skinText(korea, text)).toBe(text);
+    expect(skinText(korea, '장비_(익덕)')).toBe('양만춘');
+    expect(skinText(korea, '관우')).not.toBe('관우');
+  });
+
   it('기본(원작 명칭) 스킨은 문장을 바꾸지 않는다', () => {
     const text = '병사(장검)의 공격력 +2';
     expect(skinText(getSkin('default'), text)).toBe(text);

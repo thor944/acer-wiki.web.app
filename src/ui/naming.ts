@@ -14,6 +14,7 @@ import { classLabel, equipmentName, heroName, monsterName, policyName, soldierNa
  * 3. 병종과 장비 이름이 같으면(강화 쇠뇌, 장궁 등) 병종을 우선한다. 단, 영웅 스킬의 `긴 창`은 던지는 무기다.
  * 4. 두 글자 이름은 앞에 한글이 붙어 있으면 바꾸지 않는다(`손도끼`의 도끼, `최전위`의 전위 등 일반 낱말 보호).
  * 5. 한 글자 이름(삭·곰·쥐)은 일반 낱말과 겹쳐 바꾸지 않는다.
+ *    영웅 `장비` 는 무기·방어구를 뜻하는 `장비` 와 같아 전체 이름(`장비_(익덕)`)만 바꾼다.
  * 6. 바로 뒤의 조사(을/를·이/가·은/는·과/와)는 바뀐 이름의 받침에 맞춘다(`등패병과`, `계백이`).
  *
  * 스킨이 이름을 덮어쓰지 않으면(기본 스킨) 문장을 그대로 돌려준다.
@@ -36,10 +37,13 @@ function escapeRe(text: string): string {
   return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
+/** 짧은 영웅 이름이 게임에서 늘 쓰는 낱말과 같은 것(`장비` = 무기·방어구). 괄호까지 적은 전체 이름만 바꾼다. */
+const COMMON_WORDS: ReadonlySet<string> = new Set(['장비']);
+
 /** 영웅 원작 이름 `관우_(운장)` 은 문장 속에서 `관우` 로도 불린다. */
 function heroAliases(name: string): string[] {
   const short = name.replace(/_\(.*\)$/, '');
-  return short === name ? [name] : [name, short];
+  return short === name || COMMON_WORDS.has(short) ? [name] : [name, short];
 }
 
 function compile(skin: Skin): Compiled {
