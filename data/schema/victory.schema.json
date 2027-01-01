@@ -53,6 +53,7 @@
                 "maxItems": 2
               }
             },
+            "timeByDifficulty": { "type": "object", "additionalProperties": { "type": "number", "exclusiveMinimum": 0 } },
             "note": { "type": "string" }
           }
         },

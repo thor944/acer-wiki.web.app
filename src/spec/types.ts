@@ -867,6 +867,8 @@ export interface VictorySpec {
       baseMinutes: number;
       minutesPerLevel: number;
       cost: Record<string, [number, number]>;
+      /** 난이도별 건설 시간 배율(없으면 1) */
+      timeByDifficulty?: Record<string, number>;
       note?: string;
     };
     aiGrowthPerHour: Record<string, number>;
