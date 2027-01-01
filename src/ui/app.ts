@@ -24,7 +24,7 @@ import {
   startStationMarch,
   startTransfer,
 } from '../core/march';
-import { idleSquads, marchCarries } from '../core/squads';
+import { idleSquads, marchCarries, teamKey } from '../core/squads';
 import { capitalAnchor, capitalIndex, outposts, startHoldingBuild, syncCastleLayout, tileLevel, tileLevelTier } from '../core/territory';
 import { buildCastleView, buildScoutView, buildHoldingView, type YardSelection } from './territory-view';
 import {
@@ -1249,7 +1249,7 @@ export class App {
     }
     if (id === 'return-army') {
       // 주둔지에서 누르면 그 칸의 팀, 본성에서 누르면 주둔 중인 팀 전부를 불러들인다.
-      const here = squadsAt(state, index).map((q) => q.soldierId);
+      const here = squadsAt(state, index).map(teamKey);
       const result = startReturnArmy(state, index !== capitalIndex(state) && here.length > 0 ? here : undefined);
       if (!result.ok || !result.march) {
         this.showToast(`귀환할 수 없습니다: ${result.reason ?? ''}`);
@@ -1639,8 +1639,8 @@ export class App {
         result = startConstruction(state, a);
         break;
       case 'recruit':
-        // `recruit:<병종>:<수>:army` = 끝나면 부대에 바로 넣는다(v2 모집 창).
-        result = recruitSoldiers(state, a, Number(b ?? 1), { intoArmy: actionId.split(':')[3] === 'army' });
+        // `recruit:<병종>:<수>:army:<팀 열쇠>` = 끝나면 그 팀에 바로 넣는다(v2 모집 창).
+        result = recruitSoldiers(state, a, Number(b ?? 1), { intoArmy: actionId.split(':')[3] === 'army', team: actionId.split(':')[4] });
         break;
       case 'draft':
         result = a === 'reroll' ? rerollDraft(state) : a === 'pick' ? pickDraft(state, Number(b ?? -1)) : result;
@@ -1966,7 +1966,7 @@ export class App {
       const fromCapital = m.from === capital;
       const fast = m.speedMul > 1 && (fromCapital ? step < m.fastTiles : step >= m.tiles - m.fastTiles);
       // 출정·귀환은 출전 부대(army)가 움직이고, 주둔 이동·소환은 싣고 가는 병력(troops)이다.
-      const troops = m.usesArmy && m.troops.length === 0 ? state.army.filter((q) => marchCarries(m, q.soldierId)) : m.troops;
+      const troops = m.usesArmy && m.troops.length === 0 ? state.army.filter((q) => marchCarries(m, teamKey(q))) : m.troops;
       return {
         id: m.id,
         // 지도 렌더러는 점령 출정을 출정과 같은 모양으로 그린다.

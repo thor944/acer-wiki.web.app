@@ -14,6 +14,7 @@ import {
   hourlyProduction,
   policyValue,
   recallSquad,
+  squadCap,
   recruitCost,
   recruitSoldiers,
   soldierLevelCap,
@@ -159,6 +160,7 @@ describe('징집·배치', () => {
 
   it('모집한 예비 병력을 부대로 배치하고 다시 회수할 수 있다', () => {
     const state = started();
+    state.buildings.find((b) => b.id === 'capital')!.level = 9; // 팀당 9명
     state.reserve.push({ soldierId: 'long_sword', level: 1, count: 6, heroId: null, equipmentIds: [] });
     expect(deploySquad(state, 'long_sword', 4).ok).toBe(true);
     const squad = state.army.find((s) => s.soldierId === 'long_sword');
@@ -171,8 +173,8 @@ describe('징집·배치', () => {
 
   it('부대 상한·부대당 병력 상한을 넘지 않는다', () => {
     const state = started();
-    state.reserve.push({ soldierId: 'sword_shield', level: 1, count: specs.management.party.soldiersPerSquad + 5, heroId: null, equipmentIds: [] });
-    expect(deploySquad(state, 'sword_shield', specs.management.party.soldiersPerSquad + 1).ok).toBe(false);
+    state.reserve.push({ soldierId: 'sword_shield', level: 1, count: squadCap(state) + 5, heroId: null, equipmentIds: [] });
+    expect(deploySquad(state, 'sword_shield', squadCap(state) + 1).ok).toBe(false);
     for (let i = 0; i < specs.management.party.maxSquads + 2; i += 1) {
       state.army.push({ soldierId: `dummy_${i}`, level: 1, count: 1, heroId: null, equipmentIds: [] });
     }

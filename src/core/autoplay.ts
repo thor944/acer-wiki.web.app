@@ -14,7 +14,7 @@ import {
   recruitSlotsFree,
   recruitSoldiers,
   startConstruction,
-  squadCap,
+  deployRoom,
 } from './management';
 import { buildRuin, canBuildRuin, rankings, ruinsOf } from './victory';
 import { canHeal, hospitalLevel, hospitalOf, startHeal } from './hospital';
@@ -109,11 +109,11 @@ function strengthenArmy(state: GameState): void {
   if (barracks && barracks.level < 1 && canBuild(state, 'barracks').ok) startConstruction(state, 'barracks');
   const recruits = Math.min(4, recruitSlotsFree(state));
   if (recruits > 0 && canRecruit(state, 'long_spear', recruits).ok && state.resources.food > econ(400)) recruitSoldiers(state, 'long_spear', recruits);
-  const reserve = state.reserve.find((s) => s.soldierId === 'long_spear');
-  if (reserve && reserve.count > 0) {
-    const squad = state.army.find((s) => s.soldierId === 'long_spear');
-    const room = squadCap(state) - (squad?.count ?? 0);
-    if (room > 0) deploySquad(state, 'long_spear', Math.min(room, reserve.count));
+  // 예비 병력을 빈 자리부터 채우고, 남으면 팀 상한까지 새 팀을 만든다.
+  for (;;) {
+    const have = state.reserve.find((s) => s.soldierId === 'long_spear')?.count ?? 0;
+    const n = deployRoom(state, 'long_spear', have);
+    if (n < 1 || !deploySquad(state, 'long_spear', n).ok) break;
   }
   for (const id of ['capital', 'warehouse', 'barn']) {
     if (canBuild(state, id).ok && state.resources.wood > econ(900)) startConstruction(state, id);

@@ -1,3 +1,4 @@
+import { soldierOfTeam } from './squads';
 import { specs } from '../spec';
 import { completeHeals } from './hospital';
 import { nowMinutes } from './economy';
@@ -178,7 +179,7 @@ export function cheatSetSoldiers(state: GameState, id: string, level: number): A
   for (const h of state.holdings) h.garrison = set(h.garrison);
   for (const m of state.marches) m.troops = set(m.troops);
   for (const r of state.recruits) if (ids.includes(r.soldierId)) r.level = level;
-  if (state.trainings) state.trainings = state.trainings.filter((x) => !ids.includes(x.soldierId));
+  if (state.trainings) state.trainings = state.trainings.filter((x) => !ids.includes(soldierOfTeam(x.soldierId)));
   return note(state, `${id === 'all' ? '모든 병사' : (specs.soldiers.soldiers.find((s) => s.id === id)?.name ?? id)} Lv.${level}`);
 }
 

@@ -2,7 +2,6 @@ import { specs } from '../spec';
 import type { Soldier } from '../spec/types';
 import { DRAFT_RULES, barracksUnlockTable, draftPool, ensureDraft, freeRerollsLeft } from './draft';
 import {
-  armyCap,
   buildingDef,
   buildingLevel,
   buildingUnlockLevel,
@@ -15,10 +14,13 @@ import {
   recruitTimeReductionPct,
   resourceOf,
   soldierReleased,
+  pendingTeams,
   squadCap,
+  teamRecruitRoom,
+  teamSlotFree,
   type Cost,
 } from './management';
-import { squadAway } from './squads';
+import { newTeamKey, soldierOfTeam, squadAway, teamKey } from './squads';
 import { capitalIndex, castleCellOf, tileLevel, tileLevelTier, yardBuildingIds } from './territory';
 import { territoryPointsPerLand, territoryScoreBonus, type TerritoryScoreBonus } from './territory-score';
 import type { GameState } from './types';
@@ -66,13 +68,13 @@ export function armyTabs(state: GameState): ArmyTab[] {
     level: squad.level,
     count: squad.count,
     cap,
-    status: squadAway(state, squad.soldierId) ? 'out' : squad.count >= cap ? 'full' : 'ready',
+    status: squadAway(state, teamKey(squad)) ? 'out' : squad.count >= cap ? 'full' : 'ready',
   }));
 }
 
 /** `+` 탭(군대 추가 → 병종 골라 모집하면 새 부대)을 열 수 있는가. */
 export function canAddArmy(state: GameState): boolean {
-  return state.army.length < armyCap(state);
+  return teamSlotFree(state);
 }
 
 // ── 병사 선택 슬롯 ───────────────────────────────────────────────────────────
@@ -120,23 +122,31 @@ export function costLines(state: GameState, cost: Cost): CostLine[] {
 /** 모집 수 기본값: 1명(대표 지시 2027-01-01, 1명 단위 모집). 더 모으려면 수량을 1명씩 늘린다. */
 export const DEFAULT_RECRUIT_COUNT = 1;
 
-/** 한 번에 고를 수 있는 최대 인원 = 빈 모집 칸 수(1칸 = 1명). 칸이 없어도 화면에는 1명으로 보인다. */
-export function recruitCountMax(state: GameState): number {
-  return Math.max(1, recruitSlotsFree(state));
+/** 한 번에 고를 수 있는 최대 인원 = 빈 모집 칸 수(1칸 = 1명), 팀을 주면 그 팀의 빈 자리까지. 칸이 없어도 화면에는 1명으로 보인다. */
+export function recruitCountMax(state: GameState, team?: string): number {
+  return Math.max(1, Math.min(recruitSlotsFree(state), team ? teamRecruitRoom(state, team) : Infinity));
 }
 
 /** 고른 수량을 지금 빈 칸 수에 맞춘다. */
-export function clampRecruitCount(state: GameState, count: number | null): number {
-  return Math.max(1, Math.min(recruitCountMax(state), count ?? DEFAULT_RECRUIT_COUNT));
+export function clampRecruitCount(state: GameState, count: number | null, team?: string): number {
+  return Math.max(1, Math.min(recruitCountMax(state, team), count ?? DEFAULT_RECRUIT_COUNT));
 }
 
-/** 수량을 한 번에 채울 때의 값: 부대의 빈 자리(가득 찼거나 새 부대면 정원)까지, 빈 모집 칸 수를 넘지 않는다. */
-export function maxRecruitCount(state: GameState, squadIndex: number | null): number {
-  const cap = squadCap(state);
-  const max = recruitCountMax(state);
-  const squad = squadIndex === null ? undefined : state.army[squadIndex];
-  const room = squad ? cap - squad.count : cap;
-  return Math.max(1, Math.min(max, room > 0 ? room : cap));
+/**
+ * 모집한 병사가 들어갈 팀 열쇠.
+ * - 고른 팀과 병종이 같으면 그 팀.
+ * - [+](new)나 다른 병종이면: 모집 중인 새 팀(같은 병종, 자리 있음)이 있으면 그 팀, [+]가 아니면 같은 병종 팀 중 자리 있는 팀, 없으면 새 팀.
+ */
+export function recruitTeam(state: GameState, squad: number | 'new', soldierId: string): string {
+  const own = typeof squad === 'number' ? state.army[squad] : undefined;
+  if (own?.soldierId === soldierId) return teamKey(own);
+  const open = (key: string) => teamRecruitRoom(state, key) > 0;
+  if (squad !== 'new') {
+    const same = state.army.find((s) => s.soldierId === soldierId && open(teamKey(s)));
+    if (same) return teamKey(same);
+  }
+  const waiting = pendingTeams(state);
+  return waiting.find((k) => soldierOfTeam(k) === soldierId && open(k)) ?? newTeamKey(state, soldierId, waiting);
 }
 
 export interface RecruitPlan {
@@ -158,9 +168,9 @@ export interface RecruitPlan {
 }
 
 /** 병사 모집 탭의 `모집 비용` 칸. */
-export function recruitPlan(state: GameState, soldierId: string, count: number): RecruitPlan {
+export function recruitPlan(state: GameState, soldierId: string, count: number, team?: string): RecruitPlan {
   const n = Math.max(1, Math.floor(count));
-  const check = canRecruit(state, soldierId, n);
+  const check = canRecruit(state, soldierId, n, team);
   const mul = Math.max(0.15, 1 - recruitTimeReductionPct(state) / 100);
   const free = !!check.free;
   return {

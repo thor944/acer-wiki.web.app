@@ -21,7 +21,7 @@ import {
   nowSec,
   squadsAt,
 } from '../core/march';
-import { idleSquads } from '../core/squads';
+import { idleSquads, teamKey } from '../core/squads';
 import type { GameState, Tile } from '../core/types';
 import { expansionTileCount, guardOutpostDefense, plotYield, territoryTileCount, tileGuards, tileLevel, tileLevelLabel, tileLevelTier } from '../core/territory';
 import {
@@ -645,7 +645,7 @@ export function tileInfo(skin: Skin, state: GameState, index: number | null): Ti
   // 주둔지: [이 위치에서 출정] · [본성 귀환]. 다른 내 땅: [부대 이동](주둔지 옮기기).
   if (stationedHere) {
     actions.push({ id: 'sortie', label: t(skin, 'sortieHere', '출정'), primary: true, detail: t(skin, 'sortieHint', '이 위치에서 인접 칸') });
-    const back = canReturnArmy(state, squadsAt(state, tile.index).map((s) => s.soldierId));
+    const back = canReturnArmy(state, squadsAt(state, tile.index).map(teamKey));
     actions.push({
       id: 'return-army',
       label: t(skin, 'returnArmy', '귀환'),

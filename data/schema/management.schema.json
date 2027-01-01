@@ -357,7 +357,8 @@
       "type": "object",
       "required": [
         "maxSquads",
-        "soldiersPerSquad",
+        "squadsByCapitalLevel",
+        "soldiersByCapitalLevel",
         "reserveMax"
       ],
       "properties": {
@@ -365,9 +366,24 @@
           "type": "integer",
           "minimum": 1
         },
-        "soldiersPerSquad": {
-          "type": "integer",
-          "minimum": 1
+        "squadsByCapitalLevel": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "soldiersByCapitalLevel": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "note": {
+          "type": "string"
         },
         "reserveMax": {
           "type": "integer",

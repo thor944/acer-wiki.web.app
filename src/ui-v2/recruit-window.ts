@@ -15,9 +15,9 @@
  * 화면 안 선택은 기존 `recruitUi`(rui:*)를 그대로 쓰고, 모집은 `recruit:<병종>:<수>` 액션으로 보낸다.
  */
 import { specs } from '../spec';
-import { armyCap } from '../core/management';
+import { armyCap, squadCap } from '../core/management';
 import { draftPicksLeft } from '../core/draft';
-import { armyTabs, canAddArmy, releaseView, fmtCountdown, recruitPlan, recruitQueueView, soldierSlots, maxRecruitCount, clampRecruitCount, recruitCountMax, DEFAULT_RECRUIT_COUNT } from '../core/recruit-view';
+import { armyTabs, canAddArmy, releaseView, fmtCountdown, recruitPlan, recruitQueueView, soldierSlots, recruitTeam, clampRecruitCount, recruitCountMax, DEFAULT_RECRUIT_COUNT } from '../core/recruit-view';
 import type { GameState } from '../core/types';
 import { parsePixelArt, pixelArtSvg } from '../skins/assets/pixel';
 import { soldierName, soldierSpriteKey, soldierSpriteUrl, spriteScale, t, type Skin } from '../skins';
@@ -94,6 +94,8 @@ export interface QueueSlotModel {
 export interface RecruitWindowModel {
   armyUsed: number;
   armyCap: number;
+  /** 팀당 인원 상한(거점 레벨) */
+  squadCap: number;
   cards: ArmyCardModel[];
   squad: number | 'new';
   soldierId: string | null;
@@ -101,10 +103,9 @@ export interface RecruitWindowModel {
   /** 부대 실루엣(최대 3): 채워진 수만큼 병종 그림, 나머지는 빈 실루엣 */
   silhouettes: (string | null)[];
   cost: { food: string; population: string; time: string; short: boolean };
-  /** 모집 수(1명 단위)와 빈 칸 수(1칸 = 1명), [최대]를 눌렀을 때의 수 */
+  /** 모집 수(1명 단위)와 고를 수 있는 최대(빈 칸·팀 빈 자리) = [최대]를 눌렀을 때의 수 */
   count: number;
   countMax: number;
-  countFill: number;
   action: string | null;
   canRecruit: boolean;
   reason: string | null;
@@ -158,9 +159,11 @@ export function recruitWindowModel(skin: Skin, state: GameState): RecruitWindowM
   let canRecruit = false;
   let reason: string | null = null;
   let free = false;
+  let team: string | undefined;
   if (soldierId) {
-    count = clampRecruitCount(state, recruitUi.count);
-    const plan = recruitPlan(state, soldierId, count);
+    team = recruitTeam(state, squad, soldierId);
+    count = clampRecruitCount(state, recruitUi.count, team);
+    const plan = recruitPlan(state, soldierId, count, team);
     const food = plan.lines.find((l) => l.key === 'food');
     cost = {
       food: food ? String(Math.ceil(food.amount)) : '0',
@@ -168,8 +171,8 @@ export function recruitWindowModel(skin: Skin, state: GameState): RecruitWindowM
       time: fmtCountdown(plan.seconds),
       short: plan.lines.some((l) => l.short),
     };
-    // 끝나면 부대에 바로 넣는다([+] 면 새 부대).
-    action = `recruit:${soldierId}:${plan.count}:army`;
+    // 끝나면 고른 팀에 바로 넣는다([+] 면 새 팀).
+    action = `recruit:${soldierId}:${plan.count}:army:${team}`;
     canRecruit = plan.ok && plan.count > 0;
     reason = plan.ok ? null : plan.reason;
     free = plan.free;
@@ -191,6 +194,7 @@ export function recruitWindowModel(skin: Skin, state: GameState): RecruitWindowM
   return {
     armyUsed: state.army.length,
     armyCap: armyCap(state),
+    squadCap: squadCap(state),
     cards,
     squad,
     soldierId,
@@ -198,8 +202,7 @@ export function recruitWindowModel(skin: Skin, state: GameState): RecruitWindowM
     silhouettes,
     cost,
     count,
-    countMax: recruitCountMax(state),
-    countFill: maxRecruitCount(state, typeof squad === 'number' ? squad : null),
+    countMax: recruitCountMax(state, team),
     action,
     canRecruit,
     reason,
@@ -238,7 +241,7 @@ function label(text: string): HTMLElement {
   return el('div', { className: 'rw-label' }, [span(text, 'rw-label-text'), el('i', { className: 'rw-dash' })]);
 }
 
-function armyCard(skin: Skin, card: ArmyCardModel, handlers: RecruitWindowHandlers): HTMLElement {
+function armyCard(skin: Skin, card: ArmyCardModel, cap: number, handlers: RecruitWindowHandlers): HTMLElement {
   const btn = el('button', { className: 'rw-card', type: 'button' });
   btn.classList.toggle('is-add', card.key === 'new');
   btn.classList.toggle('is-selected', card.selected);
@@ -254,7 +257,7 @@ function armyCard(skin: Skin, card: ArmyCardModel, handlers: RecruitWindowHandle
     btn.setAttribute('aria-label', `${card.label} ${card.count}${card.badge ? ` ${card.badge}` : ''}`);
     btn.append(
       span(card.label, 'rw-card-name'),
-      el('span', { className: 'rw-card-row' }, [icon('helmet', 'v2-px'), span(String(card.count), 'rw-card-count')]),
+      el('span', { className: 'rw-card-row' }, [icon('helmet', 'v2-px'), el('span', { className: 'rw-card-count' }, [span(String(card.count), 'rw-card-now'), span(`/${cap}`, 'rw-card-cap')])]),
     );
     if (card.badge) btn.append(span(card.badge, 'rw-card-badge'));
     if (card.selected) btn.append(pixel(CHECK, 'rw-check'));
@@ -322,7 +325,7 @@ export function buildRecruitWindow(ctx: PanelContext, handlers: RecruitWindowHan
 
   // 군대 선택
   const cards = el('div', { className: `rw-cards${m.cards.length > 3 ? ' is-many' : ''}` });
-  for (const card of m.cards) cards.append(armyCard(skin, card, handlers));
+  for (const card of m.cards) cards.append(armyCard(skin, card, m.squadCap, handlers));
   body.append(sectionHead(t(skin, 'armySelect', '군대 선택'), undefined, `${m.armyUsed}/${m.armyCap}`), cards);
 
   // 군영 해제 레벨에 닿았을 때만: [병종 해제 n] → 3지선다 상자(군대 선택과 따로)
@@ -389,7 +392,7 @@ export function buildRecruitWindow(ctx: PanelContext, handlers: RecruitWindowHan
       step('−', t(skin, 'recruitLess', '1명 줄이기'), m.count - 1, m.count <= 1),
       span(`${m.count}${t(skin, 'personCount', '명')}`, 'hw-count'),
       step('+', t(skin, 'recruitMore', '1명 늘리기'), m.count + 1, m.count >= m.countMax),
-      step(t(skin, 'max', '최대'), `${t(skin, 'max', '최대')} ${m.countFill}${t(skin, 'personCount', '명')}`, m.countFill, m.count === m.countFill, 'hw-step rw-max'),
+      step(t(skin, 'max', '최대'), `${t(skin, 'max', '최대')} ${m.countMax}${t(skin, 'personCount', '명')}`, m.countMax, m.count === m.countMax, 'hw-step rw-max'),
     ]);
     const go = el('button', { className: `rw-go${m.free ? ' is-free' : ''}`, type: 'button', textContent: m.free ? t(skin, 'freeRecruit', '무료 모집') : t(skin, 'recruit', '모집') });
     if (m.action) go.dataset.action = m.action;
@@ -401,6 +404,7 @@ export function buildRecruitWindow(ctx: PanelContext, handlers: RecruitWindowHan
       go.addEventListener('click', () => handlers.act(action));
     }
     box.append(el('div', { className: 'rw-cost-wrap' }, [costs, el('div', { className: 'rw-go-col' }, [amount, go])]));
+    if (m.reason) box.append(el('p', { className: 'rw-reason', textContent: m.reason }));
     body.append(box);
   }
 

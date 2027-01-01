@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { specs } from '../src/spec';
 import { chooseStart, createGame } from '../src/core/game';
 import { ensureDraft } from '../src/core/draft';
-import { canBuild, recruitQueueLimit, squadCap } from '../src/core/management';
+import { armyCap, canBuild, canRecruit, recruitQueueLimit, squadCap } from '../src/core/management';
 import { capitalIndex, castleCellOf } from '../src/core/territory';
 import {
   armyTabs,
@@ -17,7 +17,8 @@ import {
   soldierDetail,
   soldierScore,
   soldierSlots,
-  maxRecruitCount,
+  recruitCountMax,
+  recruitTeam,
   territorySummary,
 } from '../src/core/recruit-view';
 import { panelFor, type PanelContext } from '../src/ui/panels';
@@ -76,6 +77,7 @@ describe('표시용 계산(core/recruit-view)', () => {
 
   it('군대 선택 탭: 인원·가득 참·외출', () => {
     const state = started();
+    state.buildings.find((b) => b.id === 'capital')!.level = 9;
     const cap = squadCap(state);
     state.army = [
       { soldierId: 'long_spear', level: 1, count: cap, heroId: null, equipmentIds: [] },
@@ -86,7 +88,7 @@ describe('표시용 계산(core/recruit-view)', () => {
     expect(tabs[1]).toMatchObject({ index: 1, count: 3, cap });
     state.marches.push({ usesArmy: true } as unknown as MarchState);
     expect(armyTabs(state).every((x) => x.status === 'out')).toBe(true);
-    expect(canAddArmy(state)).toBe(state.army.length < specs.management.party.maxSquads);
+    expect(canAddArmy(state)).toBe(state.army.length < armyCap(state));
   });
 
   it('병사 선택 슬롯: 해제한 병종(시작 장창 포함)만 열리고 나머지는 잠금(해금 레벨 표시)', () => {
@@ -104,10 +106,10 @@ describe('표시용 계산(core/recruit-view)', () => {
     const cap = squadCap(state);
     const max = recruitQueueLimit(state);
     state.army = [{ soldierId: 'long_spear', level: 1, count: cap - 2, heroId: null, equipmentIds: [] }];
-    expect(maxRecruitCount(state, 0)).toBe(Math.min(max, 2));
-    expect(maxRecruitCount(state, null)).toBe(Math.min(max, cap));
+    expect(recruitCountMax(state, recruitTeam(state, 0, 'long_spear'))).toBe(Math.min(max, 2));
+    expect(recruitCountMax(state, recruitTeam(state, 'new', 'long_spear'))).toBe(Math.min(max, cap));
     state.army[0].count = cap;
-    expect(maxRecruitCount(state, 0)).toBe(Math.min(max, cap));
+    expect(canRecruit(state, 'long_spear', 1, recruitTeam(state, 0, 'long_spear')).reason).toContain('정원');
   });
 
   it('모집 비용: 식량 등 비용 · 인구 = 수량 · 시간(초) · 무료 버프 -100%', () => {

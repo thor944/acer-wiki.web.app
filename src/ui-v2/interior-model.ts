@@ -11,8 +11,9 @@
 import { allianceSlotsForLevel } from '../core/embassy';
 import { dailyTradeLimit, marketFeePct } from '../core/market';
 import { specs } from '../spec';
-import { activeBuilds, armyCap, buildMinutes, buildTimeReductionPct, buildingDef, buildingLevel, canBuild, queuedBuilds, storageCapFor, territoryCount } from '../core/management';
+import { activeBuilds, armyCap, squadCap, buildMinutes, buildTimeReductionPct, buildingDef, buildingLevel, canBuild, queuedBuilds, storageCapFor, territoryCount } from '../core/management';
 import { nowSec, squadsAt } from '../core/march';
+import { teamKey } from '../core/squads';
 import { buildListEntries, costLines, type CostLine } from '../core/recruit-view';
 import { openSlotIndex } from '../core/governance';
 import { canResearchAny } from '../core/policy-research';
@@ -269,7 +270,8 @@ export function buildingStats(state: GameState, id: string, level: number): { la
   if (id === 'capital') {
     return [
       { label: '건물 레벨 상한', value: String(level) },
-      { label: '군대 상한', value: String(armyCap(state)) },
+      { label: '군대 상한', value: `${armyCap(state, level)}팀` },
+      { label: '팀당 인원', value: `${squadCap(state, level)}명` },
     ];
   }
   if (id === specs.territory.castle.wall.id) {
@@ -554,7 +556,7 @@ export interface MarchRowModel {
 
 /** 출전 부대 행군의 팀 이름(팀 N, 옛 행군은 팀 1). */
 function teamLabelOf(state: GameState, m: MarchState): string {
-  const i = m.squad !== undefined ? state.army.findIndex((q) => q.soldierId === m.squad) : 0;
+  const i = m.squad !== undefined ? state.army.findIndex((q) => teamKey(q) === m.squad) : 0;
   return `팀 ${Math.max(0, i) + 1}`;
 }
 

@@ -3,27 +3,27 @@ import type { GameState, TroopStack } from './types';
 import { simulateBattle } from './battle';
 import { defenderSide, playerArmySide, tileFortified } from './combat';
 import { canMarchAttack, canMarchClaim, planRoute, secondsPerTileFor, soldierSecondsPerTile, squadBase, startAttackMarch, startClaimMarch, type MarchCheck, type MarchStart } from './march';
-import { idleSquads, liveSquads, squadAway, withSquads } from './squads';
+import { idleSquads, liveSquads, soldierOfTeam, squadAway, teamKey, withSquads } from './squads';
 import { capitalIndex, tileLevel, tileLevelTier } from './territory';
 import { hashSeed, mulberry32 } from './rng';
 
 /**
  * 타일 `[점령]` → `군대 선택` 출정 모달의 순수 로직.
- * - 군대 카드: 출전 부대의 팀(부대 1개 = 1팀, 1팀~5팀) + 외부 영토 주둔군. 팀마다 따로 출정한다.
+ * - 군대 카드: 출전 부대의 팀(부대 1개 = 1팀, 1팀~10팀) + 외부 영토 주둔군. 팀마다 따로 출정한다.
  *   주둔군 카드는 위치·행군 시간만 보여 주고 고를 수 없다(사유 표시).
  * - 한 번에 고른 팀들은 같은 시각에 닿아 함께 싸운다(빠른 팀이 늦게 떠난다).
  * - 선택 상한은 원작 화면처럼 5팀(`선택함: N/5`).
  * - `[예측]`: 지금 부대로 같은 전투를 몇 번 모의해 승률·예상 손실을 낸다(상태는 바꾸지 않는다).
  */
 export const DISPATCH_MAX = 5;
-/** 예전 '출전 부대 전체' 카드 id(호환용). 지금 팀 카드 id 는 squadCardId(병종 id). */
+/** 예전 '출전 부대 전체' 카드 id(호환용). 지금 팀 카드 id 는 squadCardId(팀 열쇠). */
 export const MAIN_ARMY_ID = 'army';
 
-export function squadCardId(soldierId: string): string {
-  return `squad:${soldierId}`;
+export function squadCardId(key: string): string {
+  return `squad:${key}`;
 }
 
-/** 카드 id → 병종 id(팀 카드가 아니면 null). */
+/** 카드 id → 팀 열쇠(팀 카드가 아니면 null). */
 export function squadIdOfCard(id: string): string | null {
   return id.startsWith('squad:') ? id.slice('squad:'.length) : null;
 }
@@ -99,7 +99,7 @@ function where(state: GameState, index: number): string {
 export function dispatchArmies(state: GameState, target: number): DispatchArmyCard[] {
   return troopCards(state).map((card) => {
     const squadId = squadIdOfCard(card.id);
-    const spt = squadId ? soldierSecondsPerTile(squadId) : secondsPerTileFor(card.units.map((u) => u.soldierId));
+    const spt = squadId ? soldierSecondsPerTile(soldierOfTeam(squadId)) : secondsPerTileFor(card.units.map((u) => u.soldierId));
     const plan = card.at !== null && card.at !== target && card.units.length > 0 ? planRoute(state, card.at, target, spt) : null;
     const check = squadId ? dispatchCheck(state, target, [squadId]) : null;
     return {
@@ -151,11 +151,11 @@ export function troopCards(state: GameState): TroopCard[] {
   const cards: TroopCard[] = [];
   const capital = capitalIndex(state);
   liveSquads(state).forEach((squad, i) => {
-    const away = squadAway(state, squad.soldierId);
+    const away = squadAway(state, teamKey(squad));
     const base = squadBase(state, squad);
     const at = away || base < 0 ? null : base;
     cards.push({
-      id: squadCardId(squad.soldierId),
+      id: squadCardId(teamKey(squad)),
       name: `${i + 1}팀`,
       location: away ? '행군 중' : base >= 0 ? where(state, base) : '-',
       at,
@@ -227,7 +227,7 @@ export function predictionVerdict(winRate: number): string {
  */
 export function predictBattle(state: GameState, target: number, samples = PREDICT_SAMPLES, selected?: readonly string[]): BattlePrediction {
   const tile = state.tiles[target];
-  const ids = selected ? selected.map(squadIdOfCard).filter((x): x is string => x !== null) : idleSquads(state).map((s) => s.soldierId);
+  const ids = selected ? selected.map(squadIdOfCard).filter((x): x is string => x !== null) : idleSquads(state).map(teamKey);
   const attacker = withSquads(ids, () => playerArmySide(state));
   const defender = tile ? defenderSide(state, tile) : { units: [], squads: [], label: '-', defense: 0 };
   const armyUnits = attacker.units.length;

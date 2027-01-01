@@ -19,6 +19,7 @@ import type {
   TrainingOrder,
 } from './types';
 import { buildDurationMinutes, durationText, econ, econCost, econInt, nowMinutes } from './economy';
+import { newTeamKey, soldierOfTeam, teamKey } from './squads';
 import { ownedIndexes } from './owner-index';
 
 /**
@@ -491,7 +492,8 @@ export interface RecruitCheck {
   free?: boolean;
 }
 
-export function canRecruit(state: GameState, soldierId: string, count: number): RecruitCheck {
+/** `team` 을 주면 그 팀의 정원·팀 상한도 확인한다(없는 열쇠면 새 팀). */
+export function canRecruit(state: GameState, soldierId: string, count: number, team?: string): RecruitCheck {
   const soldier: Soldier | null = specs.soldiers.soldiers.find((s) => s.id === soldierId) ?? null;
   const building = recruitBuildingFor(state, soldierId);
   const levelCap = soldierLevelCap(state, soldierId);
@@ -510,6 +512,10 @@ export function canRecruit(state: GameState, soldierId: string, count: number): 
   // 대표 요청(2026-12-26): 군영 레벨 1·2·5·7·10·12 에서 한 종씩 해제한 병종만 모집한다.
   if (!soldierReleased(state, soldierId)) return { ...base, reason: `${buildingDef(building.id)?.name ?? building.id}에서 먼저 해제하세요` };
   if (!Number.isFinite(count) || count < 1) return { ...base, reason: '수량이 올바르지 않습니다' };
+  if (team) {
+    const full = teamFullReason(state, soldierId, count, team);
+    if (full) return { ...base, reason: full };
+  }
   const free = recruitSlotsFree(state);
   if (free === 0) return { ...base, reason: `모집 대기열이 가득 찼습니다 (${base.queueLimit})` };
   if (count > free) return { ...base, reason: `모집 대기열 빈 칸이 ${free}개입니다(1칸에 1명)` };
@@ -524,11 +530,22 @@ export function canRecruit(state: GameState, soldierId: string, count: number): 
   return { ...base, ok: true };
 }
 
+function teamFullReason(state: GameState, soldierId: string, count: number, team: string): string | null {
+  if (soldierOfTeam(team) !== soldierId) return '이 팀과 병종이 다릅니다';
+  const known = state.army.some((s) => teamKey(s) === team) || pendingTeams(state).includes(team);
+  if (!known && !teamSlotFree(state)) return `팀 상한 ${armyCap(state)}팀`;
+  const room = teamRecruitRoom(state, team);
+  if (count <= room) return null;
+  const next = nextSquadCap(state);
+  const hint = next ? ` · 거점 Lv.${next.level}에 ${next.cap}명` : '';
+  return room === 0 ? `팀 정원 ${squadCap(state)}명이 찼습니다${hint}` : `이 팀에는 ${room}명만 더 모집할 수 있습니다${hint}`;
+}
+
 /**
  * 모집 시작: 고른 인원만큼 빈 칸을 하나씩 쓴다(1칸 = 1명). `intoArmy` 면 끝날 때 예비 대신 부대에 넣는다(v2 모집 창: [+] 군대 추가 → 병종 고르기 → 모집 = 새 부대).
  */
-export function recruitSoldiers(state: GameState, soldierId: string, count: number, opts: { intoArmy?: boolean } = {}): ActionResult {
-  const check = canRecruit(state, soldierId, count);
+export function recruitSoldiers(state: GameState, soldierId: string, count: number, opts: { intoArmy?: boolean; team?: string } = {}): ActionResult {
+  const check = canRecruit(state, soldierId, count, opts.team);
   if (!check.ok) return { ok: false, reason: check.reason };
   state.freebies.recruit = Math.max(0, state.freebies.recruit - count);
   pay(state, check.cost);
@@ -546,6 +563,7 @@ export function recruitSoldiers(state: GameState, soldierId: string, count: numb
       level: up ? Math.min(2, check.levelCap) : 1,
       endsAt,
       ...(opts.intoArmy ? { intoArmy: true } : {}),
+      ...(opts.team ? { team: opts.team } : {}),
     });
   }
   state.log.push({
@@ -567,26 +585,71 @@ export function completeRecruits(state: GameState): void {
   if (done.length === 0) return;
   state.recruits = state.recruits.filter((r) => r.endsAt > state.clockMinutes);
   for (const order of done) {
-    if (order.intoArmy) placeIntoArmy(state, order.soldierId, order.count, order.level);
+    if (order.intoArmy) placeIntoArmy(state, order.soldierId, order.count, order.level, order.team);
     else addReserve(state, order.soldierId, order.count, order.level);
   }
 }
 
-/** 모집이 끝난 병사를 부대에 넣는다: 같은 병종·레벨 부대 충원 → 빈 슬롯에 새 부대 → 남으면 예비. */
-export function placeIntoArmy(state: GameState, soldierId: string, count: number, level: number): void {
+/**
+ * 모집이 끝난 병사를 부대에 넣는다.
+ * - `team` 이 있으면 그 팀(없는 열쇠면 새 팀)에 넣는다. 훈련한 팀에도 들어간다(예비 병력을 배치할 때와 같다).
+ * - 남으면(또는 팀이 안 적힌 예전 주문이면) 같은 병종·레벨 팀의 빈 자리 → 새 팀 → 예비 병력 순으로 간다.
+ */
+export function placeIntoArmy(state: GameState, soldierId: string, count: number, level: number, team?: string): void {
   let left = count;
   const cap = squadCap(state);
-  const squad = squadOf(state, soldierId);
-  if (squad && squad.level === level) {
+  const fill = (squad: SquadUnit | undefined): void => {
+    if (!squad || left <= 0) return;
     const add = Math.min(left, Math.max(0, cap - squad.count));
     squad.count += add;
     left -= add;
-  } else if (!squad && state.army.length < armyCap(state)) {
+  };
+  const open = (key: string): void => {
+    if (left <= 0 || state.army.length >= armyCap(state)) return;
     const add = Math.min(left, cap);
-    state.army.push({ soldierId, level, count: add, heroId: null, equipmentIds: [] });
+    state.army.push(newSquad(key, level, add));
     left -= add;
+  };
+  if (team) {
+    const target = state.army.find((s) => teamKey(s) === team);
+    if (target) fill(target);
+    else open(team);
   }
+  for (const squad of state.army) if (squad.soldierId === soldierId && squad.level === level) fill(squad);
+  while (left > 0 && state.army.length < armyCap(state)) open(newTeamKey(state, soldierId, pendingTeams(state)));
   if (left > 0) addReserve(state, soldierId, left, level);
+}
+
+function newSquad(key: string, level: number, count: number): SquadUnit {
+  const soldierId = soldierOfTeam(key);
+  return { ...(key === soldierId ? {} : { id: key }), soldierId, level, count, heroId: null, equipmentIds: [] };
+}
+
+/** 모집 중인 병사가 들어갈 팀 열쇠(예비로 가는 주문은 null). */
+function orderTeam(order: { soldierId: string; intoArmy?: boolean; team?: string }): string | null {
+  return order.team ?? (order.intoArmy ? order.soldierId : null);
+}
+
+/** 이 팀으로 모집 중인 병사 수. */
+export function pendingRecruits(state: GameState, key: string): number {
+  return state.recruits.reduce((n, r) => n + (orderTeam(r) === key ? r.count : 0), 0);
+}
+
+/** 모집이 끝나면 새로 생길 팀들(아직 부대가 없는 열쇠). */
+export function pendingTeams(state: GameState): string[] {
+  const live = new Set(state.army.map(teamKey));
+  return [...new Set(state.recruits.map(orderTeam).filter((k): k is string => k !== null && !live.has(k)))];
+}
+
+/** 이 팀(아직 없는 열쇠면 새 팀)에 더 모집할 수 있는 인원. 모집 중인 병사도 자리를 차지한다. */
+export function teamRecruitRoom(state: GameState, key: string): number {
+  const squad = state.army.find((s) => teamKey(s) === key);
+  return Math.max(0, squadCap(state) - (squad?.count ?? 0) - pendingRecruits(state, key));
+}
+
+/** 팀을 하나 더 만들 수 있는가(모집 중인 새 팀 포함). */
+export function teamSlotFree(state: GameState): boolean {
+  return state.army.length + pendingTeams(state).length < armyCap(state);
 }
 
 export function addReserve(state: GameState, soldierId: string, count: number, level: number): void {
@@ -595,36 +658,62 @@ export function addReserve(state: GameState, soldierId: string, count: number, l
   else state.reserve.push({ soldierId, level, count, heroId: null, equipmentIds: [] });
 }
 
-export function squadOf(state: GameState, soldierId: string): SquadUnit | undefined {
-  return state.army.find((s) => s.soldierId === soldierId);
+/** 팀 열쇠로 팀을 찾는다. 병종 id 를 주면 그 병종의 첫 팀. */
+export function squadOf(state: GameState, key: string): SquadUnit | undefined {
+  return state.army.find((s) => teamKey(s) === key) ?? state.army.find((s) => s.soldierId === key);
 }
 
-export function armyCap(state: GameState): number {
-  return MGMT.party.maxSquads + policyValueByKind(state, 'armyCap');
+/** 거점 레벨표 값(배열의 n번째 = Lv.n, 넘으면 마지막 값). */
+function byCapitalLevel(table: readonly number[], level: number): number {
+  return table[Math.max(0, Math.min(table.length, Math.floor(level)) - 1)];
 }
 
-export function squadCap(_state: GameState): number {
-  return MGMT.party.soldiersPerSquad;
+/** 팀 수 상한: 거점 레벨표 + 정책. `party.maxSquads`(10팀)를 넘지 않는다. */
+export function armyCap(state: GameState, level = capitalLevel(state)): number {
+  return Math.min(MGMT.party.maxSquads, byCapitalLevel(MGMT.party.squadsByCapitalLevel, level) + policyValueByKind(state, 'armyCap'));
+}
+
+/** 팀당 인원 상한: 거점 레벨표(3→9명). 이미 더 많은 팀은 줄이지 않고, 새로 넣지만 못한다. */
+export function squadCap(state: GameState, level = capitalLevel(state)): number {
+  return byCapitalLevel(MGMT.party.soldiersByCapitalLevel, level);
+}
+
+/** 팀 정원이 다음에 늘어나는 거점 레벨(더 없으면 null). */
+export function nextSquadCap(state: GameState): { level: number; cap: number } | null {
+  const now = squadCap(state);
+  for (let level = capitalLevel(state) + 1; level <= MGMT.party.soldiersByCapitalLevel.length; level += 1) {
+    if (squadCap(state, level) > now) return { level, cap: squadCap(state, level) };
+  }
+  return null;
+}
+
+/** 예비 병력을 한 번에 배치할 수 있는 인원: 같은 병종 팀의 가장 큰 빈 자리, 없으면 새 팀 정원. 0 이면 자리가 없다. */
+export function deployRoom(state: GameState, soldierId: string, have: number): number {
+  const cap = squadCap(state);
+  const room = Math.max(0, ...state.army.filter((s) => s.soldierId === soldierId).map((s) => cap - s.count));
+  return Math.min(have, room > 0 ? room : teamSlotFree(state) ? cap : 0);
 }
 
 export function deploySquad(state: GameState, soldierId: string, count: number): ActionResult {
   const reserve = state.reserve.find((s) => s.soldierId === soldierId);
   if (!reserve || reserve.count < count) return { ok: false, reason: '예비 병력이 부족합니다' };
-  const squad = squadOf(state, soldierId);
-  if (!squad && state.army.length >= armyCap(state)) return { ok: false, reason: `부대 상한 ${armyCap(state)}` };
+  // 같은 병종 팀 중 자리가 있는 팀 → 없으면 새 팀
+  const same = state.army.filter((s) => s.soldierId === soldierId);
+  const squad = same.find((s) => s.count + count <= squadCap(state)) ?? (teamSlotFree(state) ? undefined : same[0]);
+  if (!squad && !teamSlotFree(state)) return { ok: false, reason: `부대 상한 ${armyCap(state)}` };
   if ((squad?.count ?? 0) + count > squadCap(state)) return { ok: false, reason: `부대당 최대 ${squadCap(state)}기` };
   reserve.count -= count;
   if (reserve.count <= 0) state.reserve = state.reserve.filter((s) => s !== reserve);
   if (squad) squad.count += count;
-  else state.army.push({ soldierId, level: reserve.level, count, heroId: null, equipmentIds: [] });
+  else state.army.push(newSquad(newTeamKey(state, soldierId, pendingTeams(state)), reserve.level, count));
   return { ok: true, reason: null };
 }
 
-export function recallSquad(state: GameState, soldierId: string, count: number): ActionResult {
-  const squad = squadOf(state, soldierId);
+export function recallSquad(state: GameState, key: string, count: number): ActionResult {
+  const squad = squadOf(state, key);
   if (!squad || squad.count < count) return { ok: false, reason: '부대 병력이 부족합니다' };
   squad.count -= count;
-  addReserve(state, soldierId, count, squad.level);
+  addReserve(state, squad.soldierId, count, squad.level);
   if (squad.count <= 0) state.army = state.army.filter((s) => s !== squad);
   return { ok: true, reason: null };
 }
@@ -635,20 +724,28 @@ export function trainMinutes(state: GameState, targetLevel: number): number {
   return Math.max(1, Math.round(raw * Math.max(0.15, 1 - recruitTimeReductionPct(state) / 100)));
 }
 
-export function trainingOf(state: GameState, soldierId: string): TrainingOrder | undefined {
-  return (state.trainings ?? []).find((t) => t.soldierId === soldierId);
+/** 레벨을 올릴 대상: 팀 열쇠면 그 팀, 팀이 없는 병종 id 면 예비 병력. */
+function levelTarget(state: GameState, key: string): { unit: SquadUnit | undefined; key: string; soldierId: string } {
+  const squad = squadOf(state, key);
+  const soldierId = soldierOfTeam(key);
+  return { unit: squad ?? state.reserve.find((s) => s.soldierId === soldierId), key: squad ? teamKey(squad) : soldierId, soldierId };
 }
 
-/** 훈련: 비용을 내면 훈련 시간 뒤 부대/예비 병력의 레벨이 1 오른다(군영·마구간 레벨표까지). */
+export function trainingOf(state: GameState, team: string): TrainingOrder | undefined {
+  const { key } = levelTarget(state, team);
+  return (state.trainings ?? []).find((t) => t.soldierId === key);
+}
+
+/** 훈련: 비용을 내면 훈련 시간 뒤 그 팀의 레벨이 1 오른다(군영 레벨표까지). 병종의 첫 팀은 같은 병종 예비 병력도 함께 오른다. */
 const NO_LEVEL_REASON = '병기는 레벨이 없습니다';
 
-export function canTrain(state: GameState, soldierId: string): { ok: boolean; reason: string | null; cost: Cost; level: number; cap: number; free?: boolean; minutes: number } {
-  const squad = squadOf(state, soldierId) ?? state.reserve.find((s) => s.soldierId === soldierId);
+export function canTrain(state: GameState, team: string): { ok: boolean; reason: string | null; cost: Cost; level: number; cap: number; free?: boolean; minutes: number } {
+  const { unit: squad, key, soldierId } = levelTarget(state, team);
   const cap = soldierLevelCap(state, soldierId);
   const minutes = trainMinutes(state, (squad?.level ?? 1) + 1);
   if (!squad) return { ok: false, reason: '해당 병종이 없습니다', cost: {}, level: 1, cap, minutes };
   if (!soldierHasLevels(soldierId)) return { ok: false, reason: NO_LEVEL_REASON, cost: {}, level: 1, cap, minutes };
-  if (trainingOf(state, soldierId)) return { ok: false, reason: '훈련 중입니다', cost: {}, level: squad.level, cap, minutes };
+  if (trainingOf(state, key)) return { ok: false, reason: '훈련 중입니다', cost: {}, level: squad.level, cap, minutes };
   if (squad.level >= cap) return { ok: false, reason: `훈련 상한 Lv.${cap} (군영 레벨 필요)`, cost: {}, level: squad.level, cap, minutes };
   if (state.freebies.train > 0) return { ok: true, reason: null, cost: {}, level: squad.level, cap, free: true, minutes };
   const cost = recruitCost(soldierId, squad.count, squad.level + 1);
@@ -657,26 +754,28 @@ export function canTrain(state: GameState, soldierId: string): { ok: boolean; re
   return { ok: true, reason: null, cost, level: squad.level, cap, minutes };
 }
 
-function startTraining(state: GameState, soldierId: string, level: number, how: string): void {
+function startTraining(state: GameState, team: string, level: number, how: string): void {
   const minutes = trainMinutes(state, level + 1);
   state.trainings = state.trainings ?? [];
-  state.trainings.push({ soldierId, toLevel: level + 1, endsAt: state.clockMinutes + minutes });
+  const { key, soldierId } = levelTarget(state, team);
+  state.trainings.push({ soldierId: key, toLevel: level + 1, endsAt: state.clockMinutes + minutes });
   state.log.push({ at: state.clockMinutes, text: `${soldierById(soldierId).name} ${how}을(를) 시작했습니다 — ${minutes}분 뒤 Lv.${level + 1}.`, kind: 'info' });
 }
 
-export function trainSquad(state: GameState, soldierId: string): ActionResult {
-  const check = canTrain(state, soldierId);
+export function trainSquad(state: GameState, team: string): ActionResult {
+  const check = canTrain(state, team);
   if (!check.ok) return { ok: false, reason: check.reason };
   if (check.free) state.freebies.train = Math.max(0, state.freebies.train - 1);
   else pay(state, check.cost);
-  startTraining(state, soldierId, check.level, '훈련');
+  startTraining(state, team, check.level, '훈련');
   return { ok: true, reason: null };
 }
 
-function setSoldierLevel(state: GameState, soldierId: string, level: number): void {
-  for (const squad of [...state.army, ...state.reserve]) {
-    if (squad.soldierId === soldierId) squad.level = Math.max(squad.level, level);
-  }
+function setTeamLevel(state: GameState, team: string, level: number): void {
+  const { key } = levelTarget(state, team);
+  for (const squad of state.army) if (teamKey(squad) === key) squad.level = Math.max(squad.level, level);
+  // 병종 id 가 열쇠인 첫 팀은 같은 병종 예비 병력과 함께 오른다.
+  for (const stack of state.reserve) if (stack.soldierId === key) stack.level = Math.max(stack.level, level);
 }
 
 /** 끝난 훈련을 반영한다. */
@@ -686,8 +785,8 @@ export function completeTrainings(state: GameState): void {
   if (done.length === 0) return;
   state.trainings = list.filter((t) => t.endsAt > state.clockMinutes);
   for (const order of done) {
-    setSoldierLevel(state, order.soldierId, order.toLevel);
-    state.log.push({ at: state.clockMinutes, text: `${soldierById(order.soldierId).name} 훈련 완료 — Lv.${order.toLevel}.`, kind: 'info' });
+    setTeamLevel(state, order.soldierId, order.toLevel);
+    state.log.push({ at: state.clockMinutes, text: `${soldierById(soldierOfTeam(order.soldierId)).name} 훈련 완료 — Lv.${order.toLevel}.`, kind: 'info' });
   }
 }
 
@@ -698,19 +797,19 @@ export function scrollTrainCost(_targetLevel: number): number {
 
 type ItemLevelCheck = { ok: boolean; reason: string | null; cost: Cost; level: number; cap: number };
 
-function itemLevelBase(state: GameState, soldierId: string): ItemLevelCheck | { squad: SquadUnit; cap: number } {
-  const squad = squadOf(state, soldierId) ?? state.reserve.find((s) => s.soldierId === soldierId);
+function itemLevelBase(state: GameState, team: string): ItemLevelCheck | { squad: SquadUnit; cap: number } {
+  const { unit: squad, key, soldierId } = levelTarget(state, team);
   const cap = soldierLevelCap(state, soldierId);
   if (!squad) return { ok: false, reason: '해당 병종이 없습니다', cost: {}, level: 1, cap };
   if (!soldierHasLevels(soldierId)) return { ok: false, reason: NO_LEVEL_REASON, cost: {}, level: 1, cap };
-  if (trainingOf(state, soldierId)) return { ok: false, reason: '훈련 중입니다', cost: {}, level: squad.level, cap };
+  if (trainingOf(state, key)) return { ok: false, reason: '훈련 중입니다', cost: {}, level: squad.level, cap };
   if (squad.level >= cap) return { ok: false, reason: `훈련 상한 Lv.${cap} (군영 레벨 필요)`, cost: {}, level: squad.level, cap };
   return { squad, cap };
 }
 
 /** 경험치 두루마리로 바로 레벨업(자원·훈련 시간 없이 두루마리만 낸다). */
-export function canTrainWithScroll(state: GameState, soldierId: string): ItemLevelCheck {
-  const base = itemLevelBase(state, soldierId);
+export function canTrainWithScroll(state: GameState, team: string): ItemLevelCheck {
+  const base = itemLevelBase(state, team);
   if ('ok' in base) return base;
   const cost: Cost = { scroll: scrollTrainCost(base.squad.level + 1) };
   if (!canPay(state, cost)) return { ok: false, reason: `경험치 두루마리 ${cost.scroll}개 필요`, cost, level: base.squad.level, cap: base.cap };
@@ -718,30 +817,30 @@ export function canTrainWithScroll(state: GameState, soldierId: string): ItemLev
 }
 
 /** 승급패: 훈련 없이 레벨 +1(1개 소모). */
-export function canPromote(state: GameState, soldierId: string): ItemLevelCheck {
-  const base = itemLevelBase(state, soldierId);
+export function canPromote(state: GameState, team: string): ItemLevelCheck {
+  const base = itemLevelBase(state, team);
   if ('ok' in base) return base;
   const cost: Cost = { levelUp: 1 };
   if (!canPay(state, cost)) return { ok: false, reason: '승급패가 없습니다', cost, level: base.squad.level, cap: base.cap };
   return { ok: true, reason: null, cost, level: base.squad.level, cap: base.cap };
 }
 
-export function trainSquadWithScroll(state: GameState, soldierId: string): ActionResult {
-  const check = canTrainWithScroll(state, soldierId);
+export function trainSquadWithScroll(state: GameState, team: string): ActionResult {
+  const check = canTrainWithScroll(state, team);
   if (!check.ok) return { ok: false, reason: check.reason };
   pay(state, check.cost);
-  setSoldierLevel(state, soldierId, check.level + 1);
-  state.log.push({ at: state.clockMinutes, text: `${soldierById(soldierId).name}을(를) 경험치 두루마리로 Lv.${check.level + 1}로 올렸습니다.`, kind: 'info' });
+  setTeamLevel(state, team, check.level + 1);
+  state.log.push({ at: state.clockMinutes, text: `${soldierById(soldierOfTeam(team)).name}을(를) 경험치 두루마리로 Lv.${check.level + 1}로 올렸습니다.`, kind: 'info' });
   return { ok: true, reason: null };
 }
 
 /** 승급패: 훈련 시간 없이 바로 레벨 +1. */
-export function promoteSquad(state: GameState, soldierId: string): ActionResult {
-  const check = canPromote(state, soldierId);
+export function promoteSquad(state: GameState, team: string): ActionResult {
+  const check = canPromote(state, team);
   if (!check.ok) return { ok: false, reason: check.reason };
   pay(state, check.cost);
-  setSoldierLevel(state, soldierId, check.level + 1);
-  state.log.push({ at: state.clockMinutes, text: `${soldierById(soldierId).name}을(를) 승급패로 Lv.${check.level + 1}로 올렸습니다.`, kind: 'info' });
+  setTeamLevel(state, team, check.level + 1);
+  state.log.push({ at: state.clockMinutes, text: `${soldierById(soldierOfTeam(team)).name}을(를) 승급패로 Lv.${check.level + 1}로 올렸습니다.`, kind: 'info' });
   return { ok: true, reason: null };
 }
 
@@ -850,34 +949,36 @@ export function redrawsToPity(hero: HeroState): number | null {
   return pity === undefined ? null : Math.max(1, pity - hero.redraws);
 }
 
-export function canEmbody(state: GameState, heroId: string, soldierId: string): { ok: boolean; reason: string | null } {
+/** `team`: 팀 열쇠(병종 id 면 그 병종의 첫 팀). */
+export function canEmbody(state: GameState, heroId: string, team: string): { ok: boolean; reason: string | null } {
   const hero = heroDef(heroId);
   if (!hero) return { ok: false, reason: '알 수 없는 영웅' };
   if (!heroOf(state, heroId)) return { ok: false, reason: '보유하지 않은 영웅' };
-  const squad = squadOf(state, soldierId);
+  const soldierId = soldierOfTeam(team);
+  const squad = squadOf(state, team);
   if (!squad) return { ok: false, reason: '출전 부대에 그 병종이 없습니다' };
   if (hero.boundSoldierId !== soldierId) return { ok: false, reason: `빙의 병종이 다릅니다 (${hero.boundSoldierName})` };
   if (state.army.some((s) => s.heroId === heroId && s.soldierId !== soldierId)) return { ok: false, reason: '이미 다른 부대에 빙의 중' };
   return { ok: true, reason: null };
 }
 
-export function embodyHero(state: GameState, heroId: string, soldierId: string): ActionResult {
-  const check = canEmbody(state, heroId, soldierId);
+export function embodyHero(state: GameState, heroId: string, team: string): ActionResult {
+  const check = canEmbody(state, heroId, team);
   if (!check.ok) return { ok: false, reason: check.reason };
   for (const squad of state.army) if (squad.heroId === heroId) squad.heroId = null;
-  const squad = squadOf(state, soldierId);
+  const squad = squadOf(state, team);
   if (!squad) return { ok: false, reason: '부대가 없습니다' };
   squad.heroId = heroId;
   state.log.push({
     at: state.clockMinutes,
-    text: `${heroDef(heroId)?.name ?? heroId}이(가) ${soldierById(soldierId).name} 부대에 빙의했습니다.`,
+    text: `${heroDef(heroId)?.name ?? heroId}이(가) ${soldierById(squad.soldierId).name} 부대에 빙의했습니다.`,
     kind: 'info',
   });
   return { ok: true, reason: null };
 }
 
-export function releaseHero(state: GameState, soldierId: string): void {
-  const squad = squadOf(state, soldierId);
+export function releaseHero(state: GameState, team: string): void {
+  const squad = squadOf(state, team);
   if (squad) squad.heroId = null;
 }
 
@@ -1494,7 +1595,7 @@ export function squadSummary(state: GameState, squad: SquadUnit, nameOf?: (soldi
   const hero = squad.heroId ? heroDef(squad.heroId) : null;
   const equipmentNames = equipmentFor(state, squad.soldierId).map((inst) => equipmentDef(inst.itemId)?.name ?? inst.itemId);
   return {
-    id: squad.soldierId,
+    id: teamKey(squad),
     name: nameOf ? nameOf(squad.soldierId) : (soldier?.name ?? squad.soldierId),
     level: squad.level,
     count: squad.count,

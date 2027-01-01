@@ -1,3 +1,4 @@
+import { teamKey } from '../core/squads';
 import { specs } from '../spec';
 import { durationText, nowMinutes } from '../core/economy';
 import { troopsPanel } from './troops-panel';
@@ -9,6 +10,7 @@ import { gradeName, talentSlots, talentViews } from '../core/talents';
 import {
   activeBuilds,
   armyCap,
+  deployRoom,
   availableHeroes,
   buildingDef,
   buildingLevel,
@@ -900,7 +902,7 @@ function squadLine(ctx: PanelContext, squad: SquadUnit): HTMLElement {
   item.dataset.soldier = squad.soldierId;
   const hero = squad.heroId ? heroDef(squad.heroId) : null;
   const equipped = equipmentFor(state, squad.soldierId);
-  const training = trainingOf(state, squad.soldierId);
+  const training = trainingOf(state, teamKey(squad));
   const art = unitThumb(soldierSpriteUrl(skin, squad.soldierId), 'squad-card-art', spriteScale(skin, soldierSpriteKey(squad.soldierId)));
   const top = el('div', { className: 'squad-card-top' });
   top.append(
@@ -929,26 +931,26 @@ function squadLine(ctx: PanelContext, squad: SquadUnit): HTMLElement {
     slots.append(span(def && inst ? `${label} · ${equipmentName(skin, def)} +${inst.refine}` : `${label} · ${t(skin, 'emptySlot', '비어 있음')}`, `slot-chip army-equipment${inst ? ' filled' : ''}`));
   }
   item.append(slots);
-  const train = canTrain(state, squad.soldierId);
-  const scrollCheck = canTrainWithScroll(state, squad.soldierId);
-  const promoteCheck = canPromote(state, squad.soldierId);
+  const train = canTrain(state, teamKey(squad));
+  const scrollCheck = canTrainWithScroll(state, teamKey(squad));
+  const promoteCheck = canPromote(state, teamKey(squad));
   item.append(
     actionRow(
-      actButton(ctx, `${t(skin, 'recall', '회수')} 5`, `recall:${squad.soldierId}:5`),
-      actButton(ctx, `${t(skin, 'train', '훈련')} Lv.${squad.level + 1} · ${train.minutes}${t(skin, 'minutes', '분')}`, `train:${squad.soldierId}`, !train.ok, train.reason ?? ''),
+      actButton(ctx, `${t(skin, 'recall', '회수')} ${Math.min(5, squad.count)}`, `recall:${teamKey(squad)}:${Math.min(5, squad.count)}`),
+      actButton(ctx, `${t(skin, 'train', '훈련')} Lv.${squad.level + 1} · ${train.minutes}${t(skin, 'minutes', '분')}`, `train:${teamKey(squad)}`, !train.ok, train.reason ?? ''),
       // 두루마리 훈련: 항상 보이고, 모자라면 비활성(필요 수/보유 수 표시)
       actButton(
         ctx,
         `${resourceName(skin, 'scroll', '경험치 두루마리')} ${scrollCheck.cost.scroll ?? '-'}/${state.resources.scroll ?? 0}`,
-        `trainScroll:${squad.soldierId}`,
+        `trainScroll:${teamKey(squad)}`,
         !scrollCheck.ok,
         scrollCheck.reason ?? '',
       ),
       state.resources.levelUp > 0
-        ? actButton(ctx, `${resourceName(skin, 'levelUp', '승급패')} ×${state.resources.levelUp}`, `promote:${squad.soldierId}`, !promoteCheck.ok, promoteCheck.reason ?? '')
+        ? actButton(ctx, `${resourceName(skin, 'levelUp', '승급패')} ×${state.resources.levelUp}`, `promote:${teamKey(squad)}`, !promoteCheck.ok, promoteCheck.reason ?? '')
         : null,
-      hero?.boundSoldierId === squad.soldierId && canEmbody(state, hero.id, squad.soldierId).ok
-        ? actButton(ctx, `${t(skin, 'embody', '빙의')} ${heroName(skin, hero)}`, `embody:${hero.id}:${squad.soldierId}`)
+      hero?.boundSoldierId === squad.soldierId && canEmbody(state, hero.id, teamKey(squad)).ok
+        ? actButton(ctx, `${t(skin, 'embody', '빙의')} ${heroName(skin, hero)}`, `embody:${hero.id}:${teamKey(squad)}`)
         : null,
     ),
   );
@@ -1054,7 +1056,8 @@ function armyBody(ctx: PanelContext): HTMLElement {
     const item = el('div', { className: 'army-item reserve' });
     item.dataset.soldier = squad.soldierId;
     item.append(unitHead(ctx, squad.soldierId, span(soldierLabel(ctx, squad.soldierId), 'army-name')), span(`Lv.${squad.level}`, 'army-level'), span(`×${squad.count}`, 'army-count'));
-    item.append(actionRow(actButton(ctx, `${t(skin, 'deploy', '배치')} 5`, `deploy:${squad.soldierId}:5`), actButton(ctx, t(skin, 'all', '전부'), `deploy:${squad.soldierId}:${squad.count}`)));
+    const n = deployRoom(state, squad.soldierId, squad.count);
+    item.append(actionRow(actButton(ctx, `${t(skin, 'deploy', '배치')} ${Math.max(1, n)}`, `deploy:${squad.soldierId}:${Math.max(1, n)}`, n < 1, `팀 정원 ${squadCap(state)}명 · 팀 상한 ${armyCap(state)}팀`)));
     reserve.append(item);
   }
   if (state.reserve.length === 0) reserve.append(el('p', { className: 'panel-note', textContent: t(skin, 'noReserve', '예비 병력이 없습니다. 아래에서 모집하세요.') }));
@@ -1113,8 +1116,8 @@ function heroesBody(ctx: PanelContext): HTMLElement {
     item.append(heroGradeBlock(ctx, own));
     const squad = state.army.find((s) => s.soldierId === hero.boundSoldierId);
     if (squad) {
-      const check = canEmbody(state, hero.id, squad.soldierId);
-      item.append(actionRow(actButton(ctx, `${t(skin, 'embody', '빙의')}: ${soldierLabel(ctx, squad.soldierId)}`, `embody:${hero.id}:${squad.soldierId}`, !check.ok, check.reason ?? '')));
+      const check = canEmbody(state, hero.id, teamKey(squad));
+      item.append(actionRow(actButton(ctx, `${t(skin, 'embody', '빙의')}: ${soldierLabel(ctx, squad.soldierId)}`, `embody:${hero.id}:${teamKey(squad)}`, !check.ok, check.reason ?? '')));
     } else {
       item.append(el('p', { className: 'panel-note', textContent: t(skin, 'needSquad', '빙의하려면 그 병종 부대가 출전 중이어야 합니다.') }));
     }
