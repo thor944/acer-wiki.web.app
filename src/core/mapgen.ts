@@ -231,28 +231,39 @@ function generateLandMix(spec: MapSpec, mix: LandMixSpec, opts: MapGenOptions): 
   const rng = mulberry32(opts.seed);
   // 지형 덩어리 크기는 300×300 때와 같게(칸 수에 맞춰 노이즈 격자를 늘린다)
   const cells = (per300: number) => Math.max(1, Math.round((per300 * Math.max(width, height)) / 300));
-  const coarse = valueNoise(rng, width, height, cells(6));
-  const detail = valueNoise(rng, width, height, cells(14));
-  const value = new Float64Array(total);
-  for (let i = 0; i < total; i += 1) value[i] = coarse[i] * 0.75 + detail[i] * 0.25;
-  const sorted = Float64Array.from(value).sort();
-  const cut = (share: number) => sorted[Math.min(total - 1, Math.max(0, Math.floor(share * total)))];
-  const water = cut(mix.waterShare);
-  const mountain = cut(mix.waterShare + mix.mountainShare);
-  const forest = cut(1 - mix.hillShare - mix.forestShare);
-  const hill = cut(1 - mix.hillShare);
-  const rough: TerrainId[] = new Array(total);
-  for (let i = 0; i < total; i += 1) {
-    const v = value[i];
-    rough[i] = v < water ? 'water' : v < mountain ? 'mountain' : v >= hill ? 'hill' : v >= forest ? 'forest' : 'plain';
+  const counts = landMixCounts(mix, total);
+  const notPlots = total - Object.values(counts).reduce((a, b) => a + b, 0);
+  const drawTerrain = (): TerrainId[] => {
+    const coarse = valueNoise(rng, width, height, cells(6));
+    const detail = valueNoise(rng, width, height, cells(14));
+    const value = new Float64Array(total);
+    for (let i = 0; i < total; i += 1) value[i] = coarse[i] * 0.75 + detail[i] * 0.25;
+    const sorted = Float64Array.from(value).sort();
+    const cut = (share: number) => sorted[Math.min(total - 1, Math.max(0, Math.floor(share * total)))];
+    const water = cut(mix.waterShare);
+    const mountain = cut(mix.waterShare + mix.mountainShare);
+    const forest = cut(1 - mix.hillShare - mix.forestShare);
+    const hill = cut(1 - mix.hillShare);
+    const rough: TerrainId[] = new Array(total);
+    for (let i = 0; i < total; i += 1) {
+      const v = value[i];
+      rough[i] = v < water ? 'water' : v < mountain ? 'mountain' : v >= hill ? 'hill' : v >= forest ? 'forest' : 'plain';
+    }
+    return keepMainLandmass(rough, width, height, spec);
+  };
+  // 떨어진 땅을 물로 바꾸다 보면(keepMainLandmass) 드물게 물이 너무 많아져 구조물·빈터를 놓을 칸이 남지 않는다.
+  // 그러면 시작 자리가 없어 대전을 열 수 없으므로, 남는 칸이 minSpareShare 이상인 지형이 나올 때까지 이어서 다시 뽑는다.
+  const spareOf = (list: TerrainId[]) => notPlots - list.reduce((n, id) => n + (id === 'water' || id === 'mountain' ? 1 : 0), 0);
+  let terrain = drawTerrain();
+  for (let tries = 1; tries < TERRAIN_TRIES && spareOf(terrain) < mix.minSpareShare * total; tries += 1) {
+    const next = drawTerrain();
+    if (spareOf(next) > spareOf(terrain)) terrain = next;
   }
-  const terrain = keepMainLandmass(rough, width, height, spec);
 
   // 0 = 자원지가 될 땅, 1 = 비워 둘 칸(물·산·구조물·빈터)
   const empty = new Uint8Array(total);
   const structures = new Map<number, string>();
-  const counts = landMixCounts(mix, total);
-  let spare = total - Object.values(counts).reduce((a, b) => a + b, 0);
+  let spare = notPlots;
   const land: number[] = [];
   for (let i = 0; i < total; i += 1) {
     if (terrain[i] === 'water' || terrain[i] === 'mountain') {
@@ -340,6 +351,8 @@ function generateLandMix(spec: MapSpec, mix: LandMixSpec, opts: MapGenOptions): 
   return tiles;
 }
 
+/** 지형을 다시 뽑아 보는 최대 횟수 */
+const TERRAIN_TRIES = 12;
 const MIX_KINDS: PlotId[] = ['crop', 'wood', 'stone'];
 
 export function generateMap(spec: MapSpec, opts: MapGenOptions): Tile[] {

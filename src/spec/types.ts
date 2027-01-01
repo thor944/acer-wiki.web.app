@@ -262,6 +262,8 @@ export interface LandMixSpec {
   forestShare: number;
   structureChance: number;
   clearingSize: number;
+  /** 물·산을 빼고 구조물·빈터로 쓸 수 있게 남아야 하는 최소 비율(모자라면 지형을 다시 뽑는다) */
+  minSpareShare: number;
   note?: string;
 }
 
