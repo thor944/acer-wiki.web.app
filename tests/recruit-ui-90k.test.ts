@@ -99,10 +99,10 @@ describe('표시용 계산(core/recruit-view)', () => {
     expect(soldierSlots(state).filter((s) => !s.locked).map((s) => s.soldierId)).toEqual(['long_spear', 'long_pike']);
   });
 
-  it('[최대] 수량: 부대 빈자리만큼, 한 번 모집 상한 이하', () => {
+  it('[최대] 수량: 부대 빈자리만큼, 빈 모집 칸 수 이하(1칸 = 1명)', () => {
     const state = started();
     const cap = squadCap(state);
-    const max = specs.management.recruit.batchMax;
+    const max = recruitQueueLimit(state);
     state.army = [{ soldierId: 'long_spear', level: 1, count: cap - 2, heroId: null, equipmentIds: [] }];
     expect(maxRecruitCount(state, 0)).toBe(Math.min(max, 2));
     expect(maxRecruitCount(state, null)).toBe(Math.min(max, cap));
@@ -126,7 +126,7 @@ describe('표시용 계산(core/recruit-view)', () => {
     expect(poor.ok).toBe(false);
     expect(poor.lines.find((l) => l.key === 'food')?.short).toBe(true);
 
-    state.freebies.recruit = 1;
+    state.freebies.recruit = 4;
     const free = recruitPlan(state, 'long_spear', 4);
     expect(free.ok).toBe(true);
     expect(free.free).toBe(true);

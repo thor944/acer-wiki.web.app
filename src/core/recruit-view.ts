@@ -11,6 +11,7 @@ import {
   canRecruit,
   recruitCost,
   recruitQueueLimit,
+  recruitSlotsFree,
   recruitTimeReductionPct,
   resourceOf,
   soldierReleased,
@@ -119,10 +120,20 @@ export function costLines(state: GameState, cost: Cost): CostLine[] {
 /** 모집 수 기본값: 1명(대표 지시 2027-01-01, 1명 단위 모집). 더 모으려면 수량을 1명씩 늘린다. */
 export const DEFAULT_RECRUIT_COUNT = 1;
 
-/** 수량을 한 번에 채울 때의 값: 부대의 빈 자리(가득 찼거나 새 부대면 정원)까지, 한 번 모집 상한을 넘지 않는다. */
+/** 한 번에 고를 수 있는 최대 인원 = 빈 모집 칸 수(1칸 = 1명). 칸이 없어도 화면에는 1명으로 보인다. */
+export function recruitCountMax(state: GameState): number {
+  return Math.max(1, recruitSlotsFree(state));
+}
+
+/** 고른 수량을 지금 빈 칸 수에 맞춘다. */
+export function clampRecruitCount(state: GameState, count: number | null): number {
+  return Math.max(1, Math.min(recruitCountMax(state), count ?? DEFAULT_RECRUIT_COUNT));
+}
+
+/** 수량을 한 번에 채울 때의 값: 부대의 빈 자리(가득 찼거나 새 부대면 정원)까지, 빈 모집 칸 수를 넘지 않는다. */
 export function maxRecruitCount(state: GameState, squadIndex: number | null): number {
   const cap = squadCap(state);
-  const max = specs.management.recruit.batchMax;
+  const max = recruitCountMax(state);
   const squad = squadIndex === null ? undefined : state.army[squadIndex];
   const room = squad ? cap - squad.count : cap;
   return Math.max(1, Math.min(max, room > 0 ? room : cap));

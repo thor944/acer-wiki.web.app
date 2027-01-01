@@ -26,8 +26,8 @@ function newGame(): GameState {
   return state;
 }
 
-const queue = (state: GameState, n: number, each = 2) => {
-  for (let i = 0; i < n; i += 1) expect(recruitSoldiers(state, 'long_spear', each, { intoArmy: true }).ok).toBe(true);
+const queue = (state: GameState, n: number) => {
+  for (let i = 0; i < n; i += 1) expect(recruitSoldiers(state, 'long_spear', 1, { intoArmy: true }).ok).toBe(true);
 };
 const spears = (state: GameState) => [...state.army, ...state.reserve].filter((s) => s.soldierId === 'long_spear').reduce((n, s) => n + s.count, 0);
 
@@ -52,7 +52,7 @@ describe('모집 대기열(규칙)', () => {
     expect(state.recruits).toHaveLength(6);
     advanceSeconds(state, 60 * 10);
     expect(state.recruits).toHaveLength(0);
-    expect(spears(state)).toBe(before + 12);
+    expect(spears(state)).toBe(before + 6);
   });
 });
 
@@ -75,7 +75,7 @@ describe('실시간 시계(화면)', () => {
     expect(app.ticker).not.toBeNull();
     vi.advanceTimersByTime(60_000 * 8);
     expect(state.recruits).toHaveLength(0);
-    expect(spears(state)).toBe(before + 12);
+    expect(spears(state)).toBe(before + 6);
     expect(ensureBuilding(state, 'barn').level).toBe(1);
     expect(app.ticker).toBeNull();
   });

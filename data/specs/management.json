@@ -29,7 +29,6 @@
     "note": "새 건물은 거점 레벨이 unlockByCapitalLevel 에 닿아야 지을 수 있다(대표 지시 2027-01-01, 건물별 레벨은 설계값). 이미 지은 건물은 해금과 상관없이 거점 레벨까지 올린다. 본성 건설은 동시에 slots 개까지 진행하고, queueSlots 개까지 대기한다(합 6, 대표 지시 2027-01-01). 대기 건설은 넣을 때 비용을 내고 앞 건설이 끝나는 시각에 넣은 순서대로 시작한다. 건설/업그레이드 시간(초) = secondsBase × 목표 레벨^secondsLevelPow(Lv.1 10초 · Lv.2 40초 · Lv.3 1분 30초 · Lv.5 4분 10초 · Lv.10 16분 40초 · Lv.20 1시간 6분 40초, 대표 요청 2026-12-26), 비용 = map.json cost × costPerLevelMul^(목표 레벨-1). 건물 레벨은 거점 레벨을 넘을 수 없다(거점 = 모든 건물 레벨의 상한, map.json capital.effect)."
   },
   "recruit": {
-    "batchMax": 10,
     "minutesPerSoldier": 3,
     "orderMinutesMin": 3,
     "orderMinutesMax": 7,
@@ -40,7 +39,7 @@
     },
     "levelCostMul": 1.6,
     "trainMinutesPerLevel": 20,
-    "note": "Lv.L 병사 1기 비용 = costPerSoldier × levelCostMul^(L-1)(식량만, 경제 배율 적용 → Lv.1 1기 식량 10). 모집 1회 시간 = 병종 평가 점수에 따라 orderMinutesMin~orderMinutesMax 분(약할수록 빠르고 강할수록 오래, 수량과 무관, 훈련장·정책으로 감소). 유지비 = 병사 1기당 시간당 식량 upkeepFoodPerSoldier(경제 배율 없음). 훈련은 비용을 바로 내고 trainMinutesPerLevel × 목표 레벨 분 뒤 레벨이 오른다(병종당 1개, 모집 시간 감소 효과 적용). 승급패는 시간 없이 바로 올린다."
+    "note": "Lv.L 병사 1기 비용 = costPerSoldier × levelCostMul^(L-1)(식량만, 경제 배율 적용 → Lv.1 1기 식량 10). 모집 대기열 1칸 = 병사 1명(대표 결정 2027-01-01): n명을 고르면 빈 칸 n개를 쓰고 칸마다 따로 모집한다. 1명 모집 시간 = 병종 평가 점수에 따라 orderMinutesMin~orderMinutesMax 분(약할수록 빠르고 강할수록 오래, 칸끼리 동시에 진행, 훈련장·정책으로 감소). 유지비 = 병사 1기당 시간당 식량 upkeepFoodPerSoldier(경제 배율 없음). 훈련은 비용을 바로 내고 trainMinutesPerLevel × 목표 레벨 분 뒤 레벨이 오른다(병종당 1개, 모집 시간 감소 효과 적용). 승급패는 시간 없이 바로 올린다."
   },
   "buildings": {
     "capital": {
