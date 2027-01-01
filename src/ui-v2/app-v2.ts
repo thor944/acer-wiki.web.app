@@ -23,7 +23,7 @@ import { capitalIndex, isHoldingTile, startHoldingBuild } from '../core/territor
 import { clampCamera, tileToScreen } from '../core/view';
 import { specs } from '../spec';
 import { rewardLabels, t, uiTheme } from '../skins';
-import { App } from '../ui/app';
+import { App, TOAST_KEEP_MS, TOAST_MS } from '../ui/app';
 import { buildBattleOverlay } from '../ui/battle-view';
 import { el, span } from '../ui/dom';
 import { paletteVars } from '../ui/hud';
@@ -33,8 +33,8 @@ import { skinDom, skinText } from '../ui/naming';
 import { buildResultOverlay } from '../ui/result-view';
 import { allArmiesModel, chestCardModel, dispatchWindowModel, localArmyModel, productionWindowModel, reportCards, territoryTabModel } from './army-model';
 import { buildChestCard, buildDispatchWindow, buildLocalArmyWindow, buildProductionWindow, buildTroopsWindow, type TroopsTabId } from './army-window';
-import { captureGainModel, soldierCardModel, teamOptions } from './soldier-model';
-import { buildCaptureSuccess, buildSoldierWindow, type SoldierPopup } from './soldier-window';
+import { soldierCardModel, teamOptions } from './soldier-model';
+import { buildSoldierWindow, type SoldierPopup } from './soldier-window';
 import { buildBattleScreen } from './battle-screen';
 import { equipItem, trainSquadWithScroll, unequipItem } from '../core/management';
 import { buildBottomHud, buildQueueRail, buildTopHud, patchHud } from './hud';
@@ -98,8 +98,6 @@ export type V2Sheet =
   | null;
 
 export class AppV2 extends App {
-  /** `점령 성공`을 띄울 칸(없으면 null) */
-  private captured: number | null = null;
   /** 우상단 2×2 메뉴 드롭다운 펼침 */
   private menuOpen = false;
   /** 열려 있는 v2 창·팝업 */
@@ -171,8 +169,8 @@ export class AppV2 extends App {
     if (next !== this.tutorial) this.tutorial = next;
     if (!stage) return;
     stage.querySelector('.v2-tutorial')?.remove();
-    // 전투 화면·대전 결과·창(모달·v2 창·보물상자·점령 성공) 위에는 띄우지 않는다. 창을 닫으면 다시 그린다.
-    if (this.report || state.victory.result || this.panel || this.sheet || this.chestOpen || this.captured !== null) return;
+    // 전투 화면·대전 결과·창(모달·v2 창·보물상자) 위에는 띄우지 않는다. 창을 닫으면 다시 그린다.
+    if (this.report || state.victory.result || this.panel || this.sheet || this.chestOpen) return;
     const card = tutorialCard(this.tutorial);
     if (card) stage.append(buildTutorialCard(card, (action) => this.onTutorialAction(action)));
   }
@@ -213,7 +211,7 @@ export class AppV2 extends App {
     if (!s || state.phase !== 'playing') return;
     const key = `${state.seed}:${s.deadLord.lordId}:${s.turn}`;
     if (this.successionShown === key) return;
-    if (this.sheet?.kind !== 'politics' && (this.report || state.victory.result || this.panel || this.sheet || this.chestOpen || this.captured !== null)) return;
+    if (this.sheet?.kind !== 'politics' && (this.report || state.victory.result || this.panel || this.sheet || this.chestOpen)) return;
     this.successionShown = key;
     this.menuOpen = false;
     this.sheet = { kind: 'politics' };
@@ -359,17 +357,6 @@ export class AppV2 extends App {
     if (this.chestOpen) stage.append(this.buildChestNode());
     const sheet = this.buildSheet(state);
     if (sheet) stage.append(sheet);
-    if (this.captured !== null) {
-      stage.append(
-        skinDom(
-          this.skin,
-          buildCaptureSuccess(this.skin, captureGainModel(this.skin, state, this.captured), () => {
-            this.captured = null;
-            this.renderGame();
-          }),
-        ),
-      );
-    }
     this.syncTutorial();
   }
 
@@ -393,14 +380,6 @@ export class AppV2 extends App {
     // 다시보기는 처음 한 번만 처음부터(다시 그릴 때는 이어서)
     if (this.reportOptions.restart) this.reportOptions = { replayTab: 'field' };
     return node ? skinDom(this.skin, node) : null;
-  }
-
-  /** 땅을 차지한 행군이 도착하면 `점령 성공`을 띄운다. */
-  protected override noteArrivals(before: string): boolean {
-    const noted = super.noteArrivals(before);
-    const record = this.state?.marchLog[0];
-    if (noted && record && (record.kind === 'claim' || record.kind === 'attack') && record.won !== false && record.captured) this.captured = record.to;
-    return noted;
   }
 
   private buildSoldierSheet(state: GameState, sheet: { id: string; popup?: SoldierPopup }): HTMLElement | null {
@@ -1392,7 +1371,7 @@ export class AppV2 extends App {
     const beforeThreats = state.invasion.threats.length;
     const beforeMarch = this.marchMark();
     advanceTime(state, 30);
-    this.noteArrivals(beforeMarch);
+    const arrived = this.noteArrivals(beforeMarch);
     void this.persist(state);
     const record = state.invasion.records[0];
     const defense = state.invasion.records.length > beforeRecords && record;
@@ -1407,7 +1386,7 @@ export class AppV2 extends App {
       this.showToast('봉수대 경보: 적의 침공이 포착되었습니다.');
     } else if (state.phase === 'defeat') {
       this.showToast('거점이 함락되어 패배했습니다.');
-    } else {
+    } else if (!arrived) {
       this.showToast(`${t(this.skin, 'endTurn', '시간 보내기')} · 30분`);
     }
   }
@@ -1454,12 +1433,10 @@ export class AppV2 extends App {
     this.toastText = text;
     slot.replaceChildren(el('div', { className: 'v2-toast' }, [span(skinText(this.skin, text))]));
     if (this.toastTimer) window.clearTimeout(this.toastTimer);
-    if (!keep) {
-      this.toastTimer = window.setTimeout(() => {
-        this.toastText = '';
-        slot.replaceChildren();
-      }, 2600);
-    }
+    this.toastTimer = window.setTimeout(() => {
+      this.toastText = '';
+      this.stage?.querySelector('.v2-toast-slot')?.replaceChildren();
+    }, keep ? TOAST_KEEP_MS : TOAST_MS);
   }
 
   /** 테스트·디버그용: 지금 선택 칸의 화면 좌표(px). */
