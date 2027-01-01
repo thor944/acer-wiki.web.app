@@ -167,7 +167,7 @@ describe('부대·영웅·장비 패널', () => {
     expect(modal).toBeTruthy();
     expect(modal.querySelectorAll('.recruit-item').length).toBe(specs.soldiers.soldiers.length);
 
-    const recruit = modal.querySelector('[data-action="recruit:long_spear:5"]') as HTMLButtonElement;
+    const recruit = modal.querySelector('[data-action="recruit:long_spear:1"]') as HTMLButtonElement;
     expect(recruit).toBeTruthy();
     expect(recruit.disabled).toBe(false);
     recruit.click();
