@@ -214,16 +214,16 @@ describe('건물 정보 창', () => {
 });
 
 describe('행군 목록 · 건설 대기열', () => {
-  it('건설 대기열은 스펙 슬롯 수만큼 줄(빈 줄 포함), 취소·즉시 완료는 준비 중 안내', () => {
+  it('건설 대기열은 진행 3 + 대기 3줄(빈 줄 포함), 취소·즉시 완료는 준비 중 안내', () => {
     const state = playing();
     buildingOf(state, 'capital').buildEndsAt = state.clockMinutes + 1;
     const m = buildQueueModel(skin, state);
-    expect(m.slots).toBe(specs.management.build.slots);
+    expect([m.slots, m.queueSlots]).toEqual([3, 3]);
     expect(m.rows).toEqual([{ id: 'capital', label: m.rows[0].label, level: 'Lv.2', time: '0:01:00' }]);
     const soon: string[] = [];
     const pop = buildBuildQueuePopup(skin, m, { focus: () => undefined, soon: (s) => soon.push(s), close: () => undefined });
-    expect(pop.querySelectorAll('.v2-qp-slot')).toHaveLength(m.slots);
-    expect(pop.querySelectorAll('.v2-qp-slot.is-empty')).toHaveLength(m.slots - 1);
+    expect(pop.querySelectorAll('.v2-qp-slot')).toHaveLength(m.slots + m.queueSlots);
+    expect(pop.querySelectorAll('.v2-qp-slot.is-empty')).toHaveLength(m.slots + m.queueSlots - 1);
     pop.querySelector<HTMLButtonElement>('.v2-qp-x')!.click();
     pop.querySelector<HTMLButtonElement>('.v2-qp-instant')!.click();
     expect(soon).toHaveLength(2);

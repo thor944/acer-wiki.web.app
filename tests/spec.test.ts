@@ -99,7 +99,8 @@ describe('스펙 데이터 (data/specs/*.json)', () => {
   it('M2 경영 스펙(management.json)이 14개 건물 효과와 건설·징집·전투 규칙을 덮는다', () => {
     const ruleIds = Object.keys(specs.management.buildings);
     expect(ruleIds.sort()).toEqual(specs.map.buildings.map((b) => b.id).sort());
-    expect(specs.management.build.slots).toBe(2);
+    expect(specs.management.build.slots).toBe(3);
+    expect(specs.management.build.queueSlots).toBe(3);
     expect(specs.management.build.secondsBase).toBe(10);
     expect(specs.management.recruit.costPerSoldier.food).toBeGreaterThan(0);
     expect(specs.management.battle.skillCooldownRounds).toBeGreaterThan(0);

@@ -12,11 +12,12 @@
     "note": "M2 경영 수치(건설 시간·징집 비용·제련·영웅·정책 연구)는 공개 위키에 없어 설계값으로 정했다. 병종·장비·정책의 HP·공격·효과 수치는 원본 스펙 파일에서만 읽는다."
   },
   "build": {
-    "slots": 2,
+    "slots": 3,
+    "queueSlots": 3,
     "secondsBase": 10,
     "secondsLevelPow": 2,
     "costPerLevelMul": 1.6,
-    "note": "건설/업그레이드 시간(초) = secondsBase × 목표 레벨^secondsLevelPow(Lv.1 10초 · Lv.2 40초 · Lv.3 1분 30초 · Lv.5 4분 10초 · Lv.10 16분 40초 · Lv.20 1시간 6분 40초, 대표 요청 2026-12-26), 비용 = map.json cost × costPerLevelMul^(목표 레벨-1). 건물 레벨은 거점 레벨을 넘을 수 없다(거점 = 모든 건물 레벨의 상한, map.json capital.effect)."
+    "note": "본성 건설은 동시에 slots 개까지 진행하고, queueSlots 개까지 대기한다(합 6, 대표 지시 2027-01-01). 대기 건설은 넣을 때 비용을 내고 앞 건설이 끝나는 시각에 넣은 순서대로 시작한다. 건설/업그레이드 시간(초) = secondsBase × 목표 레벨^secondsLevelPow(Lv.1 10초 · Lv.2 40초 · Lv.3 1분 30초 · Lv.5 4분 10초 · Lv.10 16분 40초 · Lv.20 1시간 6분 40초, 대표 요청 2026-12-26), 비용 = map.json cost × costPerLevelMul^(목표 레벨-1). 건물 레벨은 거점 레벨을 넘을 수 없다(거점 = 모든 건물 레벨의 상한, map.json capital.effect)."
   },
   "recruit": {
     "batchMax": 10,

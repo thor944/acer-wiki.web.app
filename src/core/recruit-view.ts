@@ -271,7 +271,7 @@ export function buildListEntries(state: GameState, cell: number | null = null): 
   const entries: BuildListEntry[] = [];
   for (const id of yardBuildingIds()) {
     const b = state.buildings.find((x) => x.id === id);
-    if ((b?.level ?? 0) > 0 || b?.buildEndsAt) continue;
+    if ((b?.level ?? 0) > 0 || b?.buildEndsAt || state.buildQueue?.includes(id)) continue;
     const check = canBuild(state, id);
     if (!check.available) continue;
     entries.push({

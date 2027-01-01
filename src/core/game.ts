@@ -470,6 +470,7 @@ export function chooseStart(state: GameState, index: number): GameState {
     state.tiles[idx].owner = state.playerId;
     state.tiles[idx].protectionUntil = state.clockMinutes + specs.map.capture.protectionMinutesAfterCapture;
   }
+  state.startTiles = [...square];
   state.phase = 'playing';
   state.log.push({
     at: state.clockMinutes,

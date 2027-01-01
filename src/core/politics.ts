@@ -1,5 +1,6 @@
 import { heroById, specs } from '../spec';
 import type { PoliticalFactionId, PoliticsSpec } from '../spec/types';
+import { capitalTiles } from './territory';
 import type { GameState, HoldingState, Tile } from './types';
 
 /**
@@ -8,6 +9,7 @@ import type { GameState, HoldingState, Tile } from './types';
  *
  * - 신하 = 내 영웅. 영웅이 이끈 부대가 땅을 얻거나 지키면 공적(merit)이 쌓인다.
  * - 직할 한도 = 12 + 본성 레벨 × 4. 영주에게 나눠 준 땅(영지)은 직할에서 빠진다.
+ *   시작 영지(거점 2×2, 4칸)는 직할 1칸으로 센다(대표 지시 2027-01-01, startEstate).
  *   한도를 넘긴 칸마다 생산(세수) −2%(최대 −40%), 왕권 −0.3/턴(최대 −3/턴).
  * - 공적 100 이상 신하가 있고 (빈 영지가 있거나 초과 3칸 이상)이면 임명 건의가 올라온다 → 수락·보류·거부.
  * - 턴은 외교 턴(diplomacy.json game.turnMinutes)과 같다.
@@ -251,8 +253,16 @@ export function estateTiles(state: GameState): Set<number> {
   return out;
 }
 
+/**
+ * 시작 영지 칸. 대전을 시작할 때 받은 칸 그대로라, 옆에 새로 얻은 땅은 들어가지 않는다.
+ * 칸 번호가 없는 예전 세이브는 지금의 거점 2×2(깨졌으면 거점 1칸)로 본다.
+ */
+export function startEstate(state: GameState): readonly number[] {
+  return state.startTiles ?? capitalTiles(state);
+}
+
 export interface DirectSummary {
-  /** 직할 칸 수(본성 포함, 영지 제외) */
+  /** 직할 칸 수(영지 제외, 시작 영지는 남은 칸 수와 상관없이 1칸) */
   direct: number;
   cap: number;
   overflow: number;
@@ -264,13 +274,17 @@ export interface DirectSummary {
 
 export function directSummary(state: GameState): DirectSummary {
   const estates = estateTiles(state);
+  const square = new Set(startEstate(state));
+  let squareDirect = 0;
   let direct = 0;
   let estateCount = 0;
   for (const t of state.tiles) {
     if (t.owner !== state.playerId) continue;
     if (estates.has(t.index)) estateCount += 1;
+    else if (square.has(t.index)) squareDirect = 1;
     else direct += 1;
   }
+  direct += squareDirect;
   const cap = directCap(capitalLevelOf(state));
   const overflow = overflowOf(direct, cap);
   return {
@@ -355,13 +369,14 @@ export function awardMerit(state: GameState, heroIds: readonly (string | null | 
   return amount;
 }
 
-/** 직할 칸 중 본성에서 가장 먼 칸부터(같으면 번호순) n 칸. */
+/** 직할 칸 중 본성에서 가장 먼 칸부터(같으면 번호순) n 칸. 시작 영지는 나눠 주지 않는다. */
 function farthestDirectTiles(state: GameState, n: number): number[] {
   const estates = takenTiles(state);
   const capital = playerCapital(state);
+  const square = new Set(startEstate(state));
   const c = capital === null ? null : state.tiles[capital];
   return state.tiles
-    .filter((t) => t.owner === state.playerId && t.index !== capital && !estates.has(t.index))
+    .filter((t) => t.owner === state.playerId && t.index !== capital && !square.has(t.index) && !estates.has(t.index))
     .map((t) => ({ i: t.index, d: c ? Math.abs(t.x - c.x) + Math.abs(t.y - c.y) : 0 }))
     .sort((a, b) => b.d - a.d || a.i - b.i)
     .slice(0, n)
@@ -532,7 +547,7 @@ export function proposeAppointment(state: GameState, index: number): Appointment
   if (p.pending) return { ok: false, reason: '먼저 올라온 임명 건의에 답하세요' };
   const tile = state.tiles[index];
   if (!tile || tile.owner !== state.playerId) return { ok: false, reason: '내 땅이 아닙니다' };
-  if (playerCapital(state) === index) return { ok: false, reason: '본성은 나눠 줄 수 없습니다' };
+  if (playerCapital(state) === index || startEstate(state).includes(index)) return { ok: false, reason: '본성은 나눠 줄 수 없습니다' };
   if (lordOfTile(state, index)) return { ok: false, reason: '이미 영주가 있는 영지입니다' };
   if (p.pendingSuccession?.estateIds.includes(index)) return { ok: false, reason: '상속 재확인을 기다리는 영지입니다' };
   const { eligible } = topRetainer(state);

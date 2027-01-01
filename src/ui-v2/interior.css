@@ -1028,6 +1028,17 @@
   font-size: calc(var(--u) * 15 * var(--text-scale, 1));
 }
 
+.v2-qp-sub {
+  margin: calc(var(--u) * 2) 0 0;
+  color: #6b5d4e;
+  font-size: calc(var(--u) * 12 * var(--text-scale, 1));
+  font-weight: 800;
+}
+
+.v2-qp-slot.is-waiting {
+  background: #f3e6c8;
+}
+
 .v2-qp-slot.is-empty {
   background: #ede3d1;
 }
