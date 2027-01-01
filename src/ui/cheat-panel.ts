@@ -1,10 +1,25 @@
-import { CHEAT_MAX_AMOUNT, cheatFillStamina, cheatFinishAll, cheatGive, cheatGiveMany, cheatResetWheel, cheatResources } from '../core/cheats';
+import {
+  CHEAT_MAX_AMOUNT,
+  cheatBuildingMax,
+  cheatBuildings,
+  cheatFillStamina,
+  cheatFinishAll,
+  cheatGive,
+  cheatGiveMany,
+  cheatMaxAll,
+  cheatResetWheel,
+  cheatResources,
+  cheatSetBuilding,
+  cheatSetSoldiers,
+  cheatSoldierMax,
+  cheatSoldiers,
+} from '../core/cheats';
 import { staminaMax, staminaNow } from '../core/lands';
-import { queuedBuilds, activeBuilds } from '../core/management';
+import { activeBuilds, buildingDef, buildingLevel, queuedBuilds } from '../core/management';
 import type { GameState } from '../core/types';
 import { wheelSpinsLeft } from '../core/wheel';
 import { specs } from '../spec';
-import { resourceName, t, type Skin } from '../skins';
+import { buildingName, resourceName, soldierName, t, type Skin } from '../skins';
 import { button, el, span } from './dom';
 import type { PanelContext } from './panels';
 
@@ -40,6 +55,11 @@ export const cheatUi = {
   amount: 1000,
   /** [자원별 받기] 칸에 적은 개수(적은 그대로). 빈 칸은 받지 않는다. */
   each: {} as Record<string, string>,
+  /** [레벨 지정] 대상(`all` = 전체)과 적은 레벨(적은 그대로) */
+  building: 'all',
+  buildingLevel: '',
+  soldier: 'all',
+  soldierLevel: '',
 };
 
 const setAmount = (value: string | undefined) => {
@@ -54,6 +74,15 @@ function giveEach(skin: Skin, state: GameState, only?: string): { ok: boolean; t
   const text = Object.entries(amounts).map(([id, n]) => `${nameOf(skin, id)} +${fmt(n)}`).join(' · ');
   return { ok: result.ok, text: result.ok ? text : (result.reason ?? '실행할 수 없습니다.') };
 }
+
+const buildingLabel = (skin: Skin, id: string) => {
+  const def = buildingDef(id);
+  return id === 'all' || !def ? t(skin, 'cheatAllBuildings', '모든 건물') : buildingName(skin, def);
+};
+const soldierLabel = (skin: Skin, id: string) => {
+  const soldier = specs.soldiers.soldiers.find((s) => s.id === id);
+  return id === 'all' || !soldier ? t(skin, 'cheatAllSoldiers', '모든 병사') : soldierName(skin, soldier);
+};
 
 const nameOf = (skin: Skin, id: string) => resourceName(skin, id, specs.map.resources.find((r) => r.id === id)?.name ?? id);
 const fmt = (n: number) => Math.floor(n).toLocaleString('ko-KR');
@@ -86,6 +115,22 @@ export function runCheat(skin: Skin, state: GameState, op: string, value?: strin
       return done(cheatResetWheel(state), '돌림판 횟수를 되돌렸습니다.');
     case 'stamina':
       return done(cheatFillStamina(state), '체력을 가득 채웠습니다.');
+    case 'bld':
+      if (value === 'all' || cheatBuildings().includes(value ?? '')) cheatUi.building = value as string;
+      return null;
+    case 'sol':
+      if (value === 'all' || cheatSoldiers(state).includes(value ?? '')) cheatUi.soldier = value as string;
+      return null;
+    case 'bldset': {
+      const level = value === 'max' ? cheatBuildingMax(cheatUi.building) : Number(cheatUi.buildingLevel.trim() || NaN);
+      return done(cheatSetBuilding(state, cheatUi.building, level), `${buildingLabel(skin, cheatUi.building)} Lv.${level}`);
+    }
+    case 'solset': {
+      const level = value === 'max' ? cheatSoldierMax() : Number(cheatUi.soldierLevel.trim() || NaN);
+      return done(cheatSetSoldiers(state, cheatUi.soldier, level), `${soldierLabel(skin, cheatUi.soldier)} Lv.${level}`);
+    }
+    case 'maxall':
+      return done(cheatMaxAll(state), '건물·병사·정책·영웅을 모두 최대로 올렸습니다.');
     default:
       return { ok: false, text: '알 수 없는 동작' };
   }
@@ -135,6 +180,42 @@ export function cheatBody(ctx: PanelContext): HTMLElement {
     list.append(span(name, 'cheat-each-name'), span(fmt(res[id] ?? 0), 'cheat-each-have'), field, take);
   }
   row('cheatEach', t(skin, 'cheatEach', '자원별 받기'), list, chip(t(skin, 'cheatTakeAll', '적은 자원 모두 받기'), 'cheat:each'));
+
+  // 레벨 지정: 대상을 고르고 레벨을 적거나 [최대]를 누른다.
+  const levelRow = (id: string, title: string, options: { value: string; label: string }[], picked: string, pickOp: string, field: 'buildingLevel' | 'soldierLevel', max: number, setOp: string) => {
+    const select = el('select', { className: 'cheat-select' });
+    select.setAttribute('aria-label', `${title} 대상`);
+    for (const o of options) select.append(el('option', { value: o.value, textContent: o.label, selected: o.value === picked }));
+    select.addEventListener('change', () => ctx.act(`cheat:${pickOp}:${select.value}`));
+    const level = el('input', { className: 'cheat-amount is-level', type: 'number', min: '1', max: String(max), value: cheatUi[field], inputMode: 'numeric', placeholder: `1~${max}` });
+    level.setAttribute('aria-label', `${title} 레벨`);
+    for (const type of ['input', 'change']) level.addEventListener(type, () => void (cheatUi[field] = level.value));
+    row(id, title, el('div', { className: 'chip-row' }, [select, level, chip(t(skin, 'cheatSet', '지정'), `cheat:${setOp}:set`), chip(`${t(skin, 'cheatMax', '최대')} Lv.${max}`, `cheat:${setOp}:max`)]));
+  };
+  levelRow(
+    'cheatBuilding',
+    t(skin, 'cheatBuildingLevel', '건물 레벨 지정'),
+    [{ value: 'all', label: buildingLabel(skin, 'all') }, ...cheatBuildings().map((id) => ({ value: id, label: `${buildingLabel(skin, id)} (Lv.${buildingLevel(state, id)})` }))],
+    cheatUi.building,
+    'bld',
+    'buildingLevel',
+    cheatBuildingMax(cheatUi.building),
+    'bldset',
+  );
+  const soldiers = cheatSoldiers(state);
+  if (!soldiers.includes(cheatUi.soldier)) cheatUi.soldier = 'all';
+  const levelOf = (id: string) => [...new Set([...state.army, ...state.reserve].filter((s) => s.soldierId === id).map((s) => s.level))].sort((a, b) => a - b).join('·') || '-';
+  levelRow(
+    'cheatSoldier',
+    t(skin, 'cheatSoldierLevel', '병사 레벨 지정'),
+    [{ value: 'all', label: soldierLabel(skin, 'all') }, ...soldiers.map((id) => ({ value: id, label: `${soldierLabel(skin, id)} (Lv.${levelOf(id)})` }))],
+    cheatUi.soldier,
+    'sol',
+    'soldierLevel',
+    cheatSoldierMax(),
+    'solset',
+  );
+  row('cheatMaxAll', t(skin, 'cheatMaxAllLabel', '건물·병사·초소·정책·영웅'), chip(t(skin, 'cheatMaxAll', '모두 최대 레벨'), 'cheat:maxall'));
 
   const jobs =
     activeBuilds(state).length +
