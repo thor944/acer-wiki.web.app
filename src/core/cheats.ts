@@ -30,16 +30,26 @@ function note(state: GameState, text: string): ActionResult {
 
 /** 자원 지급. 창고 한도를 넘겨도 쓰기 전까지 남는다. */
 export function cheatGive(state: GameState, resource: string, amount: number): ActionResult {
+  return cheatGiveMany(state, { [resource]: amount });
+}
+
+/** 자원마다 다른 수량을 한꺼번에 지급한다. 하나라도 잘못됐으면 아무것도 주지 않는다. */
+export function cheatGiveMany(state: GameState, amounts: Readonly<Record<string, number>>): ActionResult {
   const gate = playing(state);
   if (!gate.ok) return gate;
-  const def = specs.map.resources.find((r) => r.id === resource);
-  if (!def) return { ok: false, reason: '알 수 없는 자원입니다' };
-  const n = Math.floor(amount);
-  if (!Number.isFinite(n) || n < 1 || n > CHEAT_MAX_AMOUNT) return { ok: false, reason: `수량은 1~${CHEAT_MAX_AMOUNT.toLocaleString('ko-KR')} 사이여야 합니다` };
+  const gives: { id: string; name: string; n: number }[] = [];
+  for (const [id, amount] of Object.entries(amounts)) {
+    const def = specs.map.resources.find((r) => r.id === id);
+    if (!def) return { ok: false, reason: '알 수 없는 자원입니다' };
+    const n = Math.floor(amount);
+    if (!Number.isFinite(n) || n < 1 || n > CHEAT_MAX_AMOUNT) return { ok: false, reason: `수량은 1~${CHEAT_MAX_AMOUNT.toLocaleString('ko-KR')} 사이여야 합니다` };
+    gives.push({ id, name: def.name, n });
+  }
+  if (gives.length === 0) return { ok: false, reason: '받을 개수를 적어 주세요' };
   const res = state.resources as unknown as Record<string, number>;
-  res[resource] = (res[resource] ?? 0) + n;
-  holdOverCap(state, [resource]);
-  return note(state, `${def.name} +${n}`);
+  for (const g of gives) res[g.id] = (res[g.id] ?? 0) + g.n;
+  holdOverCap(state, gives.map((g) => g.id));
+  return note(state, gives.map((g) => `${g.name} +${g.n}`).join(', '));
 }
 
 /** 진행 중인 건설(대기·외부 영토 포함)·모집·훈련·치료·정책 연구를 바로 끝낸다. 시간은 흐르지 않는다. */

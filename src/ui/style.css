@@ -1288,6 +1288,23 @@ button:disabled {
   border-radius: 6px;
 }
 
+.cheat-each {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto auto;
+  align-items: center;
+  gap: 4px 8px;
+  font-size: calc(11px * var(--text-scale, 1));
+}
+
+.cheat-each-have {
+  text-align: right;
+  opacity: 0.7;
+}
+
+.setting-row[data-setting='cheatEach'] > .chip {
+  align-self: flex-start;
+}
+
 .chip-row {
   display: flex;
   flex-wrap: wrap;
