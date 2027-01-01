@@ -1,4 +1,4 @@
-import { CHEAT_MAX_AMOUNT, cheatFillStamina, cheatFinishAll, cheatGive, cheatResetWheel, cheatResources } from '../core/cheats';
+import { CHEAT_MAX_AMOUNT, cheatFillStamina, cheatFinishAll, cheatGive, cheatGiveMany, cheatResetWheel, cheatResources } from '../core/cheats';
 import { staminaMax, staminaNow } from '../core/lands';
 import { queuedBuilds, activeBuilds } from '../core/management';
 import type { GameState } from '../core/types';
@@ -35,7 +35,25 @@ export function tapVersion(now = Date.now()): boolean {
 }
 
 /** 화면 안 선택(저장하지 않음) */
-export const cheatUi = { resource: 'food', amount: 1000 };
+export const cheatUi = {
+  resource: 'food',
+  amount: 1000,
+  /** [자원별 받기] 칸에 적은 개수(적은 그대로). 빈 칸은 받지 않는다. */
+  each: {} as Record<string, string>,
+};
+
+const setAmount = (value: string | undefined) => {
+  cheatUi.amount = Math.max(1, Math.min(CHEAT_MAX_AMOUNT, Math.floor(Number(value)) || 1));
+};
+
+/** [자원별 받기]: 한 자원만, 또는 적은 칸 모두. */
+function giveEach(skin: Skin, state: GameState, only?: string): { ok: boolean; text: string } {
+  const ids = only === undefined ? cheatResources() : [only];
+  const amounts = Object.fromEntries(ids.filter((id) => (cheatUi.each[id] ?? '').trim() !== '').map((id) => [id, Math.floor(Number(cheatUi.each[id]))]));
+  const result = cheatGiveMany(state, amounts);
+  const text = Object.entries(amounts).map(([id, n]) => `${nameOf(skin, id)} +${fmt(n)}`).join(' · ');
+  return { ok: result.ok, text: result.ok ? text : (result.reason ?? '실행할 수 없습니다.') };
+}
 
 const nameOf = (skin: Skin, id: string) => resourceName(skin, id, specs.map.resources.find((r) => r.id === id)?.name ?? id);
 const fmt = (n: number) => Math.floor(n).toLocaleString('ko-KR');
@@ -54,8 +72,12 @@ export function runCheat(skin: Skin, state: GameState, op: string, value?: strin
       if (value && cheatResources().includes(value)) cheatUi.resource = value;
       return null;
     case 'amt':
-      cheatUi.amount = Math.max(1, Math.min(CHEAT_MAX_AMOUNT, Math.floor(Number(value)) || 1));
+      setAmount(value);
       return null;
+    case 'one':
+      return giveEach(skin, state, value ?? '');
+    case 'each':
+      return giveEach(skin, state);
     case 'give':
       return done(cheatGive(state, cheatUi.resource, cheatUi.amount), `${nameOf(skin, cheatUi.resource)} +${fmt(cheatUi.amount)}`);
     case 'finish':
@@ -92,12 +114,27 @@ export function cheatBody(ctx: PanelContext): HTMLElement {
   );
   const input = el('input', { className: 'cheat-amount', type: 'number', min: '1', max: String(CHEAT_MAX_AMOUNT), value: String(cheatUi.amount), inputMode: 'numeric' });
   input.setAttribute('aria-label', t(skin, 'cheatAmount', '지급 수량'));
-  input.addEventListener('change', () => ctx.act(`cheat:amt:${input.value}`));
+  // 화면을 다시 그리지 않는다: 적자마자 [지급]을 눌러도 버튼이 바뀌어 눌림이 사라지지 않게.
+  for (const type of ['input', 'change']) input.addEventListener(type, () => setAmount(input.value));
   row(
     'cheatAmount',
     t(skin, 'cheatAmount', '지급 수량'),
     el('div', { className: 'chip-row' }, [...CHEAT_AMOUNTS.map((n) => chip(fmt(n), `cheat:amt:${n}`, n === cheatUi.amount)), input, chip(t(skin, 'cheatGive', '지급'), 'cheat:give')]),
   );
+
+  // 자원별 받기: 자원마다 개수를 따로 적어 하나씩 또는 한꺼번에 받는다.
+  const list = el('div', { className: 'cheat-each' });
+  for (const id of cheatResources()) {
+    const name = nameOf(skin, id);
+    const field = el('input', { className: 'cheat-amount', type: 'number', min: '1', max: String(CHEAT_MAX_AMOUNT), value: cheatUi.each[id] ?? '', inputMode: 'numeric', placeholder: '개수' });
+    field.dataset.resource = id;
+    field.setAttribute('aria-label', `${name} ${t(skin, 'cheatCount', '개수')}`);
+    for (const type of ['input', 'change']) field.addEventListener(type, () => void (cheatUi.each[id] = field.value));
+    const take = chip(t(skin, 'cheatTake', '받기'), `cheat:one:${id}`);
+    take.setAttribute('aria-label', `${name} ${t(skin, 'cheatTake', '받기')}`);
+    list.append(span(name, 'cheat-each-name'), span(fmt(res[id] ?? 0), 'cheat-each-have'), field, take);
+  }
+  row('cheatEach', t(skin, 'cheatEach', '자원별 받기'), list, chip(t(skin, 'cheatTakeAll', '적은 자원 모두 받기'), 'cheat:each'));
 
   const jobs =
     activeBuilds(state).length +

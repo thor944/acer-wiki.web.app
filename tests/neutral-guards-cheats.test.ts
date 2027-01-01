@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { cheatFillStamina, cheatFinishAll, cheatGive, cheatResetWheel, cheatResources, CHEAT_MAX_AMOUNT } from '../src/core/cheats';
+import { cheatFillStamina, cheatFinishAll, cheatGive, cheatGiveMany, cheatResetWheel, cheatResources, CHEAT_MAX_AMOUNT } from '../src/core/cheats';
 import { defenderSide } from '../src/core/combat';
 import { advanceTime, autoStart, claimTile, createGame } from '../src/core/game';
 import { spendStamina, staminaMax, staminaNow } from '../src/core/lands';
@@ -136,7 +136,7 @@ describe('치트 규칙', () => {
 });
 
 describe('설정 > 치트 화면', () => {
-  beforeEach(() => Object.assign(cheatUi, { resource: 'food', amount: 1000 }));
+  beforeEach(() => Object.assign(cheatUi, { resource: 'food', amount: 1000, each: {} }));
   afterEach(() => void (cheatAccess.open = false));
 
   it('기본은 숨김 — 탭이 없고, 탭 이름이나 동작을 직접 불러도 열리거나 바뀌지 않는다', () => {
@@ -172,6 +172,49 @@ describe('설정 > 치트 화면', () => {
     for (let i = 0; i < 20; i += 1) expect(tapVersion((now += UNLOCK_GAP_MS + 1))).toBe(false);
     for (let i = 0; i < UNLOCK_TAPS - 2; i += 1) expect(tapVersion((now += 100))).toBe(false);
     expect(tapVersion((now += 100))).toBe(true);
+  });
+
+  it('자원별로 개수를 적어 하나씩, 또는 적은 것만 한꺼번에 받는다', () => {
+    cheatAccess.open = true;
+    const state = started();
+    let last: ReturnType<typeof runCheat> = null;
+    const draw = () =>
+      panelFor('menu', { skin, state, settings: DEFAULT_UI_SETTINGS, skinId: 'korea', updateSettings: () => undefined, selectSkin: () => undefined, focusTile: () => undefined, act: (a) => void (last = runCheat(skin, state, a.split(':')[1], a.split(':')[2])) }, 'cheats').body;
+    const ids = cheatResources();
+    const body = draw();
+    expect([...body.querySelectorAll<HTMLElement>('.cheat-each input')].map((x) => x.dataset.resource)).toEqual(ids);
+    const type = (root: HTMLElement, id: string, value: string) => {
+      const input = root.querySelector<HTMLInputElement>(`input[data-resource="${id}"]`)!;
+      input.value = value;
+      input.dispatchEvent(new Event('input'));
+    };
+    const click = (root: HTMLElement, action: string) => root.querySelector<HTMLButtonElement>(`[data-action="${action}"]`)!.click();
+    const before = { ...res(state) };
+    type(body, 'iron', '321');
+    type(body, 'scroll', '7');
+    click(body, 'cheat:one:iron');
+    expect(res(state)).toEqual({ ...before, iron: before.iron + 321 });
+    // 다시 그려도 적은 값이 남고, 빈 칸은 받지 않는다
+    const again = draw();
+    expect(again.querySelector<HTMLInputElement>('input[data-resource="scroll"]')!.value).toBe('7');
+    click(again, 'cheat:each');
+    expect(res(state)).toEqual({ ...before, iron: before.iron + 642, scroll: before.scroll + 7 });
+    // 빈 칸의 [받기], 잘못된 개수는 아무것도 주지 않는다
+    const now = { ...res(state) };
+    click(again, 'cheat:one:wood');
+    expect(last!.ok).toBe(false);
+    type(again, 'wood', '0');
+    click(again, 'cheat:each');
+    expect(last!.ok).toBe(false);
+    expect(res(state)).toEqual(now);
+  });
+
+  it('여러 자원 중 하나라도 잘못되면 아무것도 주지 않는다', () => {
+    const state = started();
+    const now = { ...res(state) };
+    expect(cheatGiveMany(state, { food: 10, wood: CHEAT_MAX_AMOUNT + 1 }).ok).toBe(false);
+    expect(cheatGiveMany(state, {}).ok).toBe(false);
+    expect(res(state)).toEqual(now);
   });
 
   it('열면 설정 창 안 탭에서 자원과 수량을 골라 지급한다', () => {
