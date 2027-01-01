@@ -51,7 +51,8 @@ import {
 } from '../core/management';
 import type { Cost } from '../core/management';
 import { canPickDraft, canRerollDraft, DRAFT_RULES, draftPool, ensureDraft, nextDraftUnlock, soldierCardStats, soldierRoleTags } from '../core/draft';
-import { cheatBody } from './cheat-panel';
+import { version as APP_VERSION } from '../../package.json';
+import { cheatAccess, cheatBody, tapVersion } from './cheat-panel';
 import type { GameState, SquadUnit } from '../core/types';
 import {
   buildingName,
@@ -375,6 +376,13 @@ function settingsBody(ctx: PanelContext): HTMLElement {
   body.append(
     el('p', { className: 'panel-note', textContent: `${t(skin, 'soloMode', '싱글모드 · 오프라인')} · ${fmtClock(ctx.state.clockMinutes)}` }),
   );
+  // 버전 문구: 7번 이어서 누르면 치트 탭이 열린다(평소에는 아무 표시도 없다)
+  const version = el('p', { className: 'app-version', textContent: `${t(skin, 'version', '버전')} ${APP_VERSION}` });
+  version.addEventListener('click', () => {
+    if (tapVersion()) ctx.act('cheat:opened');
+  });
+  body.append(version);
+
   return body;
 }
 
@@ -1240,10 +1248,10 @@ function buildPanel(id: PanelId, ctx: PanelContext, tab?: string): PanelResult {
         tabs: [
           { id: 'settings', label: t(skin, 'settings', '설정') },
           { id: 'skins', label: '스킨' },
-          { id: 'cheats', label: t(skin, 'cheats', '치트') },
+          ...(cheatAccess.open ? [{ id: 'cheats', label: t(skin, 'cheats', '치트') }] : []),
         ],
-        activeTab: tab === 'skins' || tab === 'cheats' ? tab : 'settings',
-        body: tab === 'skins' ? skinBody(ctx) : tab === 'cheats' ? cheatBody(ctx) : settingsBody(ctx),
+        activeTab: tab === 'skins' || (tab === 'cheats' && cheatAccess.open) ? tab : 'settings',
+        body: tab === 'skins' ? skinBody(ctx) : tab === 'cheats' && cheatAccess.open ? cheatBody(ctx) : settingsBody(ctx),
       };
     case 'alliance': {
       const activeTab = tab ?? 'factions';

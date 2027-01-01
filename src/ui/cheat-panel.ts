@@ -12,6 +12,28 @@ import type { PanelContext } from './panels';
 
 export const CHEAT_AMOUNTS = [100, 1000, 10000];
 
+/**
+ * 치트 탭 공개 여부. 대표님 지시(2027-01-01)로 숨김이 기본이고, 설정 맨 아래 버전 문구를 7번 이어서 누르면 열린다.
+ * 저장하지 않으므로 게임을 다시 켜면 숨김으로 돌아간다.
+ */
+export const cheatAccess = { open: false };
+
+export const UNLOCK_TAPS = 7;
+/** 누르는 사이가 이보다 길면 처음부터 다시 센다(ms) */
+export const UNLOCK_GAP_MS = 1500;
+const taps = { count: 0, last: 0 };
+
+/** 버전 문구를 한 번 눌렀다. 이번에 열렸으면 true. */
+export function tapVersion(now = Date.now()): boolean {
+  if (cheatAccess.open) return false;
+  taps.count = now - taps.last <= UNLOCK_GAP_MS ? taps.count + 1 : 1;
+  taps.last = now;
+  if (taps.count < UNLOCK_TAPS) return false;
+  taps.count = 0;
+  cheatAccess.open = true;
+  return true;
+}
+
 /** 화면 안 선택(저장하지 않음) */
 export const cheatUi = { resource: 'food', amount: 1000 };
 
@@ -21,7 +43,13 @@ const fmt = (n: number) => Math.floor(n).toLocaleString('ko-KR');
 /** 동작 실행. 화면 선택만 바꿨으면 null. */
 export function runCheat(skin: Skin, state: GameState, op: string, value?: string): { ok: boolean; text: string } | null {
   const done = (result: { ok: boolean; reason: string | null }, text: string) => ({ ok: result.ok, text: result.ok ? text : (result.reason ?? '실행할 수 없습니다.') });
+  if (!cheatAccess.open) return { ok: false, text: '알 수 없는 동작' };
   switch (op) {
+    case 'opened':
+      return { ok: true, text: t(skin, 'cheatOpened', '치트 탭이 열렸습니다.') };
+    case 'hide':
+      cheatAccess.open = false;
+      return { ok: true, text: t(skin, 'cheatHidden', '치트 탭을 숨겼습니다.') };
     case 'res':
       if (value && cheatResources().includes(value)) cheatUi.resource = value;
       return null;
@@ -82,6 +110,7 @@ export function cheatBody(ctx: PanelContext): HTMLElement {
   row('cheatFinish', `건설·모집·훈련·치료·연구 (${jobs}건 진행·대기)`, chip(t(skin, 'cheatFinish', '즉시 완료'), 'cheat:finish'));
   row('cheatWheel', `${t(skin, 'wheel', '돌림판')} (오늘 ${wheelSpinsLeft(state)}/${specs.wheel.spinsPerDay}회 남음)`, chip(t(skin, 'cheatWheel', '횟수 초기화'), 'cheat:wheel'));
   row('cheatStamina', `${t(skin, 'stamina', '체력')} (${staminaNow(state)}/${staminaMax()})`, chip(t(skin, 'cheatStamina', '가득 채우기'), 'cheat:stamina'));
+  row('cheatHide', t(skin, 'cheatHideLabel', '치트 탭'), chip(t(skin, 'cheatHide', '숨기기'), 'cheat:hide'));
   body.append(el('p', { className: 'panel-note', textContent: '치트로 바뀐 값은 이 대전 세이브에 바로 저장되고 되돌릴 수 없습니다.' }));
   return body;
 }
