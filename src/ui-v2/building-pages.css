@@ -1,0 +1,431 @@
+/* 대장간(장비·전용) · 연병장 · 사당 탭 — 병사 모집 창(recruit.css) 모양을 따른다. 445px 폭 기준(--u 배수). */
+.bw-body.is-page {
+  padding: calc(var(--u) * 14) calc(var(--u) * 10) calc(var(--u) * 16);
+  background: #f7efde;
+  overflow-y: auto;
+}
+
+/* 내용이 길면 창이 화면 안에서 더 길어진다(그래도 넘치면 본문 스크롤) */
+.v2-bw-overlay .bw-window:has(> .is-page) {
+  height: auto;
+  min-height: min(calc(var(--u) * 545), calc(100% - var(--u) * 149));
+}
+
+/* 탭이 셋이면 셋이 한 줄에 들어간다 */
+.v2-recruit-overlay .rw-tab:nth-last-child(3):first-child,
+.v2-recruit-overlay .rw-tab:nth-last-child(3):first-child ~ .rw-tab {
+  width: calc(var(--u) * 122);
+}
+
+/* 아이콘 줄: 두 줄 남짓 보이고 나머지는 세로로 밀어 본다 */
+.pg-strip {
+  flex: none;
+  gap: calc(var(--u) * 6);
+  max-height: calc(var(--u) * 124);
+  padding: calc(var(--u) * 2);
+  overflow: hidden auto;
+  scrollbar-width: thin;
+}
+
+.v2-recruit-overlay .pg-slot {
+  width: calc(var(--u) * 46);
+  height: calc(var(--u) * 48);
+}
+
+.v2-recruit-overlay .pg-slot.is-off .pg-gear {
+  opacity: 0.35;
+}
+
+.pg-gear {
+  display: grid;
+  place-items: center;
+  width: calc(var(--u) * 32);
+  height: calc(var(--u) * 32);
+  object-fit: contain;
+}
+
+.pg-lock {
+  position: absolute;
+  top: calc(var(--u) * 3);
+  right: calc(var(--u) * 3);
+  width: calc(var(--u) * 12);
+  height: calc(var(--u) * 13);
+}
+
+.pg-slot-name {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  overflow: hidden;
+  background: rgba(255, 251, 239, 0.85);
+  color: #524d4a;
+  font-size: calc(var(--u) * 9.5 * var(--text-scale, 1));
+  font-weight: 700;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pg-detail {
+  display: flex;
+  gap: calc(var(--u) * 8);
+  align-items: flex-start;
+}
+
+.pg-big {
+  flex: none;
+  width: calc(var(--u) * 50);
+  height: calc(var(--u) * 50);
+  padding: calc(var(--u) * 6);
+  border: calc(var(--u) * 2) solid #decfb5;
+  border-radius: calc(var(--u) * 6);
+  background: #f7efde;
+}
+
+.pg-desc {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  margin-top: 0;
+  padding: calc(var(--u) * 7) calc(var(--u) * 9);
+}
+
+.pg-strip + .pg-detail,
+.pg-strip + .pg-desc {
+  margin-top: calc(var(--u) * 8);
+}
+
+.pg-desc .gv-desc-name {
+  display: flex;
+  justify-content: space-between;
+  gap: calc(var(--u) * 8);
+}
+
+.pg-side {
+  color: #a59886;
+  font-size: calc(var(--u) * 12 * var(--text-scale, 1));
+  font-weight: 700;
+}
+
+.pg-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 calc(var(--u) * 12);
+  margin: calc(var(--u) * 4) 0 0;
+  color: #4a4440;
+  font-size: calc(var(--u) * 13 * var(--text-scale, 1));
+  font-weight: 700;
+}
+
+.pg-stat {
+  white-space: pre;
+}
+
+.pg-up {
+  color: #3f8f22;
+  font-weight: 800;
+}
+
+.pg-range {
+  color: #a5866b;
+}
+
+.pg-cost {
+  flex-wrap: wrap;
+  gap: calc(var(--u) * 4) calc(var(--u) * 14);
+  margin-top: calc(var(--u) * 9);
+}
+
+.rw-cost-wrap .pg-cost {
+  margin-top: 0;
+}
+
+.pg-short .rw-cost-num {
+  color: #d64541;
+}
+
+.pg-cut,
+.pg-free {
+  color: #3f8f22;
+  font-size: calc(var(--u) * 12 * var(--text-scale, 1));
+  font-weight: 800;
+}
+
+.pg-have {
+  gap: calc(var(--u) * 12);
+  opacity: 0.8;
+}
+
+.pg-have-label,
+.pg-note {
+  color: #a59886;
+  font-size: calc(var(--u) * 12 * var(--text-scale, 1));
+  font-weight: 700;
+}
+
+.pg-note {
+  margin: calc(var(--u) * 6) 0 0;
+}
+
+.pg-btns {
+  display: flex;
+  justify-content: flex-end;
+  gap: calc(var(--u) * 8);
+  margin-top: calc(var(--u) * 8);
+}
+
+.pg-btns.is-small,
+.pg-btns.is-wrap {
+  flex-wrap: wrap;
+}
+
+.v2-recruit-overlay .rw-go.is-plain {
+  background: #fbf7ee;
+  box-shadow: inset 0 calc(var(--u) * -3) 0 #ddd0b8;
+}
+
+.v2-recruit-overlay .pg-small,
+.v2-recruit-overlay .pg-chip {
+  min-height: calc(var(--u) * 28);
+  padding: calc(var(--u) * 3) calc(var(--u) * 9);
+  border: calc(var(--u) * 1.5) solid #8c7a6a;
+  border-radius: calc(var(--u) * 5);
+  background: #fbf7ee;
+  color: #3d3a36;
+  font-size: calc(var(--u) * 12 * var(--text-scale, 1));
+  font-weight: 700;
+}
+
+.v2-recruit-overlay .pg-small:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.pg-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: calc(var(--u) * 6);
+  margin-bottom: calc(var(--u) * 8);
+}
+
+.v2-recruit-overlay .pg-chip.is-on {
+  border-color: #4ab231;
+}
+
+.pg-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: calc(var(--u) * 6);
+  color: #4a4440;
+  font-size: calc(var(--u) * 13 * var(--text-scale, 1));
+  font-weight: 700;
+}
+
+.pg-option.is-locked {
+  color: #3f8f22;
+}
+
+.v2-recruit-overlay .pg-link {
+  display: block;
+  margin: calc(var(--u) * 10) auto 0;
+  padding: calc(var(--u) * 6);
+  border: 0;
+  background: none;
+  color: #7a5a2c;
+  font-size: calc(var(--u) * 13 * var(--text-scale, 1));
+  font-weight: 800;
+  text-decoration: underline;
+}
+
+.pg-attrs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: calc(var(--u) * 4) calc(var(--u) * 14);
+  margin: calc(var(--u) * 6) 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: calc(var(--u) * 12 * var(--text-scale, 1));
+}
+
+.pg-attrs li {
+  display: flex;
+  justify-content: space-between;
+}
+
+/* 전용 칸 */
+.pg-ex-slots {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--u) * 8);
+  margin-top: calc(var(--u) * 10);
+}
+
+.pg-ex {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--u) * 10);
+}
+
+.pg-ex-text {
+  color: #3d3a36;
+  font-size: calc(var(--u) * 13 * var(--text-scale, 1));
+  font-weight: 700;
+}
+
+.pg-ex-text.is-locked {
+  color: #a59886;
+}
+
+/* 연병장 */
+.pg-soldiers {
+  gap: calc(var(--u) * 6);
+}
+
+.v2-recruit-overlay .pg-soldier {
+  width: calc(var(--u) * 50);
+  height: calc(var(--u) * 52);
+}
+
+.pg-soldier .rw-slot-art {
+  width: calc(var(--u) * 40);
+  height: calc(var(--u) * 40);
+}
+
+.pg-lv {
+  font-size: calc(var(--u) * 12 * var(--text-scale, 1));
+}
+
+.pg-effects {
+  display: flex;
+  flex-wrap: wrap;
+  gap: calc(var(--u) * 6) calc(var(--u) * 16);
+  margin-top: calc(var(--u) * 9);
+}
+
+.pg-effect {
+  display: inline-flex;
+  gap: calc(var(--u) * 5);
+  color: #3d3a36;
+  font-size: calc(var(--u) * 13 * var(--text-scale, 1));
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.pg-effect-label {
+  color: #a59886;
+}
+
+/* 사당 */
+.hh-cards {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: calc(var(--u) * 6);
+  margin-top: calc(var(--u) * 10);
+}
+
+.v2-recruit-overlay .hh-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: calc(var(--u) * 4);
+  min-width: 0;
+  height: calc(var(--u) * 118);
+  padding: calc(var(--u) * 3);
+  border: calc(var(--u) * 2) solid #decfb5;
+  border-radius: calc(var(--u) * 6);
+  background: #fbf3e2;
+}
+
+.v2-recruit-overlay .hh-card.is-selected {
+  border-color: #4ab231;
+}
+
+.v2-recruit-overlay .hh-card.is-locked {
+  background: #e5ded6;
+}
+
+.hh-name {
+  width: 100%;
+  overflow: hidden;
+  border-radius: calc(var(--u) * 3);
+  background: #6b4a35;
+  color: #fff7e3;
+  font-size: calc(var(--u) * 12 * var(--text-scale, 1));
+  font-weight: 800;
+  line-height: 1.5;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hh-art {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  object-fit: contain;
+}
+
+.hh-grade {
+  position: absolute;
+  top: calc(var(--u) * 26);
+  right: calc(var(--u) * 4);
+  color: #a5661d;
+  font-size: calc(var(--u) * 11 * var(--text-scale, 1));
+  font-weight: 800;
+}
+
+.hh-status {
+  width: 100%;
+  background: #4a8f34;
+  color: #fff;
+  font-size: calc(var(--u) * 10 * var(--text-scale, 1));
+  font-weight: 700;
+  line-height: 1.5;
+}
+
+.hh-lock {
+  color: #8a7d6d;
+  font-size: calc(var(--u) * 11 * var(--text-scale, 1));
+  font-weight: 700;
+  word-break: keep-all;
+}
+
+.v2-recruit-overlay .hh-pick {
+  width: calc(var(--u) * 56);
+  height: calc(var(--u) * 58);
+}
+
+.hh-talents {
+  margin: calc(var(--u) * 8) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.hh-talent {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: calc(var(--u) * 8);
+  padding: calc(var(--u) * 5) calc(var(--u) * 6);
+  border-bottom: 1px solid #e3d7c0;
+  color: #3d3a36;
+  font-size: calc(var(--u) * 13 * var(--text-scale, 1));
+}
+
+.hh-talent.is-inert .hh-talent-text {
+  opacity: 0.55;
+}
+
+.hh-mini {
+  flex: none;
+  width: calc(var(--u) * 26);
+  height: calc(var(--u) * 26);
+  object-fit: contain;
+}
+
+.is-page .rw-box + .rw-head {
+  margin-top: calc(var(--u) * 12);
+}

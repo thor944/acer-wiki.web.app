@@ -355,6 +355,8 @@ export interface RecruitRule {
   costPerSoldier: Record<string, number>;
   levelCostMul: number;
   trainMinutesPerLevel: number;
+  /** 동시에 걸 수 있는 훈련 수(연병장 훈련 대기열) */
+  trainQueueSize: number;
   note?: string;
 }
 

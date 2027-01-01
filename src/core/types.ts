@@ -230,6 +230,8 @@ export interface EquipmentInst {
   optionRerolls?: number;
   /** 효과를 마지막으로 굴린 시각(제작·재제작, 분). 시간 깃발의 계절 성장 기준. 없으면 0(대전 시작). */
   effectsRolledAt?: number;
+  /** 마지막 재제작 직전 값(되돌리기 1회용). 되돌리거나 제작 직후면 없다. */
+  before?: { hp: number; atk: number; effects: EquipmentEffectRef[]; effectsRolledAt?: number };
 }
 
 /** 전용 무기 랜덤 옵션 1칸: 옵션 풀 id + 굴린 수치 + 고정기 잠금 여부. */

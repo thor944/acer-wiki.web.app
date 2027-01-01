@@ -9,6 +9,7 @@ import './politics.css';
 import './wheel.css';
 import './delegation.css';
 import './research.css';
+import './building-pages.css';
 import './army.css';
 import './holding.css';
 import './soldier.css';

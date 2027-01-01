@@ -43,6 +43,9 @@ import { buildGovernanceWindow, governanceUi, governanceWindowModel, resetGovern
 import { buildDiplomacyWindow, DIP_FILTERS, diplomacyUi, diplomacyWindowModel, resetDiplomacyUi, type DipFilter } from './diplomacy-window';
 import { buildMarketWindow, marketUi, marketWindowModel, resetMarketUi } from './market-window';
 import { buildHospitalWindow, hospitalUi, hospitalWindowModel, resetHospitalUi } from './hospital-window';
+import { buildDrillWindow, drillUiAction, drillWindowModel, resetDrillUi } from './drill-window';
+import { buildHeroHallWindow, heroHallModel, heroHallUiAction, resetHeroHallUi } from './hero-hall-window';
+import { buildExclusiveWindow, buildGearWindow, exclusiveWindowModel, gearWindowModel, resetSmithyUi, smithyUiAction } from './smithy-window';
 import { buildResearchWindow, researchUi, researchWindowModel, resetResearchUi } from './research-window';
 import { buildHoldingScene } from './holding-view';
 import { holdingBuildListModel, holdingGarrisonModel, holdingSceneModel } from './holding-model';
@@ -79,9 +82,13 @@ import {
 } from '../ui/tutorial';
 import { buildTutorialCard } from './tutorial-card';
 
+/** 건물 창 기능 탭: 거점·병원·예조·저잣거리·관청 · 대장간(장비/전용) · 연병장 · 사당 */
+const SHEET_TABS = ['policy', 'heal', 'diplo', 'trade', 'research', 'gear', 'exclusive', 'train', 'heroes'] as const;
+type SheetTab = (typeof SHEET_TABS)[number];
+
 /** v2 창·팝업(한 번에 하나). */
 export type V2Sheet =
-  | { kind: 'info'; id: string; /** 두 번째 탭(거점 `policy` · 병원 `heal` · 예조 `diplo` · 저잣거리 `trade` · 관청 `research`), 없으면 건물 정보 */ tab?: 'policy' | 'heal' | 'diplo' | 'trade' | 'research' }
+  | { kind: 'info'; id: string; /** 둘째·셋째 탭(SHEET_TABS), 없으면 건물 정보 */ tab?: SheetTab }
   | { kind: 'list'; cell: number | null }
   /** 외부 영토(초소·성주성) 건물 목록 */
   | { kind: 'holding'; index: number }
@@ -550,6 +557,9 @@ export class AppV2 extends App {
       resetDiplomacyUi();
       resetMarketUi();
       resetResearchUi();
+      resetSmithyUi();
+      resetDrillUi();
+      resetHeroHallUi();
       resetWheelUi();
     }
     this.sheet = sheet;
@@ -582,7 +592,10 @@ export class AppV2 extends App {
         const sheet = this.sheet;
         if (sheet?.kind !== 'info') return;
         if (id === 'info') this.openSheet({ kind: 'info', id: sheet.id });
-        else if (id === 'policy' || id === 'heal' || id === 'diplo' || id === 'trade' || id === 'research') this.openSheet({ kind: 'info', id: sheet.id, tab: id });
+        else {
+          const tab = SHEET_TABS.find((x) => x === id);
+          if (tab) this.openSheet({ kind: 'info', id: sheet.id, tab });
+        }
       },
       close: () => this.openSheet(null),
       soon: (label: string) => this.showToast(label),
@@ -605,6 +618,15 @@ export class AppV2 extends App {
     const [verb, op] = parts;
     if (verb === 'dip') return this.onDiplomacyAction(state, parts);
     if (verb === 'mkt') return this.onMarketAction(state, parts);
+    if (verb === 'smithy' || verb === 'drill' || verb === 'hall') {
+      // 고르기만(화면 상태). 제작·재제작·훈련·공봉은 공용 동작(onModalAction)이 처리한다.
+      const arg = parts.slice(2).join(':');
+      if (verb === 'smithy') smithyUiAction(op, arg);
+      else if (verb === 'drill') drillUiAction(op, arg);
+      else heroHallUiAction(op, arg);
+      this.renderGame();
+      return true;
+    }
     if (verb !== 'gov' && verb !== 'heal' && verb !== 'research') return false;
     const commit = (result: { ok: boolean; reason: string | null }, done: string): void => {
       if (!result.ok) {
@@ -870,6 +892,10 @@ export class AppV2 extends App {
         if (sheet.tab === 'trade') return skinDom(this.skin, buildMarketWindow(this.skin, marketWindowModel(this.skin, state), buildingTabs(sheet.id, state), h));
         if (sheet.tab === 'heal') return skinDom(this.skin, buildHospitalWindow(this.skin, hospitalWindowModel(state), buildingTabs(sheet.id, state), h));
         if (sheet.tab === 'research') return skinDom(this.skin, buildResearchWindow(this.skin, researchWindowModel(this.skin, state), buildingTabs(sheet.id, state), h));
+        if (sheet.tab === 'gear') return skinDom(this.skin, buildGearWindow(this.skin, gearWindowModel(this.skin, state), buildingTabs(sheet.id, state), h));
+        if (sheet.tab === 'exclusive') return skinDom(this.skin, buildExclusiveWindow(this.skin, exclusiveWindowModel(this.skin, state), buildingTabs(sheet.id, state), h));
+        if (sheet.tab === 'train') return skinDom(this.skin, buildDrillWindow(this.skin, drillWindowModel(this.skin, state), buildingTabs(sheet.id, state), h));
+        if (sheet.tab === 'heroes') return skinDom(this.skin, buildHeroHallWindow(this.skin, heroHallModel(this.skin, state), buildingTabs(sheet.id, state), h));
         return skinDom(this.skin, buildBuildingInfoWindow(this.skin, buildingInfoModel(this.skin, state, sheet.id), h));
       case 'list':
         return skinDom(this.skin, buildBuildListWindow(this.skin, buildListModel(this.skin, state, sheet.cell), h));
