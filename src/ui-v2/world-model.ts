@@ -338,6 +338,7 @@ export function worldHudModel(skin: Skin, state: GameState, hud: HudModel): Worl
   const quest = hud.quests.find((q) => !q.done) ?? null;
   const queue: HudItem[] = [{ id: 'reward', label: t(skin, 'v2QueueReward', '보상'), action: 'chest:popup', count: chests }];
   if (state.phase === 'playing') queue.push({ id: 'wheel', label: t(skin, 'wheel', '돌림판'), action: 'v2:wheel', count: wheelSpinsLeft(state) });
+  if (state.phase === 'playing') queue.push({ id: 'delegate', label: t(skin, 'dlgQueue', '대기열'), action: 'v2:delegate', count: (state.delegation ?? []).filter((q) => q.running).length });
   if (recruits > 0) queue.push({ id: 'recruit', label: t(skin, 'v2QueueRecruit', '모집'), action: 'v2:recruit', count: recruits });
   if (hud.buildCount > 0) queue.push({ id: 'build', label: t(skin, 'v2QueueBuild', '건설'), action: 'v2:builds', count: hud.buildCount });
   const politics = ensurePolitics(state);

@@ -17,7 +17,7 @@ import { jointMarchPosition, marchingJoints, requestJointAttack } from '../core/
 import { tradeWithAlly } from '../core/market';
 import { startPolicyResearch } from '../core/policy-research';
 import { marchCarries } from '../core/squads';
-import { fmtDuration, marchPosition, nowSec, sortieTargets, startRecall, startTransfer } from '../core/march';
+import { fmtDuration, marchPosition, nowSec, sortieTargets, squadBase, startRecall, startTransfer } from '../core/march';
 import type { BattleReport, GameState } from '../core/types';
 import { capitalIndex, isHoldingTile, startHoldingBuild } from '../core/territory';
 import { clampCamera, tileToScreen } from '../core/view';
@@ -53,13 +53,15 @@ import { buildBuildQueuePopup, buildMarchListPopup } from './queue-popups';
 import { buildRecruitWindow } from './recruit-window';
 import { buildTileCard } from './tile-card';
 import { garrisonTeams, tileCardModel, worldHudModel, type TileCardButton, type WorldHudModel } from './world-model';
-import { renderConstructionSites, renderMarches, renderWorld, type MarchLine } from './world-renderer';
+import { renderConstructionSites, renderMarches, renderRoutes, renderWorld, type MarchLine, type RouteLine } from './world-renderer';
 import { constructionSites } from './build-motion';
 import { worldMapModel } from './world-map-model';
 import { setColorVision } from './palette';
 import { buildWorldMapWindow } from './world-map-window';
 import { buildWheelWindow, WHEEL_SPIN_MS, wheelAngle, wheelUi, wheelWindowModel, resetWheelUi } from './wheel-window';
 import { canSpinWheel, spinWheel } from '../core/wheel';
+import { buildDelegationWindow, buildRoutePickBar, delegationUi, delegationWindowModel, resetDelegationUi } from './delegation-window';
+import { FORECAST_TEXT, canAddTarget, delegationQueues, remainingRoutes, routePoint, setDelegationAutoChest, setDelegationTeams, startDelegation, stopDelegation, type RoutePoint } from '../core/delegation';
 import { buildPoliticsWindow, politicsUi, politicsWindowModel, resetPoliticsUi } from './politics-window';
 import { proposeAppointment, resolveAppointment, type AppointmentChoice, type SuccessionMarriage } from '../core/politics';
 import { answerDemand, answerSuccession, arrangeMarriage, grantLord, pardonRebel, suppressLord, takeHostage, type DemandChoice } from '../core/rebellion';
@@ -93,6 +95,8 @@ export type V2Sheet =
   | { kind: 'politics' }
   /** 랜덤 돌림판 */
   | { kind: 'wheel' }
+  /** 군대 위탁(대기열 1·2·3) */
+  | { kind: 'delegate' }
   /** 병사 상태 창(영지 안 군영 병사 · 군대 창 병사 그림을 눌렀을 때) */
   | { kind: 'soldier'; id: string; popup?: SoldierPopup }
   | null;
@@ -102,6 +106,8 @@ export class AppV2 extends App {
   private menuOpen = false;
   /** 열려 있는 v2 창·팝업 */
   protected sheet: V2Sheet = null;
+  /** 지도에서 위탁 경로를 찍는 중(대기열 번호·찍은 지점). 다른 창이나 화면으로 가면 끝난다. */
+  private routePick: { state: GameState; queue: number; points: RoutePoint[] } | null = null;
   /** 지금 화면에 붙어 있는 창·모달 노드(남은 시간만 고칠 때 쓴다) */
   private sheetNode: HTMLElement | null = null;
   private panelNode: HTMLElement | null = null;
@@ -173,7 +179,7 @@ export class AppV2 extends App {
     if (!stage) return;
     stage.querySelector('.v2-tutorial')?.remove();
     // 전투 화면·대전 결과·창(모달·v2 창·보물상자) 위에는 띄우지 않는다. 창을 닫으면 다시 그린다.
-    if (this.report || state.victory.result || this.panel || this.sheet || this.chestOpen) return;
+    if (this.report || state.victory.result || this.panel || this.sheet || this.chestOpen || this.picking()) return;
     const card = tutorialCard(this.tutorial);
     if (card) stage.append(buildTutorialCard(card, (action) => this.onTutorialAction(action)));
   }
@@ -214,6 +220,7 @@ export class AppV2 extends App {
     if (!s || state.phase !== 'playing') return;
     const key = `${state.seed}:${s.deadLord.lordId}:${s.turn}`;
     if (this.successionShown === key) return;
+    if (this.picking()) return;
     if (this.sheet?.kind !== 'politics' && (this.report || state.victory.result || this.panel || this.sheet || this.chestOpen)) return;
     this.successionShown = key;
     this.menuOpen = false;
@@ -283,6 +290,7 @@ export class AppV2 extends App {
       stage.append(el('div', { className: 'v2-hint', textContent: t(this.skin, 'chooseStartHint', '후보를 눌러 거점을 세우세요.') }));
     }
     this.appendOverlays(stage, state);
+    this.renderRoutePick(stage);
     wrap.append(stage);
     skinDom(this.skin, wrap);
     this.root.append(wrap);
@@ -445,7 +453,7 @@ export class AppV2 extends App {
     stage.append(
       buildCastleScene(this.skin, castleSceneModel(this.skin, state), handlers),
       buildTopHud(model, this.hudHandlers(), this.menuOpen),
-      buildQueueRail({ ...model, queue: model.queue.filter((q) => q.id === 'reward' || q.id === 'wheel') }, this.hudHandlers()),
+      buildQueueRail({ ...model, queue: model.queue.filter((q) => q.id === 'reward' || q.id === 'wheel' || q.id === 'delegate') }, this.hudHandlers()),
       buildInteriorBottom(interiorHudModel(this.skin, state, model.quest), handlers),
     );
     this.appendOverlays(stage, state);
@@ -532,6 +540,8 @@ export class AppV2 extends App {
 
   protected openSheet(sheet: V2Sheet): void {
     if (this.menuOpen) this.menuOpen = false;
+    this.routePick = null;
+    if (sheet?.kind !== 'delegate' || this.sheet?.kind !== 'delegate') resetDelegationUi();
     // 다른 창으로 가거나 닫으면 내정·치료 창 안 선택을 잊는다(탭만 오가면 유지).
     const keep = sheet?.kind === 'info' && this.sheet?.kind === 'info' && sheet.id === this.sheet.id;
     if (!keep) {
@@ -923,6 +933,8 @@ export class AppV2 extends App {
         );
       case 'wheel':
         return skinDom(this.skin, buildWheelWindow(this.skin, wheelWindowModel(this.skin, state), { spin: () => this.spinWheel(state), close: () => this.openSheet(null) }));
+      case 'delegate':
+        return skinDom(this.skin, buildDelegationWindow(this.skin, delegationWindowModel(this.skin, state), { act: (a) => this.onDelegationAction(state, a), close: () => this.openSheet(null) }));
       case 'soldier': {
         const node = this.buildSoldierSheet(state, sheet);
         return node ? skinDom(this.skin, node) : null;
@@ -930,6 +942,132 @@ export class AppV2 extends App {
       default:
         return null;
     }
+  }
+
+  // ── 군대 위탁(대기열)
+
+  private picking(): boolean {
+    return this.routePick !== null && this.routePick.state === this.state && this.isField();
+  }
+
+  private onDelegationAction(state: GameState, action: string): void {
+    const [op, arg] = action.split(':');
+    const queue = delegationUi.tab;
+    const done = (r: { ok: boolean; reason: string | null }, text: string): void => {
+      if (r.ok) void this.persist(state);
+      this.renderGame();
+      if (!r.ok || text) this.showToast(r.ok ? text : (r.reason ?? '실행할 수 없습니다.'));
+    };
+    if (op === 'tab') {
+      delegationUi.tab = Number(arg);
+      resetDelegationUi();
+    } else if (op === 'view') {
+      delegationUi.view = arg as typeof delegationUi.view;
+      if (arg === 'teams') delegationUi.teams = [...delegationQueues(state)[queue].teams];
+    } else if (op === 'team') {
+      const on = delegationUi.teams.includes(arg);
+      delegationUi.teams = on ? delegationUi.teams.filter((id) => id !== arg) : [...delegationUi.teams, arg];
+    } else if (op === 'teams-ok') {
+      const r = setDelegationTeams(state, queue, delegationUi.teams);
+      if (r.ok) resetDelegationUi();
+      done(r, '');
+      return;
+    } else if (op === 'chest') {
+      setDelegationAutoChest(state, queue, !delegationQueues(state)[queue].autoChest);
+      void this.persist(state);
+    } else if (op === 'stop') {
+      done(stopDelegation(state, queue), `대기열 ${queue + 1} 위탁을 멈췄습니다. 이미 떠난 팀은 그대로 도착합니다.`);
+      return;
+    } else if (op === 'pick') {
+      this.startRoutePick(state, queue);
+      return;
+    }
+    this.renderGame();
+  }
+
+  /** 창을 닫고 월드맵에서 지점을 찍게 한다. 카메라는 팀이 서 있는 곳으로 옮긴다. */
+  private startRoutePick(state: GameState, queue: number): void {
+    const home = this.routeStart(state, queue);
+    this.sheet = null;
+    this.panel = null;
+    this.viewMode = 'field';
+    this.territoryIndex = null;
+    this.sortieMode = false;
+    state.selectedTile = null;
+    this.routePick = { state, queue, points: [] };
+    if (home) this.camera = { x: home.x, y: home.y, zoom: Math.max(1.1, this.camera.zoom) };
+    this.renderGame();
+  }
+
+  /** 대기열 첫 팀이 서 있는 칸(없으면 거점). */
+  private routeStart(state: GameState, queue: number): { x: number; y: number } | null {
+    const first = state.army.find((s) => s.soldierId === delegationQueues(state)[queue].teams[0]);
+    return state.tiles[first ? squadBase(state, first) : capitalIndex(state)] ?? null;
+  }
+
+  protected override selectTile(index: number): void {
+    const pick = this.routePick;
+    const state = this.state;
+    if (!pick || !state || !this.picking()) {
+      super.selectTile(index);
+      return;
+    }
+    const check = canAddTarget(state, pick.points.map((p) => p.index), index);
+    if (!check.ok) {
+      this.showToast(check.reason ?? '찍을 수 없는 칸입니다.');
+      return;
+    }
+    const prev = pick.points[pick.points.length - 1]?.index ?? null;
+    pick.points.push(routePoint(state, delegationQueues(state)[pick.queue].teams, prev, index));
+    this.refreshRoutePick();
+  }
+
+  private refreshRoutePick(): void {
+    if (this.stage) this.renderRoutePick(this.stage);
+    this.drawMarches();
+  }
+
+  private renderRoutePick(stage: HTMLElement): void {
+    stage.querySelector('.v2-dlg-pick')?.remove();
+    const pick = this.picking() ? this.routePick : null;
+    stage.classList.toggle('is-picking', pick !== null);
+    if (!pick) return;
+    const bar = buildRoutePickBar(this.skin, pick.queue, pick.points, {
+      undo: () => {
+        pick.points.pop();
+        this.refreshRoutePick();
+      },
+      cancel: () => this.openSheet({ kind: 'delegate' }),
+      confirm: () => this.confirmRoute(pick),
+    });
+    stage.append(skinDom(this.skin, bar));
+  }
+
+  private confirmRoute(pick: { state: GameState; queue: number; points: RoutePoint[] }): void {
+    const result = startDelegation(pick.state, pick.queue, pick.points.map((p) => p.index));
+    if (!result.ok) {
+      this.showToast(result.reason ?? '시작할 수 없습니다.');
+      return;
+    }
+    this.routePick = null;
+    void this.persist(pick.state);
+    this.renderGame();
+    const q = delegationQueues(pick.state)[pick.queue];
+    this.showToast(q.note ? `대기열 ${pick.queue + 1}: ${q.note}` : `대기열 ${pick.queue + 1} 출발 · ${pick.points.length}곳`);
+  }
+
+  /** 지도에 그릴 위탁 경로: 찍는 중인 것 + 실행 중인 대기열의 남은 지점. */
+  private routeLines(state: GameState): RouteLine[] {
+    const xy = (i: number) => ({ x: state.tiles[i].x, y: state.tiles[i].y });
+    const lines: RouteLine[] = remainingRoutes(state).map((r) => ({ from: null, points: r.points.map((p) => ({ ...xy(p.index), no: p.no })) }));
+    const pick = this.picking() ? this.routePick : null;
+    if (pick && pick.points.length > 0) {
+      lines.push({
+        from: this.routeStart(state, pick.queue),
+        points: pick.points.map((p, i) => ({ ...xy(p.index), no: i + 1, label: p.seconds === null ? '길 없음' : FORECAST_TEXT[p.forecast], bad: p.seconds === null || p.forecast === 'lose' })),
+      });
+    }
+    return lines;
   }
 
   /** 돌림판 한 번: 보상은 누를 때 바로 주고 저장한다. 회전이 끝나면 결과를 보여 준다. */
@@ -966,6 +1104,7 @@ export class AppV2 extends App {
 
   protected override setView(mode: 'field' | 'interior'): void {
     this.sheet = null;
+    this.routePick = null;
     super.setView(mode);
   }
 
@@ -1021,6 +1160,8 @@ export class AppV2 extends App {
     // 건설 현장(망치질)은 행군 대열 아래에 그린다.
     const sites = constructionSites(state);
     if (sites.length > 0) renderConstructionSites(ctx, state, sites, opts);
+    const routes = this.routeLines(state);
+    if (routes.length > 0) renderRoutes(ctx, routes, opts);
     if (state.marches.length === 0 && marchingJoints(state).length === 0) return;
     renderMarches(ctx, this.marchLines(state), opts);
   }
@@ -1326,6 +1467,10 @@ export class AppV2 extends App {
       this.openSheet(this.sheet?.kind === 'wheel' ? null : { kind: 'wheel' });
       return;
     }
+    if (action === 'v2:delegate') {
+      this.openSheet(this.sheet?.kind === 'delegate' ? null : { kind: 'delegate' });
+      return;
+    }
     if (action === 'v2:builds') {
       this.openSheet(this.sheet?.kind === 'builds' ? null : { kind: 'builds' });
       return;
@@ -1433,9 +1578,17 @@ export class AppV2 extends App {
       this.refreshSheet(state);
       return;
     }
-    if (this.sheetNode?.isConnected && (kind === 'info' || kind === 'list' || kind === 'holding')) {
+    if (this.sheetNode?.isConnected && (kind === 'info' || kind === 'list' || kind === 'holding' || (kind === 'delegate' && delegationUi.view !== 'main'))) {
       const fresh = this.buildSheet(state);
       if (fresh) patchText(this.sheetNode, fresh);
+    }
+    // 위탁 첫 화면은 진행에 따라 버튼(멈추기 ↔ 경로 선택)이 바뀌므로 통째로 바꾼다.
+    if (this.sheetNode?.isConnected && kind === 'delegate' && delegationUi.view === 'main') {
+      const fresh = this.buildSheet(state);
+      if (fresh && fresh.textContent !== this.sheetNode.textContent) {
+        this.sheetNode.replaceWith(fresh);
+        this.sheetNode = fresh;
+      }
     }
     const id = this.panel?.id;
     if (this.panelNode?.isConnected && (id === 'building' || id === 'troops' || id === 'army')) patchText(this.panelNode, skinDom(this.skin, this.buildModalNode()));
