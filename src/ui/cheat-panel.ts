@@ -1,0 +1,87 @@
+import { CHEAT_MAX_AMOUNT, cheatFillStamina, cheatFinishAll, cheatGive, cheatResetWheel, cheatResources } from '../core/cheats';
+import { staminaMax, staminaNow } from '../core/lands';
+import { queuedBuilds, activeBuilds } from '../core/management';
+import type { GameState } from '../core/types';
+import { wheelSpinsLeft } from '../core/wheel';
+import { specs } from '../spec';
+import { resourceName, t, type Skin } from '../skins';
+import { button, el, span } from './dom';
+import type { PanelContext } from './panels';
+
+/** 설정 창 [치트] 탭. 규칙은 core/cheats.ts, 버튼은 `cheat:<동작>[:<값>]` 으로 앱에 넘긴다. */
+
+export const CHEAT_AMOUNTS = [100, 1000, 10000];
+
+/** 화면 안 선택(저장하지 않음) */
+export const cheatUi = { resource: 'food', amount: 1000 };
+
+const nameOf = (skin: Skin, id: string) => resourceName(skin, id, specs.map.resources.find((r) => r.id === id)?.name ?? id);
+const fmt = (n: number) => Math.floor(n).toLocaleString('ko-KR');
+
+/** 동작 실행. 화면 선택만 바꿨으면 null. */
+export function runCheat(skin: Skin, state: GameState, op: string, value?: string): { ok: boolean; text: string } | null {
+  const done = (result: { ok: boolean; reason: string | null }, text: string) => ({ ok: result.ok, text: result.ok ? text : (result.reason ?? '실행할 수 없습니다.') });
+  switch (op) {
+    case 'res':
+      if (value && cheatResources().includes(value)) cheatUi.resource = value;
+      return null;
+    case 'amt':
+      cheatUi.amount = Math.max(1, Math.min(CHEAT_MAX_AMOUNT, Math.floor(Number(value)) || 1));
+      return null;
+    case 'give':
+      return done(cheatGive(state, cheatUi.resource, cheatUi.amount), `${nameOf(skin, cheatUi.resource)} +${fmt(cheatUi.amount)}`);
+    case 'finish':
+      return done(cheatFinishAll(state), '진행 중인 작업을 모두 끝냈습니다.');
+    case 'wheel':
+      return done(cheatResetWheel(state), '돌림판 횟수를 되돌렸습니다.');
+    case 'stamina':
+      return done(cheatFillStamina(state), '체력을 가득 채웠습니다.');
+    default:
+      return { ok: false, text: '알 수 없는 동작' };
+  }
+}
+
+export function cheatBody(ctx: PanelContext): HTMLElement {
+  const { skin, state } = ctx;
+  const body = el('div', { className: 'panel-body' });
+  const row = (id: string, label: string, ...nodes: HTMLElement[]) => {
+    const node = el('div', { className: 'setting-row' }, [span(label, 'setting-label'), ...nodes]);
+    node.dataset.setting = id;
+    body.append(node);
+  };
+  const chip = (label: string, action: string, active?: boolean) =>
+    button(label, () => ctx.act(action), {
+      class: `chip${active ? ' active' : ''}`,
+      dataset: { action },
+      ...(active === undefined ? {} : { aria: { 'aria-pressed': active ? 'true' : 'false' } }),
+    });
+
+  const res = state.resources as unknown as Record<string, number>;
+  row(
+    'cheatResource',
+    `${t(skin, 'cheatResource', '자원 지급')} · ${nameOf(skin, cheatUi.resource)} ${t(skin, 'cheatHave', '보유')} ${fmt(res[cheatUi.resource] ?? 0)}`,
+    el('div', { className: 'chip-row' }, cheatResources().map((id) => chip(nameOf(skin, id), `cheat:res:${id}`, id === cheatUi.resource))),
+  );
+  const input = el('input', { className: 'cheat-amount', type: 'number', min: '1', max: String(CHEAT_MAX_AMOUNT), value: String(cheatUi.amount), inputMode: 'numeric' });
+  input.setAttribute('aria-label', t(skin, 'cheatAmount', '지급 수량'));
+  input.addEventListener('change', () => ctx.act(`cheat:amt:${input.value}`));
+  row(
+    'cheatAmount',
+    t(skin, 'cheatAmount', '지급 수량'),
+    el('div', { className: 'chip-row' }, [...CHEAT_AMOUNTS.map((n) => chip(fmt(n), `cheat:amt:${n}`, n === cheatUi.amount)), input, chip(t(skin, 'cheatGive', '지급'), 'cheat:give')]),
+  );
+
+  const jobs =
+    activeBuilds(state).length +
+    queuedBuilds(state).length +
+    state.holdings.reduce((n, h) => n + h.buildings.filter((b) => b.buildEndsAt !== null).length, 0) +
+    state.recruits.length +
+    (state.trainings ?? []).length +
+    (state.hospital?.heals ?? []).length +
+    (state.policyResearch ?? []).filter((p) => p.researchingUntil !== null).length;
+  row('cheatFinish', `건설·모집·훈련·치료·연구 (${jobs}건 진행·대기)`, chip(t(skin, 'cheatFinish', '즉시 완료'), 'cheat:finish'));
+  row('cheatWheel', `${t(skin, 'wheel', '돌림판')} (오늘 ${wheelSpinsLeft(state)}/${specs.wheel.spinsPerDay}회 남음)`, chip(t(skin, 'cheatWheel', '횟수 초기화'), 'cheat:wheel'));
+  row('cheatStamina', `${t(skin, 'stamina', '체력')} (${staminaNow(state)}/${staminaMax()})`, chip(t(skin, 'cheatStamina', '가득 채우기'), 'cheat:stamina'));
+  body.append(el('p', { className: 'panel-note', textContent: '치트로 바뀐 값은 이 대전 세이브에 바로 저장되고 되돌릴 수 없습니다.' }));
+  return body;
+}

@@ -2,7 +2,7 @@ import { specs } from '../spec';
 import type { LandArmyEntry, LandPawn, LandRow } from '../spec/types';
 import { makeBeastUnit, type Unit } from './battle';
 import { pawnSkillDef } from './pawn-skills';
-import { tileLevel } from './territory';
+import { tileGuards, tileLevel } from './territory';
 import type { GameState } from './types';
 
 /**
@@ -82,28 +82,47 @@ export function landArmySummary(state: GameState, index: number): { lead: LandAr
   return { lead, totalHp: army.reduce((n, u) => n + u.hp, 0), count: army.length };
 }
 
+/** 짐승·산적 1기 → 전투 유닛(수비 편). 원작 좌표(1~9)에서 시작한다. */
+function pawnUnit(pawn: LandPawn, level: number, suffix: string, x: number, y: number, r = 0): Unit {
+  const stats = pawnLevelStats(pawn, level);
+  const unit = makeBeastUnit(
+    { name: pawn.name, level, hp: stats.hp, atk: stats.atk, moveRange: pawn.moveRange, attackRange: pawn.attackRange },
+    'defender',
+    suffix,
+    0,
+  );
+  unit.rageMax = pawn.rageMax;
+  unit.rage = pawn.rageMax > 0 ? pawn.rageStart : null;
+  unit.startCell = { col: x - 1, row: y - 1, r };
+  // 3단계: 그 레벨의 원작 스킬(호박벌은 레벨마다 독침 1%/3%/5%)
+  unit.pawnSkills = stats.skills.flatMap((id) => {
+    const def = pawnSkillDef(id);
+    return def ? [def] : [];
+  });
+  const active = unit.pawnSkills.find((s) => s.useType === 1);
+  unit.skillName = active?.name ?? null;
+  return unit;
+}
+
 /** 원작 편성 → 전투 유닛(수비 편). 한 칸 = 한 부대(유닛 1기), 원작 좌표에서 시작한다. */
 export function landArmyUnits(state: GameState, index: number): Unit[] {
-  return landArmyAt(state, index).map((u, i) => {
-    const pawn = landPawn(u.pawn)!;
-    const unit = makeBeastUnit(
-      { name: u.name, level: u.level, hp: u.hp, atk: u.atk, moveRange: pawn.moveRange, attackRange: pawn.attackRange },
-      'defender',
-      // 부대 키가 칸마다 갈리도록 접미사 끝에 `-숫자` 를 두지 않는다(groupKeyOf).
-      `${index}g${i}`,
-      0,
-    );
-    unit.rageMax = pawn.rageMax;
-    unit.rage = pawn.rageMax > 0 ? pawn.rageStart : null;
-    unit.startCell = { col: u.x - 1, row: u.y - 1, r: u.r };
-    // 3단계: 그 레벨의 원작 스킬(호박벌은 레벨마다 독침 1%/3%/5%)
-    unit.pawnSkills = pawnLevelStats(pawn, u.level).skills.flatMap((id) => {
-      const def = pawnSkillDef(id);
-      return def ? [def] : [];
-    });
-    const active = unit.pawnSkills.find((s) => s.useType === 1);
-    unit.skillName = active?.name ?? null;
-    return unit;
+  // 부대 키가 칸마다 갈리도록 접미사 끝에 `-숫자` 를 두지 않는다(groupKeyOf).
+  return landArmyAt(state, index).map((u, i) => pawnUnit(landPawn(u.pawn)!, u.level, `${index}g${i}`, u.x, u.y, u.r));
+}
+
+/** 무주지 무리가 서는 자리(원작 좌표): 가운데부터 바깥으로. */
+const GUARD_CELLS: readonly [number, number][] = [
+  [5, 5], [4, 4], [6, 6], [6, 4], [4, 6], [5, 3], [5, 7], [3, 5], [7, 5], [2, 4], [8, 6], [8, 4], [2, 6], [4, 2], [6, 8], [6, 2],
+];
+
+/** 자원지가 아닌 무주지를 지키는 짐승·산적 무리 → 전투 유닛. 주인이 있는 땅·자원지는 빈 목록. */
+export function guardUnits(state: GameState, index: number): Unit[] {
+  const guards = tileGuards(state, index);
+  const pawn = guards && landPawn(guards.pawn);
+  if (!guards || !pawn) return [];
+  return Array.from({ length: guards.count }, (_, i) => {
+    const [x, y] = GUARD_CELLS[i % GUARD_CELLS.length];
+    return pawnUnit(pawn, guards.level, `${index}w${i}`, x, y);
   });
 }
 

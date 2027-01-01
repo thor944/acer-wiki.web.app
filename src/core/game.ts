@@ -524,20 +524,20 @@ export function claimTile(state: GameState, index: number, seed = state.seed, op
   // 원작 둔전 시간(짐승·산적 땅만 — 짐승을 몰아내기 전에 읽는다)
   const garrisonSec = opts.deferGarrison && !opts.garrisonDone ? landGarrisonSeconds(state, index) : 0;
 
-  // 영토 레벨 2 이상 무주지는 토착 수비군을 이겨야 얻는다.
+  // 무주지는 지키는 짐승·산적을 이겨야 얻는다.
   const guards = opts.garrisonDone ? null : tileGuards(state, index);
   if (guards) {
     if (fightingSquads(state).length === 0 && state.army.length > 0) {
-      state.log.push({ at: state.clockMinutes, text: '부대가 행군 중이라 수비군과 싸울 수 없습니다.', kind: 'error' });
+      state.log.push({ at: state.clockMinutes, text: `부대가 행군 중이라 ${guards.name}와(과) 싸울 수 없습니다.`, kind: 'error' });
       return { state, report: null, claimed: false };
     }
     if (state.army.length === 0) {
-      state.log.push({ at: state.clockMinutes, text: `${tileLevelLabel(tileLevel(state, index))} 땅은 수비군 ${guards.count}기가 지킵니다. 출전 부대가 필요합니다.`, kind: 'error' });
+      state.log.push({ at: state.clockMinutes, text: `${tileLevelLabel(tileLevel(state, index))} 땅은 ${guards.name} ${guards.count}기가 지킵니다. 출전 부대가 필요합니다.`, kind: 'error' });
       return { state, report: null, claimed: false };
     }
     report = resolveBattle(state, tile, seed);
     if (!report.won) {
-      state.log.push({ at: state.clockMinutes, text: `${tileLevelLabel(tileLevel(state, index))} 땅의 수비군에게 패배했습니다.`, kind: 'battle' });
+      state.log.push({ at: state.clockMinutes, text: `${tileLevelLabel(tileLevel(state, index))} 땅의 ${guards.name}에게 패배했습니다.`, kind: 'battle' });
       return { state, report, claimed: false };
     }
     fought = 'guards';

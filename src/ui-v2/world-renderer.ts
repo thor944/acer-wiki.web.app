@@ -6,6 +6,7 @@
  * 스킨 스프라이트·계절 팔레트에 기대지 않으므로 default·korea·steppe 어느 스킨에서도 같은 모습이다.
  */
 import { landArmySummary } from '../core/lands';
+import { tileGuards } from '../core/territory';
 import { tileToScreen, visibleTileRange, type Camera, type Viewport } from '../core/view';
 import type { GameState, Tile } from '../core/types';
 import { V2_MAP, V2_TOKENS } from './tokens';
@@ -1096,8 +1097,9 @@ export function renderWorld(ctx: CanvasRenderingContext2D, state: GameState, opt
   const sel = opts.selected !== null ? state.tiles[opts.selected] : undefined;
   if (sel) {
     const p = tileToScreen(sel.x, sel.y, camera, viewport, tilePx);
-    if (sel.beast && detail) {
-      const art = monsterPattern(landArmySummary(state, sel.index)?.lead.name ?? sel.beast.name);
+    const wild = detail ? (sel.beast ? (landArmySummary(state, sel.index)?.lead.name ?? sel.beast.name) : state.phase === 'playing' ? tileGuards(state, sel.index)?.name : null) : null;
+    if (wild) {
+      const art = monsterPattern(wild);
       drawPattern(ctx, art, p.x, p.y + s * 0.42, (s * 0.92) / art.rows[0].length);
     }
     // 거점이면 2×2 전체를 한 칸처럼 감싼다(대표 요청 2026-12-26: 거점 4칸 = 1칸).

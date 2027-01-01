@@ -95,6 +95,7 @@ import {
 } from './model';
 import { panelFor, type PanelContext, type PanelId } from './panels';
 import { applyRecruitUi, resetRecruitUi } from './recruit-panel';
+import { runCheat } from './cheat-panel';
 import { resourceShortcutTile } from '../core/recruit-view';
 import { buildTilePopup } from './popup';
 import { buildBattleOverlay, type BattleViewOptions } from './battle-view';
@@ -1577,6 +1578,16 @@ export class App {
       return;
     }
     if (actionId === 'noop' || actionId === 'cta') return;
+    if (actionId.startsWith('cheat:')) {
+      const [, op, value] = parseAction(actionId);
+      const result = runCheat(this.skin, state, op, value);
+      if (result) {
+        this.showToast(result.text);
+        if (result.ok) void this.persist(state);
+      }
+      this.renderGame();
+      return;
+    }
     if (actionId === 'open-army') {
       this.openPanel('army');
       return;
