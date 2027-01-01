@@ -731,7 +731,7 @@ export class App {
     syncCastleLayout(state);
     this.yardSel = { kind: 'building', id };
     void this.persist(state);
-    this.showToast('건설을 시작했습니다.');
+    this.showToast(this.buildStartedText(state, id));
     this.renderGame();
   }
 
@@ -1686,9 +1686,14 @@ export class App {
       this.showToast(result.reason ?? '실행할 수 없습니다.');
       return;
     }
-    this.showToast(this.actionLabel(verb));
+    this.showToast(verb === 'build' ? this.buildStartedText(state, a) : this.actionLabel(verb));
     void this.persist(state);
     this.renderGame();
+  }
+
+  /** 건설을 바로 시작했는지, 슬롯이 차서 대기열에 넣었는지 알린다. */
+  private buildStartedText(state: GameState, id: string): string {
+    return state.buildQueue?.includes(id) ? t(this.skin, 'buildQueued', '건설을 대기열에 넣었습니다.') : this.actionLabel('build');
   }
 
   protected actionLabel(verb: string): string {

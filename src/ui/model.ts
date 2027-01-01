@@ -2,7 +2,7 @@ import { landArmySummary, landGarrisonSeconds, landHpLeft, landStaminaCost, stam
 import { specs } from '../spec';
 import { durationText, nowMinutes } from '../core/economy';
 import { canClaim, plotCounts } from '../core/game';
-import { activeBuilds, buildingDef, buildingLevel, equipmentDef, equipmentOf, hourlyProduction, storageCapFor } from '../core/management';
+import { activeBuilds, buildingDef, queuedBuilds, buildingLevel, equipmentDef, equipmentOf, hourlyProduction, storageCapFor } from '../core/management';
 import { canLockOption, canRerollOptions, exclusiveOptionsOf, lockCost, lockedCount, optionDef, optionLabel } from '../core/exclusive';
 import { optionRules } from '../core/exclusive-options';
 import { particleFor } from './naming';
@@ -325,7 +325,7 @@ export function questText(target: string, particle: string, condition: string, c
   return `[${target}]${particleFor(target, particle)} ${condition} (${Math.min(current, goal)}/${goal})`;
 }
 
-/** HUD 우하단 건설 슬롯 2개: 진행 중인 건설/업그레이드와 남은 시간. */
+/** HUD 우하단 건설 슬롯: 진행 중인 건설/업그레이드와 남은 시간(빈 슬롯 포함), 그 뒤에 대기 건설. */
 export function buildSlotModels(skin: Skin, state: GameState): BuildSlotModel[] {
   const slots = specs.management.build.slots;
   const active = activeBuilds(state);
@@ -348,12 +348,22 @@ export function buildSlotModels(skin: Skin, state: GameState): BuildSlotModel[] 
       remainingMinutes: left,
     });
   }
+  for (const building of queuedBuilds(state)) {
+    const def = buildingDef(building.id);
+    out.push({
+      id: `slot-${out.length + 1}`,
+      label: `${def ? buildingName(skin, def) : building.id} → Lv.${building.level + 1}`,
+      detail: t(skin, 'buildWaiting', '대기'),
+      idle: false,
+      buildingId: building.id,
+    });
+  }
   return out;
 }
 
-/** 진행 중 건설 수(본성 건설 슬롯 + 외부 영토 건물). */
+/** 진행·대기 중인 건설 수(본성 건설 슬롯과 대기열 + 외부 영토 건물). */
 export function constructingCount(state: GameState): number {
-  let n = activeBuilds(state).length;
+  let n = activeBuilds(state).length + queuedBuilds(state).length;
   for (const holding of state.holdings ?? []) n += holding.buildings.filter((b) => b.buildEndsAt !== null).length;
   return n;
 }

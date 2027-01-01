@@ -331,7 +331,10 @@ export interface DifficultySpec {
 /* ── M2 경영 스펙 (data/specs/management.json) ─────────────────────────── */
 
 export interface BuildRule {
+  /** 동시에 진행하는 본성 건설 수 */
   slots: number;
+  /** 그 뒤에 대기시킬 수 있는 건설 수 */
+  queueSlots: number;
   /** 건설 시간(초) = secondsBase × 목표 레벨^secondsLevelPow */
   secondsBase: number;
   secondsLevelPow: number;

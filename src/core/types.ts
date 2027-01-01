@@ -634,7 +634,11 @@ export interface GameState {
   armyAt?: number | null;
   /** 징집 후 대기 중인 병력 */
   reserve: SquadUnit[];
+  /** 시작 영지(거점 2×2) 칸 번호. 직할에서 1칸으로 센다. 예전 세이브에는 없다(지금의 거점 2×2 로 본다). */
+  startTiles?: number[];
   buildings: BuildingState[];
+  /** 대기 중인 본성 건설(건물 id, 넣은 순서). 비용은 이미 냈다. 예전 세이브에는 없다. */
+  buildQueue?: string[];
   recruits: RecruitOrder[];
   /** 부대 편성 랜덤 모집(3지선다) 상태. 예전 세이브에는 없다(save.ts normalize 가 채운다). */
   draft?: DraftState;

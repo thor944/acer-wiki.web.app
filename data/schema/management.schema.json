@@ -55,6 +55,7 @@
       "type": "object",
       "required": [
         "slots",
+        "queueSlots",
         "secondsBase",
         "secondsLevelPow",
         "costPerLevelMul"
@@ -63,6 +64,10 @@
         "slots": {
           "type": "integer",
           "minimum": 1
+        },
+        "queueSlots": {
+          "type": "integer",
+          "minimum": 0
         },
         "secondsBase": {
           "type": "number",

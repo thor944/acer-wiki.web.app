@@ -3,7 +3,7 @@
  *
  *   행군 목록                                   건설 대기열            즉시 완료 🪙30
  *   팀 2      공격 황야(26,27)   0:00:02 [x]      거점 Lv.3                 0:1:13 [x]
- *                                               (빈 칸 = 남은 건설 슬롯)
+ *                                               진행 3칸 · 대기 3칸(빈 칸 = 남은 슬롯)
  *
  * 행군 취소·건설 취소·즉시 완료는 아직 게임 규칙에 없어서, 누르면 `준비 중` 안내만 띄운다.
  */
@@ -74,20 +74,25 @@ export function buildBuildQueuePopup(skin: Skin, m: BuildQueueModel, handlers: Q
   instant.addEventListener('click', () => handlers.soon(soon));
   const { overlay, box } = frame('builds', t(skin, 'buildQueue', '건설 대기열'), handlers, instant);
   const list = el('div', { className: 'v2-qp-list' });
-  for (let i = 0; i < Math.max(m.slots, m.rows.length); i += 1) {
-    const r = m.rows[i];
-    if (!r) {
-      list.append(el('div', { className: 'v2-qp-slot is-empty' }));
-      continue;
+  const addSlots = (kind: 'active' | 'waiting', title: string, rows: BuildQueueModel['rows'], size: number) => {
+    list.append(el('p', { className: 'v2-qp-sub', textContent: `${title} ${rows.length}/${size}` }));
+    for (let i = 0; i < Math.max(size, rows.length); i += 1) {
+      const r = rows[i];
+      if (!r) {
+        list.append(el('div', { className: `v2-qp-slot is-${kind} is-empty` }));
+        continue;
+      }
+      const slot = el('div', { className: `v2-qp-slot is-${kind}` }, [
+        el('span', { className: 'v2-qp-name' }, [span(r.label), span(` ${r.level}`, 'v2-qp-lv')]),
+        span(r.time, `v2-qp-time${kind === 'active' ? ' is-green' : ''}`),
+        cancelButton(t(skin, 'cancelBuildSoon', '건설 취소는 준비 중입니다.'), handlers),
+      ]);
+      slot.dataset.building = r.id;
+      list.append(slot);
     }
-    const slot = el('div', { className: 'v2-qp-slot' }, [
-      el('span', { className: 'v2-qp-name' }, [span(r.label), span(` ${r.level}`, 'v2-qp-lv')]),
-      span(r.time, 'v2-qp-time is-green'),
-      cancelButton(t(skin, 'cancelBuildSoon', '건설 취소는 준비 중입니다.'), handlers),
-    ]);
-    slot.dataset.building = r.id;
-    list.append(slot);
-  }
+  };
+  addSlots('active', t(skin, 'buildActive', '진행'), m.rows, m.slots);
+  addSlots('waiting', t(skin, 'buildWaiting', '대기'), m.waiting, m.queueSlots);
   box.append(list);
   return overlay;
 }
