@@ -81,6 +81,18 @@
           "type": "number",
           "minimum": 1
         },
+        "unlockByCapitalLevel": {
+          "type": "object",
+          "propertyNames": {
+            "pattern": "^[1-9][0-9]*$"
+          },
+          "additionalProperties": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
         "note": {
           "type": "string"
         }

@@ -17,7 +17,16 @@
     "secondsBase": 10,
     "secondsLevelPow": 2,
     "costPerLevelMul": 1.6,
-    "note": "본성 건설은 동시에 slots 개까지 진행하고, queueSlots 개까지 대기한다(합 6, 대표 지시 2027-01-01). 대기 건설은 넣을 때 비용을 내고 앞 건설이 끝나는 시각에 넣은 순서대로 시작한다. 건설/업그레이드 시간(초) = secondsBase × 목표 레벨^secondsLevelPow(Lv.1 10초 · Lv.2 40초 · Lv.3 1분 30초 · Lv.5 4분 10초 · Lv.10 16분 40초 · Lv.20 1시간 6분 40초, 대표 요청 2026-12-26), 비용 = map.json cost × costPerLevelMul^(목표 레벨-1). 건물 레벨은 거점 레벨을 넘을 수 없다(거점 = 모든 건물 레벨의 상한, map.json capital.effect)."
+    "unlockByCapitalLevel": {
+      "1": ["barn", "warehouse", "barracks"],
+      "2": ["drill", "castleWall"],
+      "3": ["research", "hospital"],
+      "4": ["smithy", "watchtower"],
+      "5": ["heroHall", "frontier"],
+      "6": ["embassy"],
+      "7": ["unionMarket"]
+    },
+    "note": "새 건물은 거점 레벨이 unlockByCapitalLevel 에 닿아야 지을 수 있다(대표 지시 2027-01-01, 건물별 레벨은 설계값). 이미 지은 건물은 해금과 상관없이 거점 레벨까지 올린다. 본성 건설은 동시에 slots 개까지 진행하고, queueSlots 개까지 대기한다(합 6, 대표 지시 2027-01-01). 대기 건설은 넣을 때 비용을 내고 앞 건설이 끝나는 시각에 넣은 순서대로 시작한다. 건설/업그레이드 시간(초) = secondsBase × 목표 레벨^secondsLevelPow(Lv.1 10초 · Lv.2 40초 · Lv.3 1분 30초 · Lv.5 4분 10초 · Lv.10 16분 40초 · Lv.20 1시간 6분 40초, 대표 요청 2026-12-26), 비용 = map.json cost × costPerLevelMul^(목표 레벨-1). 건물 레벨은 거점 레벨을 넘을 수 없다(거점 = 모든 건물 레벨의 상한, map.json capital.effect)."
   },
   "recruit": {
     "minutesPerSoldier": 3,

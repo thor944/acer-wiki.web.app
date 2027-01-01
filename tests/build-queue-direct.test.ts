@@ -23,12 +23,18 @@ function started(): GameState {
   ensurePolitics(state);
   return state;
 }
+/** 건물 해금(거점 레벨별)과 상관없이 대기열만 보는 상태. */
+function builder(): GameState {
+  const state = started();
+  state.buildings.find((b) => b.id === 'capital')!.level = 7;
+  return state;
+}
 const fill = (s: GameState, ids = SIX) => ids.forEach((id) => expect(startConstruction(s, id)).toEqual({ ok: true, reason: null }));
 const active = (s: GameState) => activeBuilds(s).map((b) => b.id).sort();
 
 describe('건설 슬롯: 진행 3 + 대기 3', () => {
   it('3개는 바로 짓고 다음 3개는 대기, 7번째는 막힌다', () => {
-    const s = started();
+    const s = builder();
     fill(s);
     expect(active(s)).toEqual([...SIX.slice(0, 3)].sort());
     expect(s.buildQueue).toEqual(SIX.slice(3));
@@ -40,7 +46,7 @@ describe('건설 슬롯: 진행 3 + 대기 3', () => {
   });
 
   it('대기에 넣을 때 비용을 한 번만 내고, 시작할 때 다시 내지 않는다', () => {
-    const s = started();
+    const s = builder();
     fill(s, SIX.slice(0, 3));
     const wood = s.resources.wood;
     const cost = canBuild(s, 'smithy').cost.wood ?? 0;
@@ -53,14 +59,14 @@ describe('건설 슬롯: 진행 3 + 대기 3', () => {
   });
 
   it('진행·대기 중인 건물은 다시 넣을 수 없다', () => {
-    const s = started();
+    const s = builder();
     fill(s, SIX.slice(0, 4));
     expect(canBuild(s, 'barracks').reason).toBe('이미 건설 중입니다');
     expect(canBuild(s, 'smithy').reason).toBe('이미 건설 대기 중입니다');
   });
 
   it('앞 건설이 끝난 시각에 넣은 순서대로 이어서 시작한다', () => {
-    const s = started();
+    const s = builder();
     fill(s);
     const ends = ['barracks', 'warehouse', 'barn'].map((id, i) => {
       const b = s.buildings.find((x) => x.id === id)!;
@@ -79,7 +85,7 @@ describe('건설 슬롯: 진행 3 + 대기 3', () => {
   });
 
   it('한 번에 오래 지나도 6개가 모두 끝난다', () => {
-    const s = started();
+    const s = builder();
     fill(s);
     advanceTime(s, 30);
     expect(activeBuilds(s)).toHaveLength(0);
@@ -87,14 +93,14 @@ describe('건설 슬롯: 진행 3 + 대기 3', () => {
   });
 
   it('세이브에 대기열이 이어지고, 대기열이 없는 예전 세이브도 그대로 짓는다', () => {
-    const s = started();
+    const s = builder();
     fill(s);
     const loaded = deserializeState(serializeState(s))!;
     expect(loaded.buildQueue).toEqual(SIX.slice(3));
     advanceTime(loaded, 30);
     for (const id of SIX) expect(buildingLevel(loaded, id)).toBe(1);
 
-    const old = started();
+    const old = builder();
     expect('buildQueue' in old).toBe(false);
     fill(old, ['barracks']);
     const oldLoaded = deserializeState(serializeState(old))!;
@@ -103,7 +109,7 @@ describe('건설 슬롯: 진행 3 + 대기 3', () => {
   });
 
   it('화면: 팝업은 진행 3줄 + 대기 3줄, 개수 배지는 6, 건물 창은 대기 안내', () => {
-    const s = started();
+    const s = builder();
     fill(s, SIX.slice(0, 3));
     expect(upgradeSection(s, 'smithy')).toMatchObject({ ok: true, note: '지금 누르면 대기열에 들어갑니다' });
     fill(s, SIX.slice(3));

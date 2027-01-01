@@ -5,6 +5,8 @@ import {
   armyCap,
   buildingDef,
   buildingLevel,
+  buildingUnlockLevel,
+  capitalLevel,
   canBuild,
   canRecruit,
   recruitCost,
@@ -275,11 +277,13 @@ export interface BuildListEntry {
   seconds: number;
   /** 누른 빈 부지가 이 건물의 자리인가 */
   here: boolean;
+  /** 해금에 필요한 거점 레벨(이미 열렸으면 null) */
+  unlockAt: number | null;
 }
 
 /**
  * 빈 부지를 누르면 뜨는 `건물 목록`: 아직 짓지 않은(레벨 0, 건설 중 아님) 마당 건물.
- * 누른 칸이 자리인 건물을 맨 앞에, 지을 수 있는 건물을 그다음에 둔다. 싱글모드 범위 밖 건물은 뺀다.
+ * 누른 칸이 자리인 건물을 맨 앞에, 지을 수 있는 건물을 그다음에, 아직 해금되지 않은 건물은 해금 레벨 순으로 끝에 둔다. 싱글모드 범위 밖 건물은 뺀다.
  */
 export function buildListEntries(state: GameState, cell: number | null = null): BuildListEntry[] {
   const entries: BuildListEntry[] = [];
@@ -295,9 +299,10 @@ export function buildListEntries(state: GameState, cell: number | null = null): 
       lines: costLines(state, check.cost),
       seconds: check.minutes * 60,
       here: cell !== null && castleCellOf(id) === cell,
+      unlockAt: capitalLevel(state) < buildingUnlockLevel(id) ? buildingUnlockLevel(id) : null,
     });
   }
-  const rank = (e: BuildListEntry): number => (e.here ? 0 : e.ok ? 1 : 2);
+  const rank = (e: BuildListEntry): number => (e.here ? 0 : e.ok ? 1 : 2 + (e.unlockAt ?? 0));
   return entries.map((e, i) => ({ e, i })).sort((a, b) => rank(a.e) - rank(b.e) || a.i - b.i).map(({ e }) => e);
 }
 

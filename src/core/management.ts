@@ -160,6 +160,12 @@ export function buildMinutes(state: GameState, targetLevel: number): number {
   return buildDurationMinutes(targetLevel, mul);
 }
 
+/** 그 건물을 새로 지을 수 있게 되는 거점 레벨(management.json build.unlockByCapitalLevel). 표에 없으면 1. */
+export function buildingUnlockLevel(id: string): number {
+  for (const [level, ids] of Object.entries(MGMT.build.unlockByCapitalLevel ?? {})) if (ids.includes(id)) return Number(level);
+  return 1;
+}
+
 export interface BuildCheck {
   ok: boolean;
   reason: string | null;
@@ -196,6 +202,8 @@ export function canBuild(state: GameState, id: string): BuildCheck {
   if (isConstructing(building)) return { ...base, reason: '이미 건설 중입니다' };
   if (state.buildQueue?.includes(id)) return { ...base, reason: '이미 건설 대기 중입니다' };
   if (building.level >= maxLevel) return { ...base, reason: '최대 레벨입니다' };
+  const unlockAt = buildingUnlockLevel(id);
+  if (building.level < 1 && capitalLevel(state) < unlockAt) return { ...base, reason: `거점 Lv.${unlockAt} 필요` };
   if (rule?.kind !== 'core' && targetLevel > capitalLevel(state)) {
     return { ...base, reason: `거점 Lv.${targetLevel} 필요` };
   }

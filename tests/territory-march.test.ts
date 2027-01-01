@@ -296,6 +296,7 @@ describe('본성 마당', () => {
     // 짓기 전에는 빈 터, 짓기 시작하면 자기 자리에 선다.
     const drillCell = castleCellOf('drill')!;
     expect(castleBuildingAt(state, drillCell)).toBeNull();
+    state.buildings.find((b) => b.id === 'capital')!.level = 2;
     expect(startConstruction(state, 'drill')).toEqual({ ok: true, reason: null });
     syncCastleLayout(state);
     expect(castleBuildingAt(state, drillCell)).toBe('drill');
@@ -308,12 +309,15 @@ describe('본성 마당', () => {
     const capital = capitalIndex(state);
     // 숲·구릉 거점이면 지형 방어와 곱으로 겹치므로 성벽 몫만 보게 평지로 둔다.
     state.tiles[capital].terrain = 'plain';
+    expect(canBuild(state, 'castleWall').reason).toBe('거점 Lv.2 필요');
+    state.buildings.find((b) => b.id === 'capital')!.level = 2;
     expect(canBuild(state, 'castleWall').ok).toBe(true);
     const before = playerDefenseBonus(state, state.tiles[capital]);
     startConstruction(state, 'castleWall');
     advanceTime(state, 60);
     expect(playerDefenseBonus(state, state.tiles[capital])).toBeCloseTo(Math.min(0.8, before + 0.02), 5);
-    expect(canBuild(state, 'castleWall').reason).toBe('거점 Lv.2 필요');
+    state.buildings.find((b) => b.id === 'castleWall')!.level = 2;
+    expect(canBuild(state, 'castleWall').reason).toBe('거점 Lv.3 필요');
   });
 
   it('건물 화면에서 바로 지은 건물도, 예전 세이브의 직접 고른 칸도 고정 자리로 간다', () => {
