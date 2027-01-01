@@ -111,18 +111,35 @@ function overlay(kind: string, label: string, close: () => void, banner = false)
   return { root, frame };
 }
 
-/** 유닛 줄: 병종 그림 + 붉은 체력 띠(+ 수). */
+/** 한 줄에 그리는 병사 그림 수(부대 정원 20명). 넘는 인원은 `+n` 으로 적는다. */
+export const UNIT_FIGURES = 20;
+
+/** 유닛 줄: 병사 1명 = 그림 1개(대표님 제보 2027-01-02: 6명을 모집했는데 그림이 하나뿐). 많으면 겹쳐 선다. */
 export function unitRow(skin: Skin, units: readonly TroopStack[]): HTMLElement {
   const row = el('div', { className: 'aw-units' });
-  for (const u of units) {
-    const cell = el('span', { className: 'aw-unit', title: `Lv.${u.level} ×${u.count}` });
-    cell.dataset.soldier = u.soldierId;
-    const img = unitThumb(soldierSpriteUrl(skin, u.soldierId), 'aw-unit-art v2-sprite', spriteScale(skin, soldierSpriteKey(u.soldierId)));
-    cell.append(img ?? span(u.soldierId.slice(0, 1), 'aw-unit-glyph'), el('i', { className: 'aw-unit-hp' }));
-    if (u.count > 1) cell.append(span(String(u.count), 'aw-unit-count'));
-    row.append(cell);
-  }
+  let room = UNIT_FIGURES;
+  let hidden = 0;
+  units.forEach((u, i) => {
+    // 뒤에 남은 병종도 한 명씩은 보이게 자리를 남긴다.
+    const shown = Math.max(0, Math.min(u.count, room - (units.length - 1 - i)));
+    room -= shown;
+    hidden += u.count - shown;
+    for (let n = 0; n < shown; n += 1) {
+      const cell = el('span', { className: 'aw-unit', title: `Lv.${u.level} ×${u.count}` });
+      cell.dataset.soldier = u.soldierId;
+      const img = unitThumb(soldierSpriteUrl(skin, u.soldierId), 'aw-unit-art v2-sprite', spriteScale(skin, soldierSpriteKey(u.soldierId)));
+      cell.append(img ?? span(u.soldierId.slice(0, 1), 'aw-unit-glyph'), el('i', { className: 'aw-unit-hp' }));
+      row.append(cell);
+    }
+  });
+  if (hidden > 0) row.append(span(`+${hidden}`, 'aw-unit-more'));
   return row;
+}
+
+/** 팀 이름 옆 병력 수(`8명`). 병력이 없는 카드(적 진격 등)는 null. */
+function headcount(skin: Skin, units: readonly TroopStack[]): HTMLElement[] {
+  const total = units.reduce((n, u) => n + u.count, 0);
+  return total > 0 ? [span(`${total}${t(skin, 'personCount', '명')}`, 'aw-total')] : [];
 }
 
 function cornerLink(text: string, index: number | null, focus: (i: number) => void): HTMLElement {
@@ -160,7 +177,7 @@ function dispatchCard(skin: Skin, c: DispatchCardModel, h: DispatchWindowHandler
   const box = el('span', { className: 'aw-check' });
   if (c.order !== null) box.textContent = String(c.order);
   card.append(
-    el('div', { className: 'aw-card-top' }, [el('span', { className: 'aw-card-name' }, [box, span(c.name, 'aw-name')]), cornerLink(c.place, c.placeIndex, h.focus), art('pin', 'aw-pin')]),
+    el('div', { className: 'aw-card-top' }, [el('span', { className: 'aw-card-name' }, [box, span(c.name, 'aw-name'), ...headcount(skin, c.units)]), cornerLink(c.place, c.placeIndex, h.focus), art('pin', 'aw-pin')]),
     unitRow(skin, c.units),
   );
   const line = el('div', { className: 'aw-card-bottom' });
@@ -249,7 +266,7 @@ interface TeamHandlers {
 function teamCardNode(skin: Skin, c: TeamCardModel, h: TeamHandlers, rename: boolean): HTMLElement {
   const card = el('article', { className: `aw-card aw-tcard is-${c.statusId}` });
   card.dataset.troop = c.id;
-  const name = el('span', { className: 'aw-card-name' }, [span(c.name, 'aw-name')]);
+  const name = el('span', { className: 'aw-card-name' }, [span(c.name, 'aw-name'), ...headcount(skin, c.units)]);
   if (rename) {
     const label = t(skin, 'renameSoon', '팀 이름 바꾸기는 준비 중입니다.');
     const pen = btn('aw-rename', label, () => h.soon(label), [art('pencil', 'aw-pencil')]);

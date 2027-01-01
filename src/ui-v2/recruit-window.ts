@@ -321,7 +321,7 @@ export function buildRecruitWindow(ctx: PanelContext, handlers: RecruitWindowHan
   body.dataset.squad = String(m.squad);
 
   // 군대 선택
-  const cards = el('div', { className: 'rw-cards' });
+  const cards = el('div', { className: `rw-cards${m.cards.length > 3 ? ' is-many' : ''}` });
   for (const card of m.cards) cards.append(armyCard(skin, card, handlers));
   body.append(sectionHead(t(skin, 'armySelect', '군대 선택'), undefined, `${m.armyUsed}/${m.armyCap}`), cards);
 
