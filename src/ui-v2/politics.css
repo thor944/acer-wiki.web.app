@@ -112,7 +112,9 @@
   min-width: calc(var(--u) * 70);
   height: calc(var(--u) * 28);
   padding: 0 calc(var(--u) * 4);
+  justify-content: center;
   line-height: 1.1;
+  text-align: center;
   white-space: nowrap;
   border: calc(var(--u) * 2) solid #5a3831;
   border-radius: calc(var(--u) * 3);
@@ -357,6 +359,40 @@
   display: inline-flex;
   gap: calc(var(--u) * 3);
   margin-left: auto;
+}
+
+/* 영주 행: 이름·수치 한 줄, 버튼 네 개는 아랫줄. 한 줄에 몰면 좁아져 글자가 한 자씩 세로로 꺾인다. */
+.is-lords .v2-pol-row {
+  flex-wrap: wrap;
+  row-gap: calc(var(--u) * 4);
+}
+
+.is-lords .v2-pol-name {
+  flex: 1 0 auto;
+}
+
+.is-lords .v2-pol-cell.is-faction {
+  margin-left: 0;
+}
+
+.v2-pol-name,
+.v2-pol-cell,
+.v2-pol-mark {
+  white-space: nowrap;
+}
+
+.is-lords .v2-pol-acts {
+  flex: 1 0 100%;
+  margin-left: 0;
+}
+
+.v2-root .is-lords .v2-pol-row .v2-pol-btn {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.is-lords .v2-pol-tags {
+  padding-left: 0;
 }
 
 .v2-pol-acts .v2-pol-btn:disabled {
