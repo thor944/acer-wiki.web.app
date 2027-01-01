@@ -269,6 +269,33 @@ export interface HospitalState {
 }
 
 /** 연구소 정책 연구 1건(management.json policy). */
+/** 위탁 경로의 한 지점. owner = 찍을 때의 땅 주인(달라지면 멈춘다). */
+export interface DelegationTarget {
+  index: number;
+  owner: string | null;
+}
+
+/** 군대 위탁 대기열 하나(core/delegation.ts). */
+export interface DelegationQueue {
+  /** 팀(병종 id, 최대 5) */
+  teams: string[];
+  /** 경로(찍은 순서, 최대 6) */
+  targets: DelegationTarget[];
+  /** 지금 향하는 지점 번호(0부터) */
+  step: number;
+  running: boolean;
+  /** 지금 지점으로 출정해 결과를 기다리는 중 */
+  sent: boolean;
+  /** 지금 지점을 다시 친 횟수(내구도가 남았을 때) */
+  retries: number;
+  /** 고급 설정: 위탁으로 얻은 보물상자 자동 수령 */
+  autoChest: boolean;
+  /** 지금 상태 한 줄(기다리는 이유·멈춘 이유) */
+  note: string | null;
+  /** 기록(최근 것부터) */
+  records: { at: number; text: string; index?: number; won?: boolean }[];
+}
+
 export interface PolicyResearchState {
   /** 정책 id(내정으로 반포한 것) */
   id: string;
@@ -672,6 +699,8 @@ export interface GameState {
   market?: MarketState;
   /** 랜덤 돌림판. 예전 세이브에는 없다(아직 안 돌린 것으로 본다). */
   wheel?: WheelState;
+  /** 군대 위탁 대기열(최대 3개). 예전 세이브에는 없다(처음 쓸 때 만든다). */
+  delegation?: DelegationQueue[];
   /** 공동 공격 목록(진행 중·최근 결판). 없는 예전 세이브는 빈 목록 */
   jointAttacks?: JointAttack[];
   /** 동맹별 다음 공동 공격 요청 가능 시각(게임 분) */

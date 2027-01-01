@@ -1018,6 +1018,8 @@ export interface TerritorySpec {
     nearCapital?: { radius: number; speedMul: number };
     /** 거점이 아닌 한 영토에 동시에 들어갈 수 있는 공격·수비 팀 수(거점은 무제한) */
     teamsPerTile?: { attack: number; defense: number; note?: string };
+    /** 군대 위탁 대기열: 대기열 수 · 팀 수 · 경로 지점 수 · 내구도가 남은 땅 재공격 횟수 · 기록 수 */
+    delegation: { queues: number; teams: number; points: number; retries: number; records: number; note?: string };
     note?: string;
   };
 }

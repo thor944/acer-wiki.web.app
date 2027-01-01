@@ -1,3 +1,4 @@
+import { withDelegationPaused } from './delegation';
 import { advanceSeconds, advanceTime } from './game';
 import { storageCapFor } from './management';
 import { nowSec } from './march';
@@ -69,6 +70,11 @@ function territory(state: GameState): number {
 
 /** 비운 시간만큼 게임을 진행하고 요약을 돌려준다. 진행할 것이 없으면 null. */
 export function settleOffline(state: GameState, seconds: number): OfflineSummary | null {
+  // 위탁 대기열도 비운 동안에는 새로 출정하지 않는다(돌아오면 이어서 간다).
+  return withDelegationPaused(() => settle(state, seconds));
+}
+
+function settle(state: GameState, seconds: number): OfflineSummary | null {
   const total = Math.max(0, Math.floor(Number.isFinite(seconds) ? seconds : 0));
   if (total <= 0 || state.phase !== 'playing' || state.victory.result) return null;
 
