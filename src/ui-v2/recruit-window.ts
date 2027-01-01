@@ -17,7 +17,7 @@
 import { specs } from '../spec';
 import { armyCap } from '../core/management';
 import { draftPicksLeft } from '../core/draft';
-import { armyTabs, canAddArmy, releaseView, fmtCountdown, recruitPlan, recruitQueueView, soldierSlots, suggestedRecruitCount } from '../core/recruit-view';
+import { armyTabs, canAddArmy, releaseView, fmtCountdown, recruitPlan, recruitQueueView, soldierSlots, maxRecruitCount, DEFAULT_RECRUIT_COUNT } from '../core/recruit-view';
 import type { GameState } from '../core/types';
 import { parsePixelArt, pixelArtSvg } from '../skins/assets/pixel';
 import { soldierName, soldierSpriteKey, soldierSpriteUrl, spriteScale, t, type Skin } from '../skins';
@@ -100,6 +100,10 @@ export interface RecruitWindowModel {
   /** 부대 실루엣(최대 3): 채워진 수만큼 병종 그림, 나머지는 빈 실루엣 */
   silhouettes: (string | null)[];
   cost: { food: string; population: string; time: string; short: boolean };
+  /** 모집 수(1명 단위)와 한 번 모집 상한, [최대]를 눌렀을 때의 수 */
+  count: number;
+  countMax: number;
+  countFill: number;
   action: string | null;
   canRecruit: boolean;
   reason: string | null;
@@ -147,13 +151,14 @@ export function recruitWindowModel(skin: Skin, state: GameState): RecruitWindowM
   const filled = squadState ? Math.min(3, Math.ceil((squadState.count / Math.max(1, tabs[squad as number]?.cap ?? 1)) * 3)) : 0;
   const silhouettes = [0, 1, 2].map((i) => (squadState && i < filled ? squadState.soldierId : null));
 
+  let count = DEFAULT_RECRUIT_COUNT;
   let cost = { food: '-', population: '-', time: '-', short: false };
   let action: string | null = null;
   let canRecruit = false;
   let reason: string | null = null;
   let free = false;
   if (soldierId) {
-    const count = recruitUi.count ?? suggestedRecruitCount(state, typeof squad === 'number' ? squad : null);
+    count = recruitUi.count ?? DEFAULT_RECRUIT_COUNT;
     const plan = recruitPlan(state, soldierId, count);
     const food = plan.lines.find((l) => l.key === 'food');
     cost = {
@@ -191,6 +196,9 @@ export function recruitWindowModel(skin: Skin, state: GameState): RecruitWindowM
     slots,
     silhouettes,
     cost,
+    count,
+    countMax: specs.management.recruit.batchMax,
+    countFill: maxRecruitCount(state, typeof squad === 'number' ? squad : null),
     action,
     canRecruit,
     reason,
@@ -367,6 +375,21 @@ export function buildRecruitWindow(ctx: PanelContext, handlers: RecruitWindowHan
       ]),
       el('div', { className: 'rw-cost-row' }, [el('span', { className: 'rw-cost' }, [icon('hourglass', 'v2-px'), span(m.cost.time, 'rw-cost-num')])]),
     ]);
+    // 1명 단위 수량: − n명 + · 최대
+    const step = (text: string, aria: string, next: number, off: boolean, cls = 'hw-step') => {
+      const b = el('button', { className: cls, type: 'button', textContent: text });
+      b.dataset.action = `rui:count:${next}`;
+      b.setAttribute('aria-label', aria);
+      b.disabled = off || !m.soldierId;
+      b.addEventListener('click', () => handlers.act(`rui:count:${next}`));
+      return b;
+    };
+    const amount = el('div', { className: 'hw-stepper rw-stepper' }, [
+      step('−', t(skin, 'recruitLess', '1명 줄이기'), m.count - 1, m.count <= 1),
+      span(`${m.count}${t(skin, 'personCount', '명')}`, 'hw-count'),
+      step('+', t(skin, 'recruitMore', '1명 늘리기'), m.count + 1, m.count >= m.countMax),
+      step(t(skin, 'max', '최대'), `${t(skin, 'max', '최대')} ${m.countFill}${t(skin, 'personCount', '명')}`, m.countFill, m.count === m.countFill, 'hw-step rw-max'),
+    ]);
     const go = el('button', { className: `rw-go${m.free ? ' is-free' : ''}`, type: 'button', textContent: m.free ? t(skin, 'freeRecruit', '무료 모집') : t(skin, 'recruit', '모집') });
     if (m.action) go.dataset.action = m.action;
     if (!m.canRecruit || !m.action) {
@@ -376,7 +399,7 @@ export function buildRecruitWindow(ctx: PanelContext, handlers: RecruitWindowHan
       const action = m.action;
       go.addEventListener('click', () => handlers.act(action));
     }
-    box.append(el('div', { className: 'rw-cost-wrap' }, [costs, go]));
+    box.append(el('div', { className: 'rw-cost-wrap' }, [costs, el('div', { className: 'rw-go-col' }, [amount, go])]));
     body.append(box);
   }
 

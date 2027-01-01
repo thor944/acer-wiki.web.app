@@ -1,6 +1,7 @@
 import { specs } from '../spec';
 import { advanceTime, canClaim, chooseStart, createGame } from './game';
 import { startAttackMarch, startClaimMarch } from './march';
+import { econ } from './economy';
 import { tileGuards, tileLevel } from './territory';
 
 /** 봇이 영토 레벨을 얼마나 꺼리는가(점수 = 유적까지 거리×10 + 레벨×이 값). */
@@ -105,7 +106,7 @@ function frontierToward(state: GameState): { index: number; enemy: boolean } | n
 function strengthenArmy(state: GameState): void {
   const barracks = state.buildings.find((b) => b.id === 'barracks');
   if (barracks && barracks.level < 1 && canBuild(state, 'barracks').ok) startConstruction(state, 'barracks');
-  if (canRecruit(state, 'long_spear', 4).ok && state.resources.food > 400) recruitSoldiers(state, 'long_spear', 4);
+  if (canRecruit(state, 'long_spear', 4).ok && state.resources.food > econ(400)) recruitSoldiers(state, 'long_spear', 4);
   const reserve = state.reserve.find((s) => s.soldierId === 'long_spear');
   if (reserve && reserve.count > 0) {
     const squad = state.army.find((s) => s.soldierId === 'long_spear');
@@ -113,22 +114,22 @@ function strengthenArmy(state: GameState): void {
     if (room > 0) deploySquad(state, 'long_spear', Math.min(room, reserve.count));
   }
   for (const id of ['capital', 'warehouse', 'barn']) {
-    if (canBuild(state, id).ok && state.resources.wood > 900) startConstruction(state, id);
+    if (canBuild(state, id).ok && state.resources.wood > econ(900)) startConstruction(state, id);
   }
   // 병원: 군영 다음으로 짓고, 부상병은 식량이 넉넉할 때 치료한다.
-  if (hospitalLevel(state) < 1 && (barracks?.level ?? 0) >= 1 && canBuild(state, 'hospital').ok && state.resources.wood > 900) {
+  if (hospitalLevel(state) < 1 && (barracks?.level ?? 0) >= 1 && canBuild(state, 'hospital').ok && state.resources.wood > econ(900)) {
     startConstruction(state, 'hospital');
   }
   for (const stack of [...hospitalOf(state).wounded]) {
     const count = Math.min(specs.management.hospital.batchMax, stack.count);
-    if (state.resources.food > 400 && canHeal(state, stack.soldierId, stack.level, count).ok) startHeal(state, stack.soldierId, stack.level, count);
+    if (state.resources.food > econ(400) && canHeal(state, stack.soldierId, stack.level, count).ok) startHeal(state, stack.soldierId, stack.level, count);
   }
   // 내정: 열린 정책 칸이 있으면 첫 후보를 반포한다.
   const offer = ensureGovernanceOffer(state);
   if (offer.length > 0) proclaimPolicy(state, offer[0]);
   // 관청: 반포한 정책이 생기면 짓고(레벨은 거점을 따라 올린다), 연구할 수 있는 첫 정책을 연구한다.
   const enacted = (state.governance?.slots ?? []).filter((id): id is string => !!id);
-  if (enacted.length > 0 && canBuild(state, 'research').ok && state.resources.wood > 900) startConstruction(state, 'research');
+  if (enacted.length > 0 && canBuild(state, 'research').ok && state.resources.wood > econ(900)) startConstruction(state, 'research');
   const next = enacted.find((id) => canResearchPolicy(state, id).ok);
   if (next) startPolicyResearch(state, next);
 }
@@ -138,7 +139,7 @@ export function autoplayStep(state: GameState, skill: number): void {
   // ② 유적 건설(높은 레벨부터)
   // 한 곳에 집중한다(가장 높은 유적), 남는 자원이 넉넉하면 두 번째 유적도 올린다.
   const owned = ruinsOf(state, state.playerId).sort((a, b) => b.level - a.level || a.index - b.index);
-  owned.slice(0, state.resources.wood > 1500 ? 2 : 1).forEach((ruin) => {
+  owned.slice(0, state.resources.wood > econ(1500) ? 2 : 1).forEach((ruin) => {
     if (canBuildRuin(state, ruin.index).ok) buildRuin(state, ruin.index);
   });
   // ④ 병력

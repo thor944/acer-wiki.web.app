@@ -383,7 +383,7 @@ export function createGame(
     clockMinutes: 0,
     phase: 'choose-start',
     startCandidates,
-    // 위키 확인: 게임 시작 시 장창 2마리를 준다.
+    // 시작 지급은 창병(장창) 2명뿐이다(모든 난이도, 대표 지시 2027-01-01).
     army: [{ soldierId: 'long_spear', level: 1, count: difficulty.playerBonus.startSoldiers, heroId: null, equipmentIds: [] }],
     reserve: [],
     // 거점은 시작과 함께 Lv.1 로 서 있고, 나머지 건물은 미건설(0)이다.
