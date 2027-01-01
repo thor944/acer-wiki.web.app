@@ -3,13 +3,11 @@
  *
  * - 병사 상태 창: 초상·이름·병과·레벨 · 능력치 6칸(체력·분노·이동·공격·사거리·식량 유지비) · 스킬 · 장비 · 소속 군대 · [훈련][경험치 두루마리]
  * - 해제할 병사 선택: 후보 3명 · 무료 초기화 · 고른 병사의 레벨별 능력치(◁ ▷) · 행군 속도 · 비용 계수 · 평가(별)
- * - 점령 성공: 새 땅이 늘린 시간당 생산량 + 받은 보물상자
  *
  * 수치는 모두 `data/specs`(soldiers.json) · `src/core` 결과를 그대로 쓴다.
  */
 import { specs } from '../spec';
 import { canRerollDraft, canPickDraft } from '../core/draft';
-import { hourlyProductionOf } from '../core/game';
 import { canTrain, canTrainWithScroll, equipmentDef, equipmentFor, squadCap, trainingOf } from '../core/management';
 import { releaseView, soldierDetail, soldierScore } from '../core/recruit-view';
 import type { GameState } from '../core/types';
@@ -247,34 +245,4 @@ export function releaseBoxModel(skin: Skin, state: GameState, selected: number |
     pick: pick ? { ok: pick.ok, reason: pick.reason, action: `draft:pick:${pickIndex}` } : { ok: false, reason: null, action: null },
     empty: view.choices.length === 0 ? t(skin, 'draftNeedBarracksShort', '군영을 건설하면 해제할 병사 후보가 나옵니다.') : null,
   };
-}
-
-// ── 점령 성공 ──
-
-export interface CaptureGainModel {
-  index: number;
-  lines: { resource: 'food' | 'wood' | 'stone'; text: string }[];
-  chest: boolean;
-}
-
-/** 점령한 칸이 늘린 시간당 생산량: 그 칸을 뺀 생산량과 비교한다(상태는 바꾸지 않고 되돌린다). */
-export function captureGainModel(skin: Skin, state: GameState, index: number): CaptureGainModel {
-  const tile = state.tiles[index];
-  const now = hourlyProductionOf(state);
-  let before = now;
-  if (tile && tile.owner === state.playerId) {
-    const owner = tile.owner;
-    tile.owner = null;
-    try {
-      before = hourlyProductionOf(state);
-    } finally {
-      tile.owner = owner;
-    }
-  }
-  const hour = t(skin, 'hourShort', '시간');
-  const lines = (['food', 'wood', 'stone'] as const)
-    .map((resource) => ({ resource, gain: Math.round((now[resource] ?? 0) - (before[resource] ?? 0)) }))
-    .filter((x) => x.gain !== 0)
-    .map((x) => ({ resource: x.resource, text: `${x.gain > 0 ? '+' : ''}${x.gain}/${hour}` }));
-  return { index, lines, chest: (state.chests ?? []).some((c) => c.index === index && !c.opened) };
 }

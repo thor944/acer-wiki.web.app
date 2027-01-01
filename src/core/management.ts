@@ -245,7 +245,7 @@ export function startConstruction(state: GameState, id: string): ActionResult {
 }
 
 /** 진행 슬롯이 비었으면 대기 건설을 넣은 순서대로 `at`(게임 분)에 시작한다. 시간은 시작할 때의 정책으로 계산한다. */
-function startQueuedBuilds(state: GameState, at: number): void {
+export function startQueuedBuilds(state: GameState, at: number): void {
   while (state.buildQueue?.length && activeBuilds(state).length < MGMT.build.slots) {
     const building = buildingOf(state, state.buildQueue.shift()!);
     const minutes = buildMinutes(state, building.level + 1);

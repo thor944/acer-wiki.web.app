@@ -22,11 +22,6 @@
   display: none;
 }
 
-/* 점령 성공 창이 전투 결과 카드 위에 겹쳐 뜨면 결과 카드는 잠시 숨긴다(점령 창을 닫으면 다시 보인다). */
-.v2-battle:has(~ .v2-capture-overlay) .bs-result {
-  visibility: hidden;
-}
-
 .bs-field {
   position: absolute;
   top: calc(var(--u) * 150);

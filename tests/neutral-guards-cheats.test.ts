@@ -1,13 +1,14 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { cheatFillStamina, cheatFinishAll, cheatGive, cheatGiveMany, cheatResetWheel, cheatResources, CHEAT_MAX_AMOUNT } from '../src/core/cheats';
+import { cheatBuildingMax, cheatBuildings, cheatFillStamina, cheatFinishAll, cheatGive, cheatGiveMany, cheatMaxAll, cheatResetWheel, cheatResources, cheatSetBuilding, cheatSetSoldiers, cheatSoldierMax, CHEAT_MAX_AMOUNT } from '../src/core/cheats';
 import { defenderSide } from '../src/core/combat';
 import { advanceTime, autoStart, claimTile, createGame } from '../src/core/game';
 import { spendStamina, staminaMax, staminaNow } from '../src/core/lands';
-import { recruitSoldiers, startConstruction, storageCapFor } from '../src/core/management';
+import { activeBuilds, buildingLevel, queuedBuilds, recruitSoldiers, startConstruction, storageCapFor, trainSquad } from '../src/core/management';
 import { deserializeState, serializeState } from '../src/core/save';
 import { tileGuards, tileLevel } from '../src/core/territory';
 import type { GameState } from '../src/core/types';
+import { maxGrade } from '../src/core/talents';
 import { spinWheel, wheelSpinsLeft } from '../src/core/wheel';
 import { specs } from '../src/spec';
 import { getSkin } from '../src/skins';
@@ -133,6 +134,93 @@ describe('치트 규칙', () => {
 
   it('시작 지점을 고르기 전에는 쓸 수 없다', () => {
     expect(cheatGive(createGame('easy', 4242), 'food', 10).ok).toBe(false);
+  });
+});
+
+describe('치트 레벨 지정', () => {
+  it('건물 하나 또는 전부를 고른 레벨로 바꾸고, 그 건물의 진행·대기 건설은 없앤다', () => {
+    const state = started();
+    Object.assign(state.resources, { food: 1e5, wood: 1e5, stone: 1e5, iron: 1e5 });
+    state.buildings.find((b) => b.id === 'capital')!.level = 7;
+    for (const id of ['barn', 'warehouse', 'barracks', 'drill']) expect(startConstruction(state, id).ok).toBe(true);
+    expect(queuedBuilds(state).map((b) => b.id)).toEqual(['drill']);
+    expect(cheatSetBuilding(state, 'barn', 9).ok).toBe(true);
+    expect(buildingLevel(state, 'barn')).toBe(9);
+    // 빈 진행 칸에서 대기하던 건설이 이어서 시작된다.
+    expect(queuedBuilds(state)).toHaveLength(0);
+    expect(activeBuilds(state).map((b) => b.id).sort()).toEqual(['barracks', 'drill', 'warehouse']);
+    expect(cheatSetBuilding(state, 'all', cheatBuildingMax('all')).ok).toBe(true);
+    for (const id of cheatBuildings()) expect(buildingLevel(state, id), id).toBe(20);
+    expect(activeBuilds(state)).toHaveLength(0);
+    for (const bad of [0, 21, 1.5, NaN]) expect(cheatSetBuilding(state, 'barn', bad).ok).toBe(false);
+    expect(cheatSetBuilding(state, 'nope', 3).ok).toBe(false);
+    expect(buildingLevel(state, 'barn')).toBe(20);
+  });
+
+  it('병사 레벨은 부대·예비를 함께 바꾸고 훈련을 없앤다. 병기는 그대로 1이다', () => {
+    const state = started();
+    state.freebies.train = 1;
+    state.buildings.find((b) => b.id === 'barracks')!.level = 20;
+    expect(trainSquad(state, 'long_spear').ok).toBe(true);
+    const stack = (soldierId: string, level: number, count: number) => ({ soldierId, level, count, heroId: null, equipmentIds: [] });
+    state.reserve = [stack('long_spear', 1, 3), stack('long_spear', 2, 4), stack('catapult', 1, 2)];
+    expect(cheatSetSoldiers(state, 'all', cheatSoldierMax()).ok).toBe(true);
+    expect(cheatSoldierMax()).toBe(6);
+    expect(state.army[0].level).toBe(6);
+    expect(state.reserve.map((s) => [s.soldierId, s.level, s.count])).toEqual([['long_spear', 6, 7], ['catapult', 1, 2]]);
+    expect(state.trainings).toHaveLength(0);
+    expect(cheatSetSoldiers(state, 'long_spear', 7).ok).toBe(false);
+    expect(cheatSetSoldiers(state, 'catapult', 2).ok).toBe(false);
+  });
+
+  it('모두 최대: 건물·병사·외부 영토·정책·영웅이 최대가 되고 저장·시간 경과 뒤에도 남는다', () => {
+    const state = started();
+    state.governance!.slots[0] = 'policy_006';
+    state.heroes.push({ id: 'hero_001', level: 1, acquiredAt: 0, grade: 0, redraws: 0, draws: 0, talents: [] });
+    const land = state.tiles.find((t) => t.owner === null && t.plot?.kind === 'crop' && t.plot.level === 2)!;
+    land.owner = state.playerId;
+    state.holdings.push({ index: land.index, garrison: [], buildings: [{ id: 'outpost', cell: 4, level: 1, buildEndsAt: null }, { id: 'farm', cell: 0, level: 1, buildEndsAt: null }] });
+    expect(cheatMaxAll(state).ok).toBe(true);
+    const loaded = deserializeState(serializeState(state))!;
+    advanceTime(loaded, 1);
+    expect(loaded.buildings.find((b) => b.id === 'capital')!.level).toBe(20);
+    expect(loaded.army[0].level).toBe(6);
+    expect(loaded.holdings[0].buildings.map((b) => b.level)).toEqual([5, 2]);
+    expect(loaded.policyResearch!.find((p) => p.id === 'policy_006')).toMatchObject({ level: specs.management.policy.maxLevel, researchingUntil: null });
+    expect(loaded.heroes[0].grade).toBe(maxGrade());
+  });
+
+  it('화면: 대상을 고르고 레벨을 적어 지정하거나 [최대]를 누른다. 숨김 상태면 막힌다', () => {
+    const state = started();
+    cheatAccess.open = false;
+    expect(runCheat(skin, state, 'maxall')!.ok).toBe(false);
+    cheatAccess.open = true;
+    Object.assign(cheatUi, { building: 'all', buildingLevel: '', soldier: 'all', soldierLevel: '' });
+    let last: ReturnType<typeof runCheat> = null;
+    const draw = () =>
+      panelFor('menu', { skin, state, settings: DEFAULT_UI_SETTINGS, skinId: 'korea', updateSettings: () => undefined, selectSkin: () => undefined, focusTile: () => undefined, act: (a) => void (last = runCheat(skin, state, a.split(':')[1], a.split(':')[2])) }, 'cheats').body;
+    const row = (id: string) => draw().querySelector<HTMLElement>(`[data-setting="${id}"]`)!;
+    const pick = (id: string, value: string) => {
+      const select = row(id).querySelector('select')!;
+      select.value = value;
+      select.dispatchEvent(new Event('change'));
+    };
+    pick('cheatBuilding', 'barracks');
+    const box = row('cheatBuilding');
+    const input = box.querySelector('input')!;
+    input.value = '12';
+    input.dispatchEvent(new Event('input'));
+    box.querySelector<HTMLButtonElement>('[data-action="cheat:bldset:set"]')!.click();
+    expect(last!.ok).toBe(true);
+    expect(buildingLevel(state, 'barracks')).toBe(12);
+    expect(buildingLevel(state, 'barn')).toBe(0);
+    row('cheatSoldier').querySelector<HTMLButtonElement>('[data-action="cheat:solset:set"]')!.click();
+    expect(last!.ok).toBe(false);
+    row('cheatSoldier').querySelector<HTMLButtonElement>('[data-action="cheat:solset:max"]')!.click();
+    expect(state.army[0].level).toBe(6);
+    row('cheatMaxAll').querySelector('button')!.click();
+    expect(buildingLevel(state, 'barn')).toBe(20);
+    cheatAccess.open = false;
   });
 });
 

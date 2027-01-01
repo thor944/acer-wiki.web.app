@@ -1,15 +1,15 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { chooseStart, createGame, hourlyProductionOf } from '../src/core/game';
+import { chooseStart, createGame } from '../src/core/game';
 import { BrowserStorage, saveGame } from '../src/core/save';
 import type { GameState } from '../src/core/types';
 import { getSkin } from '../src/skins';
 import { specs } from '../src/spec';
 import { AppV2 } from '../src/ui-v2/app-v2';
-import { captureGainModel, releaseBoxModel, scoreStars, soldierCardModel, statCells, teamOptions } from '../src/ui-v2/soldier-model';
-import { buildCaptureSuccess, buildReleaseBox, buildSoldierWindow } from '../src/ui-v2/soldier-window';
+import { releaseBoxModel, scoreStars, soldierCardModel, statCells, teamOptions } from '../src/ui-v2/soldier-model';
+import { buildReleaseBox, buildSoldierWindow } from '../src/ui-v2/soldier-window';
 
-/** v2 병사 화면: 병사 상태 창 · 업그레이드 확인 · 장비 목록 · 해제할 병사 선택 · 점령 성공. */
+/** v2 병사 화면: 병사 상태 창 · 업그레이드 확인 · 장비 목록 · 해제할 병사 선택. */
 
 const skin = getSkin('korea');
 const soldier = (id: string) => specs.soldiers.soldiers.find((s) => s.id === id)!;
@@ -119,26 +119,6 @@ describe('해제할 병사 선택', () => {
   it('평가 별은 1~5', () => {
     expect(scoreStars(-1e9)).toBe(1);
     expect(scoreStars(1e9)).toBe(5);
-  });
-});
-
-describe('점령 성공', () => {
-  it('새 땅이 늘린 시간당 생산량을 보여 주고 상태는 그대로 둔다', () => {
-    const state = playing();
-    const tile = state.tiles.find((t) => !t.owner && t.plot)!;
-    const before = hourlyProductionOf(state);
-    tile.owner = state.playerId;
-    const after = hourlyProductionOf(state);
-    const m = captureGainModel(skin, state, tile.index);
-    expect(tile.owner).toBe(state.playerId);
-    const gained = (['food', 'wood', 'stone'] as const).filter((r) => Math.round(after[r] - before[r]) !== 0);
-    expect(m.lines.map((l) => l.resource)).toEqual(gained);
-    const close = vi.fn();
-    const node = buildCaptureSuccess(skin, m, close);
-    expect(node.querySelector('.cs-ribbon')!.textContent).toBe('점령 성공');
-    expect(node.querySelector('.cs-hint')!.textContent).toBe('아무 곳이나 탭하여 계속하세요');
-    node.click();
-    expect(close).toHaveBeenCalled();
   });
 });
 
