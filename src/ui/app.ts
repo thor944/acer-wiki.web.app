@@ -871,14 +871,14 @@ export class App {
     return `${state?.marchLog.length ?? 0}:${top ? `${top.id}:${top.kind}` : ''}:${state?.invasion.records.length ?? 0}`;
   }
 
-  /** 행군 도착을 알린다. 공격 도착이면 전장 보고를 띄운다. 알릴 것이 있었으면 true. */
+  /**
+   * 행군 도착을 아래 작은 글로 알린다(대표 지시 2027-01-01: 전투 영상·점령 결과 창을 강제로 띄우지 않는다).
+   * 전투는 군대 > 전투 보고에서 다시 볼 수 있다. 알릴 것이 있었으면 true.
+   */
   protected noteArrivals(before: string): boolean {
     const state = this.state;
     if (!state || this.marchMark() === before) return false;
     const record = state.marchLog[0];
-    if (record && (record.kind === 'attack' || record.kind === 'claim') && state.lastReport && !state.lastReport.defense && record.won !== undefined) {
-      this.report = state.lastReport;
-    }
     if (record) this.toastText = `${MARCH_KIND_LABEL[record.kind]} 도착 · ${record.text}`;
     return true;
   }
@@ -2052,13 +2052,12 @@ export class App {
     if (!stage) return;
     stage.querySelector('.toast')?.remove();
     stage.append(el('div', { className: 'toast', textContent: skinText(this.skin, text) }));
+    // 화면을 다시 그려 이어 보여 주는 글(keep)도 시간이 지나면 사라진다.
     if (this.toastTimer) window.clearTimeout(this.toastTimer);
-    if (!keep) {
-      this.toastTimer = window.setTimeout(() => {
-        this.toastText = '';
-        stage.querySelector('.toast')?.remove();
-      }, 2600);
-    }
+    this.toastTimer = window.setTimeout(() => {
+      this.toastText = '';
+      this.stage?.querySelector('.toast')?.remove();
+    }, keep ? TOAST_KEEP_MS : TOAST_MS);
   }
 }
 
@@ -2081,6 +2080,10 @@ export function parseAction(actionId: string): [string, string, string | undefin
   const [a, b] = rest.split(':');
   return [verb, a ?? '', b];
 }
+
+/** 아래 작은 글이 떠 있는 시간(ms). 도착 알림처럼 화면을 다시 그리며 띄운 글은 조금 더 길다. */
+export const TOAST_MS = 2600;
+export const TOAST_KEEP_MS = 4000;
 
 /** 애니메이션 시계(ms). requestAnimationFrame 콜백 시각과 같은 기준. */
 function clockMs(): number {

@@ -11,7 +11,6 @@
  *   │ 소속 군대:          팀 1 ▽   │     │ [📖]   [  해제  ]   [✓]  │
  *   └               [🍞] [EXP]     ┘     └───────────────────────────┘
  *
- *   점령 성공: 빛살 + 금색 띠 `점령 성공` + 시간당 생산량 카드 + 보물상자 + `아무 곳이나 탭하여 계속하세요`
  *
  * 그림은 우리 병종 스프라이트와 이 파일의 자체 도트만 쓴다(캡처에서 잘라 쓰지 않음).
  */
@@ -20,7 +19,7 @@ import { soldierSpriteKey, soldierSpriteUrl, spriteScale, t, type Skin } from '.
 import { el, span } from '../ui/dom';
 import { icon } from '../ui/icons';
 import { unitThumb } from '../ui/sprites';
-import type { CaptureGainModel, DominanceLine, ReleaseBoxModel, SkillChip, SoldierCardModel, StatCell, StatKey } from './soldier-model';
+import type { DominanceLine, ReleaseBoxModel, SkillChip, SoldierCardModel, StatCell, StatKey } from './soldier-model';
 
 // ── 자체 도트 ──
 
@@ -359,22 +358,4 @@ export function buildReleaseBox(skin: Skin, m: ReleaseBoxModel, h: ReleaseBoxHan
   foot.append(book, go, ok);
   box.append(foot);
   return box;
-}
-
-// ── 점령 성공 ──
-
-export function buildCaptureSuccess(skin: Skin, m: CaptureGainModel, close: () => void): HTMLElement {
-  const overlay = el('div', { className: 'v2-capture-overlay' });
-  overlay.dataset.index = String(m.index);
-  overlay.setAttribute('role', 'dialog');
-  overlay.setAttribute('aria-label', t(skin, 'captureSuccess', '점령 성공'));
-  overlay.addEventListener('click', () => close());
-  overlay.append(el('i', { className: 'cs-rays' }), el('div', { className: 'cs-ribbon' }, [span(t(skin, 'captureSuccess', '점령 성공'), 'cs-ribbon-text')]));
-  const card = el('div', { className: 'cs-card' });
-  for (const line of m.lines) card.append(el('div', { className: 'cs-line' }, [icon(line.resource, 'v2-px'), span(line.text)]));
-  if (m.lines.length === 0) card.append(span(t(skin, 'noGain', '생산량 변화 없음'), 'cs-line'));
-  overlay.append(card);
-  if (m.chest) overlay.append(art('chest', 'cs-chest'));
-  overlay.append(span(t(skin, 'tapToContinue', '아무 곳이나 탭하여 계속하세요'), 'cs-hint'));
-  return overlay;
 }
