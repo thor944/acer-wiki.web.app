@@ -339,6 +339,8 @@ export interface BuildRule {
   secondsBase: number;
   secondsLevelPow: number;
   costPerLevelMul: number;
+  /** 거점 레벨 → 그 레벨에 해금되는 본성 건물 id. 표에 없는 건물은 처음부터 지을 수 있다. */
+  unlockByCapitalLevel?: Record<string, string[]>;
   note?: string;
 }
 

@@ -126,6 +126,7 @@ describe('영지 안 모델', () => {
 
   it('내성은 맨 윗줄 가운데 두 칸, 빈 부지는 건설 슬롯 수만큼, 건설 중은 남은 시간', () => {
     const state = playing();
+    buildingOf(state, 'capital').level = 3;
     buildingOf(state, 'barracks').level = 1;
     buildingOf(state, 'barn').buildEndsAt = state.clockMinutes + 1;
     const m = castleSceneModel(skin, state);
