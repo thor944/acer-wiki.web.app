@@ -9,6 +9,8 @@
   aspect-ratio: 1;
   margin: calc(var(--u) * 12) auto calc(var(--u) * 8);
   container-type: inline-size;
+  /* 도는 원판의 네모 모서리가 창 밖으로 나가 가로 스크롤이 생기는 것을 막는다(핀은 위로 나오므로 세로는 둔다) */
+  overflow-x: clip;
 }
 
 .v2-wheel-pin {
