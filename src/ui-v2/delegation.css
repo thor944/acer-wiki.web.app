@@ -75,7 +75,7 @@
 
 .v2-dlg-plus {
   color: #8c7963;
-  font-size: calc(var(--u) * 28);
+  font-size: calc(var(--u) * 28 * var(--text-scale, 1));
   line-height: 1;
 }
 
