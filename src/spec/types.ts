@@ -343,9 +343,8 @@ export interface BuildRule {
 }
 
 export interface RecruitRule {
-  batchMax: number;
   minutesPerSoldier: number;
-  /** 모집 1회 시간(분): 가장 약한 병종 ~ 가장 강한 병종 */
+  /** 병사 1명(대기열 1칸) 모집 시간(분): 가장 약한 병종 ~ 가장 강한 병종 */
   orderMinutesMin: number;
   orderMinutesMax: number;
   /** 병사 1기 시간당 식량 유지비(경제 배율 없음) */

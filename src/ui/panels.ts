@@ -1067,7 +1067,7 @@ function armyBody(ctx: PanelContext): HTMLElement {
   const groups = el('div', { className: 'recruit-list' });
   for (const soldier of soldiers) {
     const building = recruitBuildingFor(state, soldier.id);
-    const check = canRecruit(state, soldier.id, 5);
+    const check = canRecruit(state, soldier.id, 1);
     const item = el('div', { className: `recruit-item${building && building.level > 0 ? '' : ' locked'}` });
     item.dataset.recruit = soldier.id;
     const buildingNameText = building ? (buildingDef(building.id) ? buildingName(skin, buildingDef(building.id)!) : building.id) : '-';
@@ -1076,7 +1076,7 @@ function armyBody(ctx: PanelContext): HTMLElement {
       span(`${classLabel(skin, soldier.classId, soldier.className)} · ${buildingNameText} Lv.${building?.level ?? 0}`, 'recruit-class'),
       span(`${t(skin, 'maxLevelShort', '훈련 상한')} Lv.${soldierLevelCap(state, soldier.id)}`, 'recruit-cap'),
     );
-    const count = 5;
+    const count = 1;
     item.append(
       actionRow(
         actButton(ctx, `${t(skin, 'recruit', '모집')} ×${count}`, `recruit:${soldier.id}:${count}`, !check.ok, check.reason ?? ''),

@@ -433,6 +433,7 @@
 
 .rw-queue {
   display: flex;
+  flex-wrap: wrap;
   align-items: flex-end;
   gap: calc(var(--u) * 9.6);
   margin-top: calc(var(--u) * 9);

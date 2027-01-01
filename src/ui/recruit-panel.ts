@@ -12,7 +12,8 @@ import {
   releaseView,
   soldierDetail,
   soldierSlots,
-  DEFAULT_RECRUIT_COUNT,
+  clampRecruitCount,
+  recruitCountMax,
   type CostLine,
 } from '../core/recruit-view';
 import { buildingName, classLabel, resourceName, soldierName, soldierSpriteKey, soldierSpriteUrl, spriteScale, t, type Skin } from '../skins';
@@ -78,7 +79,7 @@ export function applyRecruitUi(key: string, value: string | undefined): boolean 
       return true;
     case 'count': {
       const n = Number(value);
-      recruitUi.count = Number.isFinite(n) ? Math.max(1, Math.min(specs.management.recruit.batchMax, Math.round(n))) : null;
+      recruitUi.count = Number.isFinite(n) ? Math.max(1, Math.round(n)) : null;
       return true;
     }
     default:
@@ -210,7 +211,7 @@ function soldierSelect(ctx: PanelContext, picked: string | null): HTMLElement {
 
 function recruitCostBox(ctx: PanelContext, soldierId: string): HTMLElement {
   const { skin, state } = ctx;
-  const count = recruitUi.count ?? DEFAULT_RECRUIT_COUNT;
+  const count = clampRecruitCount(state, recruitUi.count);
   const plan = recruitPlan(state, soldierId, count);
   const box = el('div', { className: `rc-section rc-cost-box${plan.free ? ' free' : ''}` });
   box.append(title(t(skin, 'recruitCost', '모집 비용')));
@@ -222,7 +223,7 @@ function recruitCostBox(ctx: PanelContext, soldierId: string): HTMLElement {
   );
   if (plan.free) row.append(span(`${plan.discountPct}%`, 'rc-buff'));
   box.append(row);
-  const max = specs.management.recruit.batchMax;
+  const max = recruitCountMax(state);
   const stepper = el('div', { className: 'rc-stepper' }, [
     button('−', () => ctx.act(`rui:count:${plan.count - 1}`), { class: 'rc-step', dataset: { action: `rui:count:${plan.count - 1}` }, ...(plan.count <= 1 ? { disabled: true } : {}) }),
     span(`×${plan.count}`, 'rc-step-count'),
@@ -251,7 +252,7 @@ function queueBox(ctx: PanelContext): HTMLElement {
     node.dataset.seconds = String(Math.ceil(card.secondsLeft));
     node.append(
       portrait(skin, card.soldierId, 'rc-queue-art'),
-      span(`${nameOfSoldier(skin, card.soldierId)} ×${card.count}`, 'rc-queue-name'),
+      span(`${nameOfSoldier(skin, card.soldierId)}${card.count > 1 ? ` ×${card.count}` : ''}`, 'rc-queue-name'),
       span(fmtCountdown(card.secondsLeft), 'rc-queue-left'),
     );
     list.append(node);

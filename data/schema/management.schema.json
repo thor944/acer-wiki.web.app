@@ -89,7 +89,6 @@
     "recruit": {
       "type": "object",
       "required": [
-        "batchMax",
         "minutesPerSoldier",
         "orderMinutesMin",
         "orderMinutesMax",
@@ -100,10 +99,6 @@
         "trainMinutesPerLevel"
       ],
       "properties": {
-        "batchMax": {
-          "type": "integer",
-          "minimum": 1
-        },
         "minutesPerSoldier": {
           "type": "number",
           "minimum": 0
