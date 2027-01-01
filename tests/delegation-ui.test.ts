@@ -6,7 +6,9 @@ import { neighbors } from '../src/core/mapgen';
 import { BrowserStorage, saveGame } from '../src/core/save';
 import type { GameState } from '../src/core/types';
 import { AppV2 } from '../src/ui-v2';
-import { delegationUi, resetDelegationUi } from '../src/ui-v2/delegation-window';
+import { buildRoutePickBar, delegationNote, delegationUi, resetDelegationUi } from '../src/ui-v2/delegation-window';
+import { garrisonTeams } from '../src/ui-v2/world-model';
+import { getSkin } from '../src/skins';
 
 /** 군대 위탁 창 → 팀 고르기 → 지도에서 경로 찍기 → 실행(대표 지시 2027-01-01). */
 interface Inner {
@@ -129,5 +131,28 @@ describe('군대 위탁 화면', () => {
     app.tick();
     expect(root.querySelector('[data-action="dlg:stop"]')).toBeNull();
     expect(root.querySelector('[data-action="dlg:pick"]')).toBeTruthy();
+  });
+
+  it('둔전하는 동안에도 팀이 지도에 남은 시간과 함께 보이고, 창에 지금 하는 일이 나온다(대표님 제보 2027-01-02)', () => {
+    const { state } = app;
+    const target = nextFree(state, []);
+    expect(setDelegationTeams(state, 0, [SPEAR]).ok).toBe(true);
+    expect(startDelegation(state, 0, [target]).ok).toBe(true);
+    const q = delegationQueues(state)[0];
+    expect(delegationNote(state, q)).toMatch(/^1번 \(\d+,\d+\) 이동 중 · \d/);
+    const march = state.marches.find((m) => m.squad === SPEAR)!;
+    expect(garrisonTeams(state).map((x) => x.no)).toEqual([2]);
+    Object.assign(march, { garrison: true, from: target, path: [{ index: target, at: march.departAt }] });
+    march.arriveAt = march.departAt + 400;
+    expect(delegationNote(state, q)).toMatch(/승리 · 둔전 중 6:40$/);
+    expect(garrisonTeams(state)[0]).toMatchObject({ no: 1, label: '팀 1 둔전 6:40', index: target });
+  });
+
+  it('패배가 예상되는 지점이 경로 어디에 있든 확인 전에 알린다', () => {
+    const point = (forecast: 'crush' | 'lose') => ({ index: 1, seconds: 8, forecast });
+    const draw = (...f: ('crush' | 'lose')[]) => buildRoutePickBar(getSkin('korea'), 0, f.map(point), { undo: vi.fn(), cancel: vi.fn(), confirm: vi.fn() }).querySelector('.v2-dlg-note')!;
+    expect(draw('crush', 'lose', 'crush').textContent).toContain('2번 지점 패배 예상');
+    expect(draw('crush', 'lose', 'crush').classList.contains('is-risky')).toBe(true);
+    expect(draw('crush').classList.contains('is-risky')).toBe(false);
   });
 });
