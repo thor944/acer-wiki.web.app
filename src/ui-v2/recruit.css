@@ -409,6 +409,23 @@
   color: #fff;
 }
 
+.rw-go-col {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+}
+
+.v2-recruit-overlay .rw-stepper .hw-step {
+  width: calc(var(--u) * 32);
+  height: calc(var(--u) * 32);
+}
+
+.v2-recruit-overlay .rw-stepper .rw-max {
+  width: auto;
+  padding: 0 calc(var(--u) * 7);
+  font-size: calc(var(--u) * 12 * var(--text-scale, 1));
+}
+
 /* 모집 대기열 */
 .rw-box + .rw-head {
   margin-top: calc(var(--u) * 12);

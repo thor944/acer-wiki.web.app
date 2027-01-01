@@ -17,7 +17,7 @@
       "aiAggression": 0.5,
       "aiGrowthPerHour": 0.8,
       "playerBonus": {
-        "startSoldiers": 3
+        "startSoldiers": 2
       }
     },
     {
