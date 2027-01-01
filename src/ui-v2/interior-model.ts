@@ -11,7 +11,7 @@
 import { allianceSlotsForLevel } from '../core/embassy';
 import { dailyTradeLimit, marketFeePct } from '../core/market';
 import { specs } from '../spec';
-import { activeBuilds, armyCap, buildMinutes, buildTimeReductionPct, buildingDef, buildingLevel, canBuild, queuedBuilds, recruitQueueLimit, storageCapFor, territoryCount } from '../core/management';
+import { activeBuilds, armyCap, buildMinutes, buildTimeReductionPct, buildingDef, buildingLevel, canBuild, queuedBuilds, storageCapFor, territoryCount } from '../core/management';
 import { nowSec, squadsAt } from '../core/march';
 import { buildListEntries, costLines, type CostLine } from '../core/recruit-view';
 import { openSlotIndex } from '../core/governance';
@@ -151,7 +151,8 @@ export function interiorHudModel(skin: Skin, state: GameState, quest: HudItem | 
   }
   const recruits = (state.recruits ?? []).length;
   if (recruits > 0) {
-    progress.push({ id: 'recruit', label: t(skin, 'recruitQueue', '모집 대기열'), action: 'v2:recruit', count: recruits, sub: `${recruits}/${recruitQueueLimit(state)}` });
+    const next = Math.min(...state.recruits.map((r) => r.endsAt * 60 - nowSec(state)));
+    progress.push({ id: 'recruit', label: t(skin, 'recruitQueue', '모집 대기열'), action: 'v2:recruit', count: recruits, sub: clockShort(next) });
   }
   return {
     back: { id: 'back', label: t(skin, 'backToWorld', '월드맵으로'), action: 'toggle-view', count: null },

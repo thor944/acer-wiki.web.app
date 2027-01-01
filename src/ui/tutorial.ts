@@ -98,7 +98,7 @@ export const TUTORIAL_STEPS: readonly TutorialStep[] = [
   {
     id: 'time',
     title: '시간 보내기',
-    text: '메뉴 > [시간 보내기]로 30분을 보내면 건설·모집·자원 생산이 진행됩니다. 행군은 실시간으로 움직입니다.',
+    text: '건설·모집·행군이 있으면 시간이 저절로 흐릅니다. 메뉴 > [시간 보내기]를 누르면 30분을 한 번에 보냅니다.',
     done: (state, _view, base) => state.clockMinutes >= base.clock + 30,
   },
   {

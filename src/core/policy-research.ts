@@ -1,4 +1,5 @@
 import { buildingRule, specs } from '../spec';
+import { nowMinutes } from './economy';
 import {
   buildingLevel,
   effectivePolicyLevel,
@@ -149,7 +150,7 @@ export function completePolicyResearch(state: GameState): void {
 export function researchingPolicies(state: GameState): { id: string; toLevel: number; minutesLeft: number }[] {
   return (state.policyResearch ?? [])
     .filter((r) => r.researchingUntil !== null)
-    .map((r) => ({ id: r.id, toLevel: Math.max(r.level, effectivePolicyLevel(state, r.id)) + 1, minutesLeft: Math.max(0, (r.researchingUntil as number) - state.clockMinutes) }));
+    .map((r) => ({ id: r.id, toLevel: Math.max(r.level, effectivePolicyLevel(state, r.id)) + 1, minutesLeft: Math.max(0, (r.researchingUntil as number) - nowMinutes(state)) }));
 }
 
 /** 세이브 값 정리: 알 수 없는 정책·겹친 항목·잘못된 레벨은 버린다(필드가 없는 v7 세이브는 빈 목록). */
