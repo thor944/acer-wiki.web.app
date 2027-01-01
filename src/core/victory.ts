@@ -150,9 +150,10 @@ export function ruinBuildCost(level: number): Record<string, number> {
   return econCost(out);
 }
 
-export function ruinBuildMinutes(level: number): number {
+/** 건설 시간(분). 난이도가 높을수록 오래 걸린다(`build.timeByDifficulty`). */
+export function ruinBuildMinutes(level: number, difficultyId?: string): number {
   const b = V().ruins.build;
-  return Math.round(b.baseMinutes + b.minutesPerLevel * level);
+  return Math.round((b.baseMinutes + b.minutesPerLevel * level) * (b.timeByDifficulty?.[difficultyId ?? ''] ?? 1));
 }
 
 export interface RuinBuildCheck {
@@ -166,7 +167,7 @@ export function canBuildRuin(state: GameState, index: number): RuinBuildCheck {
   const ruin = ruinAt(state, index);
   const level = ruin?.level ?? 0;
   const cost = ruinBuildCost(level);
-  const minutes = ruinBuildMinutes(level);
+  const minutes = ruinBuildMinutes(level, state.difficultyId);
   const fail = (reason: string): RuinBuildCheck => ({ ok: false, reason, cost, minutes });
   if (!ruin) return fail('유적이 아닙니다');
   if (state.phase !== 'playing') return fail('대전이 끝났습니다');

@@ -106,6 +106,18 @@ describe('유적 건설 · 재점령', () => {
     expect(ruinAt(state, index)!.level).toBe(2);
   });
 
+  it('유적 건설 시간은 난이도가 높을수록 길고, 쉬움은 기본 그대로다', () => {
+    const minutes = ['easy', 'normal', 'hard', 'brutal'].map((d) => {
+      const state = started(d);
+      richen(state);
+      return canBuildRuin(state, giveRuin(state, 1)).minutes;
+    });
+    expect(minutes[0]).toBe(V.ruins.build.baseMinutes + V.ruins.build.minutesPerLevel);
+    expect(minutes[1]).toBe(minutes[0] * 3);
+    expect(minutes[2]).toBe(minutes[0] * 7);
+    expect(minutes[3]).toBeGreaterThanOrEqual(minutes[2]);
+  });
+
   it(`이미 점령된 유적을 빼앗으면 레벨이 ${V.ruins.recaptureLevelLoss} 떨어진다(최소 1)`, () => {
     const state = started();
     const index = giveRuin(state, 10);
@@ -272,12 +284,10 @@ describe('대전 1년(8일) 자동 플레이(수용 기준)', () => {
     }
   });
 
-  it('승리와 패배가 모두 발생하고, 쉬움이 매우 어려움보다 적게 이기지 않는다', () => {
+  it('승리와 패배가 모두 발생하고, 쉬움이 매우 어려움보다 많이 이긴다', () => {
     const wins = (d: string) => runs.filter((r) => r.difficultyId === d && r.outcome === 'victory').length;
     expect(runs.some((r) => r.outcome === 'victory')).toBe(true);
     expect(runs.some((r) => r.outcome === 'defeat')).toBe(true);
-    // 시작 병력이 난이도와 상관없이 2명이 된 뒤(2027-01-01) 24판 기준 쉬움 18승·매우 어려움 15승으로 차이가 작다.
-    // 6판 표본에서는 같을 수 있어 '이상'으로 본다. 격차를 키우는 난이도 조정은 따로 정한다.
-    expect(wins('easy')).toBeGreaterThanOrEqual(wins('brutal'));
+    expect(wins('easy')).toBeGreaterThan(wins('brutal'));
   });
 });

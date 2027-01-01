@@ -41,7 +41,8 @@
           5
         ]
       },
-      "note": "Lv.n → n+1 비용 = base + perLevel × n, 시간 = baseMinutes + minutesPerLevel × n 분."
+      "timeByDifficulty": { "easy": 1, "normal": 3, "hard": 7, "brutal": 7 },
+      "note": "Lv.n → n+1 비용 = base + perLevel × n, 시간 = (baseMinutes + minutesPerLevel × n) × timeByDifficulty(난이도) 분."
     },
     "aiGrowthPerHour": {
       "small": 0.7,
