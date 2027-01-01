@@ -11,6 +11,7 @@ import {
   canBuild,
   canRecruit,
   deploySquad,
+  recruitSlotsFree,
   recruitSoldiers,
   startConstruction,
   squadCap,
@@ -106,7 +107,8 @@ function frontierToward(state: GameState): { index: number; enemy: boolean } | n
 function strengthenArmy(state: GameState): void {
   const barracks = state.buildings.find((b) => b.id === 'barracks');
   if (barracks && barracks.level < 1 && canBuild(state, 'barracks').ok) startConstruction(state, 'barracks');
-  if (canRecruit(state, 'long_spear', 4).ok && state.resources.food > econ(400)) recruitSoldiers(state, 'long_spear', 4);
+  const recruits = Math.min(4, recruitSlotsFree(state));
+  if (recruits > 0 && canRecruit(state, 'long_spear', recruits).ok && state.resources.food > econ(400)) recruitSoldiers(state, 'long_spear', recruits);
   const reserve = state.reserve.find((s) => s.soldierId === 'long_spear');
   if (reserve && reserve.count > 0) {
     const squad = state.army.find((s) => s.soldierId === 'long_spear');

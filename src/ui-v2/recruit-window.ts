@@ -17,7 +17,7 @@
 import { specs } from '../spec';
 import { armyCap } from '../core/management';
 import { draftPicksLeft } from '../core/draft';
-import { armyTabs, canAddArmy, releaseView, fmtCountdown, recruitPlan, recruitQueueView, soldierSlots, maxRecruitCount, DEFAULT_RECRUIT_COUNT } from '../core/recruit-view';
+import { armyTabs, canAddArmy, releaseView, fmtCountdown, recruitPlan, recruitQueueView, soldierSlots, maxRecruitCount, clampRecruitCount, recruitCountMax, DEFAULT_RECRUIT_COUNT } from '../core/recruit-view';
 import type { GameState } from '../core/types';
 import { parsePixelArt, pixelArtSvg } from '../skins/assets/pixel';
 import { soldierName, soldierSpriteKey, soldierSpriteUrl, spriteScale, t, type Skin } from '../skins';
@@ -29,7 +29,7 @@ import { buildReleaseBox, releaseUi } from './soldier-window';
 import type { PanelContext } from '../ui/panels';
 import { unitThumb } from '../ui/sprites';
 
-/** 대기열 칸 수(화면). 지금 규칙의 한도를 넘는 칸은 잠금으로 그린다. */
+/** 대기열 칸 수(화면, 최소). 한도를 넘는 칸은 잠금으로, 정책으로 한도가 늘면 그만큼 더 그린다. */
 export const QUEUE_SLOTS = 6;
 /** 병사 선택 한 줄 칸 수. */
 export const SOLDIER_SLOTS = 5;
@@ -86,6 +86,7 @@ export interface QueueSlotModel {
   no: number;
   locked: boolean;
   soldierId: string | null;
+  /** 늘 1명. 예전 세이브의 여러 명 주문만 2 이상이다 */
   count: number;
   left: string;
 }
@@ -100,7 +101,7 @@ export interface RecruitWindowModel {
   /** 부대 실루엣(최대 3): 채워진 수만큼 병종 그림, 나머지는 빈 실루엣 */
   silhouettes: (string | null)[];
   cost: { food: string; population: string; time: string; short: boolean };
-  /** 모집 수(1명 단위)와 한 번 모집 상한, [최대]를 눌렀을 때의 수 */
+  /** 모집 수(1명 단위)와 빈 칸 수(1칸 = 1명), [최대]를 눌렀을 때의 수 */
   count: number;
   countMax: number;
   countFill: number;
@@ -158,7 +159,7 @@ export function recruitWindowModel(skin: Skin, state: GameState): RecruitWindowM
   let reason: string | null = null;
   let free = false;
   if (soldierId) {
-    count = recruitUi.count ?? DEFAULT_RECRUIT_COUNT;
+    count = clampRecruitCount(state, recruitUi.count);
     const plan = recruitPlan(state, soldierId, count);
     const food = plan.lines.find((l) => l.key === 'food');
     cost = {
@@ -176,7 +177,7 @@ export function recruitWindowModel(skin: Skin, state: GameState): RecruitWindowM
 
   const view = recruitQueueView(state);
   const queue: QueueSlotModel[] = [];
-  for (let i = 0; i < QUEUE_SLOTS; i += 1) {
+  for (let i = 0; i < Math.max(QUEUE_SLOTS, view.limit); i += 1) {
     const card = view.cards[i];
     queue.push({
       no: i + 1,
@@ -197,7 +198,7 @@ export function recruitWindowModel(skin: Skin, state: GameState): RecruitWindowM
     silhouettes,
     cost,
     count,
-    countMax: specs.management.recruit.batchMax,
+    countMax: recruitCountMax(state),
     countFill: maxRecruitCount(state, typeof squad === 'number' ? squad : null),
     action,
     canRecruit,
@@ -409,8 +410,9 @@ export function buildRecruitWindow(ctx: PanelContext, handlers: RecruitWindowHan
     const cell = el('div', { className: `rw-q${slot.no === 1 ? ' is-first' : ''}${slot.locked ? ' is-locked' : ''}${slot.soldierId ? ' is-busy' : ''}` });
     cell.dataset.no = String(slot.no);
     if (slot.soldierId) {
-      cell.append(portrait(skin, slot.soldierId, 'rw-q-art'), span(`×${slot.count}`, 'rw-q-count'), span(slot.left, 'rw-q-left'));
-      cell.title = `${nameOf(skin, slot.soldierId)} ×${slot.count}`;
+      cell.append(portrait(skin, slot.soldierId, 'rw-q-art'), span(slot.left, 'rw-q-left'));
+      if (slot.count > 1) cell.append(span(`×${slot.count}`, 'rw-q-count'));
+      cell.title = `${nameOf(skin, slot.soldierId)}${slot.count > 1 ? ` ×${slot.count}` : ''}`;
     } else if (slot.locked) {
       cell.append(pixel(LOCK, 'rw-lock rw-q-lock'));
     }

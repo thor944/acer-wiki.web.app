@@ -151,7 +151,7 @@ describe('징집·배치', () => {
 
     const result = recruitSoldiers(state, 'long_spear', 5);
     expect(result.ok).toBe(true);
-    expect(state.recruits).toHaveLength(1);
+    expect(state.recruits.map((r) => r.count)).toEqual([1, 1, 1, 1, 1]);
     advanceTime(state, 60);
     expect(state.recruits).toHaveLength(0);
     expect(state.reserve.find((s) => s.soldierId === 'long_spear')?.count).toBe(5);

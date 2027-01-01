@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it } from 'vitest';
 import { advanceTime, armyUpkeepPerHour, chooseStart, createGame } from '../src/core/game';
-import { canRecruit, recruitSoldiers } from '../src/core/management';
+import { canRecruit, recruitQueueLimit, recruitSlotsFree, recruitSoldiers } from '../src/core/management';
 import { deserializeState, serializeState } from '../src/core/save';
 import type { GameState } from '../src/core/types';
+import { maxRecruitCount } from '../src/core/recruit-view';
 import { specs } from '../src/spec';
 import { getSkin } from '../src/skins';
 import { DEFAULT_UI_SETTINGS } from '../src/ui/model';
@@ -60,7 +61,7 @@ describe('1명 단위 모집', () => {
   it('비용·유지비는 인원에 비례하고, 1명씩 나눠도 한 번에 모아도 같다', () => {
     const state = withBarracks();
     const one = canRecruit(state, 'long_spear', 1);
-    for (let n = 1; n <= specs.management.recruit.batchMax; n += 1) {
+    for (let n = 1; n <= recruitQueueLimit(state); n += 1) {
       const c = canRecruit(state, 'long_spear', n);
       expect(c.ok).toBe(true);
       expect(c.cost.food).toBe(one.cost.food! * n);
@@ -95,14 +96,43 @@ describe('1명 단위 모집', () => {
     draw().querySelector<HTMLButtonElement>('.rw-go')!.click();
     expect(acts[acts.length - 1]).toBe('recruit:long_spear:2:army');
     click('최대');
-    expect(recruitWindowModel(skin, state).count).toBe(specs.management.recruit.batchMax);
+    expect(recruitWindowModel(skin, state).count).toBe(6);
     expect(draw().querySelector<HTMLButtonElement>('.rw-stepper [aria-label^="1명 늘리기"]')!.disabled).toBe(true);
+  });
+
+  it('모집 대기열 1칸 = 병사 1명: 고른 수만큼 빈 칸을 쓰고, 빈 칸보다 많이는 모집할 수 없다', () => {
+    const state = withBarracks();
+    state.resources.food = 10_000;
+    expect(recruitSoldiers(state, 'long_spear', 4, { intoArmy: true }).ok).toBe(true);
+    expect(state.recruits.map((r) => r.count)).toEqual([1, 1, 1, 1]);
+    expect(new Set(state.recruits.map((r) => r.id)).size).toBe(4);
+    expect(recruitSlotsFree(state)).toBe(2);
+    expect(maxRecruitCount(state, null)).toBe(2);
+    expect(canRecruit(state, 'long_spear', 3).reason).toContain('빈 칸이 2개');
+    applyRecruitUi('count', '9');
+    expect(recruitWindowModel(skin, state)).toMatchObject({ count: 2, countMax: 2, queueUsed: 4 });
+    expect(recruitSoldiers(state, 'long_spear', 2, { intoArmy: true }).ok).toBe(true);
+    expect(recruitWindowModel(skin, state)).toMatchObject({ canRecruit: false, queueUsed: 6, queueLimit: 6 });
+    advanceTime(state, 30);
+    expect(total(state)).toBe(8);
+    expect(state.recruits).toEqual([]);
+  });
+
+  it('무료 모집권은 1장에 1명이고, 모자라는 인원만 비용을 낸다', () => {
+    const state = withBarracks();
+    state.freebies.recruit = 2;
+    const food = state.resources.food;
+    const one = canRecruit(state, 'long_spear', 1);
+    expect(one).toMatchObject({ free: true, cost: {} });
+    expect(recruitSoldiers(state, 'long_spear', 5, { intoArmy: true }).ok).toBe(true);
+    expect(state.freebies.recruit).toBe(0);
+    expect(food - state.resources.food).toBe(canRecruit(state, 'long_spear', 1).cost.food! * 3);
   });
 
   it('예전 세이브의 병력과 10명 모집 주문은 그대로 이어진다', () => {
     const state = withBarracks();
     state.army[0].count = 3;
-    recruitSoldiers(state, 'long_spear', 10, { intoArmy: true });
+    state.recruits = [{ id: 'old', soldierId: 'long_spear', count: 10, level: 1, endsAt: state.clockMinutes + 5, intoArmy: true }];
     const loaded = deserializeState(serializeState(state))!;
     expect(loaded.army[0].count).toBe(3);
     advanceTime(loaded, 30);

@@ -428,6 +428,11 @@ export function recruitQueueLimit(state: GameState): number {
   return MGMT.recruit.queueBase + policyValueByKind(state, 'recruitQueue');
 }
 
+/** 비어 있는 모집 칸 수. 1칸 = 병사 1명(대표 결정 2027-01-01)이므로 지금 더 모집할 수 있는 인원과 같다. */
+export function recruitSlotsFree(state: GameState): number {
+  return Math.max(0, recruitQueueLimit(state) - state.recruits.length);
+}
+
 export function recruitTimeReductionPct(state: GameState): number {
   const policy = policyValueByKind(state, 'recruitTimePct');
   const drill = buildingLevel(state, 'drill');
@@ -444,8 +449,8 @@ export function recruitCost(_soldierId: string, count: number, level = 1): Cost 
 }
 
 /**
- * 모집 1회 시간(분). 대표 요청(2026-12-26): 5분 내외, 성능이 좋을수록 오래·안 좋을수록 빠르게.
- * 병종 평가 점수(Lv.1)를 전체 병종 최저~최고 사이에서 0~1 로 놓고 orderMinutesMin~orderMinutesMax 로 옮긴다. 수량과 무관.
+ * 병사 1명(대기열 1칸) 모집 시간(분). 대표 요청(2026-12-26): 5분 내외, 성능이 좋을수록 오래·안 좋을수록 빠르게.
+ * 병종 평가 점수(Lv.1)를 전체 병종 최저~최고 사이에서 0~1 로 놓고 orderMinutesMin~orderMinutesMax 로 옮긴다. 칸끼리는 동시에 진행한다.
  */
 export function recruitMinutes(soldierId: string): number {
   const { orderMinutesMin: lo, orderMinutesMax: hi } = MGMT.recruit;
@@ -505,45 +510,54 @@ export function canRecruit(state: GameState, soldierId: string, count: number): 
   // 대표 요청(2026-12-26): 군영 레벨 1·2·5·7·10·12 에서 한 종씩 해제한 병종만 모집한다.
   if (!soldierReleased(state, soldierId)) return { ...base, reason: `${buildingDef(building.id)?.name ?? building.id}에서 먼저 해제하세요` };
   if (!Number.isFinite(count) || count < 1) return { ...base, reason: '수량이 올바르지 않습니다' };
-  if (count > MGMT.recruit.batchMax) return { ...base, reason: `한 번에 최대 ${MGMT.recruit.batchMax}기까지 모집합니다` };
-  if (state.recruits.length >= base.queueLimit) return { ...base, reason: `모집 대기열이 가득 찼습니다 (${base.queueLimit})` };
+  const free = recruitSlotsFree(state);
+  if (free === 0) return { ...base, reason: `모집 대기열이 가득 찼습니다 (${base.queueLimit})` };
+  if (count > free) return { ...base, reason: `모집 대기열 빈 칸이 ${free}개입니다(1칸에 1명)` };
   const reserveCount = state.reserve.reduce((n, s) => n + (s.soldierId === soldierId ? s.count : 0), 0);
   if (reserveCount + count > MGMT.party.reserveMax) return { ...base, reason: `예비 병력 상한 ${MGMT.party.reserveMax}기` };
-  if (state.freebies.recruit > 0) return { ...base, cost: {}, free: true, ok: true };
+  // 무료 모집권 1장 = 1칸(1명). 모자라는 인원만 비용을 낸다.
+  const paid = Math.max(0, count - state.freebies.recruit);
+  if (paid === 0) return { ...base, cost: {}, free: true, ok: true };
+  base.cost = recruitCost(soldierId, paid);
   const lack = missingCost(state, base.cost);
   if (Object.keys(lack).length > 0) return { ...base, reason: `자원 부족: ${Object.keys(lack).join('·')}` };
   return { ...base, ok: true };
 }
 
 /**
- * 모집 시작. `intoArmy` 면 끝날 때 예비 대신 부대에 넣는다(v2 모집 창: [+] 군대 추가 → 병종 고르기 → 모집 = 새 부대).
+ * 모집 시작: 고른 인원만큼 빈 칸을 하나씩 쓴다(1칸 = 1명). `intoArmy` 면 끝날 때 예비 대신 부대에 넣는다(v2 모집 창: [+] 군대 추가 → 병종 고르기 → 모집 = 새 부대).
  */
 export function recruitSoldiers(state: GameState, soldierId: string, count: number, opts: { intoArmy?: boolean } = {}): ActionResult {
   const check = canRecruit(state, soldierId, count);
   if (!check.ok) return { ok: false, reason: check.reason };
-  if (check.free) state.freebies.recruit = Math.max(0, state.freebies.recruit - 1);
-  else pay(state, check.cost);
+  state.freebies.recruit = Math.max(0, state.freebies.recruit - count);
+  pay(state, check.cost);
   const chance = policyValueByKind(state, 'recruitLevelChance');
-  const lucky = chance > 0 && recruitRoll(state, soldierId, count) < chance / 100;
-  const level = lucky ? Math.min(2, check.levelCap) : 1;
-  state.recruits.push({
-    id: `recruit:${state.seed}:${state.clockMinutes}:${state.recruits.length}`,
-    soldierId,
-    count,
-    level,
-    endsAt: state.clockMinutes + Math.max(1, Math.round(check.minutes * Math.max(0.15, 1 - recruitTimeReductionPct(state) / 100))),
-    ...(opts.intoArmy ? { intoArmy: true } : {}),
-  });
+  const endsAt = state.clockMinutes + Math.max(1, Math.round(check.minutes * Math.max(0.15, 1 - recruitTimeReductionPct(state) / 100)));
+  let lucky = 0;
+  for (let i = 0; i < count; i += 1) {
+    const slot = state.recruits.length;
+    const up = chance > 0 && recruitRoll(state, soldierId, slot + 1) < chance / 100;
+    if (up) lucky += 1;
+    state.recruits.push({
+      id: `recruit:${state.seed}:${state.clockMinutes}:${slot}`,
+      soldierId,
+      count: 1,
+      level: up ? Math.min(2, check.levelCap) : 1,
+      endsAt,
+      ...(opts.intoArmy ? { intoArmy: true } : {}),
+    });
+  }
   state.log.push({
     at: state.clockMinutes,
-    text: `${soldierById(soldierId).name} ${count}기 모집을 시작했습니다${lucky ? ' (Lv.2 모집 성공)' : ''}.`,
+    text: `${soldierById(soldierId).name} ${count}기 모집을 시작했습니다${lucky > 0 ? ` (Lv.2 모집 성공 ${lucky}기)` : ''}.`,
     kind: 'info',
   });
   return { ok: true, reason: null };
 }
 
-function recruitRoll(state: GameState, soldierId: string, count: number): number {
-  let h = state.seed ^ (state.clockMinutes * 2654435761) ^ count;
+function recruitRoll(state: GameState, soldierId: string, slotNo: number): number {
+  let h = state.seed ^ (state.clockMinutes * 2654435761) ^ slotNo;
   for (const ch of soldierId) h = Math.imul(h ^ ch.charCodeAt(0), 2246822519) >>> 0;
   return (h % 1000) / 1000 + 0.0001;
 }
