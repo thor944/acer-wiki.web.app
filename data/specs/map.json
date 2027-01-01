@@ -354,15 +354,15 @@
   },
   "economy": {
     "startResources": {
-      "food": 500,
-      "wood": 600,
-      "stone": 400,
-      "iron": 0,
-      "coin": 300
+      "food": 5000,
+      "wood": 5000,
+      "stone": 5000,
+      "iron": 5000,
+      "coin": 500
     },
     "tickMinutes": 10,
     "storage": {
-      "baseCap": 3000,
+      "baseCap": 7500,
       "capPerBuildingLevel": 500
     },
     "claimCost": {

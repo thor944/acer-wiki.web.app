@@ -23,7 +23,7 @@ import { v2BuildingArt } from './building-art';
 import { buildingImageUrl, holdingImageUrl } from './building-images';
 import type { BuildListCard, BuildingInfoModel } from './interior-model';
 
-const UNLOCK_ICON: Record<string, IconId> = { soldier: 'helmet', policy: 'scroll', hero: 'heroes', gear: 'ingot' };
+const UNLOCK_ICON: Record<string, IconId> = { soldier: 'helmet', policy: 'scroll', hero: 'heroes', gear: 'ingot', build: 'hammer' };
 
 export interface BuildingWindowHandlers {
   /** 업그레이드·건설 (`build:<id>`) */
