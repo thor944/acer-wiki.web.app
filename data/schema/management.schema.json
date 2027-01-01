@@ -108,9 +108,14 @@
         "queueBase",
         "costPerSoldier",
         "levelCostMul",
-        "trainMinutesPerLevel"
+        "trainMinutesPerLevel",
+        "trainQueueSize"
       ],
       "properties": {
+        "trainQueueSize": {
+          "type": "integer",
+          "minimum": 1
+        },
         "minutesPerSoldier": {
           "type": "number",
           "minimum": 0

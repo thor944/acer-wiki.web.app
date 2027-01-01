@@ -7,7 +7,7 @@ import { advanceSeconds, advanceTime, autoStart, canClaim, chooseStart, createGa
 import { rerollOptions, toggleOptionLock } from '../core/exclusive';
 import { pickDraft, rerollDraft } from '../core/draft';
 import { proclaimPolicy } from '../core/governance';
-import { acquireHero, embodyHero, craftEquipment, deploySquad, equipItem, promoteSquad, recallSquad, recraftEquipment, recruitSoldiers, redrawHero, refineEquipment, refineEquipmentWithFixer, startConstruction, trainSquad, trainSquadWithScroll } from '../core/management';
+import { acquireHero, embodyHero, craftEquipment, deploySquad, equipItem, promoteSquad, recallSquad, recraftEquipment, recruitSoldiers, redrawHero, refineEquipment, refineEquipmentWithFixer, startConstruction, trainSquad, trainSquadWithScroll, undoRecraft } from '../core/management';
 import {
   MARCH_KIND_LABEL,
   armyGarrisoned,
@@ -1678,6 +1678,9 @@ export class App {
       case 'recraft':
         result = recraftEquipment(state, a);
         break;
+      case 'recraftUndo':
+        result = undoRecraft(state, a);
+        break;
       case 'optReroll':
         result = rerollOptions(state, a);
         break;
@@ -1716,7 +1719,7 @@ export class App {
       recruit: t(this.skin, 'recruitStarted', '모집을 시작했습니다.'),
       deploy: t(this.skin, 'deployDone', '부대에 배치했습니다.'),
       recall: t(this.skin, 'recallDone', '예비 병력으로 되돌렸습니다.'),
-      train: t(this.skin, 'trainDone', '훈련했습니다.'),
+      train: t(this.skin, 'trainStarted', '훈련을 시작했습니다.'),
       trainScroll: t(this.skin, 'trainDone', '훈련했습니다.'),
       promote: t(this.skin, 'promoteDone', '승급했습니다.'),
       refineFixer: t(this.skin, 'refineDone', '제련했습니다.'),
@@ -1724,6 +1727,7 @@ export class App {
       embody: t(this.skin, 'embodyDone', '영웅이 빙의했습니다.'),
       craft: t(this.skin, 'craftDone', '장비를 제작했습니다.'),
       recraft: t(this.skin, 'recraftDone', '장비를 재제작했습니다.'),
+      recraftUndo: t(this.skin, 'recraftUndone', '재제작 전으로 되돌렸습니다.'),
       optReroll: t(this.skin, 'optionRerollDone', '옵션을 다시 뽑았습니다.'),
       optLock: t(this.skin, 'optionLockDone', '옵션 고정을 바꿨습니다.'),
       redraw: t(this.skin, 'redrawDone', '초상화를 다시 그렸습니다.'),
@@ -2072,7 +2076,7 @@ export function parseAction(actionId: string): [string, string, string | undefin
   if (sep < 0) return [actionId, '', undefined];
   const verb = actionId.slice(0, sep);
   const rest = actionId.slice(sep + 1);
-  if (verb === 'refine' || verb === 'refineFixer' || verb === 'recraft' || verb === 'optReroll') return [verb, rest, undefined];
+  if (verb === 'refine' || verb === 'refineFixer' || verb === 'recraft' || verb === 'recraftUndo' || verb === 'optReroll') return [verb, rest, undefined];
   if (verb === 'equip' || verb === 'optLock') {
     const last = rest.lastIndexOf(':');
     return last < 0 ? [verb, rest, undefined] : [verb, rest.slice(0, last), rest.slice(last + 1)];

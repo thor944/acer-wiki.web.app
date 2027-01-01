@@ -180,6 +180,14 @@ export const BUILDING_SECOND_TAB: Record<string, { id: string; label: string; re
   embassy: { id: 'diplo', label: '외교', ready: true },
   unionMarket: { id: 'trade', label: '거래', ready: true },
   research: { id: 'research', label: '정책 연구', ready: true },
+  smithy: { id: 'gear', label: '장비', ready: true },
+  drill: { id: 'train', label: '병사 훈련', ready: true },
+  heroHall: { id: 'heroes', label: '공봉 영웅', ready: true },
+};
+
+/** 탭이 셋인 건물의 세 번째 탭(대장간 `전용`). */
+export const BUILDING_THIRD_TAB: Record<string, { id: string; label: string }> = {
+  smithy: { id: 'exclusive', label: '전용' },
 };
 
 /** 건물 창 탭. 상태를 주면 거점 `내정` 탭에 반포할 빈 칸이 있을 때 NEW 배지를 단다. */
@@ -191,6 +199,7 @@ export function buildingTabs(id: string, state?: GameState): { id: string; label
   return [
     { id: 'info', label: '건물 정보' },
     { id: second.id, label: second.label, badge },
+    ...(BUILDING_THIRD_TAB[id] ? [BUILDING_THIRD_TAB[id]] : []),
   ];
 }
 
@@ -204,7 +213,7 @@ const BUILDING_DESC: Record<string, string> = {
   factory: '공성 병기를 만드는 곳. 레벨이 높을수록 병기의 레벨 상한이 오른다.',
   smithy: '장비를 제작하고 정련하는 곳. 레벨이 오르면 더 좋은 장비와 전용 장비가 해금된다.',
   research: '거점 내정에서 반포한 정책의 레벨을 올리는 곳. 레벨이 높을수록 연구 시간이 줄고 더 높은 단계(Lv.2·3)까지 연구할 수 있다.',
-  drill: '병사를 훈련하는 곳. 레벨이 높을수록 병사 모집 시간이 줄어든다.',
+  drill: '병사를 훈련하는 곳. 레벨이 높을수록 병사 모집·훈련 시간이 줄어든다.',
   heroHall: '영웅을 모시는 곳. 레벨이 오르면 함께할 수 있는 영웅 수가 늘어난다.',
   embassy: '다른 세력과 선물·불가침·동맹을 주고받는 곳. 레벨이 오르면 맺을 수 있는 동맹 수가 늘고, 10레벨부터 혼인·인질 동맹을 맺을 수 있다.',
   frontier: '내성을 지키는 수비대. 레벨이 높을수록 내성(본성)을 지킬 때 받는 피해가 줄어든다.',

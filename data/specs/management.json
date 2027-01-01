@@ -39,7 +39,8 @@
     },
     "levelCostMul": 1.6,
     "trainMinutesPerLevel": 20,
-    "note": "Lv.L 병사 1기 비용 = costPerSoldier × levelCostMul^(L-1)(식량만, 경제 배율 적용 → Lv.1 1기 식량 10). 모집 대기열 1칸 = 병사 1명(대표 결정 2027-01-01): n명을 고르면 빈 칸 n개를 쓰고 칸마다 따로 모집한다. 1명 모집 시간 = 병종 평가 점수에 따라 orderMinutesMin~orderMinutesMax 분(약할수록 빠르고 강할수록 오래, 칸끼리 동시에 진행, 훈련장·정책으로 감소). 유지비 = 병사 1기당 시간당 식량 upkeepFoodPerSoldier(경제 배율 없음). 훈련은 비용을 바로 내고 trainMinutesPerLevel × 목표 레벨 분 뒤 레벨이 오른다(병종당 1개, 모집 시간 감소 효과 적용). 승급패는 시간 없이 바로 올린다."
+    "trainQueueSize": 6,
+    "note": "Lv.L 병사 1기 비용 = costPerSoldier × levelCostMul^(L-1)(식량만, 경제 배율 적용 → Lv.1 1기 식량 10). 모집 대기열 1칸 = 병사 1명(대표 결정 2027-01-01): n명을 고르면 빈 칸 n개를 쓰고 칸마다 따로 모집한다. 1명 모집 시간 = 병종 평가 점수에 따라 orderMinutesMin~orderMinutesMax 분(약할수록 빠르고 강할수록 오래, 칸끼리 동시에 진행, 훈련장·정책으로 감소). 유지비 = 병사 1기당 시간당 식량 upkeepFoodPerSoldier(경제 배율 없음). 훈련은 비용을 바로 내고 trainMinutesPerLevel × 목표 레벨 분 뒤 레벨이 오른다(병종당 1개, 모집 시간 감소 효과 적용). 훈련은 팀마다 따로 동시에 진행하고 trainQueueSize 개까지 건다(대표 지시 2027-01-02, 0/6). 승급패는 시간 없이 바로 올린다."
   },
   "buildings": {
     "capital": {

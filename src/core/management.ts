@@ -747,11 +747,17 @@ export function canTrain(state: GameState, team: string): { ok: boolean; reason:
   if (!soldierHasLevels(soldierId)) return { ok: false, reason: NO_LEVEL_REASON, cost: {}, level: 1, cap, minutes };
   if (trainingOf(state, key)) return { ok: false, reason: '훈련 중입니다', cost: {}, level: squad.level, cap, minutes };
   if (squad.level >= cap) return { ok: false, reason: `훈련 상한 Lv.${cap} (군영 레벨 필요)`, cost: {}, level: squad.level, cap, minutes };
-  if (state.freebies.train > 0) return { ok: true, reason: null, cost: {}, level: squad.level, cap, free: true, minutes };
   const cost = recruitCost(soldierId, squad.count, squad.level + 1);
+  if ((state.trainings ?? []).length >= trainQueueLimit()) return { ok: false, reason: `훈련 대기열 ${trainQueueLimit()}칸이 가득 찼습니다`, cost, level: squad.level, cap, minutes };
+  if (state.freebies.train > 0) return { ok: true, reason: null, cost: {}, level: squad.level, cap, free: true, minutes };
   const lack = missingCost(state, cost);
   if (Object.keys(lack).length > 0) return { ok: false, reason: `자원 부족: ${Object.keys(lack).join('·')}`, cost, level: squad.level, cap, minutes };
   return { ok: true, reason: null, cost, level: squad.level, cap, minutes };
+}
+
+/** 동시에 걸 수 있는 훈련 수. */
+export function trainQueueLimit(): number {
+  return MGMT.recruit.trainQueueSize;
 }
 
 function startTraining(state: GameState, team: string, level: number, how: string): void {
@@ -1175,6 +1181,7 @@ export function recraftEquipment(state: GameState, instId: string): ActionResult
     inst.growth[index] += MGMT.craft.growthPctPerRecraft;
     detail = `${growthLabel(stats[index])} +${MGMT.craft.growthPctPerRecraft}%`;
   } else {
+    inst.before = { hp: inst.hp, atk: inst.atk, effects: inst.effects, effectsRolledAt: inst.effectsRolledAt };
     inst.effects = rollPoolEffects(state, rng);
     inst.effectsRolledAt = state.clockMinutes;
     inst.hp = rollStat(state, inst.itemId, 'hp', inst.recrafts);
@@ -1189,6 +1196,26 @@ export function recraftEquipment(state: GameState, instId: string): ActionResult
     text: `${name} 재제작 ${inst.recrafts}회 (${detail})${lucky ? ' — 재점화: 무료 재제작권 +1' : ''}.`,
     kind: 'info',
   });
+  return { ok: true, reason: null };
+}
+
+/** 되돌리기: 마지막 재제작 직전의 효과·능력치로 한 번 되돌린다. 쓴 자원은 돌려받지 않는다. */
+export function canUndoRecraft(state: GameState, instId: string): ActionResult {
+  const inst = equipmentOf(state, instId);
+  if (!inst) return { ok: false, reason: '알 수 없는 장비' };
+  if (!inst.before) return { ok: false, reason: '되돌릴 재제작이 없습니다' };
+  return { ok: true, reason: null };
+}
+
+export function undoRecraft(state: GameState, instId: string): ActionResult {
+  const check = canUndoRecraft(state, instId);
+  if (!check.ok) return check;
+  const inst = equipmentOf(state, instId);
+  if (!inst?.before) return { ok: false, reason: '되돌릴 재제작이 없습니다' };
+  const { hp, atk, effects, effectsRolledAt } = inst.before;
+  Object.assign(inst, { hp, atk, effects, effectsRolledAt });
+  delete inst.before;
+  state.log.push({ at: state.clockMinutes, text: `${equipmentDef(inst.itemId)?.name ?? inst.itemId}을(를) 재제작 전으로 되돌렸습니다.`, kind: 'info' });
   return { ok: true, reason: null };
 }
 
@@ -1318,6 +1345,30 @@ export function equipmentEffectSummary(inst: EquipmentInst, level = 1): string[]
   const lines = equipmentCombatEffects({ ...inst, options: undefined }, level).map((e) => effectLabel(e));
   if (isGrowthItem(inst.itemId)) lines.unshift(`재제작 ${inst.recrafts}/${MGMT.craft.growthMaxRecrafts}`);
   return lines;
+}
+
+/**
+ * 장비에 붙은 효과 문장(장비마다 한 줄). 문장의 `[20-50]` 범위는 이 장비에 굴려진 값으로 바꾼다.
+ * 엔진이 굴리지 않는 범위는 원문 그대로 둔다.
+ */
+export function equipmentEffectTexts(inst: EquipmentInst): { itemId: string; text: string }[] {
+  return (inst.effects ?? []).flatMap((ref) => {
+    const item = equipmentDef(ref.itemId);
+    if (!item) return [];
+    const rolled = (equipmentEffectEntry(ref.itemId)?.effects ?? []).flatMap((e) => {
+      const r = resolveEffect(e, ref.roll, 0);
+      return [
+        { range: e.range, value: r.value },
+        { range: e.chanceRange, value: r.chancePct },
+        { range: e.extraRange, value: r.extra },
+      ];
+    });
+    const text = item.effectText.replace(/\[(\d+)-(\d+)\]/g, (raw, a: string, b: string) => {
+      const hit = rolled.find(({ range }) => range && Math.min(...range.map(Math.abs)) === Number(a) && Math.max(...range.map(Math.abs)) === Number(b));
+      return hit?.value === undefined ? raw : String(Math.round(Math.abs(hit.value) * 10) / 10);
+    });
+    return [{ itemId: ref.itemId, text }];
+  });
 }
 
 export function canEquip(state: GameState, instId: string, soldierId: string): { ok: boolean; reason: string | null } {

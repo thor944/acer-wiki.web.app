@@ -36,7 +36,7 @@ export const SOLDIER_SLOTS = 5;
 
 // ── 자체 도트 ──
 
-const LOCK = parsePixelArt(
+export const LOCK = parsePixelArt(
   ['...kkkk...', '..kwllwk..', '.kl....lk.', '.kl....lk.', 'kkkkkkkkkk', 'kyyyyyyyYk', 'kyyyYYyyYk', 'kyyyYYyyYk', 'kyyyyyyyYk', 'kYYYYYYYYk', 'kkkkkkkkkk'],
   { y: '#FFD352', Y: '#DE9A52', l: '#B9B4AA', w: '#F4F1EA', k: '#523C39' },
 );
@@ -44,26 +44,26 @@ const SILHOUETTE = parsePixelArt(
   ['....ss....', '...ssss...', '..ssssss..', '..ssssss..', 'ssssssssss', '...ssss...', '..ssssss..', '.ssssssss.', '.ssssssss.', '.ssssssss.'],
   { s: '#CEBEAD' },
 );
-const CHECK = parsePixelArt(['.......w', '......ww', 'w....ww.', 'ww..ww..', '.wwww...', '..ww....'], { w: '#FFFFFF' });
+export const CHECK = parsePixelArt(['.......w', '......ww', 'w....ww.', 'ww..ww..', '.wwww...', '..ww....'], { w: '#FFFFFF' });
 const SOLDIER = parsePixelArt(
   ['....rr....', '...llll...', '..llllll..', '.llllllll.', '...wwww...', '...wkwk...', '...wwww...', '..rrrrrr..', '..rrrrrr..', '...N..N...'],
   { r: '#C0392B', l: '#A7A29A', w: '#F2D3B1', k: '#3b2a1e', N: '#6E4628' },
 );
 
-function pixel(art: ReturnType<typeof parsePixelArt>, className: string): HTMLElement {
+export function pixel(art: ReturnType<typeof parsePixelArt>, className: string): HTMLElement {
   const node = el('span', { className });
   node.setAttribute('aria-hidden', 'true');
   node.innerHTML = pixelArtSvg(art, 'v2-px');
   return node;
 }
 
-function portrait(skin: Skin, soldierId: string, className: string): HTMLElement {
+export function portrait(skin: Skin, soldierId: string, className: string): HTMLElement {
   const url = soldierSpriteUrl(skin, soldierId);
   const img = unitThumb(url, `${className} v2-sprite`, spriteScale(skin, soldierSpriteKey(soldierId)));
   return img ?? pixel(SOLDIER, className);
 }
 
-function nameOf(skin: Skin, id: string): string {
+export function nameOf(skin: Skin, id: string): string {
   const s = specs.soldiers.soldiers.find((x) => x.id === id);
   return s ? soldierName(skin, s) : id;
 }
