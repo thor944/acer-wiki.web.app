@@ -103,6 +103,7 @@ describe('치트 규칙', () => {
   it('건설 3+3·모집을 시간 흐름 없이 끝내고 저장된다', () => {
     const state = started();
     for (const id of ['food', 'wood', 'stone', 'iron', 'coin']) cheatGive(state, id, 100000);
+    state.buildings.find((b) => b.id === 'capital')!.level = 7;
     state.buildings.find((b) => b.id === 'barracks')!.level = 1;
     let queued = 0;
     for (const b of state.buildings) if (queued < 6 && startConstruction(state, b.id).ok) queued += 1;

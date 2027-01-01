@@ -91,10 +91,11 @@ export function castleSceneModel(skin: Skin, state: GameState): CastleSceneModel
   const C = specs.territory.castle;
   syncCastleLayout(state);
   const cells: CastleCellModel[] = [];
-  // 빈 부지는 건설 슬롯 수만큼만 보인다. 건물 목록 순서(지을 수 있는 것 먼저)를 따른다.
+  // 빈 부지는 해금된 건물만, 건설 슬롯 수만큼 보인다. 건물 목록 순서(지을 수 있는 것 먼저)를 따른다.
   const lotOf = new Map<number, string>();
   for (const entry of buildListEntries(state)) {
     if (lotOf.size >= LOT_MAX) break;
+    if (entry.unlockAt !== null) continue;
     const cell = (C.layout as Record<string, number | undefined>)[entry.id];
     if (cell !== undefined) lotOf.set(cell, entry.id);
   }
@@ -333,14 +334,23 @@ export function buildingStats(state: GameState, id: string, level: number): { la
 
 export interface UnlockNote {
   text: string;
-  /** 알림 그림: soldier · policy · hero · gear */
-  icon: 'soldier' | 'policy' | 'hero' | 'gear';
+  /** 알림 그림: soldier · policy · hero · gear · build */
+  icon: 'soldier' | 'policy' | 'hero' | 'gear' | 'build';
   /** 다음 레벨에서 바로 해금되면 true(초록), 더 위 레벨이면 false(회색) */
   next: boolean;
 }
 
 /** 다음 해금 알림(없으면 null). */
 export function unlockNote(id: string, level: number): UnlockNote | null {
+  if (id === 'capital') {
+    // 거점: 다음에 열리는 건물
+    const next = Object.entries(specs.management.build.unlockByCapitalLevel ?? {})
+      .map(([at, ids]) => ({ at: Number(at), ids }))
+      .filter((x) => x.at > level)
+      .sort((a, b) => a.at - b.at)[0];
+    if (!next) return null;
+    return { text: `Lv.${next.at} 달성 시 ${next.ids.map((b) => buildingDef(b)?.name ?? b).join('·')} 해금`, icon: 'build', next: next.at === level + 1 };
+  }
   const rule = ruleOf(id);
   if (!rule) return null;
   const firstAbove = (levels: number[]): number | null => {
