@@ -1,3 +1,4 @@
+import { wheelStorageCap } from './wheel';
 import { specs } from '../spec';
 import type { DifficultyDef, MapSpec } from '../spec/types';
 import { beastFor, generateMap, landMixBeast, landMixCounts, landMixOf, neighbors, plotBeastNames } from './mapgen';
@@ -636,10 +637,12 @@ export function advanceTime(state: GameState, minutes: number, _mapSpec: MapSpec
   const hours = minutes / 60;
   const upkeep = armyUpkeepPerHour(state) * hours;
   const cap = (resource: string) => storageCapFor(state, resource);
-  state.resources.food = Math.min(cap('food'), state.resources.food + rates.food * hours - upkeep);
-  state.resources.wood = Math.min(cap('wood'), state.resources.wood + rates.wood * hours);
-  state.resources.stone = Math.min(cap('stone'), state.resources.stone + rates.stone * hours);
-  state.resources.iron = Math.min(cap('iron'), state.resources.iron + rates.iron * hours);
+  // 돌림판 보상으로 한도를 넘긴 만큼은 깎지 않는다(wheelStorageCap). 그 밖에는 창고 한도에서 자른다.
+  const limit = (resource: string) => wheelStorageCap(state, resource, cap(resource));
+  state.resources.food = Math.min(limit('food'), state.resources.food + rates.food * hours - upkeep);
+  state.resources.wood = Math.min(limit('wood'), state.resources.wood + rates.wood * hours);
+  state.resources.stone = Math.min(limit('stone'), state.resources.stone + rates.stone * hours);
+  state.resources.iron = Math.min(limit('iron'), state.resources.iron + rates.iron * hours);
   if (state.resources.food < 0) state.resources.food = 0;
   // 자원지 정기 수확: 매 수확 시각마다 확률로 보물상자(저장 상한 적용)
   if (state.phase === 'playing') harvestChests(state, state.clockMinutes, state.clockMinutes + minutes, cap);

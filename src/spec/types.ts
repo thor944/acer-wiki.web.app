@@ -1038,6 +1038,7 @@ export interface SpecSet {
   victory: VictorySpec;
   territory: TerritorySpec;
   treasure: TreasureSpec;
+  wheel: WheelSpec;
   diplomacy: DiplomacySpec;
   politics: PoliticsSpec;
 }
@@ -1056,6 +1057,31 @@ export interface PlotLevelDrop extends TreasureDrop {
   minLevel: number;
   /** 없으면 상한 없음 */
   maxLevel?: number;
+}
+
+/** wheel.json — 랜덤 돌림판 한 칸. 수량은 첫날 start, 날마다 +perDay, 최대 max. */
+export interface WheelSlotSpec {
+  id: string;
+  kind: 'multiplier' | 'resource' | 'rare' | 'random';
+  /** 희귀자원 칸의 아이템 */
+  item?: TreasureItemId;
+  start?: number;
+  perDay?: number;
+  max?: number;
+}
+
+/** wheel.json — 랜덤 돌림판(설계값). */
+export interface WheelSpec {
+  specVersion: string;
+  provenance: string;
+  source: { basis: string; note?: string };
+  /** 하루(게임 날짜) 최대 횟수 */
+  spinsPerDay: number;
+  /** 다음 보상 배수 */
+  multiplier: number;
+  /** 자원 칸 하나에 모두 들어가는 자원 */
+  resources: string[];
+  slots: WheelSlotSpec[];
 }
 
 /** treasure.json — 영토 점령 보물상자(설계값). */

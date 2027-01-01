@@ -58,6 +58,8 @@ import { constructionSites } from './build-motion';
 import { worldMapModel } from './world-map-model';
 import { setColorVision } from './palette';
 import { buildWorldMapWindow } from './world-map-window';
+import { buildWheelWindow, WHEEL_SPIN_MS, wheelAngle, wheelUi, wheelWindowModel, resetWheelUi } from './wheel-window';
+import { canSpinWheel, spinWheel } from '../core/wheel';
 import { buildPoliticsWindow, politicsUi, politicsWindowModel, resetPoliticsUi } from './politics-window';
 import { proposeAppointment, resolveAppointment, type AppointmentChoice, type SuccessionMarriage } from '../core/politics';
 import { answerDemand, answerSuccession, arrangeMarriage, grantLord, pardonRebel, suppressLord, takeHostage, type DemandChoice } from '../core/rebellion';
@@ -89,6 +91,8 @@ export type V2Sheet =
   | { kind: 'worldmap'; x: number; y: number }
   /** 정치(영주 분봉): 직할/한도·왕권·임명 건의·영주·신하 */
   | { kind: 'politics' }
+  /** 랜덤 돌림판 */
+  | { kind: 'wheel' }
   /** 병사 상태 창(영지 안 군영 병사 · 군대 창 병사 그림을 눌렀을 때) */
   | { kind: 'soldier'; id: string; popup?: SoldierPopup }
   | null;
@@ -441,7 +445,7 @@ export class AppV2 extends App {
     stage.append(
       buildCastleScene(this.skin, castleSceneModel(this.skin, state), handlers),
       buildTopHud(model, this.hudHandlers(), this.menuOpen),
-      buildQueueRail({ ...model, queue: model.queue.filter((q) => q.id === 'reward') }, this.hudHandlers()),
+      buildQueueRail({ ...model, queue: model.queue.filter((q) => q.id === 'reward' || q.id === 'wheel') }, this.hudHandlers()),
       buildInteriorBottom(interiorHudModel(this.skin, state, model.quest), handlers),
     );
     this.appendOverlays(stage, state);
@@ -536,6 +540,7 @@ export class AppV2 extends App {
       resetDiplomacyUi();
       resetMarketUi();
       resetResearchUi();
+      resetWheelUi();
     }
     this.sheet = sheet;
     this.renderGame();
@@ -916,6 +921,8 @@ export class AppV2 extends App {
             },
           }),
         );
+      case 'wheel':
+        return skinDom(this.skin, buildWheelWindow(this.skin, wheelWindowModel(this.skin, state), { spin: () => this.spinWheel(state), close: () => this.openSheet(null) }));
       case 'soldier': {
         const node = this.buildSoldierSheet(state, sheet);
         return node ? skinDom(this.skin, node) : null;
@@ -923,6 +930,33 @@ export class AppV2 extends App {
       default:
         return null;
     }
+  }
+
+  /** 돌림판 한 번: 보상은 누를 때 바로 주고 저장한다. 회전이 끝나면 결과를 보여 준다. */
+  private spinWheel(state: GameState): void {
+    if (wheelUi.spin) return;
+    const check = canSpinWheel(state);
+    const from = wheelUi.angle;
+    const result = spinWheel(state);
+    if (!result) {
+      this.showToast(check.reason ?? '돌릴 수 없습니다.');
+      return;
+    }
+    void this.persist(state);
+    const spin = { from, to: wheelAngle(from, result.slot), startedAt: Date.now() };
+    wheelUi.result = result;
+    wheelUi.spin = spin;
+    wheelUi.angle = spin.to;
+    this.renderGame();
+    const calm = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    window.setTimeout(
+      () => {
+        if (wheelUi.spin !== spin) return;
+        wheelUi.spin = null;
+        if (this.state === state && this.sheet?.kind === 'wheel') this.renderGame();
+      },
+      calm ? 0 : WHEEL_SPIN_MS,
+    );
   }
 
   /** v2 월드맵은 기존 행군 드로어 대신 `행군 목록` 팝업을 쓴다. */
@@ -1285,6 +1319,10 @@ export class AppV2 extends App {
     if (action === 'v2:politics') {
       if (this.menuOpen) this.menuOpen = false;
       this.openSheet(this.sheet?.kind === 'politics' ? null : { kind: 'politics' });
+      return;
+    }
+    if (action === 'v2:wheel') {
+      this.openSheet(this.sheet?.kind === 'wheel' ? null : { kind: 'wheel' });
       return;
     }
     if (action === 'v2:builds') {

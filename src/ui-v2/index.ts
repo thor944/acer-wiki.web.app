@@ -6,6 +6,7 @@ import './interior.css';
 import './governance.css';
 import './diplomacy.css';
 import './politics.css';
+import './wheel.css';
 import './research.css';
 import './army.css';
 import './holding.css';

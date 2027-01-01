@@ -2,6 +2,7 @@
  * v2 월드맵 화면 모델(순수 함수). DOM·캔버스 없이 게임 상태에서 HUD·타일 카드에 보일 값만 뽑는다.
  * 게임 규칙 판단(점령 가능 여부 등)은 `src/core` 와 기존 `tileInfo` 결과를 그대로 따른다.
  */
+import { wheelSpinsLeft } from '../core/wheel';
 import { landArmySummary } from '../core/lands';
 import { betrayalMultiplier, casusBelliFactor, isAttackForbidden } from '../core/diplomacy';
 import { hasCasusBelli } from '../core/embassy';
@@ -334,6 +335,7 @@ export function worldHudModel(skin: Skin, state: GameState, hud: HudModel): Worl
   const recruits = (state.recruits ?? []).length + (state.trainings ?? []).length;
   const quest = hud.quests.find((q) => !q.done) ?? null;
   const queue: HudItem[] = [{ id: 'reward', label: t(skin, 'v2QueueReward', '보상'), action: 'chest:popup', count: chests }];
+  if (state.phase === 'playing') queue.push({ id: 'wheel', label: t(skin, 'wheel', '돌림판'), action: 'v2:wheel', count: wheelSpinsLeft(state) });
   if (recruits > 0) queue.push({ id: 'recruit', label: t(skin, 'v2QueueRecruit', '모집'), action: 'v2:recruit', count: recruits });
   if (hud.buildCount > 0) queue.push({ id: 'build', label: t(skin, 'v2QueueBuild', '건설'), action: 'v2:builds', count: hud.buildCount });
   const politics = ensurePolitics(state);
