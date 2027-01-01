@@ -76,8 +76,21 @@ function levelTag(level: number | string, className = ''): HTMLElement {
   return tag;
 }
 
-function timerText(text: string): HTMLElement {
-  return span(text, 'v2-build-timer');
+function timerText(text: string, id: string): HTMLElement {
+  const node = span(text, 'v2-build-timer');
+  node.dataset.timer = id;
+  return node;
+}
+
+/** 1초마다: 성 장면에서 짓는 중인 건물의 남은 시간만 고친다. */
+export function patchCastleTimers(root: ParentNode, m: CastleSceneModel): void {
+  const wall = root.querySelector('.v2-tag.is-wall .v2-tag-num');
+  if (wall && m.wall.timer) wall.textContent = m.wall.timer;
+  for (const node of Array.from(root.querySelectorAll<HTMLElement>('.v2-build-timer[data-timer]'))) {
+    const id = node.dataset.timer;
+    const timer = id === 'capital' ? m.keep.timer : m.cells.find((c) => c.id === id)?.timer;
+    if (timer) node.textContent = timer;
+  }
 }
 
 function soldierFigure(skin: Skin, soldierId: string): HTMLElement {
@@ -143,7 +156,7 @@ export function buildCastleScene(skin: Skin, m: CastleSceneModel, handlers: Inte
   keep.append(innerPalace());
   keep.addEventListener('click', () => handlers.building('capital'));
   castle.append(place(keep, { left: kb.left, top: kb.top, width: keepW, height: kb.height }));
-  castle.append(place(m.keep.timer ? timerText(m.keep.timer) : levelTag(m.keep.level, 'is-keep'), { left: kb.left + keepW / 2, top: kb.top + kb.height - 54 }));
+  castle.append(place(m.keep.timer ? timerText(m.keep.timer, 'capital') : levelTag(m.keep.level, 'is-keep'), { left: kb.left + keepW / 2, top: kb.top + kb.height - 54 }));
 
   // 마당 칸
   for (const c of m.cells) {
@@ -169,7 +182,7 @@ export function buildCastleScene(skin: Skin, m: CastleSceneModel, handlers: Inte
     node.addEventListener('click', () => handlers.building(id));
     castle.append(place(node, box));
     const top = { left: box.left + box.width / 2, top: box.top + box.height - (c.timer && c.level === 0 ? 32 : 36) };
-    if (c.timer) castle.append(place(timerText(c.timer), top));
+    if (c.timer) castle.append(place(timerText(c.timer, id), top));
     else if (c.level > 0) castle.append(place(levelTag(c.level), top));
   }
 

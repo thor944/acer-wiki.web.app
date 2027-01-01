@@ -1,6 +1,7 @@
 /**
  * v2 외부 영토(초소·성주성) 안 화면 모델. 규칙은 `core/territory.ts`·`core/combat.ts` 에서 읽는다(화면 전용 계산만).
  */
+import { nowMinutes } from '../core/economy';
 import { specs } from '../spec';
 import { playerDefenseBonus } from '../core/combat';
 import { soldierNameOf } from '../core/management';
@@ -58,7 +59,7 @@ function holdingName(skin: Skin, id: string): string {
 }
 
 function timerOf(state: GameState, endsAt: number | null): string | null {
-  return endsAt === null ? null : clock3(Math.max(0, endsAt - state.clockMinutes) * 60);
+  return endsAt === null ? null : clock3(Math.max(0, endsAt - nowMinutes(state)) * 60);
 }
 
 export function holdingSceneModel(skin: Skin, state: GameState, index: number): HoldingSceneModel {

@@ -13,6 +13,7 @@
  *
  * 규칙은 모두 `core/hospital.ts` 에서 읽는다(이 파일은 화면만).
  */
+import { nowMinutes } from '../core/economy';
 import { fmtCountdown } from '../core/recruit-view';
 import { canHeal, hospitalView } from '../core/hospital';
 import { specs } from '../spec';
@@ -149,7 +150,7 @@ export function hospitalWindowModel(state: GameState): HospitalWindowModel {
       locked: i >= view.queueLimit,
       soldierId: order?.soldierId ?? null,
       count: order?.count ?? 0,
-      left: order ? fmtCountdown(Math.max(0, order.endsAt - state.clockMinutes) * 60) : '',
+      left: order ? fmtCountdown(Math.max(0, order.endsAt - nowMinutes(state)) * 60) : '',
     });
   }
 

@@ -25,7 +25,7 @@ import { specs } from '../spec';
 import { rewardLabels, t, uiTheme } from '../skins';
 import { App } from '../ui/app';
 import { buildBattleOverlay } from '../ui/battle-view';
-import { el, span } from '../ui/dom';
+import { el, patchText, span } from '../ui/dom';
 import { paletteVars } from '../ui/hud';
 import { nextMarchDrawer } from '../ui/hud-layout';
 import { buildHudModel, tileInfo, weatherView } from '../ui/model';
@@ -48,7 +48,7 @@ import { buildHoldingScene } from './holding-view';
 import { holdingBuildListModel, holdingGarrisonModel, holdingSceneModel } from './holding-model';
 import { buildGarrisonWindow } from './garrison-window';
 import { buildingInfoModel, buildingTabs, buildListModel, buildQueueModel, castleSceneModel, interiorHudModel, marchListModel } from './interior-model';
-import { buildCastleScene, buildInteriorBottom, patchInteriorBottom } from './interior-view';
+import { buildCastleScene, patchCastleTimers, buildInteriorBottom, patchInteriorBottom } from './interior-view';
 import { buildBuildQueuePopup, buildMarchListPopup } from './queue-popups';
 import { buildRecruitWindow } from './recruit-window';
 import { buildTileCard } from './tile-card';
@@ -104,6 +104,9 @@ export class AppV2 extends App {
   private menuOpen = false;
   /** 열려 있는 v2 창·팝업 */
   protected sheet: V2Sheet = null;
+  /** 지금 화면에 붙어 있는 창·모달 노드(남은 시간만 고칠 때 쓴다) */
+  private sheetNode: HTMLElement | null = null;
+  private panelNode: HTMLElement | null = null;
 
   /** 본성(영지 안) 화면인가. 외부 영토·정찰 화면은 기존 UI 를 쓴다. */
   private isCastle(): boolean {
@@ -355,10 +358,12 @@ export class AppV2 extends App {
         }),
       );
     }
-    if (this.panel) stage.append(this.buildModalNode());
+    this.panelNode = this.panel ? this.buildModalNode() : null;
+    if (this.panelNode) stage.append(this.panelNode);
     if (this.chestOpen) stage.append(this.buildChestNode());
     const sheet = this.buildSheet(state);
     if (sheet) stage.append(sheet);
+    this.sheetNode = sheet;
     if (this.captured !== null) {
       stage.append(
         skinDom(
@@ -1421,20 +1426,40 @@ export class AppV2 extends App {
     if (!state || !stage || !stage.querySelector('.v2-top')) return;
     if (this.isField()) {
       patchHud(stage, this.v2HudModel(state));
-      if (this.sheet?.kind === 'marches') this.refreshSheet(state);
+      this.refreshTimers(state);
       return;
     }
     if (this.isHolding()) {
       // 초소 안: 짓는 중이면 남은 시간을 위해 다시 그린다(창이 열려 있으면 그대로 둔다).
       patchHud(stage, this.v2HudModel(state));
-      if (!this.sheet && stage.querySelector('.v2-holding-scene .v2-build-timer')) this.renderGame();
+      if (!this.sheet && !this.panel && stage.querySelector('.v2-holding-scene .v2-build-timer')) this.renderGame();
+      else this.refreshTimers(state);
       return;
     }
     if (!this.isCastle()) return;
     const model = this.v2HudModel(state);
     patchHud(stage, model);
-    if (!patchInteriorBottom(stage, interiorHudModel(this.skin, state, model.quest))) this.renderGame();
-    else if (this.sheet?.kind === 'marches' || this.sheet?.kind === 'builds') this.refreshSheet(state);
+    if (!patchInteriorBottom(stage, interiorHudModel(this.skin, state, model.quest))) {
+      this.renderGame();
+      return;
+    }
+    if (stage.querySelector('.v2-castle-scene .v2-build-timer, .v2-tag.is-wall')) patchCastleTimers(stage, castleSceneModel(this.skin, state));
+    this.refreshTimers(state);
+  }
+
+  /** 열린 창의 남은 시간을 1초마다 고친다. 목록 팝업은 통째로 바꾸고, 그 밖의 창은 글자만 옮긴다. */
+  private refreshTimers(state: GameState): void {
+    const kind = this.sheet?.kind;
+    if (kind === 'marches' || kind === 'builds') {
+      this.refreshSheet(state);
+      return;
+    }
+    if (this.sheetNode?.isConnected && (kind === 'info' || kind === 'list' || kind === 'holding')) {
+      const fresh = this.buildSheet(state);
+      if (fresh) patchText(this.sheetNode, fresh);
+    }
+    const id = this.panel?.id;
+    if (this.panelNode?.isConnected && (id === 'building' || id === 'troops' || id === 'army')) patchText(this.panelNode, skinDom(this.skin, this.buildModalNode()));
   }
 
   /** 행군 목록·건설 대기열 팝업의 남은 시간을 새로 그린다. */

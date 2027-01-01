@@ -2,6 +2,7 @@ import { specs } from '../spec';
 import { buildRuin } from '../core/victory';
 import { buildResultOverlay } from './result-view';
 import { skinDom, skinText } from './naming';
+import { clockRuns, jobMark } from '../core/clock';
 import { advanceSeconds, advanceTime, autoStart, canClaim, chooseStart, createGame, factionTerritoryCount, passable } from '../core/game';
 import { rerollOptions, toggleOptionLock } from '../core/exclusive';
 import { pickDraft, rerollDraft } from '../core/draft';
@@ -850,10 +851,10 @@ export class App {
     this.showToast(`행군 배속 ×${next}`);
   }
 
-  /** 행군이 있으면 1초마다 게임 시간을 배속만큼 흘린다. */
+  /** 기다리는 일(행군·건설·모집·훈련·치료·연구)이 있으면 1초마다 게임 시간을 배속만큼 흘린다. */
   protected syncTicker(): void {
     const state = this.state;
-    const active = !!state && state.phase === 'playing' && !state.victory.result && state.marches.length > 0;
+    const active = !!state && clockRuns(state);
     if (active && this.ticker === null) {
       this.lastTickAt = clockMs();
       this.ticker = setInterval(() => this.tick(), 1000);
@@ -890,9 +891,11 @@ export class App {
     }
     const before = this.marchMark();
     const minute = state.clockMinutes;
+    const jobs = jobMark(state);
     advanceSeconds(state, this.settings.marchSpeed);
     this.lastTickAt = clockMs();
-    if (this.noteArrivals(before) || state.victory.result || state.phase !== 'playing') {
+    // 건설·모집 등이 끝났으면 그 자리에서 저장하고 화면을 새로 그린다.
+    if (this.noteArrivals(before) || jobMark(state) !== jobs || state.victory.result || state.phase !== 'playing') {
       void this.persist(state);
       this.renderGame();
       return;
