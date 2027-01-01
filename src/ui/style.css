@@ -1288,6 +1288,20 @@ button:disabled {
   border-radius: 6px;
 }
 
+.cheat-amount.is-level {
+  width: 58px;
+}
+
+.cheat-select {
+  max-width: 150px;
+  padding: 3px 4px;
+  font-size: calc(11px * var(--text-scale, 1));
+  color: inherit;
+  background: var(--ui-paper, #FBF5E6);
+  border: 2px solid var(--ui-wood-dark, #7A5A40);
+  border-radius: 6px;
+}
+
 .cheat-each {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto auto auto;
