@@ -51,7 +51,7 @@ import {
 } from '../core/management';
 import type { Cost } from '../core/management';
 import { canPickDraft, canRerollDraft, DRAFT_RULES, draftPool, ensureDraft, nextDraftUnlock, soldierCardStats, soldierRoleTags } from '../core/draft';
-import { cheatBody } from './cheat-panel';
+import { cheatAccess, cheatBody } from './cheat-panel';
 import type { GameState, SquadUnit } from '../core/types';
 import {
   buildingName,
@@ -1240,10 +1240,10 @@ function buildPanel(id: PanelId, ctx: PanelContext, tab?: string): PanelResult {
         tabs: [
           { id: 'settings', label: t(skin, 'settings', '설정') },
           { id: 'skins', label: '스킨' },
-          { id: 'cheats', label: t(skin, 'cheats', '치트') },
+          ...(cheatAccess.open ? [{ id: 'cheats', label: t(skin, 'cheats', '치트') }] : []),
         ],
-        activeTab: tab === 'skins' || tab === 'cheats' ? tab : 'settings',
-        body: tab === 'skins' ? skinBody(ctx) : tab === 'cheats' ? cheatBody(ctx) : settingsBody(ctx),
+        activeTab: tab === 'skins' || (tab === 'cheats' && cheatAccess.open) ? tab : 'settings',
+        body: tab === 'skins' ? skinBody(ctx) : tab === 'cheats' && cheatAccess.open ? cheatBody(ctx) : settingsBody(ctx),
       };
     case 'alliance': {
       const activeTab = tab ?? 'factions';

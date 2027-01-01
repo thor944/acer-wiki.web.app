@@ -12,6 +12,9 @@ import type { PanelContext } from './panels';
 
 export const CHEAT_AMOUNTS = [100, 1000, 10000];
 
+/** 치트 탭 공개 여부. 대표님 지시(2027-01-01)로 숨김이 기본이고, 숨은 진입 방식은 정해지면 여기를 켠다. */
+export const cheatAccess = { open: false };
+
 /** 화면 안 선택(저장하지 않음) */
 export const cheatUi = { resource: 'food', amount: 1000 };
 
@@ -21,6 +24,7 @@ const fmt = (n: number) => Math.floor(n).toLocaleString('ko-KR');
 /** 동작 실행. 화면 선택만 바꿨으면 null. */
 export function runCheat(skin: Skin, state: GameState, op: string, value?: string): { ok: boolean; text: string } | null {
   const done = (result: { ok: boolean; reason: string | null }, text: string) => ({ ok: result.ok, text: result.ok ? text : (result.reason ?? '실행할 수 없습니다.') });
+  if (!cheatAccess.open) return { ok: false, text: '알 수 없는 동작' };
   switch (op) {
     case 'res':
       if (value && cheatResources().includes(value)) cheatUi.resource = value;
