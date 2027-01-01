@@ -1,5 +1,6 @@
 import { specs, soldierById } from '../spec';
 import { attackTile } from './combat';
+import { runDelegations } from './delegation';
 import { nextJointArrival, resolveJointArrival } from './joint-attack';
 import { canClaim, claimTile } from './game';
 import { landStaminaCost, spendStamina, staminaNow } from './lands';
@@ -448,8 +449,7 @@ function attackCheck(state: GameState, index: number, ids?: readonly string[]) {
   return strikeCheck(state, index, ids);
 }
 
-function launch(state: GameState, kind: 'attack' | 'claim', check: ReturnType<typeof strikeCheck>): MarchState[] {
-  const now = nowSec(state);
+function launch(state: GameState, kind: 'attack' | 'claim', check: ReturnType<typeof strikeCheck>, now = nowSec(state)): MarchState[] {
   const arrive = now + Math.max(...check.plans.map((p) => p.seconds));
   const group = state.marchSeq;
   return check.squads.map((squad, k) => {
@@ -463,15 +463,16 @@ function teamNames(state: GameState, squads: readonly SquadUnit[]): string {
   return squads.map((s) => `${state.army.indexOf(s) + 1}팀`).join('·');
 }
 
-export function startAttackMarch(state: GameState, index: number, ids?: readonly string[]): MarchStart {
+/** `departAt`(게임 초): 떠난 것으로 칠 시각. 위탁 대기열이 도착한 그 시각에 이어서 떠날 때 쓴다(기본 지금). */
+export function startAttackMarch(state: GameState, index: number, ids?: readonly string[], departAt = nowSec(state)): MarchStart {
   const check = attackCheck(state, index, ids);
   if (!check.ok || !check.plan) return { ok: check.ok, reason: check.reason, plan: check.plan, march: null, marches: [] };
   const names = teamNames(state, check.squads);
-  const marches = launch(state, 'attack', check);
+  const marches = launch(state, 'attack', check, departAt);
   const tile = state.tiles[index];
   state.log.push({
     at: state.clockMinutes,
-    text: `${names}이 (${tile.x},${tile.y})로 출정했습니다 — ${check.plan.tiles}칸 · ${fmtDuration(marches[0].arriveAt - nowSec(state))}${check.plan.via !== null ? ' · 초소 경유' : ''}.`,
+    text: `${names}이 (${tile.x},${tile.y})로 출정했습니다 — ${check.plan.tiles}칸 · ${fmtDuration(marches[0].arriveAt - departAt)}${check.plan.via !== null ? ' · 초소 경유' : ''}.`,
     kind: 'battle',
   });
   return { ok: true, reason: null, plan: check.plan, march: marches[0], marches };
@@ -498,16 +499,16 @@ function claimCheck(state: GameState, index: number, ids?: readonly string[]) {
   return strikeCheck(state, index, ids);
 }
 
-export function startClaimMarch(state: GameState, index: number, ids?: readonly string[]): MarchStart {
+export function startClaimMarch(state: GameState, index: number, ids?: readonly string[], departAt = nowSec(state)): MarchStart {
   const check = claimCheck(state, index, ids);
   if (!check.ok || !check.plan) return { ok: check.ok, reason: check.reason, plan: check.plan, march: null, marches: [] };
   const names = teamNames(state, check.squads);
   spendStamina(state, landStaminaCost(state, index));
-  const marches = launch(state, 'claim', check);
+  const marches = launch(state, 'claim', check, departAt);
   const tile = state.tiles[index];
   state.log.push({
     at: state.clockMinutes,
-    text: `${names}이 (${tile.x},${tile.y}) 점령에 나섰습니다 — ${check.plan.tiles}칸 · ${fmtDuration(marches[0].arriveAt - nowSec(state))}.`,
+    text: `${names}이 (${tile.x},${tile.y}) 점령에 나섰습니다 — ${check.plan.tiles}칸 · ${fmtDuration(marches[0].arriveAt - departAt)}.`,
     kind: 'capture',
   });
   return { ok: true, reason: null, plan: check.plan, march: marches[0], marches };
@@ -816,7 +817,7 @@ export function resolveMarches(state: GameState): MarchArrival[] {
           const stay = liveSquads(state).filter((s) => ids.includes(s.soldierId));
           const group = state.marchSeq;
           for (const squad of stay) {
-            const m = pushMarch(state, 'claim', stayPlan(due.to, result.garrisonSeconds), now, true, [], { squad: squad.soldierId, group });
+            const m = pushMarch(state, 'claim', stayPlan(due.to, result.garrisonSeconds), due.arriveAt, true, [], { squad: squad.soldierId, group });
             m.garrison = true;
           }
           record(state, due, `${where} 승리 · 둔전 ${fmtDuration(result.garrisonSeconds)}`, { won: true, captured: false });
@@ -863,7 +864,10 @@ export function resolveMarches(state: GameState): MarchArrival[] {
       state.log.push({ at: state.clockMinutes, text: `주둔 병력 ${count}기가 본성에 돌아왔습니다.`, kind: 'info' });
     }
     arrivals.push({ march: due, report });
+    // 위탁 대기열: 이 도착으로 비게 된 팀은 그 시각에 바로 다음 지점으로 떠난다.
+    runDelegations(state, due.arriveAt);
   }
+  runDelegations(state);
   return arrivals;
 }
 

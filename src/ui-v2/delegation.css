@@ -1,0 +1,313 @@
+/* 군대 위탁(대기열) — delegation-window.ts (창 틀은 politics.css 의 .v2-pol 을 함께 쓴다) */
+.v2-dlg-tabs {
+  display: flex;
+  gap: calc(var(--u) * 4);
+}
+
+.v2-root .v2-dlg-tab {
+  padding: calc(var(--u) * 5) calc(var(--u) * 12);
+  border: calc(var(--u) * 2) solid #5a3831;
+  border-radius: calc(var(--u) * 5);
+  background: #ded3bd;
+  color: #6b5d4e;
+  font-size: calc(var(--u) * 12.5 * var(--text-scale, 1));
+  font-weight: 800;
+}
+
+.v2-root .v2-dlg-tab.is-on {
+  background: #f2b84b;
+  color: #3d2a1e;
+}
+
+.v2-dlg-tab.is-running::after {
+  content: '';
+  display: inline-block;
+  width: calc(var(--u) * 7);
+  height: calc(var(--u) * 7);
+  margin-left: calc(var(--u) * 5);
+  border-radius: 50%;
+  background: #4f8f35;
+}
+
+.v2-dlg-line {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin: calc(var(--u) * 10) 0 calc(var(--u) * 6);
+}
+
+.v2-dlg-sub {
+  font-size: calc(var(--u) * 14 * var(--text-scale, 1));
+  font-weight: 900;
+}
+
+.v2-dlg-picked {
+  font-size: calc(var(--u) * 12 * var(--text-scale, 1));
+  font-weight: 800;
+}
+
+.v2-dlg-slots {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: calc(var(--u) * 6);
+}
+
+.v2-root .v2-dlg-slot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  height: calc(var(--u) * 82);
+  padding: calc(var(--u) * 3);
+  border: calc(var(--u) * 2) solid #8c7963;
+  border-radius: calc(var(--u) * 6);
+  background: #fffff7;
+  color: #3d3a36;
+  font-size: calc(var(--u) * 11 * var(--text-scale, 1));
+  font-weight: 800;
+}
+
+.v2-root .v2-dlg-slot.is-empty {
+  border-style: dashed;
+  background: #efe4cc;
+}
+
+.v2-dlg-plus {
+  color: #8c7963;
+  font-size: calc(var(--u) * 28 * var(--text-scale, 1));
+  line-height: 1;
+}
+
+.v2-dlg-art {
+  flex: none;
+  width: calc(var(--u) * 40);
+  height: calc(var(--u) * 40);
+  object-fit: contain;
+  object-position: bottom;
+}
+
+.v2-dlg-route {
+  display: flex;
+  flex-wrap: wrap;
+  gap: calc(var(--u) * 5) calc(var(--u) * 8);
+  margin: calc(var(--u) * 9) 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: calc(var(--u) * 11.5 * var(--text-scale, 1));
+  font-weight: 700;
+}
+
+.v2-dlg-route li {
+  display: inline-flex;
+  align-items: center;
+  gap: calc(var(--u) * 4);
+}
+
+.v2-dlg-step {
+  display: inline-grid;
+  place-items: center;
+  width: calc(var(--u) * 18);
+  height: calc(var(--u) * 18);
+  border-radius: 50%;
+  background: #c6b6a5;
+  color: #fff;
+}
+
+.v2-dlg-route .is-now .v2-dlg-step {
+  background: #c4691a;
+}
+
+.v2-dlg-route .is-done .v2-dlg-step {
+  background: #4f8f35;
+}
+
+.v2-dlg-note {
+  margin: calc(var(--u) * 8) 0 0;
+  color: #5a524a;
+  font-size: calc(var(--u) * 11.5 * var(--text-scale, 1));
+}
+
+.v2-dlg-foot {
+  display: flex;
+  gap: calc(var(--u) * 8);
+  margin-top: calc(var(--u) * 10);
+}
+
+.v2-root .v2-dlg-foot .v2-pol-btn {
+  flex: 1;
+  min-width: 0;
+  height: calc(var(--u) * 34);
+}
+
+.v2-root .v2-dlg-foot .v2-pol-btn.is-main {
+  background: #6ab04c;
+  color: #14290b;
+}
+
+.v2-root .v2-dlg-foot .v2-pol-btn.is-stop {
+  background: #b53842;
+  color: #fff;
+}
+
+.v2-root .v2-dlg-foot .v2-pol-btn:disabled {
+  opacity: 0.45;
+}
+
+.v2-dlg-list {
+  display: grid;
+  gap: calc(var(--u) * 5);
+  max-height: calc(var(--u) * 330);
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.v2-root .v2-dlg-team {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--u) * 8);
+  padding: calc(var(--u) * 4) calc(var(--u) * 8);
+  border: calc(var(--u) * 2) solid #c6b6a5;
+  border-radius: calc(var(--u) * 6);
+  background: #fffff7;
+  color: #3d3a36;
+  text-align: left;
+}
+
+.v2-root .v2-dlg-team.is-on {
+  border-color: #4f8f35;
+  background: #e8f3dc;
+}
+
+.v2-root .v2-dlg-team:disabled {
+  opacity: 0.5;
+}
+
+.v2-dlg-who {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+
+.v2-dlg-name {
+  font-size: calc(var(--u) * 12.5 * var(--text-scale, 1));
+  font-weight: 800;
+}
+
+.v2-dlg-where,
+.v2-dlg-time {
+  color: #6b5d4e;
+  font-size: calc(var(--u) * 11 * var(--text-scale, 1));
+}
+
+.v2-dlg-status {
+  flex: none;
+  color: #3f6b33;
+  font-size: calc(var(--u) * 11.5 * var(--text-scale, 1));
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.v2-dlg-status.is-training,
+.v2-dlg-status.is-marching {
+  color: #96500f;
+}
+
+.v2-dlg-records li {
+  display: flex;
+  gap: calc(var(--u) * 8);
+  font-size: calc(var(--u) * 11.5 * var(--text-scale, 1));
+}
+
+.v2-dlg-time {
+  flex: none;
+}
+
+.v2-dlg-records .is-won {
+  color: #3f6b33;
+}
+
+.v2-dlg-records .is-lost {
+  color: #a1282f;
+}
+
+.v2-dlg-set {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.v2-root .v2-dlg-switch {
+  width: calc(var(--u) * 46);
+  height: calc(var(--u) * 26);
+  padding: calc(var(--u) * 2);
+  border: calc(var(--u) * 2) solid #5a3831;
+  border-radius: calc(var(--u) * 13);
+  background: #c6b6a5;
+  text-align: left;
+}
+
+.v2-dlg-switch i {
+  display: block;
+  width: calc(var(--u) * 18);
+  height: calc(var(--u) * 18);
+  border-radius: 50%;
+  background: #fff;
+}
+
+.v2-root .v2-dlg-switch.is-on {
+  background: #6ab04c;
+}
+
+.v2-dlg-switch.is-on i {
+  margin-left: auto;
+}
+
+/* 지도에서 경로 찍기: 아래 안내 띠만 남기고 나머지 버튼은 숨긴다 */
+.v2-dlg-pick {
+  position: absolute;
+  z-index: 19;
+  left: 50%;
+  bottom: calc(var(--u) * 14 + env(safe-area-inset-bottom));
+  box-sizing: border-box;
+  width: calc(var(--u) * 400);
+  max-width: calc(100% - 16px);
+  transform: translateX(-50%);
+  padding: calc(var(--u) * 8) calc(var(--u) * 12) calc(var(--u) * 10);
+  border: calc(var(--u) * 2) solid #523c39;
+  border-radius: calc(var(--u) * 8);
+  background: #f7f3e7;
+  color: #3d3a36;
+  font-family: var(--v2-font);
+}
+
+.v2-dlg-pick-line {
+  display: flex;
+  align-items: baseline;
+  gap: calc(var(--u) * 8);
+  margin: 0;
+  font-size: calc(var(--u) * 13 * var(--text-scale, 1));
+  font-weight: 800;
+}
+
+.v2-dlg-pick-eta {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
+
+.v2-dlg-pick .v2-dlg-note {
+  margin-top: calc(var(--u) * 4);
+}
+
+.is-picking .v2-queue,
+.is-picking .v2-top-right,
+.is-picking .v2-bottom-left,
+.is-picking .v2-bottom-right {
+  display: none;
+}
+
+.is-picking .v2-toast-slot {
+  margin-bottom: calc(var(--u) * 120);
+}

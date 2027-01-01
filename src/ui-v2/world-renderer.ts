@@ -1258,6 +1258,63 @@ export function renderMarches(
   }
 }
 
+/** 위탁 경로(찍는 중·실행 중): 순서 번호를 단 지점과 그 사이 점선. */
+export interface RouteLine {
+  /** 첫 지점으로 이어지는 출발 칸(실행 중이면 행군 선이 대신한다) */
+  from: { x: number; y: number } | null;
+  points: { x: number; y: number; no: number; label?: string; bad?: boolean }[];
+}
+
+const ROUTE_COLOR = '#C4691A';
+
+export function renderRoutes(ctx: CanvasRenderingContext2D, routes: readonly RouteLine[], opts: { camera: Camera; viewport: Viewport; tilePx: number }): void {
+  const scr = (p: { x: number; y: number }) => tileToScreen(p.x, p.y, opts.camera, opts.viewport, opts.tilePx);
+  for (const route of routes) {
+    const spots = route.points.map(scr);
+    const line = route.from ? [scr(route.from), ...spots] : spots;
+    ctx.save();
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.setLineDash?.([3, 7]);
+    ctx.beginPath();
+    line.forEach((p, i) => (i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
+    ctx.strokeStyle = ROUTE_COLOR;
+    ctx.lineWidth = 4;
+    ctx.stroke();
+    ctx.restore();
+    const placed: { x: number; y: number; w: number }[] = [];
+    route.points.forEach((point, i) => {
+      const p = spots[i];
+      ctx.fillStyle = point.bad ? '#A1282F' : ROUTE_COLOR;
+      ctx.strokeStyle = '#FFFFFF';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, 11, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = '#FFFFFF';
+      ctx.font = "800 13px 'Noto Sans KR', system-ui, sans-serif";
+      ctx.fillText(String(point.no), p.x, p.y + 0.5);
+      if (!point.label) return;
+      ctx.font = "700 11px 'Noto Sans KR', system-ui, sans-serif";
+      const w = Math.ceil((ctx.measureText?.(point.label).width ?? point.label.length * 11) + 10);
+      // 이웃 지점 글자와 겹치면 번호 위쪽에 적는다.
+      const hit = (y: number) => placed.some((o) => Math.abs(o.x - p.x) < (o.w + w) / 2 && Math.abs(o.y - y) < 18);
+      const top = hit(p.y + 14) ? p.y - 31 : p.y + 14;
+      placed.push({ x: p.x, y: top, w });
+      ctx.fillStyle = V2_TOKENS.paper;
+      ctx.strokeStyle = point.bad ? '#A1282F' : ROUTE_COLOR;
+      roundRect(ctx, Math.round(p.x - w / 2), top, w, 17, 6);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = V2_TOKENS.ink;
+      ctx.fillText(point.label, p.x, top + 9);
+    });
+  }
+}
+
 function drawTimer(ctx: CanvasRenderingContext2D, text: string, cx: number, top: number, color: string = V2_TOKENS.green): void {
   ctx.font = "700 11px 'Noto Sans KR', system-ui, sans-serif";
   const label = `⏱ ${text}`;
