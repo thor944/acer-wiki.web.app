@@ -150,6 +150,8 @@ export interface Resources {
  * `army` 는 출전 부대, `reserve` 는 징집해 대기 중인 병력이다.
  */
 export interface SquadUnit {
+  /** 팀 열쇠(같은 병종의 둘째 팀부터: `long_spear~2`). 없으면 병종 id 가 열쇠다. `squads.ts teamKey` 로 읽는다. */
+  id?: string;
   soldierId: string;
   level: number;
   count: number;
@@ -169,6 +171,7 @@ export interface BuildingState {
 /** 징집 대기열. 끝나면 reserve 로 들어간다. */
 /** 진행 중인 훈련: 끝나면 해당 병종(부대·예비 모두)의 레벨이 toLevel 이 된다. */
 export interface TrainingOrder {
+  /** 팀 열쇠(그 병종의 첫 팀·예비 병력은 병종 id 그대로) */
   soldierId: string;
   toLevel: number;
   endsAt: number;
@@ -182,6 +185,8 @@ export interface RecruitOrder {
   endsAt: number;
   /** 끝나면 예비 대신 부대에 바로 넣는다(같은 병종 부대 충원 → 빈 슬롯에 새 부대 → 넘치면 예비) */
   intoArmy?: boolean;
+  /** 들어갈 팀 열쇠(아직 없는 열쇠면 새 팀). 없으면 예전 규칙(그 병종의 팀). */
+  team?: string;
 }
 
 /** 재능 1칸: 단계와 heroes.json talents[tier] 의 인덱스. 같은 재능이 여러 칸이면 중첩이다. */

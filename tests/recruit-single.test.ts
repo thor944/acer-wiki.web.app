@@ -4,7 +4,7 @@ import { advanceTime, armyUpkeepPerHour, chooseStart, createGame } from '../src/
 import { canRecruit, recruitQueueLimit, recruitSlotsFree, recruitSoldiers } from '../src/core/management';
 import { deserializeState, serializeState } from '../src/core/save';
 import type { GameState } from '../src/core/types';
-import { maxRecruitCount } from '../src/core/recruit-view';
+import { recruitCountMax } from '../src/core/recruit-view';
 import { specs } from '../src/spec';
 import { getSkin } from '../src/skins';
 import { DEFAULT_UI_SETTINGS } from '../src/ui/model';
@@ -80,6 +80,7 @@ describe('1명 단위 모집', () => {
 
   it('모집 창: 기본 1명, 1명씩 늘고 줄며 [최대]는 상한까지', () => {
     const state = withBarracks();
+    state.buildings.find((b) => b.id === 'capital')!.level = 9; // 팀당 9명
     const acts: string[] = [];
     const draw = () =>
       buildRecruitWindow(
@@ -87,14 +88,14 @@ describe('1명 단위 모집', () => {
         { act: (a) => { acts.push(a); const [verb, key, value] = a.split(':'); if (verb === 'rui') applyRecruitUi(key, value); }, tab: () => undefined, close: () => undefined },
       );
     const click = (label: string) => draw().querySelector<HTMLButtonElement>(`.rw-stepper [aria-label^="${label}"]`)!.click();
-    expect(recruitWindowModel(skin, state)).toMatchObject({ count: 1, action: 'recruit:long_spear:1:army' });
+    expect(recruitWindowModel(skin, state)).toMatchObject({ count: 1, action: 'recruit:long_spear:1:army:long_spear' });
     expect(draw().querySelector<HTMLButtonElement>('.rw-stepper [aria-label^="1명 줄이기"]')!.disabled).toBe(true);
     click('1명 늘리기');
     click('1명 늘리기');
     expect(recruitWindowModel(skin, state).count).toBe(3);
     click('1명 줄이기');
     draw().querySelector<HTMLButtonElement>('.rw-go')!.click();
-    expect(acts[acts.length - 1]).toBe('recruit:long_spear:2:army');
+    expect(acts[acts.length - 1]).toBe('recruit:long_spear:2:army:long_spear');
     click('최대');
     expect(recruitWindowModel(skin, state).count).toBe(6);
     expect(draw().querySelector<HTMLButtonElement>('.rw-stepper [aria-label^="1명 늘리기"]')!.disabled).toBe(true);
@@ -102,12 +103,13 @@ describe('1명 단위 모집', () => {
 
   it('모집 대기열 1칸 = 병사 1명: 고른 수만큼 빈 칸을 쓰고, 빈 칸보다 많이는 모집할 수 없다', () => {
     const state = withBarracks();
+    state.buildings.find((b) => b.id === 'capital')!.level = 9;
     state.resources.food = 10_000;
     expect(recruitSoldiers(state, 'long_spear', 4, { intoArmy: true }).ok).toBe(true);
     expect(state.recruits.map((r) => r.count)).toEqual([1, 1, 1, 1]);
     expect(new Set(state.recruits.map((r) => r.id)).size).toBe(4);
     expect(recruitSlotsFree(state)).toBe(2);
-    expect(maxRecruitCount(state, null)).toBe(2);
+    expect(recruitCountMax(state)).toBe(2);
     expect(canRecruit(state, 'long_spear', 3).reason).toContain('빈 칸이 2개');
     applyRecruitUi('count', '9');
     expect(recruitWindowModel(skin, state)).toMatchObject({ count: 2, countMax: 2, queueUsed: 4 });
@@ -129,13 +131,15 @@ describe('1명 단위 모집', () => {
     expect(food - state.resources.food).toBe(canRecruit(state, 'long_spear', 1).cost.food! * 3);
   });
 
-  it('예전 세이브의 병력과 10명 모집 주문은 그대로 이어진다', () => {
+  it('예전 세이브의 10명 모집 주문: 팀 정원까지 채우고, 남으면 새 팀, 그래도 남으면 예비로 간다(사라지지 않는다)', () => {
     const state = withBarracks();
     state.army[0].count = 3;
     state.recruits = [{ id: 'old', soldierId: 'long_spear', count: 10, level: 1, endsAt: state.clockMinutes + 5, intoArmy: true }];
     const loaded = deserializeState(serializeState(state))!;
     expect(loaded.army[0].count).toBe(3);
     advanceTime(loaded, 30);
-    expect(loaded.army[0].count).toBe(13);
+    expect(loaded.army.map((s) => s.count)).toEqual([3, 3]);
+    expect(loaded.reserve.map((s) => s.count)).toEqual([7]);
+    expect(total(loaded)).toBe(13);
   });
 });

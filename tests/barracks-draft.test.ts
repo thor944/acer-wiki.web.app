@@ -19,7 +19,7 @@ import {
   unlockedSoldierIds,
 } from '../src/core/draft';
 import { deserializeState, migrate, serializeState } from '../src/core/save';
-import { canRecruit } from '../src/core/management';
+import { armyCap, canRecruit } from '../src/core/management';
 import { panelFor, type PanelContext } from '../src/ui/panels';
 import { DEFAULT_UI_SETTINGS } from '../src/ui/model';
 import { getSkin } from '../src/skins';
@@ -254,8 +254,8 @@ describe('부대 편성 화면', () => {
       const root = document.createElement('div');
       root.append(panel.body);
       const slots = root.querySelectorAll('.squad-slots .squad-card');
-      expect(slots.length).toBe(specs.management.party.maxSquads);
-      expect(root.querySelectorAll('.squad-card.empty').length).toBe(specs.management.party.maxSquads - state.army.length);
+      expect(slots.length).toBe(armyCap(state));
+      expect(root.querySelectorAll('.squad-card.empty').length).toBe(armyCap(state) - state.army.length);
       const cards = root.querySelectorAll<HTMLButtonElement>('.draft-card');
       expect(cards).toHaveLength(RULES.choices);
       const ids = [...cards].map((c) => c.dataset.soldier);

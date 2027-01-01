@@ -104,9 +104,9 @@ describe('4·12. 병종 해제와 군대 추가', () => {
     expect(model.releaseOpen).toBe(false);
     // 아직 부대가 없는 해제 병종을 먼저 고른다
     expect(model.soldierId).toBe(picked);
-    expect(model.action).toMatch(new RegExp(`^recruit:${picked}:\\d+:army$`));
+    expect(model.action).toMatch(new RegExp(`^recruit:${picked}:\\d+:army:${picked}$`));
     const count = Number(model.action!.split(':')[2]);
-    expect(recruitSoldiers(state, picked, count, { intoArmy: true }).ok).toBe(true);
+    expect(recruitSoldiers(state, picked, count, { intoArmy: true, team: picked }).ok).toBe(true);
     const before = state.army.length;
     advanceTime(state, recruitMinutes(picked) + 1);
     expect(state.army).toHaveLength(before + 1);

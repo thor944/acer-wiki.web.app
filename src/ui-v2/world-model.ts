@@ -11,7 +11,7 @@ import { directSummary, ensurePolitics, lordOfTile, politicsTurnOf, POLITICS_RUL
 import { lordNameOf, rebellionStageLabel } from './politics-window';
 import { specs } from '../spec';
 import { nowSec, fmtDuration, squadBase } from '../core/march';
-import { squadAway } from '../core/squads';
+import { squadAway, teamKey } from '../core/squads';
 import { tileGuards, tileLevel, tileLevelTier } from '../core/territory';
 import type { GameState } from '../core/types';
 import { t, type Skin } from '../skins';
@@ -36,7 +36,7 @@ export function garrisonTeams(state: GameState): GarrisonTeam[] {
   const teams: GarrisonTeam[] = [];
   // 출전 부대의 팀: 행군 중이 아닌 팀마다 1장(팀 번호는 부대 순서).
   state.army.forEach((squad, i) => {
-    if (squad.count <= 0 || squadAway(state, squad.soldierId)) return;
+    if (squad.count <= 0 || squadAway(state, teamKey(squad))) return;
     const at = squadBase(state, squad);
     if (at >= 0 && state.tiles[at]) teams.push({ no: i + 1, label: `팀 ${i + 1}`, index: at, troops: squad.count });
   });

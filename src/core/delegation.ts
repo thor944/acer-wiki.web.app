@@ -5,7 +5,7 @@ import { landGarrisonSeconds, landStaminaCost, staminaNow } from './lands';
 import { neighbors } from './mapgen';
 import { planRoute, secondsPerTileFor, squadBase, startAttackMarch, startClaimMarch, nowSec, fmtDuration } from './march';
 import { storageCapFor, trainingOf } from './management';
-import { liveSquads, squadAway, squadMarch } from './squads';
+import { liveSquads, squadAway, squadMarch, teamKey } from './squads';
 import { capitalIndex } from './territory';
 import { teamRoom } from './tile-teams';
 import type { ActionResult } from './management';
@@ -38,8 +38,8 @@ export function delegationRunning(state: GameState): boolean {
 }
 
 /** 이 팀이 들어 있는 대기열 번호(없으면 null). */
-export function queueOfTeam(state: GameState, soldierId: string): number | null {
-  const i = (state.delegation ?? []).findIndex((q) => q.teams.includes(soldierId));
+export function queueOfTeam(state: GameState, key: string): number | null {
+  const i = (state.delegation ?? []).findIndex((q) => q.teams.includes(key));
   return i >= 0 ? i : null;
 }
 
@@ -49,6 +49,8 @@ const OK: ActionResult = { ok: true, reason: null };
 // ── 팀 고르기 ──
 
 export interface DelegationTeam {
+  /** 팀 열쇠 */
+  key: string;
   soldierId: string;
   /** 팀 번호(1팀~) */
   no: number;
@@ -67,10 +69,11 @@ export interface DelegationTeam {
 export function delegationTeams(state: GameState): DelegationTeam[] {
   const now = nowSec(state);
   return liveSquads(state).map((s) => {
-    const march = squadMarch(state, s.soldierId);
-    const training = trainingOf(state, s.soldierId);
+    const march = squadMarch(state, teamKey(s));
+    const training = trainingOf(state, teamKey(s));
     const at = march ? null : squadBase(state, s);
     return {
+      key: teamKey(s),
       soldierId: s.soldierId,
       no: state.army.indexOf(s) + 1,
       level: s.level,
@@ -79,7 +82,7 @@ export function delegationTeams(state: GameState): DelegationTeam[] {
       home: at !== null && at === capitalIndex(state),
       status: march ? 'marching' : training ? 'training' : 'idle',
       secondsLeft: march ? Math.max(0, march.arriveAt - now) : training ? Math.max(0, training.endsAt * 60 - now) : null,
-      queue: queueOfTeam(state, s.soldierId),
+      queue: queueOfTeam(state, teamKey(s)),
     };
   });
 }
@@ -91,7 +94,7 @@ export function setDelegationTeams(state: GameState, index: number, teams: reado
   if (q.running) return fail('실행 중에는 팀을 바꿀 수 없습니다');
   const ids = [...new Set(teams)];
   if (ids.length > R().teams) return fail(`한 대기열에 ${R().teams}팀까지 넣습니다`);
-  const live = new Set(liveSquads(state).map((s) => s.soldierId));
+  const live = new Set(liveSquads(state).map(teamKey));
   if (ids.some((id) => !live.has(id))) return fail('없는 팀입니다');
   if (ids.some((id) => ![null, index].includes(queueOfTeam(state, id)))) return fail('다른 대기열에 든 팀입니다');
   if (ids.join() === q.teams.join()) return OK;
@@ -149,7 +152,7 @@ const PREDICT_SAMPLES = 4;
 
 /** 경로의 다음 지점 하나를 계산한다(앞 지점은 이미 차지했다고 본다). 병력은 지금 인원으로 본다. */
 export function routePoint(state: GameState, teams: readonly string[], prev: number | null, index: number): RoutePoint {
-  const squads = liveSquads(state).filter((s) => teams.includes(s.soldierId)).slice(0, Math.max(0, teamRoom(state, index, 'attack')));
+  const squads = liveSquads(state).filter((s) => teams.includes(teamKey(s))).slice(0, Math.max(0, teamRoom(state, index, 'attack')));
   const spt = secondsPerTileFor(squads.map((s) => s.soldierId));
   const from = prev !== null ? [prev] : [...new Set(squads.map((s) => squadBase(state, s)))];
   let seconds: number | null = squads.length > 0 ? 0 : null;
@@ -159,7 +162,7 @@ export function routePoint(state: GameState, teams: readonly string[], prev: num
     seconds = plan.ok ? Math.max(seconds, plan.seconds) : null;
   }
   if (seconds !== null && state.tiles[index]?.owner === null) seconds += landGarrisonSeconds(state, index);
-  const p = predictBattle(state, index, PREDICT_SAMPLES, squads.map((s) => squadCardId(s.soldierId)));
+  const p = predictBattle(state, index, PREDICT_SAMPLES, squads.map((s) => squadCardId(teamKey(s))));
   return { index, seconds, forecast: forecastOf(p.winRate, p.avgLosses, p.armyUnits) };
 }
 
@@ -171,7 +174,7 @@ export function startDelegation(state: GameState, index: number, targets: readon
   if (!q) return fail('없는 대기열입니다');
   if (state.phase !== 'playing' || state.victory.result) return fail('대전 중이 아닙니다');
   if (q.running) return fail('이미 실행 중입니다');
-  const live = new Set(liveSquads(state).map((s) => s.soldierId));
+  const live = new Set(liveSquads(state).map(teamKey));
   q.teams = q.teams.filter((id) => live.has(id));
   if (q.teams.length === 0) return fail('팀을 먼저 고르세요');
   if (targets.length === 0) return fail('점령할 지점을 찍으세요');
@@ -271,12 +274,12 @@ function step(state: GameState, q: DelegationQueue, at: number): void {
       finish(state, q, `${where}에서 멈췄습니다 — 그 사이 땅 주인이 바뀌었습니다`);
       return;
     }
-    const live = liveSquads(state).filter((s) => q.teams.includes(s.soldierId));
+    const live = liveSquads(state).filter((s) => q.teams.includes(teamKey(s)));
     if (live.length === 0) {
       finish(state, q, `${where} 앞에서 멈췄습니다 — 남은 병사가 없습니다`);
       return;
     }
-    if (live.some((s) => squadAway(state, s.soldierId))) {
+    if (live.some((s) => squadAway(state, teamKey(s)))) {
       q.note = '팀이 돌아오기를 기다립니다';
       return;
     }
@@ -293,7 +296,7 @@ function step(state: GameState, q: DelegationQueue, at: number): void {
       q.note = `${where} 휴전이 끝나기를 기다립니다`;
       return;
     }
-    const ids = live.map((s) => s.soldierId).slice(0, teamRoom(state, target.index, 'attack'));
+    const ids = live.map(teamKey).slice(0, teamRoom(state, target.index, 'attack'));
     const sent = (tile.owner === null ? startClaimMarch : startAttackMarch)(state, target.index, ids, at);
     if (!sent.ok || !sent.march) {
       finish(state, q, `${where}에서 멈췄습니다 — ${sent.reason ?? '출정할 수 없습니다'}`);

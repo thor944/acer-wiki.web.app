@@ -64,7 +64,7 @@ export function delegationWindowModel(skin: Skin, state: GameState): DelegationW
   const teams = delegationTeams(state);
   const where = (i: number | null) => (i === null ? t(skin, 'dlgOnRoad', '이동 중') : `(${state.tiles[i].x},${state.tiles[i].y})`);
   const status = { idle: t(skin, 'dlgIdle', '대기 중'), training: t(skin, 'dlgTraining', '훈련 중'), marching: t(skin, 'dlgMarching', '행군 중') };
-  const picked = q.teams.map((id) => teams.find((x) => x.soldierId === id)).filter((x): x is DelegationTeam => !!x);
+  const picked = q.teams.map((id) => teams.find((x) => x.key === id)).filter((x): x is DelegationTeam => !!x);
   return {
     tab,
     view: delegationUi.view,
@@ -75,7 +75,7 @@ export function delegationWindowModel(skin: Skin, state: GameState): DelegationW
     route: q.targets.map((p, i) => ({ no: i + 1, where: where(p.index), state: i < q.step ? 'done' : i === q.step && q.running ? 'now' : 'next' })),
     note: noteOf(q),
     teams: teams.map((x) => {
-      const selected = delegationUi.teams.includes(x.soldierId);
+      const selected = delegationUi.teams.includes(x.key);
       const other = x.queue !== null && x.queue !== tab;
       return {
         ...x,
@@ -160,7 +160,7 @@ function teamsView(skin: Skin, m: DelegationWindowModel, h: DelegationHandlers):
   const list = el('div', { className: 'v2-dlg-list' });
   for (const team of m.teams) {
     const b = el('button', { className: `v2-dlg-team${team.selected ? ' is-on' : ''}`, type: 'button' });
-    b.dataset.action = `dlg:team:${team.soldierId}`;
+    b.dataset.action = `dlg:team:${team.key}`;
     b.disabled = team.disabled;
     b.setAttribute('aria-pressed', String(team.selected));
     b.append(
@@ -168,7 +168,7 @@ function teamsView(skin: Skin, m: DelegationWindowModel, h: DelegationHandlers):
       el('span', { className: 'v2-dlg-who' }, [span(`${team.no}${t(skin, 'v2Team', '팀')} · ${nameOf(skin, team.soldierId)} Lv.${team.level}`, 'v2-dlg-name'), span(`${team.count}명 · ${team.where}`, 'v2-dlg-where')]),
       span(team.statusText, `v2-dlg-status is-${team.status}`),
     );
-    b.addEventListener('click', () => h.act(`team:${team.soldierId}`));
+    b.addEventListener('click', () => h.act(`team:${team.key}`));
     list.append(b);
   }
   if (m.teams.length === 0) list.append(el('p', { className: 'v2-pol-empty', textContent: '팀이 없습니다. 병사를 먼저 모집하세요.' }));

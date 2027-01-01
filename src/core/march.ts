@@ -9,7 +9,7 @@ import { neighbors } from './mapgen';
 import { allyStepSpeedMul } from './embassy';
 import { policyValueByKind } from './management';
 import { teamRoom, teamRoomReason } from './tile-teams';
-import { idleSquads, liveSquads, marchCarries, squadAway, withSquads } from './squads';
+import { idleSquads, liveSquads, marchCarries, soldierOfTeam, squadAway, teamKey, withSquads } from './squads';
 import {
   addStack,
   capitalIndex,
@@ -392,9 +392,9 @@ function chooseSquads(
   const live = liveSquads(state);
   if (live.length === 0) return { squads: [], reason: '출전 부대 없음' };
   if (ids) {
-    const squads = live.filter((s) => ids.includes(s.soldierId));
+    const squads = live.filter((s) => ids.includes(teamKey(s)));
     if (squads.length === 0) return { squads, reason: '보낼 팀을 고르세요' };
-    if (squads.some((s) => squadAway(state, s.soldierId))) return { squads: [], reason: '부대가 행군 중' };
+    if (squads.some((s) => squadAway(state, teamKey(s)))) return { squads: [], reason: '부대가 행군 중' };
     return { squads, reason: null };
   }
   const idle = idleSquads(state);
@@ -455,7 +455,7 @@ function launch(state: GameState, kind: 'attack' | 'claim', check: ReturnType<ty
   return check.squads.map((squad, k) => {
     const plan = check.plans[k];
     squad.at = null;
-    return pushMarch(state, kind, plan, arrive - plan.seconds, true, [], { squad: squad.soldierId, group });
+    return pushMarch(state, kind, plan, arrive - plan.seconds, true, [], { squad: teamKey(squad), group });
   });
 }
 
@@ -555,7 +555,7 @@ export function startStationMarch(state: GameState, index: number, ids?: readonl
   const names = teamNames(state, check.squads);
   const marches = check.squads.map((squad, k) => {
     squad.at = null;
-    return pushMarch(state, 'station', check.plans[k], now, true, [], { squad: squad.soldierId });
+    return pushMarch(state, 'station', check.plans[k], now, true, [], { squad: teamKey(squad) });
   });
   const tile = state.tiles[index];
   state.log.push({
@@ -612,7 +612,7 @@ export function startReturnArmy(state: GameState, ids?: readonly string[]): Marc
   const names = teamNames(state, check.squads);
   const marches = check.squads.map((squad, k) => {
     squad.at = null;
-    return pushMarch(state, 'return', check.plans[k], now, true, [], { squad: squad.soldierId });
+    return pushMarch(state, 'return', check.plans[k], now, true, [], { squad: teamKey(squad) });
   });
   state.log.push({ at: state.clockMinutes, text: `주둔 중인 ${names}이 본성으로 돌아갑니다 — ${fmtDuration(check.plan.seconds)}.`, kind: 'info' });
   return { ok: true, reason: null, plan: check.plan, march: marches[0], marches };
@@ -627,7 +627,7 @@ function checkStation(state: GameState): void {
   for (const squad of liveSquads(state)) {
     const at = squad.at;
     if (at === null || at === undefined) continue;
-    if (squadAway(state, squad.soldierId)) {
+    if (squadAway(state, teamKey(squad))) {
       squad.at = null;
       continue;
     }
@@ -636,7 +636,7 @@ function checkStation(state: GameState): void {
     if (state.phase !== 'playing') continue;
     const plan = capital >= 0 && at !== capital ? planRoute(state, at, capital, soldierSecondsPerTile(squad.soldierId)) : null;
     const tile = state.tiles[at];
-    if (plan?.ok) pushMarch(state, 'return', plan, nowSec(state), true, [], { squad: squad.soldierId });
+    if (plan?.ok) pushMarch(state, 'return', plan, nowSec(state), true, [], { squad: teamKey(squad) });
     state.log.push({ at: state.clockMinutes, text: `주둔지 (${tile?.x ?? 0},${tile?.y ?? 0})를 잃어 ${teamNames(state, [squad])}이 본성으로 물러납니다.`, kind: 'battle' });
   }
 }
@@ -710,7 +710,7 @@ function sendBack(state: GameState, march: MarchState, kind: MarchKind, usesArmy
     if (!usesArmy) returnToReserve(state, troops);
     return;
   }
-  const spt = usesArmy ? (squad ? soldierSecondsPerTile(squad) : armySecondsPerTile(state)) : secondsPerTileFor(troops.map((s) => s.soldierId));
+  const spt = usesArmy ? (squad ? soldierSecondsPerTile(soldierOfTeam(squad)) : armySecondsPerTile(state)) : secondsPerTileFor(troops.map((s) => s.soldierId));
   const plan = planRoute(state, march.to, capital, spt);
   if (!plan.ok) {
     // 돌아갈 길이 없으면 바로 합류시킨다(지형은 바뀌지 않으므로 사실상 일어나지 않는다).
@@ -723,13 +723,13 @@ function sendBack(state: GameState, march: MarchState, kind: MarchKind, usesArmy
 /** 행군들이 옮기는 팀 id. 팀이 안 적힌 옛 행군이면 모든 팀. */
 function teamIds(state: GameState, marches: readonly MarchState[]): string[] {
   return liveSquads(state)
-    .filter((s) => marches.some((m) => marchCarries(m, s.soldierId)))
-    .map((s) => s.soldierId);
+    .filter((s) => marches.some((m) => marchCarries(m, teamKey(s))))
+    .map(teamKey);
 }
 
 /** 공격·점령 행군 도착 뒤: 점령했으면 살아남은 팀이 그 칸에 주둔, 아니면(패배·취소) 팀마다 본성으로 귀환. */
 function settleArmy(state: GameState, due: MarchState, ids: readonly string[], captured: boolean, where: string): void {
-  const alive = liveSquads(state).filter((s) => ids.includes(s.soldierId));
+  const alive = liveSquads(state).filter((s) => ids.includes(teamKey(s)));
   if (alive.length === 0) return;
   if (captured && validStation(state, due.to)) {
     const room = teamRoom(state, due.to, 'defense');
@@ -740,7 +740,7 @@ function settleArmy(state: GameState, due: MarchState, ids: readonly string[], c
   }
   for (const squad of alive) {
     squad.at = null;
-    if (state.phase === 'playing') sendBack(state, due, 'return', true, [], squad.soldierId);
+    if (state.phase === 'playing') sendBack(state, due, 'return', true, [], teamKey(squad));
   }
 }
 
@@ -814,10 +814,10 @@ export function resolveMarches(state: GameState): MarchArrival[] {
         if (report) state.lastReport = report;
         if (result.garrisonSeconds && result.garrisonSeconds > 0) {
           // 원작 둔전: 이긴 팀이 그 땅에 머문다(행군 목록에 남은 시간으로 보인다).
-          const stay = liveSquads(state).filter((s) => ids.includes(s.soldierId));
+          const stay = liveSquads(state).filter((s) => ids.includes(teamKey(s)));
           const group = state.marchSeq;
           for (const squad of stay) {
-            const m = pushMarch(state, 'claim', stayPlan(due.to, result.garrisonSeconds), due.arriveAt, true, [], { squad: squad.soldierId, group });
+            const m = pushMarch(state, 'claim', stayPlan(due.to, result.garrisonSeconds), due.arriveAt, true, [], { squad: teamKey(squad), group });
             m.garrison = true;
           }
           record(state, due, `${where} 승리 · 둔전 ${fmtDuration(result.garrisonSeconds)}`, { won: true, captured: false });
@@ -831,17 +831,17 @@ export function resolveMarches(state: GameState): MarchArrival[] {
       }
       if (!staying) settleArmy(state, due, ids, captured, where);
     } else if (due.kind === 'station') {
-      const alive = liveSquads(state).filter((s) => ids.includes(s.soldierId));
+      const alive = liveSquads(state).filter((s) => ids.includes(teamKey(s)));
       if (validStation(state, due.to) && alive.length > 0) {
         for (const squad of alive) squad.at = due.to;
         record(state, due, `${where}에 ${teamNames(state, alive)}이 주둔합니다`);
         state.log.push({ at: state.clockMinutes, text: `${teamNames(state, alive)}이 ${where}에 도착해 주둔합니다.`, kind: 'info' });
       } else {
         record(state, due, `${where}을(를) 잃어 부대가 돌아갑니다`);
-        if (state.phase === 'playing') for (const squad of alive) sendBack(state, due, 'return', true, [], squad.soldierId);
+        if (state.phase === 'playing') for (const squad of alive) sendBack(state, due, 'return', true, [], teamKey(squad));
       }
     } else if (due.kind === 'return') {
-      const alive = liveSquads(state).filter((s) => ids.includes(s.soldierId));
+      const alive = liveSquads(state).filter((s) => ids.includes(teamKey(s)));
       for (const squad of alive) squad.at = null;
       const names = alive.length > 0 ? teamNames(state, alive) : '부대';
       record(state, due, `${names}이 본성으로 돌아왔습니다`);

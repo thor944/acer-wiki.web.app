@@ -16,7 +16,7 @@ import { startHeal } from '../core/hospital';
 import { jointMarchPosition, marchingJoints, requestJointAttack } from '../core/joint-attack';
 import { tradeWithAlly } from '../core/market';
 import { startPolicyResearch } from '../core/policy-research';
-import { marchCarries } from '../core/squads';
+import { marchCarries, teamKey } from '../core/squads';
 import { fmtDuration, marchPosition, nowSec, sortieTargets, squadBase, startRecall, startTransfer } from '../core/march';
 import type { BattleReport, GameState } from '../core/types';
 import { capitalIndex, isHoldingTile, startHoldingBuild } from '../core/territory';
@@ -1001,7 +1001,7 @@ export class AppV2 extends App {
 
   /** 대기열 첫 팀이 서 있는 칸(없으면 거점). */
   private routeStart(state: GameState, queue: number): { x: number; y: number } | null {
-    const first = state.army.find((s) => s.soldierId === delegationQueues(state)[queue].teams[0]);
+    const first = state.army.find((s) => teamKey(s) === delegationQueues(state)[queue].teams[0]);
     return state.tiles[first ? squadBase(state, first) : capitalIndex(state)] ?? null;
   }
 
@@ -1177,7 +1177,7 @@ export class AppV2 extends App {
     const own: MarchLine[] = state.marches.map((m) => {
       const pos = marchPosition(state, m);
       const tileXY = (i: number) => ({ x: state.tiles[i].x, y: state.tiles[i].y });
-      const troops = (m.usesArmy ? state.army.filter((q) => marchCarries(m, q.soldierId)) : m.troops).reduce((n, s) => n + s.count, 0);
+      const troops = (m.usesArmy ? state.army.filter((q) => marchCarries(m, teamKey(q))) : m.troops).reduce((n, s) => n + s.count, 0);
       return {
         id: m.id,
         pos: { x: pos.x, y: pos.y },

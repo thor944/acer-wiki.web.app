@@ -1,3 +1,4 @@
+import { teamKey } from './squads';
 import { buildingDef, START_SOLDIERS } from './management';
 import type { GameState, MarchState } from './types';
 import { ECON_VERSION, STATE_VERSION } from './game';
@@ -176,7 +177,7 @@ export function splitLegacyArmyMarches(state: GameState): void {
     }
     const squads = state.army.filter((s) => s.count > 0);
     squads.forEach((s, k) => {
-      out.push({ ...m, id: k === 0 ? m.id : seq++, squad: s.soldierId, group: m.id, troops: [], path: m.path.map((w) => ({ ...w })) });
+      out.push({ ...m, id: k === 0 ? m.id : seq++, squad: teamKey(s), group: m.id, troops: [], path: m.path.map((w) => ({ ...w })) });
     });
   }
   state.marches = out;

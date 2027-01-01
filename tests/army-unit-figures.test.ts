@@ -14,6 +14,7 @@ describe('군대 탭: 병사 1명 = 그림 1개', () => {
   it('6명을 모집하면 그림이 6개 늘고 병력 수가 글자로 보인다', () => {
     const state = autoStart(createGame('easy', 4242));
     state.buildings.find((b) => b.id === 'barracks')!.level = 1;
+    state.buildings.find((b) => b.id === 'capital')!.level = 9; // 팀당 9명
     const draw = () => buildTroopsWindow(skin, { tab: 'armies', armies: allArmiesModel(skin, state) }, { focus: noop, chest: noop, soon: noop, formation: noop, close: noop, tab: noop, report: noop, shortcut: noop });
     expect(draw().querySelectorAll('.aw-unit')).toHaveLength(2);
     expect(recruitSoldiers(state, 'long_spear', 6, { intoArmy: true }).ok).toBe(true);

@@ -244,6 +244,17 @@
   font-variant-numeric: tabular-nums;
 }
 
+.rw-card-cap {
+  color: #b5a68c;
+}
+
+.rw-reason {
+  margin: calc(var(--u) * 6) 0 0;
+  color: #b0432f;
+  font-size: calc(var(--u) * 11 * var(--text-scale, 1));
+  text-align: right;
+}
+
 .rw-card.is-out .rw-card-name,
 .rw-card.is-out .rw-card-row {
   opacity: 0.45;
@@ -256,6 +267,14 @@
   color: #e58e7e;
   font-size: calc(var(--u) * 13 * var(--text-scale, 1));
   font-weight: 700;
+}
+
+/* 4열 카드는 좁아서 인원(9/9) 대신 팀 이름 줄 오른쪽에 붙인다 */
+.rw-cards.is-many .rw-card-badge {
+  top: calc(var(--u) * 5);
+  right: calc(var(--u) * 5);
+  bottom: auto;
+  font-size: calc(var(--u) * 11 * var(--text-scale, 1));
 }
 
 .rw-check {

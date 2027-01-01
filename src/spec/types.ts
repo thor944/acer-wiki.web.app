@@ -524,7 +524,7 @@ export interface ManagementSpec {
   exclusiveOptions: ExclusiveOptionRules;
   /** 연구소(관청) 정책 연구: 내정으로 반포한 정책을 Lv.2·3 으로 올린다. */
   policy: { maxLevel: number; costPerLevel: Record<string, number>; minutesPerLevel: number; rules?: string[] };
-  party: { maxSquads: number; soldiersPerSquad: number; reserveMax: number };
+  party: { maxSquads: number; squadsByCapitalLevel: number[]; soldiersByCapitalLevel: number[]; reserveMax: number; note?: string };
   /** 부대 편성 랜덤 모집(3지선다·무료 다시 뽑기) */
   draft: DraftRules;
   /** 병원: 부상병 입원·치료 */
