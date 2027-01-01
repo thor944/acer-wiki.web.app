@@ -1282,6 +1282,7 @@ export function renderRoutes(ctx: CanvasRenderingContext2D, routes: readonly Rou
     ctx.lineWidth = 4;
     ctx.stroke();
     ctx.restore();
+    const placed: { x: number; y: number; w: number }[] = [];
     route.points.forEach((point, i) => {
       const p = spots[i];
       ctx.fillStyle = point.bad ? '#A1282F' : ROUTE_COLOR;
@@ -1299,13 +1300,17 @@ export function renderRoutes(ctx: CanvasRenderingContext2D, routes: readonly Rou
       if (!point.label) return;
       ctx.font = "700 11px 'Noto Sans KR', system-ui, sans-serif";
       const w = Math.ceil((ctx.measureText?.(point.label).width ?? point.label.length * 11) + 10);
+      // 이웃 지점 글자와 겹치면 번호 위쪽에 적는다.
+      const hit = (y: number) => placed.some((o) => Math.abs(o.x - p.x) < (o.w + w) / 2 && Math.abs(o.y - y) < 18);
+      const top = hit(p.y + 14) ? p.y - 31 : p.y + 14;
+      placed.push({ x: p.x, y: top, w });
       ctx.fillStyle = V2_TOKENS.paper;
       ctx.strokeStyle = point.bad ? '#A1282F' : ROUTE_COLOR;
-      roundRect(ctx, Math.round(p.x - w / 2), p.y + 14, w, 17, 6);
+      roundRect(ctx, Math.round(p.x - w / 2), top, w, 17, 6);
       ctx.fill();
       ctx.stroke();
       ctx.fillStyle = V2_TOKENS.ink;
-      ctx.fillText(point.label, p.x, p.y + 23);
+      ctx.fillText(point.label, p.x, top + 9);
     });
   }
 }
