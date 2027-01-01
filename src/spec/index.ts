@@ -16,6 +16,7 @@ import equipmentEffectsJson from '../../data/specs/equipment-effects.json';
 import victoryJson from '../../data/specs/victory.json';
 import territoryJson from '../../data/specs/territory.json';
 import treasureJson from '../../data/specs/treasure.json';
+import wheelJson from '../../data/specs/wheel.json';
 import diplomacyJson from '../../data/specs/diplomacy.json';
 import politicsJson from '../../data/specs/politics.json';
 import type {
@@ -58,6 +59,7 @@ export const specs: SpecSet = {
   victory: victoryJson as unknown as SpecSet['victory'],
   territory: territoryJson as unknown as SpecSet['territory'],
   treasure: treasureJson as unknown as SpecSet['treasure'],
+  wheel: wheelJson as unknown as SpecSet['wheel'],
   diplomacy: diplomacyJson as unknown as SpecSet['diplomacy'],
   politics: politicsJson as unknown as SpecSet['politics'],
 };

@@ -133,6 +133,11 @@ export function activeBuilds(state: GameState): BuildingState[] {
   return state.buildings.filter(isConstructing).sort((a, b) => (a.buildEndsAt ?? 0) - (b.buildEndsAt ?? 0));
 }
 
+/** 대기 중인 본성 건설(넣은 순서). */
+export function queuedBuilds(state: GameState): BuildingState[] {
+  return (state.buildQueue ?? []).map((id) => buildingOf(state, id));
+}
+
 export function buildTimeReductionPct(state: GameState): number {
   let pct = 0;
   for (const policy of ['policy_002', 'policy_012']) pct += policyValue(state, policy);
@@ -164,6 +169,8 @@ export interface BuildCheck {
   cost: Cost;
   minutes: number;
   available: boolean;
+  /** 진행 슬롯이 차 있어, 지으면 대기열로 들어간다 */
+  queued: boolean;
 }
 
 export function canBuild(state: GameState, id: string): BuildCheck {
@@ -182,16 +189,18 @@ export function canBuild(state: GameState, id: string): BuildCheck {
     cost: buildCost(state, id, targetLevel),
     minutes: buildMinutes(state, targetLevel),
     available: !!def && !!rule && rule.kind !== 'multiplayer',
+    queued: activeBuilds(state).length >= MGMT.build.slots,
   };
   if (!def) return { ...base, reason: '알 수 없는 건물' };
   if (rule?.kind === 'multiplayer') return { ...base, reason: '싱글모드 범위 밖(연맹)입니다' };
   if (isConstructing(building)) return { ...base, reason: '이미 건설 중입니다' };
+  if (state.buildQueue?.includes(id)) return { ...base, reason: '이미 건설 대기 중입니다' };
   if (building.level >= maxLevel) return { ...base, reason: '최대 레벨입니다' };
   if (rule?.kind !== 'core' && targetLevel > capitalLevel(state)) {
     return { ...base, reason: `거점 Lv.${targetLevel} 필요` };
   }
-  if (activeBuilds(state).length >= MGMT.build.slots) {
-    return { ...base, reason: `건설 슬롯 ${MGMT.build.slots}개가 모두 찼습니다` };
+  if (base.queued && (state.buildQueue?.length ?? 0) >= MGMT.build.queueSlots) {
+    return { ...base, reason: `건설 슬롯이 모두 찼습니다(진행 ${MGMT.build.slots} · 대기 ${MGMT.build.queueSlots})` };
   }
   const lack = missingCost(state, base.cost);
   if (Object.keys(lack).length > 0) return { ...base, reason: `자원 부족: ${Object.keys(lack).join('·')}` };
@@ -203,11 +212,21 @@ export interface ActionResult {
   reason: string | null;
 }
 
+/** 건설 시작. 진행 슬롯이 차 있으면 비용을 내고 대기열에 넣는다(앞 건설이 끝나면 자동으로 시작). */
 export function startConstruction(state: GameState, id: string): ActionResult {
   const check = canBuild(state, id);
   if (!check.ok) return { ok: false, reason: check.reason };
   const building = buildingOf(state, id);
   pay(state, check.cost);
+  if (check.queued) {
+    state.buildQueue = [...(state.buildQueue ?? []), id];
+    state.log.push({
+      at: state.clockMinutes,
+      text: `${buildingDef(id)?.name ?? id} Lv.${check.targetLevel} 건설을 대기열에 넣었습니다 (대기 ${state.buildQueue.length}/${MGMT.build.queueSlots}).`,
+      kind: 'info',
+    });
+    return { ok: true, reason: null };
+  }
   building.buildEndsAt = nowMinutes(state) + check.minutes;
   state.log.push({
     at: state.clockMinutes,
@@ -217,11 +236,28 @@ export function startConstruction(state: GameState, id: string): ActionResult {
   return { ok: true, reason: null };
 }
 
-/** 시간이 지나면 완공된 건설을 반영한다(advanceTime 에서 호출). */
+/** 진행 슬롯이 비었으면 대기 건설을 넣은 순서대로 `at`(게임 분)에 시작한다. 시간은 시작할 때의 정책으로 계산한다. */
+function startQueuedBuilds(state: GameState, at: number): void {
+  while (state.buildQueue?.length && activeBuilds(state).length < MGMT.build.slots) {
+    const building = buildingOf(state, state.buildQueue.shift()!);
+    const minutes = buildMinutes(state, building.level + 1);
+    building.buildEndsAt = at + minutes;
+    state.log.push({
+      at: state.clockMinutes,
+      text: `대기하던 ${buildingDef(building.id)?.name ?? building.id} Lv.${building.level + 1} 건설을 시작했습니다 (${durationText(minutes)}).`,
+      kind: 'info',
+    });
+  }
+}
+
+/**
+ * 시간이 지나면 완공된 건설을 반영한다(advanceTime 에서 호출). 먼저 끝난 것부터 처리하고, 대기 건설은
+ * 앞 건설이 끝난 그 시각에 이어서 시작한다(한 번에 오래 지나도 대기 시간이 밀리지 않는다).
+ */
 export function completeBuilds(state: GameState): void {
   const now = nowMinutes(state) + 1e-9;
-  for (const building of state.buildings) {
-    if (building.buildEndsAt === null || building.buildEndsAt > now) continue;
+  for (let building = activeBuilds(state)[0]; building && building.buildEndsAt! <= now; building = activeBuilds(state)[0]) {
+    const endedAt = building.buildEndsAt!;
     building.level += 1;
     building.buildEndsAt = null;
     state.log.push({
@@ -229,6 +265,7 @@ export function completeBuilds(state: GameState): void {
       text: `${buildingDef(building.id)?.name ?? building.id} Lv.${building.level} 완공.`,
       kind: 'info',
     });
+    startQueuedBuilds(state, endedAt);
   }
 }
 

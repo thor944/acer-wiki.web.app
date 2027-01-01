@@ -11,7 +11,7 @@
 import { allianceSlotsForLevel } from '../core/embassy';
 import { dailyTradeLimit, marketFeePct } from '../core/market';
 import { specs } from '../spec';
-import { activeBuilds, armyCap, buildTimeReductionPct, buildingDef, buildingLevel, canBuild, recruitQueueLimit, storageCapFor, territoryCount } from '../core/management';
+import { activeBuilds, armyCap, buildMinutes, buildTimeReductionPct, buildingDef, buildingLevel, canBuild, queuedBuilds, recruitQueueLimit, storageCapFor, territoryCount } from '../core/management';
 import { nowSec, squadsAt } from '../core/march';
 import { buildListEntries, costLines, type CostLine } from '../core/recruit-view';
 import { openSlotIndex } from '../core/governance';
@@ -79,7 +79,7 @@ export interface CastleSceneModel {
 }
 
 export const CAMP_MAX = 6;
-/** 한 번에 보이는 빈 부지 수 = 건설 슬롯 수 */
+/** 한 번에 보이는 빈 부지 수 = 동시에 진행하는 건설 슬롯 수 */
 export const LOT_MAX = specs.management.build.slots;
 
 function timerOf(state: GameState, id: string): string | null {
@@ -91,7 +91,7 @@ export function castleSceneModel(skin: Skin, state: GameState): CastleSceneModel
   const C = specs.territory.castle;
   syncCastleLayout(state);
   const cells: CastleCellModel[] = [];
-  // 빈 부지는 건설 슬롯 수만큼만 보인다(캡처: 빈 부지 2칸). 건물 목록 순서(지을 수 있는 것 먼저)를 따른다.
+  // 빈 부지는 건설 슬롯 수만큼만 보인다. 건물 목록 순서(지을 수 있는 것 먼저)를 따른다.
   const lotOf = new Map<number, string>();
   for (const entry of buildListEntries(state)) {
     if (lotOf.size >= LOT_MAX) break;
@@ -147,7 +147,7 @@ export function interiorHudModel(skin: Skin, state: GameState, quest: HudItem | 
   const builds = activeBuilds(state);
   if (builds.length > 0) {
     const next = Math.min(...builds.map((b) => buildSecondsLeft(state, b.id) ?? 0));
-    progress.push({ id: 'build', label: t(skin, 'buildQueue', '건설 대기열'), action: 'v2:builds', count: builds.length, sub: clockShort(next) });
+    progress.push({ id: 'build', label: t(skin, 'buildQueue', '건설 대기열'), action: 'v2:builds', count: builds.length + queuedBuilds(state).length, sub: clockShort(next) });
   }
   const recruits = (state.recruits ?? []).length;
   if (recruits > 0) {
@@ -373,7 +373,7 @@ export function unlockNote(id: string, level: number): UnlockNote | null {
 }
 
 export interface UpgradeSection {
-  /** 업그레이드 비용 | 업그레이드 조건 | 건설 중 */
+  /** 업그레이드 비용 | 업그레이드 조건 | 건설 중 | 건설 대기 중 */
   title: string;
   /** 조건·사유(붉은 글씨) */
   condition: string | null;
@@ -382,7 +382,7 @@ export interface UpgradeSection {
   time: string | null;
   /** `(-50%)` */
   timeCut: string | null;
-  /** 비용이 보이는데 누를 수 없는 사유(슬롯 가득·자원 부족) */
+  /** 비용이 보이는데 누를 수 없는 사유(슬롯 가득·자원 부족), 또는 대기열로 들어간다는 안내 */
   note: string | null;
   ok: boolean;
   action: string;
@@ -413,6 +413,10 @@ export function upgradeSection(state: GameState, id: string): UpgradeSection {
   if (left !== null) {
     return { title: '건설 중', condition: null, costs: [], time: clock3(left), timeCut: null, note: null, ok: false, action };
   }
+  const waiting = (state.buildQueue ?? []).indexOf(id);
+  if (waiting >= 0) {
+    return { title: '건설 대기 중', condition: null, costs: [], time: `대기 ${waiting + 1}번째`, timeCut: null, note: null, ok: false, action };
+  }
   const gate = /거점 Lv\.(\d+) 필요/.exec(check.reason ?? '');
   if (gate) return { title: '업그레이드 조건', condition: `조건: 거점 Lv.${gate[1]} 달성`, costs: [], time: null, timeCut: null, note: null, ok: false, action };
   if (!check.available || check.reason === '최대 레벨입니다' || check.reason === '알 수 없는 건물') {
@@ -425,7 +429,7 @@ export function upgradeSection(state: GameState, id: string): UpgradeSection {
     costs: costLines(state, check.cost),
     time: clock3(check.minutes * 60),
     timeCut: cut > 0 ? `(-${Math.round(cut)}%)` : null,
-    note: check.ok ? null : (check.reason ?? null),
+    note: check.ok ? (check.queued ? '지금 누르면 대기열에 들어갑니다' : null) : (check.reason ?? null),
     ok: check.ok,
     action,
   };
@@ -495,18 +499,30 @@ export function buildListModel(skin: Skin, state: GameState, cell: number | null
 // ── 건설 대기열 ──
 
 export interface BuildQueueModel {
+  /** 동시에 진행하는 칸 수 · 대기 칸 수 */
   slots: number;
+  queueSlots: number;
+  /** 진행 중(먼저 끝나는 순) */
   rows: { id: string; label: string; level: string; time: string }[];
+  /** 대기 중(시작할 순서) */
+  waiting: { id: string; label: string; level: string; time: string }[];
 }
 
 export function buildQueueModel(skin: Skin, state: GameState): BuildQueueModel {
   return {
     slots: specs.management.build.slots,
+    queueSlots: specs.management.build.queueSlots,
     rows: activeBuilds(state).map((b) => ({
       id: b.id,
       label: nameOfBuilding(skin, b.id),
       level: `Lv.${b.level + 1}`,
       time: clock3(buildSecondsLeft(state, b.id) ?? 0),
+    })),
+    waiting: queuedBuilds(state).map((b) => ({
+      id: b.id,
+      label: nameOfBuilding(skin, b.id),
+      level: `Lv.${b.level + 1}`,
+      time: clock3(buildMinutes(state, b.level + 1) * 60),
     })),
   };
 }

@@ -1,7 +1,8 @@
+import { wheelStorageCap } from './wheel';
 import { specs } from '../spec';
 import type { DifficultyDef, MapSpec } from '../spec/types';
-import { beastFor, generateMap, neighbors } from './mapgen';
-import { mulberry32, shuffle, type Rng } from './rng';
+import { beastFor, generateMap, landMixBeast, landMixCounts, landMixOf, neighbors, plotBeastNames } from './mapgen';
+import { mulberry32, pick, shuffle, type Rng } from './rng';
 import { addBeastRewards, resolveBattle } from './combat';
 import { aiTick, emptyInvasionState } from './ai';
 import { assignAlliances, ensureMinRuins, initVictoryState, victoryTick } from './victory';
@@ -27,7 +28,7 @@ import { completePolicyResearch } from './policy-research';
 import { emptyGovernance } from './governance';
 import { diplomacyTick, ensureDiplomacy } from './embassy';
 import { awardMerit, meritSourceForTile, politicsTick } from './politics';
-import { rebellionTick } from './rebellion';
+import { rebellionTick, settleCivilWar } from './rebellion';
 import { treatyTick } from './marriage';
 import { emptyMarket } from './market';
 import type {
@@ -220,6 +221,29 @@ export function upgradeHighPlots(spec: MapSpec, tiles: Tile[], startCandidates: 
   const cy = (height - 1) / 2;
   const maxDist = Math.hypot(cx, cy);
   const levels = [...rule.levels].sort((a, b) => b.level - a.level);
+  const mix = landMixOf(spec);
+  if (mix) {
+    // 원작 비율: Lv.3 자원지 중 시작 후보에서 충분히 먼 칸을 무작위로 골라 원작 칸 수만큼 정확히 올린다.
+    const target = landMixCounts(mix, tiles.length);
+    const rng = mulberry32((seed ^ 0x9e3779b9) >>> 0);
+    const pool = shuffle(rng, tiles.filter((t) => t.plot?.level === rule.baseMaxLevel && rule.kinds.includes(t.plot.kind)));
+    const used = new Set<number>();
+    for (const l of levels) {
+      let left = target[l.level] ?? 0;
+      for (const tile of pool) {
+        if (left <= 0) break;
+        if (!tile.plot || used.has(tile.index)) continue;
+        const at = { x0: tile.x, y0: tile.y, x1: tile.x, y1: tile.y };
+        if (boxes.some((b) => boxGap(at, b) < l.minStartDistance)) continue;
+        used.add(tile.index);
+        tile.plot = { kind: tile.plot.kind, level: l.level };
+        if (tile.beast) tile.beast = landMixBeast(spec, tile.plot, pick(rng, plotBeastNames(spec, tile.plot, [tile.beast.name])));
+        counts[l.level] = (counts[l.level] ?? 0) + 1;
+        left -= 1;
+      }
+    }
+    return counts;
+  }
   for (const tile of tiles) {
     const plot = tile.plot;
     if (!plot || !rule.kinds.includes(plot.kind)) continue;
@@ -359,7 +383,7 @@ export function createGame(
     clockMinutes: 0,
     phase: 'choose-start',
     startCandidates,
-    // 위키 확인: 게임 시작 시 장창 2마리를 준다.
+    // 시작 지급은 창병(장창) 2명뿐이다(모든 난이도, 대표 지시 2027-01-01).
     army: [{ soldierId: 'long_spear', level: 1, count: difficulty.playerBonus.startSoldiers, heroId: null, equipmentIds: [] }],
     reserve: [],
     // 거점은 시작과 함께 Lv.1 로 서 있고, 나머지 건물은 미건설(0)이다.
@@ -447,6 +471,7 @@ export function chooseStart(state: GameState, index: number): GameState {
     state.tiles[idx].owner = state.playerId;
     state.tiles[idx].protectionUntil = state.clockMinutes + specs.map.capture.protectionMinutesAfterCapture;
   }
+  state.startTiles = [...square];
   state.phase = 'playing';
   state.log.push({
     at: state.clockMinutes,
@@ -499,20 +524,20 @@ export function claimTile(state: GameState, index: number, seed = state.seed, op
   // 원작 둔전 시간(짐승·산적 땅만 — 짐승을 몰아내기 전에 읽는다)
   const garrisonSec = opts.deferGarrison && !opts.garrisonDone ? landGarrisonSeconds(state, index) : 0;
 
-  // 영토 레벨 2 이상 무주지는 토착 수비군을 이겨야 얻는다.
+  // 무주지는 지키는 짐승·산적을 이겨야 얻는다.
   const guards = opts.garrisonDone ? null : tileGuards(state, index);
   if (guards) {
     if (fightingSquads(state).length === 0 && state.army.length > 0) {
-      state.log.push({ at: state.clockMinutes, text: '부대가 행군 중이라 수비군과 싸울 수 없습니다.', kind: 'error' });
+      state.log.push({ at: state.clockMinutes, text: `부대가 행군 중이라 ${guards.name}와(과) 싸울 수 없습니다.`, kind: 'error' });
       return { state, report: null, claimed: false };
     }
     if (state.army.length === 0) {
-      state.log.push({ at: state.clockMinutes, text: `${tileLevelLabel(tileLevel(state, index))} 땅은 수비군 ${guards.count}기가 지킵니다. 출전 부대가 필요합니다.`, kind: 'error' });
+      state.log.push({ at: state.clockMinutes, text: `${tileLevelLabel(tileLevel(state, index))} 땅은 ${guards.name} ${guards.count}기가 지킵니다. 출전 부대가 필요합니다.`, kind: 'error' });
       return { state, report: null, claimed: false };
     }
     report = resolveBattle(state, tile, seed);
     if (!report.won) {
-      state.log.push({ at: state.clockMinutes, text: `${tileLevelLabel(tileLevel(state, index))} 땅의 수비군에게 패배했습니다.`, kind: 'battle' });
+      state.log.push({ at: state.clockMinutes, text: `${tileLevelLabel(tileLevel(state, index))} 땅의 ${guards.name}에게 패배했습니다.`, kind: 'battle' });
       return { state, report, claimed: false };
     }
     fought = 'guards';
@@ -612,10 +637,12 @@ export function advanceTime(state: GameState, minutes: number, _mapSpec: MapSpec
   const hours = minutes / 60;
   const upkeep = armyUpkeepPerHour(state) * hours;
   const cap = (resource: string) => storageCapFor(state, resource);
-  state.resources.food = Math.min(cap('food'), state.resources.food + rates.food * hours - upkeep);
-  state.resources.wood = Math.min(cap('wood'), state.resources.wood + rates.wood * hours);
-  state.resources.stone = Math.min(cap('stone'), state.resources.stone + rates.stone * hours);
-  state.resources.iron = Math.min(cap('iron'), state.resources.iron + rates.iron * hours);
+  // 돌림판 보상으로 한도를 넘긴 만큼은 깎지 않는다(wheelStorageCap). 그 밖에는 창고 한도에서 자른다.
+  const limit = (resource: string) => wheelStorageCap(state, resource, cap(resource));
+  state.resources.food = Math.min(limit('food'), state.resources.food + rates.food * hours - upkeep);
+  state.resources.wood = Math.min(limit('wood'), state.resources.wood + rates.wood * hours);
+  state.resources.stone = Math.min(limit('stone'), state.resources.stone + rates.stone * hours);
+  state.resources.iron = Math.min(limit('iron'), state.resources.iron + rates.iron * hours);
   if (state.resources.food < 0) state.resources.food = 0;
   // 자원지 정기 수확: 매 수확 시각마다 확률로 보물상자(저장 상한 적용)
   if (state.phase === 'playing') harvestChests(state, state.clockMinutes, state.clockMinutes + minutes, cap);
@@ -664,6 +691,7 @@ export function advanceSeconds(state: GameState, seconds: number): GameState {
     completeHoldingBuilds(state);
     syncCastleLayout(state);
     resolveMarches(state);
+    settleCivilWar(state);
   }
   return state;
 }

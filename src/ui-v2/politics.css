@@ -111,6 +111,11 @@
 .v2-root .v2-pol-btn {
   min-width: calc(var(--u) * 70);
   height: calc(var(--u) * 28);
+  padding: 0 calc(var(--u) * 4);
+  justify-content: center;
+  line-height: 1.1;
+  text-align: center;
+  white-space: nowrap;
   border: calc(var(--u) * 2) solid #5a3831;
   border-radius: calc(var(--u) * 3);
   background: #efe4cc;
@@ -311,6 +316,34 @@
   border-color: #c07a1a;
 }
 
+.v2-pol-pending.is-succession {
+  border-color: #6b4a8a;
+}
+
+.v2-pol-dead {
+  margin: calc(var(--u) * 8) 0 0;
+  color: #6b5d4e;
+  font-size: calc(var(--u) * 11 * var(--text-scale, 1));
+}
+
+.v2-pol-choice {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--u) * 8);
+  margin-top: calc(var(--u) * 6);
+  text-align: left;
+}
+
+.v2-root .v2-pol-choice .v2-pol-btn {
+  flex: 0 0 calc(var(--u) * 118);
+}
+
+.v2-pol-choice-effect {
+  flex: 1;
+  color: #5a524a;
+  font-size: calc(var(--u) * 11 * var(--text-scale, 1));
+}
+
 .v2-pol-pending.is-war {
   border-color: #c0392b;
   background: #fff1ef;
@@ -326,6 +359,40 @@
   display: inline-flex;
   gap: calc(var(--u) * 3);
   margin-left: auto;
+}
+
+/* 영주 행: 이름·수치 한 줄, 버튼 네 개는 아랫줄. 한 줄에 몰면 좁아져 글자가 한 자씩 세로로 꺾인다. */
+.is-lords .v2-pol-row {
+  flex-wrap: wrap;
+  row-gap: calc(var(--u) * 4);
+}
+
+.is-lords .v2-pol-name {
+  flex: 1 0 auto;
+}
+
+.is-lords .v2-pol-cell.is-faction {
+  margin-left: 0;
+}
+
+.v2-pol-name,
+.v2-pol-cell,
+.v2-pol-mark {
+  white-space: nowrap;
+}
+
+.is-lords .v2-pol-acts {
+  flex: 1 0 100%;
+  margin-left: 0;
+}
+
+.v2-root .is-lords .v2-pol-row .v2-pol-btn {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.is-lords .v2-pol-tags {
+  padding-left: 0;
 }
 
 .v2-pol-acts .v2-pol-btn:disabled {

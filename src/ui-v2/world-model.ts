@@ -2,18 +2,17 @@
  * v2 월드맵 화면 모델(순수 함수). DOM·캔버스 없이 게임 상태에서 HUD·타일 카드에 보일 값만 뽑는다.
  * 게임 규칙 판단(점령 가능 여부 등)은 `src/core` 와 기존 `tileInfo` 결과를 그대로 따른다.
  */
+import { wheelSpinsLeft } from '../core/wheel';
 import { landArmySummary } from '../core/lands';
 import { betrayalMultiplier, casusBelliFactor, isAttackForbidden } from '../core/diplomacy';
 import { hasCasusBelli } from '../core/embassy';
 import { canClaim } from '../core/game';
 import { directSummary, ensurePolitics, lordOfTile, politicsTurnOf, POLITICS_RULES, topRetainer, type RebellionStage } from '../core/politics';
-import { rebellionStageLabel } from './politics-window';
-import { heroById } from '../spec';
-import { heroName } from '../skins';
+import { lordNameOf, rebellionStageLabel } from './politics-window';
 import { specs } from '../spec';
 import { nowSec, fmtDuration, squadBase } from '../core/march';
 import { squadAway } from '../core/squads';
-import { tileLevel, tileLevelTier } from '../core/territory';
+import { tileGuards, tileLevel, tileLevelTier } from '../core/territory';
 import type { GameState } from '../core/types';
 import { t, type Skin } from '../skins';
 import { parsePixelArt, pixelArtSvg } from '../skins/assets/pixel';
@@ -99,7 +98,7 @@ export interface TileCardModel {
   index: number;
   kind: TileCardKind;
   name: string;
-  /** 짐승·산적이 지키는 자원지면 그 그림 */
+  /** 짐승·산적이 지키는 땅이면 그 그림 */
   portrait: TileCardPortrait | null;
   coords: string;
   /** `황야 (26,24)` */
@@ -232,12 +231,7 @@ export function tileCardButtons(skin: Skin, state: GameState, info: TileInfoMode
 export function lordButton(skin: Skin, state: GameState, index: number): TileCardButton {
   const lord = lordOfTile(state, index);
   if (lord) {
-    let name = lord.name;
-    try {
-      name = heroName(skin, heroById(lord.heroId));
-    } catch {
-      /* 스펙에 없는 영웅이면 저장된 이름 */
-    }
+    const name = lordNameOf(skin, lord);
     return { id: 'lord', label: `${t(skin, 'polLord', '영주')} ${name}`, action: 'v2:politics', disabled: false, tone: 'blue', detail: `${t(skin, 'polLoyalty', '충성')} ${Math.round(lord.loyalty)}` };
   }
   const threshold = POLITICS_RULES.appointment.meritThreshold;
@@ -269,11 +263,13 @@ export function tileCardModel(skin: Skin, state: GameState, index: number | null
     .map((team) => team.label);
   const ruin = info.actions.find((a) => a.id === 'build-ruin' && a.detail);
   const name = tile.plot ? plotTitle(info.title) : info.title;
+  // 주인 없는 땅을 지키는 짐승·산적(자원지는 원작 편성의 대표)
+  const wild = tile.beast ? (landArmySummary(state, tile.index)?.lead.name ?? tile.beast.name) : state.phase === 'playing' ? (tileGuards(state, tile.index)?.name ?? null) : null;
   return {
     index: info.index,
     kind,
     name,
-    portrait: tile.beast ? monsterPortrait(skin, landArmySummary(state, tile.index)?.lead.name ?? tile.beast.name) : null,
+    portrait: wild ? monsterPortrait(skin, wild) : null,
     coords: info.coords,
     heading: `${name} ${info.coords}`,
     hp: hpRow === '—' ? null : hpRow,
@@ -341,6 +337,7 @@ export function worldHudModel(skin: Skin, state: GameState, hud: HudModel): Worl
   const recruits = (state.recruits ?? []).length + (state.trainings ?? []).length;
   const quest = hud.quests.find((q) => !q.done) ?? null;
   const queue: HudItem[] = [{ id: 'reward', label: t(skin, 'v2QueueReward', '보상'), action: 'chest:popup', count: chests }];
+  if (state.phase === 'playing') queue.push({ id: 'wheel', label: t(skin, 'wheel', '돌림판'), action: 'v2:wheel', count: wheelSpinsLeft(state) });
   if (recruits > 0) queue.push({ id: 'recruit', label: t(skin, 'v2QueueRecruit', '모집'), action: 'v2:recruit', count: recruits });
   if (hud.buildCount > 0) queue.push({ id: 'build', label: t(skin, 'v2QueueBuild', '건설'), action: 'v2:builds', count: hud.buildCount });
   const politics = ensurePolitics(state);
@@ -348,8 +345,9 @@ export function worldHudModel(skin: Skin, state: GameState, hud: HudModel): Worl
   const rebellion = politics.rebellion;
   const stage = rebellion?.stage ?? 'calm';
   const urgent = !!rebellion && (!!rebellion.demand || !!rebellion.ultimatum || !!rebellion.war);
-  if (politics.pending || urgent) {
-    queue.push({ id: 'politics', label: urgent ? rebellionStageLabel(skin, stage) : t(skin, 'polQueue', '임명'), action: 'v2:politics', count: 1 });
+  const succession = !!politics.pendingSuccession;
+  if (politics.pending || urgent || succession) {
+    queue.push({ id: 'politics', label: urgent ? rebellionStageLabel(skin, stage) : succession ? t(skin, 'polQueueSuccession', '상속') : t(skin, 'polQueue', '임명'), action: 'v2:politics', count: 1 });
   }
   const countdown = rebellion?.ultimatum ? Math.max(0, rebellion.ultimatum.endsTurn - politicsTurnOf(state.clockMinutes)) : null;
   const badge = stage === 'calm' ? '' : countdown !== null ? `${rebellionStageLabel(skin, stage)} ${countdown}` : rebellionStageLabel(skin, stage);
@@ -369,7 +367,7 @@ export function worldHudModel(skin: Skin, state: GameState, hud: HudModel): Worl
       cap: direct.cap,
       over: direct.overflow > 0,
       authority: Math.round(politics.authority),
-      pending: !!politics.pending,
+      pending: !!politics.pending || succession,
       action: 'v2:politics',
       stage,
       badge,

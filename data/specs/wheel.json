@@ -1,0 +1,22 @@
+{
+  "specVersion": "1.0.0",
+  "provenance": "design",
+  "source": {
+    "basis": "대표 요청(2027-01-01, Pachat #391·#393): 9칸 = ×3 다음 보상 1 · 자원 3 · 희귀자원 4 · 랜덤보상 1. 자원 칸마다 자원 3종을 모두 넣고 첫날 150·450·900, 날마다 늘어 칸당 최대 1,500. 하루 최대 10회.",
+    "note": "가정값(요청에 없음): 9칸 확률은 같다. 하루는 게임 날짜(1440분)다. 자원 칸은 하루 +150. 희귀자원 종류·수량·증가 폭. 랜덤보상은 자원·희귀자원 7칸 중 하나를 그날 수량으로 준다. ×3 은 겹치지 않고(×9 없음) 다음 날로도 이어지며, 최대 1,500 은 ×3 을 곱하기 전 칸 수량에 건다."
+  },
+  "spinsPerDay": 10,
+  "multiplier": 3,
+  "resources": ["food", "wood", "stone"],
+  "slots": [
+    { "id": "triple", "kind": "multiplier" },
+    { "id": "res1", "kind": "resource", "start": 150, "perDay": 150, "max": 1500 },
+    { "id": "iron", "kind": "rare", "item": "iron", "start": 30, "perDay": 10, "max": 100 },
+    { "id": "res2", "kind": "resource", "start": 450, "perDay": 150, "max": 1500 },
+    { "id": "scroll", "kind": "rare", "item": "scroll", "start": 3, "perDay": 1, "max": 10 },
+    { "id": "random", "kind": "random" },
+    { "id": "fixer", "kind": "rare", "item": "fixer", "start": 1, "perDay": 0.25, "max": 3 },
+    { "id": "res3", "kind": "resource", "start": 900, "perDay": 150, "max": 1500 },
+    { "id": "levelUp", "kind": "rare", "item": "levelUp", "start": 1, "perDay": 0.25, "max": 3 }
+  ]
+}

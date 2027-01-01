@@ -12,7 +12,7 @@ import { activeJointOn, jointCapturedByAlly, limitDefenders, notePlayerJointBatt
 import { isLeader, victoryTick } from './victory';
 import { guardOutpostDefense, guardSoldierLevel, holdingAt, holdingBuildingDef, holdingLevel, outpostDefense, tileGuards, tileLevel, wallDefense } from './territory';
 import { aiOutpostDefense } from './ai-outpost';
-import { landArmySummary, landArmyUnits } from './lands';
+import { guardUnits, landArmySummary, landArmyUnits } from './lands';
 import { fightingSquads } from './squads';
 import { awardMerit, meritSourceForTile } from './politics';
 import {
@@ -129,28 +129,14 @@ export function defenderSide(state: GameState, tile: Tile, nameOf?: (soldierId: 
   }
   const faction = state.factions.find((f) => f.id === tile.owner);
   if (!faction || faction.kind === 'player') {
-    // 영토 레벨 2 이상 무주지: 토착 수비군
+    // 자원지가 아닌 무주지: 짐승·산적 무리(대표 지시 2027-01-01)
     const guards = faction ? null : tileGuards(state, tile.index);
     if (!guards) return { units: [], squads: [], label: '무주지', defense };
-    const units: Unit[] = [];
-    for (let i = 0; i < guards.count; i += 1) {
-      units.push(makeUnit(guards.soldierId, guards.level, 'defender', `guard-${tile.index}-${i}`, { pos: Math.floor(i / 4) }));
-    }
     return {
-      units,
-      squads: [
-        {
-          id: guards.soldierId,
-          name: nameOf ? nameOf(guards.soldierId) : soldierById(guards.soldierId).name,
-          level: guards.level,
-          count: guards.count,
-          heroId: null,
-          heroName: null,
-          equipmentNames: [],
-        },
-      ],
-      label: '초소 수비군',
-      // 대표 요청(2026-12-26): 모든 무주지에 초소, 초소 방어력은 영토 레벨마다 다르다.
+      units: guardUnits(state, tile.index),
+      squads: [{ id: `beast:${guards.name}:${guards.level}`, name: guards.name, level: guards.level, count: guards.count, heroId: null, heroName: null, equipmentNames: [] }],
+      label: guards.name,
+      // 대표 요청(2026-12-26): 모든 무주지의 수비는 영토 레벨마다 다르다.
       defense: defense + guardOutpostDefense(state, tile.index),
     };
   }

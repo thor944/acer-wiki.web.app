@@ -1,0 +1,32 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://github.com/thor944/acer-wiki.web.app/data/schema/wheel.schema.json",
+  "title": "wheel.json — 랜덤 돌림판 (설계값)",
+  "type": "object",
+  "required": ["specVersion", "provenance", "source", "spinsPerDay", "multiplier", "resources", "slots"],
+  "properties": {
+    "specVersion": { "type": "string" },
+    "provenance": { "enum": ["wiki", "secondary", "design"] },
+    "source": { "type": "object" },
+    "spinsPerDay": { "type": "integer", "minimum": 1 },
+    "multiplier": { "type": "integer", "minimum": 2 },
+    "resources": { "type": "array", "minItems": 3, "maxItems": 3, "items": { "enum": ["food", "wood", "stone"] } },
+    "slots": {
+      "type": "array",
+      "minItems": 9,
+      "maxItems": 9,
+      "items": {
+        "type": "object",
+        "required": ["id", "kind"],
+        "properties": {
+          "id": { "type": "string" },
+          "kind": { "enum": ["multiplier", "resource", "rare", "random"] },
+          "item": { "enum": ["iron", "scroll", "levelUp", "fixer"] },
+          "start": { "type": "number", "minimum": 1 },
+          "perDay": { "type": "number", "minimum": 0 },
+          "max": { "type": "number", "minimum": 1, "maximum": 1500 }
+        }
+      }
+    }
+  }
+}

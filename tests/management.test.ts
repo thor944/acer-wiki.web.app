@@ -73,14 +73,6 @@ describe('건설·업그레이드', () => {
     expect(state.log.some((l) => l.text.includes('완공'))).toBe(true);
   });
 
-  it('건설 슬롯은 2개까지만 동시에 쓸 수 있다', () => {
-    const state = started();
-    expect(startConstruction(state, 'barracks').ok).toBe(true);
-    expect(startConstruction(state, 'warehouse').ok).toBe(true);
-    const third = canBuild(state, 'barn');
-    expect(third.ok).toBe(false);
-    expect(third.reason).toContain('슬롯');
-  });
 
   it('건물 레벨은 거점 레벨을 넘을 수 없다', () => {
     const state = started();

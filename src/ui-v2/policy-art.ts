@@ -142,6 +142,7 @@ const KIND_ART: Record<string, string> = {
   lumberScrollChance: 'levelUp',
   outpostLimitFlat: 'hammer',
   marketFeeDiscountPct: 'coin',
+  merchantTripPct: 'coin',
   capitalFallReward: 'flag',
   garrisonChestFlat: 'chest',
   seasonScroll: 'levelUp',

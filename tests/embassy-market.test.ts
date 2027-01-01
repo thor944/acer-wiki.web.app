@@ -384,6 +384,7 @@ describe('저잣거리 게임 연결', () => {
     expect(tradeWithAlly(state, ally.id, 'stone', 50, 'scroll')).toEqual({ ok: true, reason: null });
     expect(state.resources.scroll).toBeGreaterThan(before);
     state.resources.fixer = 3;
+    state.clockMinutes += MK.merchants.tripMinutes; // 상인이 돌아온 뒤
     expect(tradeWithAlly(state, ally.id, 'fixer', 3, 'stone')).toEqual({ ok: true, reason: null });
     expect(state.resources.fixer).toBe(0);
   });
@@ -405,7 +406,10 @@ describe('저잣거리 게임 연결', () => {
     const { state, ally } = tradingState();
     const rel = () => ensureDiplomacy(state).relations[ally.id].relation;
     const start = rel();
-    for (let i = 0; i < 5; i++) expect(tradeWithAlly(state, ally.id, 'food', 20, 'wood').ok).toBe(true);
+    for (let i = 0; i < 5; i++) {
+      expect(tradeWithAlly(state, ally.id, 'food', 20, 'wood').ok).toBe(true);
+      state.clockMinutes += MK.merchants.tripMinutes;
+    }
     expect(rel()).toBe(Math.min(100, start + 3));
   });
 

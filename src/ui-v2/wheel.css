@@ -1,0 +1,147 @@
+/* 랜덤 돌림판 — wheel-window.ts (창 틀은 politics.css 의 .v2-pol 을 함께 쓴다) */
+.v2-wheel {
+  text-align: center;
+}
+
+.v2-wheel-stage {
+  position: relative;
+  width: min(calc(var(--u) * 320), 50vh);
+  aspect-ratio: 1;
+  margin: calc(var(--u) * 12) auto calc(var(--u) * 8);
+  container-type: inline-size;
+  /* 도는 원판의 네모 모서리가 창 밖으로 나가 가로 스크롤이 생기는 것을 막는다(핀은 위로 나오므로 세로는 둔다) */
+  overflow-x: clip;
+}
+
+.v2-wheel-pin {
+  position: absolute;
+  z-index: 1;
+  top: -3cqw;
+  left: 50%;
+  border: 4cqw solid transparent;
+  border-top: 8cqw solid #b0303a;
+  border-bottom: 0;
+  transform: translateX(-50%);
+}
+
+.v2-wheel-disc {
+  position: absolute;
+  inset: 0;
+  border: 1.5cqw solid #523c39;
+  border-radius: 50%;
+  background: conic-gradient(
+    from -20deg,
+    #f2b84b 0 40deg,
+    #e8efd0 0 80deg,
+    #cfe0ee 0 120deg,
+    #e8efd0 0 160deg,
+    #cfe0ee 0 200deg,
+    #ecc4dc 0 240deg,
+    #cfe0ee 0 280deg,
+    #e8efd0 0 320deg,
+    #cfe0ee 0
+  );
+  transform: rotate(var(--to));
+}
+
+.v2-wheel-disc.is-spinning {
+  animation: v2-wheel-spin 3s cubic-bezier(0.15, 0.7, 0.2, 1) both;
+}
+
+@keyframes v2-wheel-spin {
+  from {
+    transform: rotate(var(--from));
+  }
+  to {
+    transform: rotate(var(--to));
+  }
+}
+
+.v2-wheel-slot {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1cqw;
+  width: 24cqw;
+  height: 18cqw;
+  margin: -9cqw 0 0 -12cqw;
+  transform: rotate(var(--at)) translateY(-34cqw);
+  color: #3d3a36;
+}
+
+.v2-wheel-icons {
+  display: flex;
+  gap: 0.5cqw;
+}
+
+.v2-wheel-icons .icon-wrap {
+  width: 7cqw;
+  height: 7cqw;
+}
+
+.v2-wheel-num {
+  font-size: calc(5.5cqw * var(--text-scale, 1));
+  font-weight: 900;
+  line-height: 1.1;
+}
+
+.v2-wheel-slot.is-multiplier .v2-wheel-num,
+.v2-wheel-slot.is-random .v2-wheel-num {
+  font-size: calc(11cqw * var(--text-scale, 1));
+}
+
+.v2-wheel-slot.is-hit .v2-wheel-num {
+  color: #b0303a;
+}
+
+.v2-wheel-result,
+.v2-wheel-boost,
+.v2-wheel-note {
+  margin: calc(var(--u) * 4) 0 0;
+  font-size: calc(var(--u) * 12 * var(--text-scale, 1));
+  word-break: keep-all;
+}
+
+.v2-wheel-result {
+  min-height: calc(var(--u) * 20 * var(--text-scale, 1));
+  font-size: calc(var(--u) * 14 * var(--text-scale, 1));
+  font-weight: 900;
+}
+
+.v2-wheel-boost {
+  color: #8a4b00;
+  font-weight: 900;
+}
+
+.v2-wheel-note {
+  color: #6b5d50;
+}
+
+.v2-root .v2-wheel-go {
+  display: inline-block;
+  min-width: calc(var(--u) * 180);
+  text-align: center;
+  min-height: calc(var(--u) * 44);
+  margin-top: calc(var(--u) * 8);
+  border: calc(var(--u) * 2) solid #523c39;
+  border-radius: calc(var(--u) * 8);
+  background: #f2b84b;
+  color: #3d2a12;
+  font-size: calc(var(--u) * 16 * var(--text-scale, 1));
+  font-weight: 900;
+}
+
+.v2-root .v2-wheel-go:disabled {
+  background: #cfc6b4;
+  color: #6b5d50;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .v2-wheel-disc.is-spinning {
+    animation: none;
+  }
+}

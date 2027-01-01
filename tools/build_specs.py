@@ -688,7 +688,7 @@ def build_difficulty():
         "source": {"basis": "기획 요구사항(난이도별 시작 거점 수, AI 공격성·성장 속도 차등)"},
         "difficulties": [
             {"id": "easy", "name": "쉬움", "startCandidates": 5, "aiLordCount": {"small": 6, "medium": 3, "large": 1},
-             "aiAggression": 0.5, "aiGrowthPerHour": 0.8, "playerBonus": {"startSoldiers": 3}},
+             "aiAggression": 0.5, "aiGrowthPerHour": 0.8, "playerBonus": {"startSoldiers": 2}},
             {"id": "normal", "name": "보통", "startCandidates": 3, "aiLordCount": {"small": 8, "medium": 5, "large": 2},
              "aiAggression": 0.75, "aiGrowthPerHour": 1.0, "playerBonus": {"startSoldiers": 2}},
             {"id": "hard", "name": "어려움", "startCandidates": 2, "aiLordCount": {"small": 10, "medium": 7, "large": 3},

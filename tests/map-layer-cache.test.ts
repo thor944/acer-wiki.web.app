@@ -93,7 +93,8 @@ describe('지형 레이어: 범위 계산(순수 함수)', () => {
     state.tiles[5 * W + 5].owner = 'someone';
     expect(terrainSignature(state.tiles, W, range, new Map())).toBe(before);
     expect(terrainSignature(state.tiles, W, range, new Map([[5 * W + 5, true]]))).not.toBe(before);
-    state.tiles[6 * W + 6].plot = { kind: 'crop', level: 1 } as never;
+    const other = state.tiles[6 * W + 6];
+    other.plot = other.plot ? null : { kind: 'crop', level: 1 };
     expect(terrainSignature(state.tiles, W, range, new Map())).not.toBe(before);
   });
 });

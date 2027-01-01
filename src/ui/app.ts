@@ -95,6 +95,7 @@ import {
 } from './model';
 import { panelFor, type PanelContext, type PanelId } from './panels';
 import { applyRecruitUi, resetRecruitUi } from './recruit-panel';
+import { runCheat } from './cheat-panel';
 import { resourceShortcutTile } from '../core/recruit-view';
 import { buildTilePopup } from './popup';
 import { buildBattleOverlay, type BattleViewOptions } from './battle-view';
@@ -731,7 +732,7 @@ export class App {
     syncCastleLayout(state);
     this.yardSel = { kind: 'building', id };
     void this.persist(state);
-    this.showToast('건설을 시작했습니다.');
+    this.showToast(this.buildStartedText(state, id));
     this.renderGame();
   }
 
@@ -917,7 +918,7 @@ export class App {
   }
 
   // ── 캔버스 상호작용
-  /** 현재 대전 지도의 격자 크기(v4 세이브는 48×48, 새 대전은 300×300). */
+  /** 현재 대전 지도의 격자 크기(v4 세이브는 48×48, 새 대전은 600×600, 예전 세이브는 300×300). */
   protected grid(): { w: number; h: number; tilePx: number } {
     const g = this.state?.mapSpec.grid ?? specs.map.grid;
     return { w: g.mvpWidth, h: g.mvpHeight, tilePx: specs.map.grid.tilePx };
@@ -1577,6 +1578,16 @@ export class App {
       return;
     }
     if (actionId === 'noop' || actionId === 'cta') return;
+    if (actionId.startsWith('cheat:')) {
+      const [, op, value] = parseAction(actionId);
+      const result = runCheat(this.skin, state, op, value);
+      if (result) {
+        this.showToast(result.text);
+        if (result.ok) void this.persist(state);
+      }
+      this.renderGame();
+      return;
+    }
     if (actionId === 'open-army') {
       this.openPanel('army');
       return;
@@ -1686,9 +1697,14 @@ export class App {
       this.showToast(result.reason ?? '실행할 수 없습니다.');
       return;
     }
-    this.showToast(this.actionLabel(verb));
+    this.showToast(verb === 'build' ? this.buildStartedText(state, a) : this.actionLabel(verb));
     void this.persist(state);
     this.renderGame();
+  }
+
+  /** 건설을 바로 시작했는지, 슬롯이 차서 대기열에 넣었는지 알린다. */
+  private buildStartedText(state: GameState, id: string): string {
+    return state.buildQueue?.includes(id) ? t(this.skin, 'buildQueued', '건설을 대기열에 넣었습니다.') : this.actionLabel('build');
   }
 
   protected actionLabel(verb: string): string {

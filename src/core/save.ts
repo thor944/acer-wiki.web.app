@@ -14,6 +14,7 @@ import { normalizeGovernance } from './governance';
 import { normalizePolicyResearch } from './policy-research';
 import { normalizeDiplomacy } from './embassy';
 import { normalizeMarket } from './market';
+import { normalizeWheel } from './wheel';
 import { normalizeJointAttacks } from './joint-attack';
 import { settlePlotBeasts } from './mapgen';
 
@@ -57,7 +58,7 @@ export class BrowserStorage implements StorageAdapter {
 
 export const SAVE_KEY = 'save:current';
 
-/** 세이브 직렬화: 타일은 `tilePack` 으로 압축한다(300×300 = 9만 칸, §tile-pack). */
+/** 세이브 직렬화: 타일은 `tilePack` 으로 압축한다(600×600 = 36만 칸, §tile-pack). */
 export function serializeState(state: GameState): string {
   // 미수령 보물상자 알림·전투 보고 기록은 세션 메모리 전용이라 세이브에 넣지 않는다(저장 구조 유지).
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
@@ -334,6 +335,8 @@ function normalize(state: GameState): GameState {
   // 외교·저잣거리: 필드가 없는 v7 세이브는 모든 세력과 우호도 0·신뢰 70, 빈 장부로 시작한다.
   normalizeDiplomacy(state);
   state.market = normalizeMarket(state.market);
+  // 돌림판: 필드가 없는 세이브는 아직 안 돌린 것으로 본다.
+  state.wheel = normalizeWheel(state.wheel);
   // 공동 공격: 필드가 없는 세이브는 빈 목록(버전 올림 없음)
   normalizeJointAttacks(state);
   return state;

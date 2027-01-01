@@ -104,6 +104,18 @@ export interface JointAttack {
   expiresAt: number;
 }
 
+/** 랜덤 돌림판 장부(wheel.json). */
+export interface WheelState {
+  /** 마지막으로 돌린 게임 날(첫날 1) */
+  day: number;
+  /** 그날 돌린 횟수 */
+  used: number;
+  /** 다음 보상 ×3 대기 중 */
+  boosted: boolean;
+  /** 돌림판 보상·치트로 창고 한도를 넘긴 자원의 보유량. 이 양까지는 시간이 흘러도 깎지 않는다. */
+  held?: Record<string, number>;
+}
+
 /** 저잣거리 하루 장부(diplomacy.json market). 날이 바뀌면 비운다. */
 export interface MarketState {
   /** 장부의 날(`d<일>`) */
@@ -114,6 +126,8 @@ export interface MarketState {
   bought: Record<string, Record<string, number>>;
   /** 세력별 오늘 거래로 오른 우호도 */
   relationGained: Record<string, number>;
+  /** 상인이 돌아오는 시각(게임 분). 없거나 지났으면 거래할 수 있다. */
+  merchantBackAt?: number;
 }
 
 export interface Resources {
@@ -632,7 +646,11 @@ export interface GameState {
   armyAt?: number | null;
   /** 징집 후 대기 중인 병력 */
   reserve: SquadUnit[];
+  /** 시작 영지(거점 2×2) 칸 번호. 직할에서 1칸으로 센다. 예전 세이브에는 없다(지금의 거점 2×2 로 본다). */
+  startTiles?: number[];
   buildings: BuildingState[];
+  /** 대기 중인 본성 건설(건물 id, 넣은 순서). 비용은 이미 냈다. 예전 세이브에는 없다. */
+  buildQueue?: string[];
   recruits: RecruitOrder[];
   /** 부대 편성 랜덤 모집(3지선다) 상태. 예전 세이브에는 없다(save.ts normalize 가 채운다). */
   draft?: DraftState;
@@ -652,6 +670,8 @@ export interface GameState {
   politics?: PoliticsState;
   /** 저잣거리 오늘 거래 장부. 예전 v7 세이브에는 없다(save.ts normalize 가 채운다). */
   market?: MarketState;
+  /** 랜덤 돌림판. 예전 세이브에는 없다(아직 안 돌린 것으로 본다). */
+  wheel?: WheelState;
   /** 공동 공격 목록(진행 중·최근 결판). 없는 예전 세이브는 빈 목록 */
   jointAttacks?: JointAttack[];
   /** 동맹별 다음 공동 공격 요청 가능 시각(게임 분) */

@@ -162,9 +162,19 @@
         "stockPerTile",
         "tilesPerItem",
         "stockMinTiles",
-        "excluded"
+        "excluded",
+        "merchants"
       ],
       "properties": {
+        "merchants": {
+          "type": "object",
+          "required": ["count", "tripMinutes", "policyCapacityPerMerchant"],
+          "properties": {
+            "count": { "type": "integer", "minimum": 1 },
+            "tripMinutes": { "type": "integer", "minimum": 0 },
+            "policyCapacityPerMerchant": { "type": "number", "minimum": 0 }
+          }
+        },
         "values": {
           "type": "object",
           "additionalProperties": {

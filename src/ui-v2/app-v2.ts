@@ -58,9 +58,11 @@ import { constructionSites } from './build-motion';
 import { worldMapModel } from './world-map-model';
 import { setColorVision } from './palette';
 import { buildWorldMapWindow } from './world-map-window';
+import { buildWheelWindow, WHEEL_SPIN_MS, wheelAngle, wheelUi, wheelWindowModel, resetWheelUi } from './wheel-window';
+import { canSpinWheel, spinWheel } from '../core/wheel';
 import { buildPoliticsWindow, politicsUi, politicsWindowModel, resetPoliticsUi } from './politics-window';
-import { proposeAppointment, resolveAppointment, type AppointmentChoice } from '../core/politics';
-import { answerDemand, arrangeMarriage, grantLord, pardonRebel, suppressLord, takeHostage, type DemandChoice } from '../core/rebellion';
+import { proposeAppointment, resolveAppointment, type AppointmentChoice, type SuccessionMarriage } from '../core/politics';
+import { answerDemand, answerSuccession, arrangeMarriage, grantLord, pardonRebel, suppressLord, takeHostage, type DemandChoice } from '../core/rebellion';
 import { breakTreaty } from '../core/marriage';
 import {
   NEW_TUTORIAL,
@@ -89,6 +91,8 @@ export type V2Sheet =
   | { kind: 'worldmap'; x: number; y: number }
   /** 정치(영주 분봉): 직할/한도·왕권·임명 건의·영주·신하 */
   | { kind: 'politics' }
+  /** 랜덤 돌림판 */
+  | { kind: 'wheel' }
   /** 병사 상태 창(영지 안 군영 병사 · 군대 창 병사 그림을 눌렀을 때) */
   | { kind: 'soldier'; id: string; popup?: SoldierPopup }
   | null;
@@ -200,9 +204,25 @@ export class AppV2 extends App {
 
   // ── 화면 구성
 
+  /** 자동으로 한 번 띄운 상속 재확인(사망한 영주·턴). 닫아도 [상속] 대기 버튼으로 다시 연다. */
+  private successionShown = '';
+
+  /** 상속 재확인이 새로 올라오면 정치 창을 띄운다. 전투·결과·다른 창을 보는 중이면 그것을 닫은 뒤에 뜬다. */
+  private openPendingSuccession(state: GameState): void {
+    const s = state.politics?.pendingSuccession;
+    if (!s || state.phase !== 'playing') return;
+    const key = `${state.seed}:${s.deadLord.lordId}:${s.turn}`;
+    if (this.successionShown === key) return;
+    if (this.sheet?.kind !== 'politics' && (this.report || state.victory.result || this.panel || this.sheet || this.chestOpen || this.captured !== null)) return;
+    this.successionShown = key;
+    this.menuOpen = false;
+    this.sheet = { kind: 'politics' };
+  }
+
   protected override renderGame(): void {
     const state = this.state;
     if (!state) return;
+    this.openPendingSuccession(state);
     if (this.isCastle()) {
       this.renderCastle(state);
       return;
@@ -441,7 +461,7 @@ export class AppV2 extends App {
     stage.append(
       buildCastleScene(this.skin, castleSceneModel(this.skin, state), handlers),
       buildTopHud(model, this.hudHandlers(), this.menuOpen),
-      buildQueueRail({ ...model, queue: model.queue.filter((q) => q.id === 'reward') }, this.hudHandlers()),
+      buildQueueRail({ ...model, queue: model.queue.filter((q) => q.id === 'reward' || q.id === 'wheel') }, this.hudHandlers()),
       buildInteriorBottom(interiorHudModel(this.skin, state, model.quest), handlers),
     );
     this.appendOverlays(stage, state);
@@ -536,6 +556,7 @@ export class AppV2 extends App {
       resetDiplomacyUi();
       resetMarketUi();
       resetResearchUi();
+      resetWheelUi();
     }
     this.sheet = sheet;
     this.renderGame();
@@ -804,6 +825,14 @@ export class AppV2 extends App {
       this.renderGame();
       return;
     }
+    if (op === 'succession') {
+      if (id !== 'inherit' && id !== 'reclaim') return;
+      const result = answerSuccession(state, id, action.split(':')[3] as SuccessionMarriage | undefined);
+      this.showToast(result.ok ? (state.log[state.log.length - 1]?.text ?? t(this.skin, 'done', '완료')) : (result.reason ?? '실행할 수 없습니다.'));
+      void this.persist(state);
+      this.renderGame();
+      return;
+    }
     // 3단계 반란: 파벌 요구 응답 · 하사 · 정략혼 · 숙위 · 사면 · 매수
     const rebellionOps: Record<string, () => { ok: boolean; reason: string | null }> = {
       demand: () => answerDemand(state, id as DemandChoice),
@@ -908,6 +937,8 @@ export class AppV2 extends App {
             },
           }),
         );
+      case 'wheel':
+        return skinDom(this.skin, buildWheelWindow(this.skin, wheelWindowModel(this.skin, state), { spin: () => this.spinWheel(state), close: () => this.openSheet(null) }));
       case 'soldier': {
         const node = this.buildSoldierSheet(state, sheet);
         return node ? skinDom(this.skin, node) : null;
@@ -915,6 +946,33 @@ export class AppV2 extends App {
       default:
         return null;
     }
+  }
+
+  /** 돌림판 한 번: 보상은 누를 때 바로 주고 저장한다. 회전이 끝나면 결과를 보여 준다. */
+  private spinWheel(state: GameState): void {
+    if (wheelUi.spin) return;
+    const check = canSpinWheel(state);
+    const from = wheelUi.angle;
+    const result = spinWheel(state);
+    if (!result) {
+      this.showToast(check.reason ?? '돌릴 수 없습니다.');
+      return;
+    }
+    void this.persist(state);
+    const spin = { from, to: wheelAngle(from, result.slot), startedAt: Date.now() };
+    wheelUi.result = result;
+    wheelUi.spin = spin;
+    wheelUi.angle = spin.to;
+    this.renderGame();
+    const calm = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    window.setTimeout(
+      () => {
+        if (wheelUi.spin !== spin) return;
+        wheelUi.spin = null;
+        if (this.state === state && this.sheet?.kind === 'wheel') this.renderGame();
+      },
+      calm ? 0 : WHEEL_SPIN_MS,
+    );
   }
 
   /** v2 월드맵은 기존 행군 드로어 대신 `행군 목록` 팝업을 쓴다. */
@@ -947,6 +1005,7 @@ export class AppV2 extends App {
     const ctx = this.ctx;
     if (!ctx) return;
     renderWorld(ctx, state, {
+      label: (text) => skinText(this.skin, text),
       camera: this.camera,
       viewport: view,
       tilePx: g.tilePx,
@@ -1277,6 +1336,10 @@ export class AppV2 extends App {
     if (action === 'v2:politics') {
       if (this.menuOpen) this.menuOpen = false;
       this.openSheet(this.sheet?.kind === 'politics' ? null : { kind: 'politics' });
+      return;
+    }
+    if (action === 'v2:wheel') {
+      this.openSheet(this.sheet?.kind === 'wheel' ? null : { kind: 'wheel' });
       return;
     }
     if (action === 'v2:builds') {

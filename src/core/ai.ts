@@ -163,6 +163,8 @@ export function aiExpand(state: GameState, faction: Faction, minutes: number): v
   const g = INV.growth;
   const width = state.mapSpec.grid.mvpWidth;
   const height = state.mapSpec.grid.mvpHeight;
+  // 원작 비율 지도는 거의 모든 땅이 짐승 자원지라, 낮은 레벨 자원지로도 넓힌다(예전 대전은 0 = 짐승 칸 제외).
+  const beastPlotMax = state.mapSpec.grid.aiClaimPlotMaxLevel ?? 0;
   // 확장 몫을 모아 1이 넘을 때마다 1칸(짧은 틱·느린 대전 속도에서도 확장이 사라지지 않는다).
   const carry = (faction.expandCarry ?? 0) + Math.max(0, aiElapsed(minutes) / 60) * faction.growthPerHour * (0.5 + faction.aggression);
   const wanted = Math.min(g.maxExpansionsPerTick, Math.floor(carry));
@@ -174,7 +176,8 @@ export function aiExpand(state: GameState, faction: Faction, minutes: number): v
     for (const tile of ownedTilesOf(state, faction.id)) {
       for (const nb of neighbors(tile.index, width, height)) {
         const target = state.tiles[nb];
-        if (target.owner !== null || target.beast !== null) continue;
+        if (target.owner !== null) continue;
+        if (target.beast !== null && (target.plot?.level ?? Infinity) > beastPlotMax) continue;
         if (!passableTile(target)) continue;
         frontier.push(nb);
       }
@@ -184,6 +187,7 @@ export function aiExpand(state: GameState, faction: Faction, minutes: number): v
     const pick = frontier[(state.clockMinutes + n) % frontier.length];
     faction.food -= g.expansionFoodCost;
     state.tiles[pick].owner = faction.id;
+    state.tiles[pick].beast = null;
     state.tiles[pick].protectionUntil = 0;
     noteOwnerChange(pick, null, faction.id);
   }

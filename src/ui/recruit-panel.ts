@@ -12,7 +12,7 @@ import {
   releaseView,
   soldierDetail,
   soldierSlots,
-  suggestedRecruitCount,
+  DEFAULT_RECRUIT_COUNT,
   type CostLine,
 } from '../core/recruit-view';
 import { buildingName, classLabel, resourceName, soldierName, soldierSpriteKey, soldierSpriteUrl, spriteScale, t, type Skin } from '../skins';
@@ -41,7 +41,7 @@ export interface RecruitUiState {
   soldier: string | null;
   /** 해제 후보 선택 인덱스 */
   release: number;
-  /** 모집 수(null = 부대를 채우는 수) */
+  /** 모집 수(null = 기본 1명) */
   count: number | null;
   /** 병종 해제(3지선다) 상자를 펼쳤는가. 군영 해제 레벨에 닿았을 때 [병종 해제] 버튼으로만 연다. */
   releaseOpen: boolean;
@@ -208,9 +208,9 @@ function soldierSelect(ctx: PanelContext, picked: string | null): HTMLElement {
   ]);
 }
 
-function recruitCostBox(ctx: PanelContext, soldierId: string, squad: number | 'new'): HTMLElement {
+function recruitCostBox(ctx: PanelContext, soldierId: string): HTMLElement {
   const { skin, state } = ctx;
-  const count = recruitUi.count ?? suggestedRecruitCount(state, typeof squad === 'number' ? squad : null);
+  const count = recruitUi.count ?? DEFAULT_RECRUIT_COUNT;
   const plan = recruitPlan(state, soldierId, count);
   const box = el('div', { className: `rc-section rc-cost-box${plan.free ? ' free' : ''}` });
   box.append(title(t(skin, 'recruitCost', '모집 비용')));
@@ -370,7 +370,7 @@ export function recruitTabBody(ctx: PanelContext): HTMLElement {
   } else {
     const soldierId = resolvedSoldier(state, squad);
     body.append(soldierSelect(ctx, soldierId));
-    if (soldierId) body.append(recruitCostBox(ctx, soldierId, squad));
+    if (soldierId) body.append(recruitCostBox(ctx, soldierId));
   }
   body.append(queueBox(ctx));
   return body;

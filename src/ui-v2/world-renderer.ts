@@ -6,6 +6,7 @@
  * 스킨 스프라이트·계절 팔레트에 기대지 않으므로 default·korea·steppe 어느 스킨에서도 같은 모습이다.
  */
 import { landArmySummary } from '../core/lands';
+import { tileGuards } from '../core/territory';
 import { tileToScreen, visibleTileRange, type Camera, type Viewport } from '../core/view';
 import type { GameState, Tile } from '../core/types';
 import { V2_MAP, V2_TOKENS } from './tokens';
@@ -31,6 +32,8 @@ export interface WorldRenderOptions {
   teams: { index: number; label: string }[];
   /** 성 그림이 늦게 불러와지면 다시 그리도록 부르는 함수 */
   onArtReady?: () => void;
+  /** 세력 이름을 스킨 이름으로 바꾼다(반란군 이름에는 영웅 이름이 들어간다). */
+  label?: (text: string) => string;
 }
 
 /** 이 칸 크기(px)보다 작으면 세부 도트(나무·산·건물)를 생략한다. */
@@ -951,6 +954,7 @@ export function renderWorld(ctx: CanvasRenderingContext2D, state: GameState, opt
     });
   };
   const castleAt = specs.territory.outpost.lordCastle.level;
+  const plotDpr = typeof ctx.getTransform === 'function' ? ctx.getTransform().a || 1 : 1;
   if (detail) {
     for (let y = y0; y <= y1; y += 1) {
       for (let x = x0; x <= x1; x += 1) {
@@ -982,17 +986,8 @@ export function renderWorld(ctx: CanvasRenderingContext2D, state: GameState, opt
           continue;
         }
         if (tile.plot) {
-          for (const piece of plotLayout(tile.plot.kind, tile.plot.level)) {
-            const bottom = top + s * piece.dy;
-            const px = cx + s * piece.dx;
-            if (piece.art === 'paddy') {
-              const w = s * piece.scale;
-              sprites.push({ bottom: top, draw: () => drawPaddy(ctx, px, bottom, w) });
-              continue;
-            }
-            const art = PLOT_ART[piece.art];
-            push(art, px, bottom, (s * piece.scale) / art.rows[0].length, piece.art === 'rice' && piece.dx < 0);
-          }
+          const { kind, level } = tile.plot;
+          sprites.push({ bottom: top + s * 0.96, draw: () => drawPlot(ctx, kind, level, cx, top, s, plotDpr) });
           continue;
         }
         if (tile.owner) {
@@ -1075,7 +1070,7 @@ export function renderWorld(ctx: CanvasRenderingContext2D, state: GameState, opt
         }
         const w = fit ? fit.w : s * 1.82;
         drawFlag(ctx, cx + w * 0.36, artTop + w * 0.02, s, capital.color);
-        drawPlate(ctx, capital.name, cx, artTop + 4, 'home', mine ? '#C0392B' : capital.color);
+        drawPlate(ctx, opts.label?.(capital.name) ?? capital.name, cx, artTop + 4, 'home', mine ? '#C0392B' : capital.color);
       },
     });
   }
@@ -1104,8 +1099,9 @@ export function renderWorld(ctx: CanvasRenderingContext2D, state: GameState, opt
   const sel = opts.selected !== null ? state.tiles[opts.selected] : undefined;
   if (sel) {
     const p = tileToScreen(sel.x, sel.y, camera, viewport, tilePx);
-    if (sel.beast && detail) {
-      const art = monsterPattern(landArmySummary(state, sel.index)?.lead.name ?? sel.beast.name);
+    const wild = detail ? (sel.beast ? (landArmySummary(state, sel.index)?.lead.name ?? sel.beast.name) : state.phase === 'playing' ? tileGuards(state, sel.index)?.name : null) : null;
+    if (wild) {
+      const art = monsterPattern(wild);
       drawPattern(ctx, art, p.x, p.y + s * 0.42, (s * 0.92) / art.rows[0].length);
     }
     // 거점이면 2×2 전체를 한 칸처럼 감싼다(대표 요청 2026-12-26: 거점 4칸 = 1칸).
@@ -1280,6 +1276,70 @@ function drawTimer(ctx: CanvasRenderingContext2D, text: string, cx: number, top:
   ctx.fillText(label, cx, top + h / 2 + 0.5);
 }
 
+/** 자원지 그림 조각을 (cx, top) 칸에 바로 그린다. */
+function drawPlotPieces(ctx: CanvasRenderingContext2D, kind: string, level: number, cx: number, top: number, s: number): void {
+  for (const piece of plotLayout(kind, level)) {
+    const bottom = top + s * piece.dy;
+    const px = cx + s * piece.dx;
+    if (piece.art === 'paddy') {
+      drawPaddy(ctx, px, bottom, s * piece.scale);
+      continue;
+    }
+    const art = PLOT_ART[piece.art];
+    drawPattern(ctx, art, px, bottom, (s * piece.scale) / art.rows[0].length, piece.art === 'rice' && piece.dx < 0);
+  }
+}
+
+/** 합친 자원지 그림의 여백(칸 비율): 큰 돌산이 칸 밖으로 넘치는 만큼 왼쪽·위로 남긴다. */
+const PLOT_PAD_X = 0.5;
+const PLOT_PAD_TOP = 0.75;
+const plotSprites = new Map<string, HTMLCanvasElement | null>();
+let plotSpriteScale = '';
+
+/**
+ * 종류·레벨별 자원지 그림 한 장(칸 2×2 크기, 기기 픽셀 해상도). 원작 비율 지도는 화면의 80%가 자원지라
+ * 조각(최대 7개)을 칸마다 찍지 않고 합쳐 둔 그림을 한 번만 찍는다. 배율이 바뀌면 다시 만든다.
+ */
+function plotSprite(kind: string, level: number, s: number, dpr: number): HTMLCanvasElement | null {
+  const scaleKey = `${s}:${dpr}`;
+  if (scaleKey !== plotSpriteScale) {
+    plotSprites.clear();
+    plotSpriteScale = scaleKey;
+  }
+  const key = `${kind}:${level}`;
+  if (plotSprites.has(key)) return plotSprites.get(key) ?? null;
+  let canvas: HTMLCanvasElement | null = null;
+  try {
+    canvas = typeof document === 'undefined' ? null : document.createElement('canvas');
+    const c = canvas?.getContext('2d') ?? null;
+    if (!canvas || !c) canvas = null;
+    else {
+      canvas.width = Math.ceil(s * 2 * dpr);
+      canvas.height = Math.ceil(s * 2 * dpr);
+      c.scale(dpr, dpr);
+      drawPlotPieces(c, kind, level, s * (PLOT_PAD_X + 0.5), s * PLOT_PAD_TOP, s);
+    }
+  } catch {
+    canvas = null;
+  }
+  plotSprites.set(key, canvas);
+  return canvas;
+}
+
+function drawPlot(ctx: CanvasRenderingContext2D, kind: string, level: number, cx: number, top: number, s: number, dpr: number): void {
+  const sprite = plotSprite(kind, level, s, dpr);
+  if (!sprite || typeof ctx.drawImage !== 'function') {
+    drawPlotPieces(ctx, kind, level, cx, top, s);
+    return;
+  }
+  const smoothing = ctx.imageSmoothingEnabled;
+  ctx.imageSmoothingEnabled = false;
+  // 기기 픽셀에 맞춰 놓아야 도트가 뭉개지지 않는다.
+  const snap = (v: number) => Math.round(v * dpr) / dpr;
+  ctx.drawImage(sprite, snap(cx - s * (PLOT_PAD_X + 0.5)), snap(top - s * PLOT_PAD_TOP), sprite.width / dpr, sprite.height / dpr);
+  ctx.imageSmoothingEnabled = smoothing;
+}
+
 /**
  * 자원지 작은 그림(생산량 정보 표 등): 월드맵과 같은 배치(plotLayout)·도트로 size×size 칸 하나를 그린다.
  * 칸 바닥은 영토 모래색 네모.
@@ -1293,17 +1353,7 @@ export function drawPlotIcon(ctx: CanvasRenderingContext2D, kind: string, level:
   ctx.fillRect(inset, inset + Math.round(s * 0.12), s - inset * 2, s - inset * 2 - Math.round(s * 0.12));
   ctx.fillStyle = '#EBD08A';
   ctx.fillRect(inset + 1, inset + Math.round(s * 0.12) + 1, s - inset * 2 - 2, s - inset * 2 - Math.round(s * 0.12) - 2);
-  const cx = s / 2;
-  for (const piece of plotLayout(kind, level)) {
-    const bottom = s * piece.dy;
-    const px = cx + s * piece.dx;
-    if (piece.art === 'paddy') {
-      drawPaddy(ctx, px, bottom, s * piece.scale);
-      continue;
-    }
-    const art = PLOT_ART[piece.art];
-    drawPattern(ctx, art, px, bottom, (s * piece.scale) / art.rows[0].length, piece.art === 'rice' && piece.dx < 0);
-  }
+  drawPlotPieces(ctx, kind, level, s / 2, 0, s);
 }
 
 // ── 건설 현장: 나무 상자 + 망치질 + 초록 남은 시간 ──

@@ -58,12 +58,12 @@ describe('대전 달력', () => {
   });
 });
 
-describe('맵 300×300 · 세력 · 유적 배치', () => {
-  it('새 대전은 300×300 맵이고 난이도가 높을수록 AI 세력이 많다', () => {
+describe('맵 600×600 · 세력 · 유적 배치', () => {
+  it('새 대전은 600×600 맵이고 난이도가 높을수록 AI 세력이 많다', () => {
     const counts = specs.difficulty.difficulties.map((d) => {
       const state = createGame(d.id, 7);
-      expect(state.mapSpec.grid.mvpWidth).toBe(300);
-      expect(state.tiles).toHaveLength(300 * 300);
+      expect(state.mapSpec.grid.mvpWidth).toBe(600);
+      expect(state.tiles).toHaveLength(600 * 600);
       return state.factions.filter((f) => f.kind === 'ai').length;
     });
     for (let i = 1; i < counts.length; i += 1) expect(counts[i]).toBeGreaterThan(counts[i - 1]);
@@ -104,6 +104,18 @@ describe('유적 건설 · 재점령', () => {
     expect(canBuildRuin(state, index).reason).toBe('건설 중입니다');
     advanceTime(state, check.minutes);
     expect(ruinAt(state, index)!.level).toBe(2);
+  });
+
+  it('유적 건설 시간은 난이도가 높을수록 길고, 쉬움은 기본 그대로다', () => {
+    const minutes = ['easy', 'normal', 'hard', 'brutal'].map((d) => {
+      const state = started(d);
+      richen(state);
+      return canBuildRuin(state, giveRuin(state, 1)).minutes;
+    });
+    expect(minutes[0]).toBe(V.ruins.build.baseMinutes + V.ruins.build.minutesPerLevel);
+    expect(minutes[1]).toBe(minutes[0] * 3);
+    expect(minutes[2]).toBe(minutes[0] * 7);
+    expect(minutes[3]).toBeGreaterThanOrEqual(minutes[2]);
   });
 
   it(`이미 점령된 유적을 빼앗으면 레벨이 ${V.ruins.recaptureLevelLoss} 떨어진다(최소 1)`, () => {

@@ -98,7 +98,7 @@ describe('HUD 모델', () => {
 });
 
 describe('HUD DOM', () => {
-  it('자원 3종·배지 3개·골드·시각·세로 아이콘 5+2·건설 슬롯 2·퀘스트·좌하단 4·월드맵 독 2 를 그린다', () => {
+  it('자원 3종·배지 3개·골드·시각·세로 아이콘 5+2·건설 슬롯 3·퀘스트·좌하단 4·월드맵 독 2 를 그린다', () => {
     const state = playingState();
     const model = buildHudModel(skin, state, weatherView(skin, state, DEFAULT_UI_SETTINGS), 'field');
     const hud = buildHud(model, uiTheme(skin), { action: () => {} });
@@ -117,7 +117,7 @@ describe('HUD DOM', () => {
     expect(hud.querySelectorAll('.season-cell')).toHaveLength(4);
     const active = hud.querySelector('.season-cell[data-active="true"]');
     expect(active?.getAttribute('data-season')).toBe(model.season.id);
-    expect(hud.querySelectorAll('.build-slot')).toHaveLength(2);
+    expect(hud.querySelectorAll('.build-slot')).toHaveLength(3);
     expect(hud.querySelectorAll('.quest-line').length).toBe(model.quests.length);
 
     expect(hud.querySelectorAll('.hud-left .square-btn')).toHaveLength(4);

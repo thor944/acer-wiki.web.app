@@ -17,7 +17,7 @@ import {
   soldierDetail,
   soldierScore,
   soldierSlots,
-  suggestedRecruitCount,
+  maxRecruitCount,
   territorySummary,
 } from '../src/core/recruit-view';
 import { panelFor, type PanelContext } from '../src/ui/panels';
@@ -99,15 +99,15 @@ describe('표시용 계산(core/recruit-view)', () => {
     expect(soldierSlots(state).filter((s) => !s.locked).map((s) => s.soldierId)).toEqual(['long_spear', 'long_pike']);
   });
 
-  it('모집 수 제안: 부대 빈자리만큼, 한 번 모집 상한 이하', () => {
+  it('[최대] 수량: 부대 빈자리만큼, 한 번 모집 상한 이하', () => {
     const state = started();
     const cap = squadCap(state);
     const max = specs.management.recruit.batchMax;
     state.army = [{ soldierId: 'long_spear', level: 1, count: cap - 2, heroId: null, equipmentIds: [] }];
-    expect(suggestedRecruitCount(state, 0)).toBe(Math.min(max, 2));
-    expect(suggestedRecruitCount(state, null)).toBe(Math.min(max, cap));
+    expect(maxRecruitCount(state, 0)).toBe(Math.min(max, 2));
+    expect(maxRecruitCount(state, null)).toBe(Math.min(max, cap));
     state.army[0].count = cap;
-    expect(suggestedRecruitCount(state, 0)).toBe(Math.min(max, cap));
+    expect(maxRecruitCount(state, 0)).toBe(Math.min(max, cap));
   });
 
   it('모집 비용: 식량 등 비용 · 인구 = 수량 · 시간(초) · 무료 버프 -100%', () => {

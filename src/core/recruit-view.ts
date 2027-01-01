@@ -114,8 +114,11 @@ export function costLines(state: GameState, cost: Cost): CostLine[] {
     });
 }
 
-/** 고른 부대를 채우는 데 알맞은 모집 수(가득 찼거나 새 부대면 부대 정원), 한 번 모집 상한을 넘지 않는다. */
-export function suggestedRecruitCount(state: GameState, squadIndex: number | null): number {
+/** 모집 수 기본값: 1명(대표 지시 2027-01-01, 1명 단위 모집). 더 모으려면 수량을 1명씩 늘린다. */
+export const DEFAULT_RECRUIT_COUNT = 1;
+
+/** 수량을 한 번에 채울 때의 값: 부대의 빈 자리(가득 찼거나 새 부대면 정원)까지, 한 번 모집 상한을 넘지 않는다. */
+export function maxRecruitCount(state: GameState, squadIndex: number | null): number {
   const cap = squadCap(state);
   const max = specs.management.recruit.batchMax;
   const squad = squadIndex === null ? undefined : state.army[squadIndex];
@@ -271,7 +274,7 @@ export function buildListEntries(state: GameState, cell: number | null = null): 
   const entries: BuildListEntry[] = [];
   for (const id of yardBuildingIds()) {
     const b = state.buildings.find((x) => x.id === id);
-    if ((b?.level ?? 0) > 0 || b?.buildEndsAt) continue;
+    if ((b?.level ?? 0) > 0 || b?.buildEndsAt || state.buildQueue?.includes(id)) continue;
     const check = canBuild(state, id);
     if (!check.available) continue;
     entries.push({

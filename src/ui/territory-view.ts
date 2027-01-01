@@ -19,6 +19,7 @@ import {
   isKeepCell,
   resourceBuildingCount,
   resourceBuildingIds,
+  tileGuards,
   tileLevel,
   tileLevelLabel,
   outpostSpeedMul,
@@ -654,6 +655,8 @@ export function buildScoutView(skin: Skin, state: GameState, index: number, hand
   const board = el('div', { className: 'scene-board scout-board' });
   const side = defenderSide(state, tile, soldierNameOf);
   const center = Math.floor(BOARD_SIZE / 2);
+  // 무주지는 자원지가 아니어도 짐승·산적이 지킨다.
+  const wild = tile.beast?.name ?? tileGuards(state, index)?.name ?? null;
   const coreArt: PixelArt | null = tile.beast
     ? FIELD_SPRITES.beast
     : tile.structure === 'ruin'
@@ -678,7 +681,7 @@ export function buildScoutView(skin: Skin, state: GameState, index: number, hand
   if (!tile.beast) {
     addFigures(
       board,
-      side.squads.map((q) => ({ soldierId: q.id.replace(/^garrison:/, ''), level: q.level, count: q.count })),
+      side.squads.map((q) => ({ soldierId: (wild ? `beast:${wild}` : q.id.replace(/^garrison:/, '')), level: q.level, count: q.count })),
       'enemy',
       skin,
     );
@@ -691,8 +694,8 @@ export function buildScoutView(skin: Skin, state: GameState, index: number, hand
   const total = side.squads.reduce((s, q) => s + q.count, 0);
   sheet.append(
     el('div', { className: 'sheet-head' }, [
-      span(tile.beast ? '獸' : owner ? '敵' : '野', 'sheet-glyph'),
-      span(tile.beast ? t(skin, 'beastHere', '야수') : t(skin, 'defenders', '수비군'), 'sheet-name'),
+      span(wild ? '獸' : owner ? '敵' : '野', 'sheet-glyph'),
+      span(wild ? t(skin, 'beastHere', '야수') : t(skin, 'defenders', '수비군'), 'sheet-name'),
       span(`${total}${t(skin, 'unitsShort', '기')} · ${t(skin, 'tileDefense', '수비')} ${Math.round(side.defense * 100)}%`, 'sheet-lv'),
     ]),
   );

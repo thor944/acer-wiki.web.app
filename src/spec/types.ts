@@ -251,9 +251,37 @@ export interface BuildingDef {
   effect: string;
 }
 
+export interface LandMixSpec {
+  id: string;
+  referenceTiles: number;
+  plotTilesByLevel: Record<string, number>;
+  ironShare: number;
+  waterShare: number;
+  mountainShare: number;
+  hillShare: number;
+  forestShare: number;
+  structureChance: number;
+  clearingSize: number;
+  /** 물·산을 빼고 구조물·빈터로 쓸 수 있게 남아야 하는 최소 비율(모자라면 지형을 다시 뽑는다) */
+  minSpareShare: number;
+  note?: string;
+}
+
 export interface MapSpec {
   specVersion: string;
-  grid: { width: number; height: number; mvpWidth: number; mvpHeight: number; tilePx: number };
+  grid: {
+    width: number;
+    height: number;
+    mvpWidth: number;
+    mvpHeight: number;
+    tilePx: number;
+    /** 원작 비율 지도(map.json landMix)로 만든 대전. 없으면 예전 300×300 규칙. */
+    landMix?: string;
+    /** AI 가 짐승이 지키는 자원지로 넓힐 수 있는 최고 레벨(없으면 짐승 칸은 못 넓힌다). */
+    aiClaimPlotMaxLevel?: number;
+  };
+  /** 원작 지도 칸 비율 */
+  landMix?: LandMixSpec;
   terrain: TerrainDef[];
   plots: PlotDef[];
   plotLevelScale: Record<string, number>;
@@ -303,7 +331,10 @@ export interface DifficultySpec {
 /* ── M2 경영 스펙 (data/specs/management.json) ─────────────────────────── */
 
 export interface BuildRule {
+  /** 동시에 진행하는 본성 건설 수 */
   slots: number;
+  /** 그 뒤에 대기시킬 수 있는 건설 수 */
+  queueSlots: number;
   /** 건설 시간(초) = secondsBase × 목표 레벨^secondsLevelPow */
   secondsBase: number;
   secondsLevelPow: number;
@@ -622,6 +653,7 @@ export type PolicyEffectKind =
   | 'lumberScrollChance'
   | 'outpostLimitFlat'
   | 'marketFeeDiscountPct'
+  | 'merchantTripPct'
   | 'capitalFallReward'
   | 'garrisonChestFlat'
   | 'seasonScroll'
@@ -835,6 +867,8 @@ export interface VictorySpec {
       baseMinutes: number;
       minutesPerLevel: number;
       cost: Record<string, [number, number]>;
+      /** 난이도별 건설 시간 배율(없으면 1) */
+      timeByDifficulty?: Record<string, number>;
       note?: string;
     };
     aiGrowthPerHour: Record<string, number>;
@@ -904,7 +938,8 @@ export interface TileLevelSpec {
     soldiersPerLevel: number;
     maxSoldiers: number;
     levelStep: number;
-    soldierByLevel: Array<{ minLevel: number; soldierId: string }>;
+    /** 영토 레벨 구간별 짐승·산적(lands.json pawns id). 칸마다 이 가운데 한 종류가 정해진다. */
+    pawnsByLevel: Array<{ minLevel: number; pawns: number[] }>;
   };
   note?: string;
 }
@@ -1006,6 +1041,7 @@ export interface SpecSet {
   victory: VictorySpec;
   territory: TerritorySpec;
   treasure: TreasureSpec;
+  wheel: WheelSpec;
   diplomacy: DiplomacySpec;
   politics: PoliticsSpec;
 }
@@ -1024,6 +1060,31 @@ export interface PlotLevelDrop extends TreasureDrop {
   minLevel: number;
   /** 없으면 상한 없음 */
   maxLevel?: number;
+}
+
+/** wheel.json — 랜덤 돌림판 한 칸. 수량은 첫날 start, 날마다 +perDay, 최대 max. */
+export interface WheelSlotSpec {
+  id: string;
+  kind: 'multiplier' | 'resource' | 'rare' | 'random';
+  /** 희귀자원 칸의 아이템 */
+  item?: TreasureItemId;
+  start?: number;
+  perDay?: number;
+  max?: number;
+}
+
+/** wheel.json — 랜덤 돌림판(설계값). */
+export interface WheelSpec {
+  specVersion: string;
+  provenance: string;
+  source: { basis: string; note?: string };
+  /** 하루(게임 날짜) 최대 횟수 */
+  spinsPerDay: number;
+  /** 다음 보상 배수 */
+  multiplier: number;
+  /** 자원 칸 하나에 모두 들어가는 자원 */
+  resources: string[];
+  slots: WheelSlotSpec[];
 }
 
 /** treasure.json — 영토 점령 보물상자(설계값). */
@@ -1160,6 +1221,8 @@ export interface DiplomacySpec {
     /** 재고를 셀 때 영지 수의 최솟값(작은 세력도 거래가 되게) */
     stockMinTiles: number;
     excluded: string[];
+    /** 상인(무역 증시): 상인 수·거래 뒤 대기 시간은 원작에서 확인되지 않은 가정값, 1명당 운수량은 원작 값 */
+    merchants: { count: number; tripMinutes: number; policyCapacityPerMerchant: number; note?: string };
     note?: string;
   };
   /** 공동 공격: 동맹이 보내는 병력·도착 시간·요청 간격·수비 피해 이어짐 */
@@ -1273,6 +1336,21 @@ export interface PoliticsSpec {
   };
   /** 외척 → 권신(섭정) 승격 */
   regent: { authorityBelow: number; minMarriages: number; dismissAtAuthority: number; taxPct: number };
+  /** 사망·계승: 진압된 주동 영주의 영지를 누가 잇는가(상속 재확인) */
+  succession: {
+    /** 이 턴 수가 지나도록 답이 없으면 기본값(계승 + 혼인 유지)으로 확정 */
+    confirmTurns: number;
+    deadLordsKept: number;
+    heirLoyalty: number;
+    heirAmbitionDelta: number;
+    heirMerit: number;
+    reclaim: { authority: number; sameFactionLoyalty: number };
+    marriage: {
+      keep: { noRebelTurns: number; heirLoyalty: number; othersLoyalty: number };
+      dissolve: { authority: number; heirLoyalty: number; othersLoyalty: number };
+      renegotiate: { coin: number; noRebelTurns: number; heirLoyalty: number; heirAmbition: number; authority: number };
+    };
+  };
   /** 토벌·숙청: 영지 회수, 왕권 +, 충성 낮은 영주 전원 충성 − */
   purge: { authority: number; witnessLoyaltyBelow: number; witnessLoyalty: number };
 }

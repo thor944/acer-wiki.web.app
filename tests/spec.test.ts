@@ -99,7 +99,8 @@ describe('스펙 데이터 (data/specs/*.json)', () => {
   it('M2 경영 스펙(management.json)이 14개 건물 효과와 건설·징집·전투 규칙을 덮는다', () => {
     const ruleIds = Object.keys(specs.management.buildings);
     expect(ruleIds.sort()).toEqual(specs.map.buildings.map((b) => b.id).sort());
-    expect(specs.management.build.slots).toBe(2);
+    expect(specs.management.build.slots).toBe(3);
+    expect(specs.management.build.queueSlots).toBe(3);
     expect(specs.management.build.secondsBase).toBe(10);
     expect(specs.management.recruit.costPerSoldier.food).toBeGreaterThan(0);
     expect(specs.management.battle.skillCooldownRounds).toBeGreaterThan(0);
@@ -113,7 +114,7 @@ describe('스펙 데이터 (data/specs/*.json)', () => {
     expect(effectIds).toHaveLength(54);
     expect(effectIds.sort()).toEqual(specs.policies.policies.map((p) => p.id).sort());
     const inert = Object.values(specs.policyEffects.effects).filter((e) => e.kind === 'inert');
-    expect(inert.length).toBeGreaterThan(0);
+    // 무역 증시를 마지막으로 모든 정책이 효과에 연결됐다. 다시 끄는 정책이 생기면 사유를 적어야 한다.
     for (const effect of inert) expect(effect.reason, '싱글모드 범위 밖 사유').toBeTruthy();
     // 효과 수치 자체는 이 파일에 없다(정책 levelValues 가 유일한 원천).
     for (const effect of Object.values(specs.policyEffects.effects)) {

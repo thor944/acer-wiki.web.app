@@ -320,7 +320,7 @@ describe('내전', () => {
     expect(rebels.troops).toBe(10 + 1 * R.civilWar.levyPerTile + 20);
   });
 
-  it('반란 영지를 모두 되찾으면 진압: 영주는 반역파 신하로, 건물 복구, 왕권 +10', () => {
+  it('반란 영지를 모두 되찾으면 진압: 따르던 영주는 반역파 신하로, 건물 복구, 왕권 +10', () => {
     const { s, leader, follower } = civilWar();
     const war = reb(s).war!;
     const authority = s.politics!.authority;
@@ -329,10 +329,10 @@ describe('내전', () => {
     expect(reb(s).war).toBeNull();
     expect(s.factions.find((f) => f.id === war.factionId)!.eliminatedAt).not.toBeNull();
     expect(s.politics!.authority).toBe(Math.min(100, authority + POLITICS_RULES.purge.authority));
-    for (const l of [leader, follower]) {
-      expect(s.politics!.retainers[l.heroId]).toMatchObject({ factionId: 'rebel', merit: 0 });
-      expect(s.politics!.retainers[l.heroId].memories).toContain('purged');
-    }
+    // 따르던 영주는 신하로, 주동 영주는 사망(신하로 돌아오지 않는다 — politics-succession.test.ts)
+    expect(s.politics!.retainers[follower.heroId]).toMatchObject({ factionId: 'rebel', merit: 0 });
+    expect(s.politics!.retainers[follower.heroId].memories).toContain('purged');
+    expect(s.politics!.retainers[leader.heroId]).toBeUndefined();
     const back = s.holdings.filter((h) => [...leader.estateIds, ...follower.estateIds].includes(h.index));
     expect(back).toHaveLength(2);
     expect(back.every((h) => h.garrison.length === 0 && h.buildings.some((b) => b.id === 'outpost'))).toBe(true);
