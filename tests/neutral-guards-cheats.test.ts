@@ -1,0 +1,156 @@
+// @vitest-environment jsdom
+import { beforeEach, describe, expect, it } from 'vitest';
+import { cheatFillStamina, cheatFinishAll, cheatGive, cheatResetWheel, cheatResources, CHEAT_MAX_AMOUNT } from '../src/core/cheats';
+import { defenderSide } from '../src/core/combat';
+import { advanceTime, autoStart, claimTile, createGame } from '../src/core/game';
+import { spendStamina, staminaMax, staminaNow } from '../src/core/lands';
+import { recruitSoldiers, startConstruction, storageCapFor } from '../src/core/management';
+import { deserializeState, serializeState } from '../src/core/save';
+import { tileGuards, tileLevel } from '../src/core/territory';
+import type { GameState } from '../src/core/types';
+import { spinWheel, wheelSpinsLeft } from '../src/core/wheel';
+import { specs } from '../src/spec';
+import { getSkin } from '../src/skins';
+import { cheatUi, runCheat } from '../src/ui/cheat-panel';
+import { DEFAULT_UI_SETTINGS, tileInfo } from '../src/ui/model';
+import { panelFor } from '../src/ui/panels';
+
+const skin = getSkin('korea');
+const started = () => autoStart(createGame('easy', 4242));
+/** 원작 짐승·산적 25종(lands.json pawns) */
+const MONSTERS = new Set(specs.lands.pawns.map((p) => p.name));
+const res = (s: GameState) => s.resources as unknown as Record<string, number>;
+
+describe('주인 없는 땅은 짐승·산적만', () => {
+  it('지도 전체의 무주지 수비가 모두 짐승·산적이고, 주인 있는 땅 수비는 그대로 병사다', () => {
+    const state = started();
+    const kinds = new Set<string>();
+    let checked = 0;
+    for (const tile of state.tiles) {
+      if (tile.owner !== null || tile.index % 7 !== 0) continue;
+      const side = defenderSide(state, tile);
+      checked += 1;
+      if (side.units.length === 0 || side.units.some((u) => !u.soldierId.startsWith('beast:') || !MONSTERS.has(u.name))) throw new Error(`사람 병사 또는 빈 수비: ${tile.index}`);
+      if (!tile.beast) kinds.add(side.label);
+    }
+    expect(checked).toBeGreaterThan(40000);
+    expect(kinds.size).toBeGreaterThanOrEqual(6);
+    const enemy = state.tiles.find((t) => t.owner && t.owner !== state.playerId)!;
+    expect(defenderSide(state, enemy).units.every((u) => !u.soldierId.startsWith('beast:'))).toBe(true);
+  });
+
+  it('구조물 땅·주인이 사라진 땅도 짐승·산적이 지키고, 같은 칸은 저장 뒤에도 같다', () => {
+    const state = started();
+    const ruin = state.tiles.find((t) => t.owner === null && t.structure === 'ruin')!;
+    expect(defenderSide(state, ruin).units[0].soldierId).toMatch(/^beast:/);
+    const freed = state.tiles.find((t) => t.owner && t.owner !== state.playerId)!;
+    freed.owner = null;
+    freed.beast = null;
+    expect(defenderSide(state, freed).units[0].soldierId).toMatch(/^beast:/);
+    const loaded = deserializeState(serializeState(state))!;
+    expect(tileGuards(loaded, ruin.index)).toEqual(tileGuards(state, ruin.index));
+    expect(tileGuards(loaded, freed.index)).toEqual(tileGuards(state, freed.index));
+  });
+
+  it('마릿수·레벨은 영토 레벨을 따르고 자리가 겹치지 않는다', () => {
+    const state = started();
+    const far = state.tiles.find((t) => t.owner === null && !t.beast && tileLevel(state, t.index) >= 22)!;
+    const guards = tileGuards(state, far.index)!;
+    const units = defenderSide(state, far).units;
+    expect(units).toHaveLength(guards.count);
+    expect(units.every((u) => u.level === guards.level)).toBe(true);
+    expect(new Set(units.map((u) => `${u.startCell!.col},${u.startCell!.row}`)).size).toBe(guards.count);
+  });
+
+  it('이기면 땅을 얻고, 타일 정보에 짐승·산적 이름이 나온다', () => {
+    const state = started();
+    const w = state.mapSpec.grid.mvpWidth;
+    const target = state.tiles.find((t) => t.owner === null && !t.beast && t.terrain === 'plain' && tileLevel(state, t.index) <= 5 && [1, -1, w, -w].some((d) => state.tiles[t.index + d]?.owner === state.playerId))!;
+    const guards = tileGuards(state, target.index)!;
+    expect(JSON.stringify(tileInfo(skin, state, target.index))).toContain(`Lv.${guards.level} ×${guards.count}`);
+    state.army[0].count = 20;
+    state.resources.food = 300;
+    const result = claimTile(state, target.index);
+    expect(result.report!.won).toBe(true);
+    expect(result.claimed).toBe(true);
+    expect(target.owner).toBe(state.playerId);
+  });
+});
+
+describe('치트 규칙', () => {
+  it('모든 자원을 고른 수량만큼 지급하고, 한도를 넘겨도 저장·시간 경과 뒤에 남는다', () => {
+    const state = started();
+    const before = { ...res(state) };
+    for (const id of cheatResources()) expect(cheatGive(state, id, 1234).ok).toBe(true);
+    for (const id of cheatResources()) expect(res(state)[id]).toBe(before[id] + 1234);
+    const loaded = deserializeState(serializeState(state))!;
+    expect(loaded.resources).toEqual(state.resources);
+    advanceTime(loaded, 30);
+    expect(storageCapFor(loaded, 'wood')).toBeLessThan(1234);
+    for (const id of ['wood', 'stone', 'iron', 'coin', 'fixer']) expect(res(loaded)[id]).toBe(before[id] + 1234);
+  });
+
+  it('잘못된 자원·수량은 아무것도 바꾸지 않는다', () => {
+    const state = started();
+    const before = serializeState(state);
+    for (const n of [0, -5, NaN, Infinity, CHEAT_MAX_AMOUNT + 1]) expect(cheatGive(state, 'food', n).ok).toBe(false);
+    expect(cheatGive(state, 'nope', 10).ok).toBe(false);
+    expect(cheatFinishAll(state).ok).toBe(false);
+    expect(JSON.parse(serializeState(state)).resources).toEqual(JSON.parse(before).resources);
+  });
+
+  it('건설 3+3·모집을 시간 흐름 없이 끝내고 저장된다', () => {
+    const state = started();
+    for (const id of ['food', 'wood', 'stone', 'iron', 'coin']) cheatGive(state, id, 100000);
+    state.buildings.find((b) => b.id === 'barracks')!.level = 1;
+    let queued = 0;
+    for (const b of state.buildings) if (queued < 6 && startConstruction(state, b.id).ok) queued += 1;
+    expect(queued).toBe(6);
+    expect(recruitSoldiers(state, 'long_spear', 1, { intoArmy: true }).ok).toBe(true);
+    const levels = state.buildings.reduce((n, b) => n + b.level, 0);
+    const clock = state.clockMinutes;
+    expect(cheatFinishAll(state).ok).toBe(true);
+    expect(state.clockMinutes).toBe(clock);
+    expect(state.buildings.reduce((n, b) => n + b.level, 0)).toBe(levels + 6);
+    expect(state.buildQueue ?? []).toEqual([]);
+    expect(state.recruits).toEqual([]);
+    expect(state.army[0].count).toBe(3);
+    const loaded = deserializeState(serializeState(state))!;
+    expect(loaded.buildings).toEqual(state.buildings);
+  });
+
+  it('돌림판 횟수와 체력을 되돌린다', () => {
+    const state = started();
+    for (let i = 0; i < 10; i += 1) spinWheel(state);
+    expect(wheelSpinsLeft(state)).toBe(0);
+    expect(cheatResetWheel(state).ok).toBe(true);
+    expect(wheelSpinsLeft(deserializeState(serializeState(state))!)).toBe(10);
+    spendStamina(state, 5);
+    expect(cheatFillStamina(state).ok).toBe(true);
+    expect(staminaNow(state)).toBe(staminaMax());
+  });
+
+  it('시작 지점을 고르기 전에는 쓸 수 없다', () => {
+    expect(cheatGive(createGame('easy', 4242), 'food', 10).ok).toBe(false);
+  });
+});
+
+describe('설정 > 치트 화면', () => {
+  beforeEach(() => Object.assign(cheatUi, { resource: 'food', amount: 1000 }));
+
+  it('설정 창 안 탭에서 자원과 수량을 골라 지급한다', () => {
+    const state = started();
+    const draw = () =>
+      panelFor('menu', { skin, state, settings: DEFAULT_UI_SETTINGS, skinId: 'korea', updateSettings: () => undefined, selectSkin: () => undefined, focusTile: () => undefined, act: (a) => void runCheat(skin, state, a.split(':')[1], a.split(':')[2]) }, 'cheats');
+    expect(draw().tabs!.map((x) => x.id)).toEqual(['settings', 'skins', 'cheats']);
+    const click = (action: string) => draw().body.querySelector<HTMLButtonElement>(`[data-action="${action}"]`)!.click();
+    expect(draw().body.querySelectorAll('[data-action^="cheat:res:"]')).toHaveLength(specs.map.resources.length);
+    click('cheat:res:stone');
+    const input = draw().body.querySelector<HTMLInputElement>('.cheat-amount')!;
+    input.value = '777';
+    input.dispatchEvent(new Event('change'));
+    const before = state.resources.stone;
+    click('cheat:give');
+    expect(state.resources.stone).toBe(before + 777);
+  });
+});

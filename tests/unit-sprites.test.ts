@@ -83,7 +83,9 @@ describe('병종 스프라이트', () => {
     expect(unitSpriteUrlFor(korea, 'garrison:heavy_shield')).toBe('sprites/korea/units/soldier_heavy_shield.png');
     expect(unitSpriteUrlFor(korea, 'cavalry_axe#0-1')).toBe('sprites/korea/units/soldier_cavalry_axe.png');
     expect(unitSpriteUrlFor(korea, 'beast:멧돼지')).toBe('sprites/korea/units/monster_boar.png');
-    expect(unitSpriteUrlFor(korea, 'beast:늑대')).toBeNull();
+    // PNG 가 없는 짐승·산적은 자체 도트 그림
+    expect(unitSpriteUrlFor(korea, 'beast:늑대')).toMatch(/^data:image\/svg\+xml,/);
+    expect(unitSpriteUrlFor(korea, 'beast:늑대:3')).toBe(unitSpriteUrlFor(korea, 'beast:늑대#1w0'));
   });
 });
 

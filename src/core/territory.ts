@@ -326,8 +326,12 @@ export function guardSoldierLevel(level: number): number {
   return Math.min(6, 1 + Math.floor((level - 1) / T().tileLevel.guards.levelStep));
 }
 
+/** 무주지를 지키는 짐승·산적 무리(한 종류). */
 export interface TileGuards {
-  soldierId: string;
+  /** lands.json pawns id */
+  pawn: number;
+  /** 짐승·산적 이름(monsters.json) */
+  name: string;
   level: number;
   count: number;
 }
@@ -342,7 +346,11 @@ export function guardOutpostDefense(state: GameState, index: number): number {
   return Math.min(G.defenseMax ?? 0.5, (G.defensePerLevel ?? 0) * tileLevel(state, index));
 }
 
-/** 무주지 초소 수비군(대표 요청 2026-12-26: 모든 무주지에 초소, fromLevel 1). 야수 칸·구조물 유적 등과 상관없이 레벨만 따른다. */
+/**
+ * 무주지를 지키는 무리: 짐승·산적만 나온다(대표 지시 2027-01-01, 전에는 사람 병사였다).
+ * 마릿수·레벨은 영토 레벨을 따르고, 종류는 레벨 구간의 후보 중 칸마다 하나로 정해진다(같은 대전이면 늘 같다).
+ * 자원지는 여기 대신 원작 편성(lands.ts)을 쓴다.
+ */
 export function tileGuards(state: GameState, index: number): TileGuards | null {
   const tile = state.tiles[index];
   if (!tile || tile.owner !== null || tile.beast) return null;
@@ -350,8 +358,9 @@ export function tileGuards(state: GameState, index: number): TileGuards | null {
   const level = tileLevel(state, index);
   if (level < G.fromLevel) return null;
   const count = Math.min(G.maxSoldiers, Math.max(1, Math.round((level - 1) * G.soldiersPerLevel)));
-  const soldierId = [...G.soldierByLevel].reverse().find((x) => level >= x.minLevel)?.soldierId ?? G.soldierByLevel[0].soldierId;
-  return { soldierId, level: guardSoldierLevel(level), count };
+  const pawns = ([...G.pawnsByLevel].reverse().find((x) => level >= x.minLevel) ?? G.pawnsByLevel[0]).pawns;
+  const pawn = pawns[Math.floor(hash01((state.seed ^ 0x5bd1e995) >>> 0, tile.x, tile.y) * pawns.length)];
+  return { pawn, name: specs.lands.pawns.find((p) => p.id === pawn)?.name ?? '졸개', level: guardSoldierLevel(level), count };
 }
 
 /** 본성 성벽 수비 피해 감소. */

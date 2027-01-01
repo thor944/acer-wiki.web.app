@@ -62,7 +62,7 @@ export const TUTORIAL_STEPS: readonly TutorialStep[] = [
   {
     id: 'select',
     title: '땅 살펴보기',
-    text: '내 땅 테두리 바로 옆의 빈 땅을 눌러 보세요. 정보 카드에 땅 레벨·수비군이 나오고 [진입 | 점령]을 고를 수 있습니다.',
+    text: '내 땅 테두리 바로 옆의 빈 땅을 눌러 보세요. 정보 카드에 땅 레벨·지키는 짐승·산적이 나오고 [진입 | 점령]을 고를 수 있습니다.',
     done: (state) => {
       const i = state.selectedTile;
       return typeof i === 'number' && state.tiles[i]?.owner !== state.playerId;
@@ -71,7 +71,7 @@ export const TUTORIAL_STEPS: readonly TutorialStep[] = [
   {
     id: 'claim',
     title: '땅 넓히기',
-    text: '[점령]을 눌러 땅을 차지하세요. 쉬움 땅은 식량만 내면 바로 얻고, 수비군이 있는 땅은 부대가 출정해 싸웁니다.',
+    text: '[점령]을 눌러 땅을 차지하세요. 빈 땅은 부대가 출정해 지키는 짐승·산적을 이기면 얻습니다.',
     done: (state, _view, base) => ownedTiles(state).length > base.tiles || state.marches.length + (state.marchLog?.length ?? 0) > base.marches,
   },
   {

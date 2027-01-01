@@ -1,5 +1,7 @@
 import { el } from './dom';
 import { monsterSpriteKey, monsterSpriteUrl, soldierSpriteKey, soldierSpriteUrl, spriteScale, type Skin } from '../skins';
+import { parsePixelArt, pixelArtSvg } from '../skins/assets/pixel';
+import { monsterPattern } from '../ui-v2/monster-art';
 
 /**
  * DOM 화면(영토 장면·패널·전장)에서 PNG 스프라이트를 쓰는 작은 도우미.
@@ -32,19 +34,36 @@ export function unitThumb(url: string | null | undefined, className = 'unit-thum
   return spriteImage(url, className, undefined, scale);
 }
 
+const pixelUrls = new Map<string, string>();
+
+/** PNG 가 없는 짐승·산적: 지도에서 쓰는 자체 도트 그림을 SVG 주소로. 몹 PNG 처럼 왼쪽을 보게 뒤집는다. */
+export function monsterPixelUrl(name: string): string {
+  let url = pixelUrls.get(name);
+  if (!url) {
+    const p = monsterPattern(name);
+    const rows = p.rows.map((row) => [...row].reverse().join(''));
+    url = `data:image/svg+xml,${encodeURIComponent(pixelArtSvg(parsePixelArt(rows, p.colors)))}`;
+    pixelUrls.set(name, url);
+  }
+  return url;
+}
+
 /**
  * 유닛 id → 그림 URL. 요약·전장 로그의 id 는 출처에 따라 접두사가 붙는다
  * (`long_spear`, `garrison:long_spear`, `beast:멧돼지`).
  */
 export function unitSpriteUrlFor(skin: Skin | undefined, unitId: string): string | null {
   if (!unitId) return null;
-  if (unitId.startsWith('beast:')) return monsterSpriteUrl(skin, unitId.slice(6).split('#')[0]);
+  if (unitId.startsWith('beast:')) {
+    const name = unitId.slice(6).split(/[#:]/)[0];
+    return monsterSpriteUrl(skin, name) ?? monsterPixelUrl(name);
+  }
   return soldierSpriteUrl(skin, unitId.split('#')[0].replace(/^garrison:/, ''));
 }
 
 /** unitSpriteUrlFor 와 같은 id 규칙으로 매니페스트 배율을 얻는다(그림이 없으면 1). */
 export function unitSpriteScaleFor(skin: Skin | undefined, unitId: string): number {
   if (!unitId) return 1;
-  if (unitId.startsWith('beast:')) return spriteScale(skin, monsterSpriteKey(unitId.slice(6).split('#')[0]));
+  if (unitId.startsWith('beast:')) return spriteScale(skin, monsterSpriteKey(unitId.slice(6).split(/[#:]/)[0]));
   return spriteScale(skin, soldierSpriteKey(unitId.split('#')[0].replace(/^garrison:/, '')));
 }

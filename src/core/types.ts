@@ -112,7 +112,7 @@ export interface WheelState {
   used: number;
   /** 다음 보상 ×3 대기 중 */
   boosted: boolean;
-  /** 돌림판 보상으로 창고 한도를 넘긴 자원의 보유량. 이 양까지는 시간이 흘러도 깎지 않는다. */
+  /** 돌림판 보상·치트로 창고 한도를 넘긴 자원의 보유량. 이 양까지는 시간이 흘러도 깎지 않는다. */
   held?: Record<string, number>;
 }
 

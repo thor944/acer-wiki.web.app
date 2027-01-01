@@ -503,14 +503,13 @@ function factionName(state: GameState, tile: Tile): string {
   return faction.kind === 'player' ? `${faction.name} 영지` : faction.name;
 }
 
-/** 무주지 초소 요약(`초소 장창 Lv.2 ×6 · 방어 12%`). 없으면 '—'. */
+/** 무주지를 지키는 짐승·산적 요약(`도마뱀 Lv.2 ×3 · 방어 12%`). 없으면 '—'. */
 function guardText(skin: Skin, state: GameState, tile: Tile): string {
   if (state.phase !== 'playing') return '—';
   const guards = tileGuards(state, tile.index);
   if (!guards) return tile.owner === null && !tile.beast ? t(skin, 'noGuards', '수비군 없음') : '—';
-  const soldier = specs.soldiers.soldiers.find((s) => s.id === guards.soldierId);
   const defense = Math.round(guardOutpostDefense(state, tile.index) * 100);
-  return `${t(skin, 'tileOutpost', '초소')} ${soldier ? soldierName(skin, soldier) : guards.soldierId} Lv.${guards.level} ×${guards.count} · ${t(skin, 'outpostDefense', '방어')} ${defense}%`;
+  return `${monsterName(skin, guards.name)} Lv.${guards.level} ×${guards.count} · ${t(skin, 'outpostDefense', '방어')} ${defense}%`;
 }
 
 /** 자원지 하나의 시간당 기본 생산량(자원 건물 없이, territory.production). 자원지가 아니면 0. */
@@ -638,7 +637,7 @@ export function tileInfo(skin: Skin, state: GameState, index: number | null): Ti
       ...(claim.ok
         ? (() => {
             const guards = tileGuards(state, tile.index);
-            return { detail: guards ? `${tileLevelLabel(tileLevel(state, tile.index))} · ${t(skin, 'tileOutpost', '초소')} ${guards.count}기` : `${t(skin, 'food', '식량')} ${claim.foodCost}` };
+            return { detail: guards ? `${tileLevelLabel(tileLevel(state, tile.index))} · ${monsterName(skin, guards.name)} ${guards.count}기` : `${t(skin, 'food', '식량')} ${claim.foodCost}` };
           })()
         : { reason: claim.reason ?? '' }),
     });

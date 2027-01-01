@@ -76,6 +76,17 @@ export function wheelStorageCap(state: GameState, resource: string, cap: number)
   return cap;
 }
 
+/** 창고 한도를 넘긴 자원을 지금 가진 만큼 지키게 표시한다(돌림판 보상·치트 지급). */
+export function holdOverCap(state: GameState, resources: readonly string[]): void {
+  for (const key of resources) {
+    if (!STORED.includes(key)) continue;
+    const have = (state.resources as unknown as Record<string, number>)[key];
+    if (have <= storageCapFor(state, key)) continue;
+    const wheel = (state.wheel = wheelOf(state));
+    wheel.held = { ...wheel.held, [key]: have };
+  }
+}
+
 export interface WheelResult {
   /** 멈춘 칸(0~8) */
   slot: number;
@@ -107,13 +118,8 @@ export function spinWheel(state: GameState): WheelResult | null {
   const multiplier = boosted ? W().multiplier : 1;
   const rewards = wheelSlotRewards(slots[rewardSlot], day, multiplier);
   addChestRewards(state, rewards);
-  const over: Record<string, number> = { ...held };
-  for (const key of Object.keys(rewards)) {
-    if (!STORED.includes(key)) continue;
-    const have = (state.resources as unknown as Record<string, number>)[key];
-    if (have > storageCapFor(state, key)) over[key] = have;
-  }
-  state.wheel = { day, used: used + 1, boosted: false, ...(Object.keys(over).length > 0 ? { held: over } : {}) };
+  state.wheel = { day, used: used + 1, boosted: false, ...keep };
+  holdOverCap(state, Object.keys(rewards));
   state.log.push({ at: state.clockMinutes, text: `돌림판${multiplier > 1 ? ` ×${multiplier}` : ''}: ${rewardText(rewards)}`, kind: 'info' });
   return { slot, rewardSlot, multiplier, rewards };
 }

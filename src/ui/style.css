@@ -1267,6 +1267,16 @@ button:disabled {
   border-color: var(--ui-ink, #5A4636);
 }
 
+.cheat-amount {
+  width: 84px;
+  padding: 3px 6px;
+  font-size: calc(11px * var(--text-scale, 1));
+  color: inherit;
+  background: var(--ui-paper, #FBF5E6);
+  border: 2px solid var(--ui-wood-dark, #7A5A40);
+  border-radius: 6px;
+}
+
 .chip-row {
   display: flex;
   flex-wrap: wrap;

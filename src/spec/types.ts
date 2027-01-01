@@ -936,7 +936,8 @@ export interface TileLevelSpec {
     soldiersPerLevel: number;
     maxSoldiers: number;
     levelStep: number;
-    soldierByLevel: Array<{ minLevel: number; soldierId: string }>;
+    /** 영토 레벨 구간별 짐승·산적(lands.json pawns id). 칸마다 이 가운데 한 종류가 정해진다. */
+    pawnsByLevel: Array<{ minLevel: number; pawns: number[] }>;
   };
   note?: string;
 }

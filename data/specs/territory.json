@@ -117,23 +117,11 @@
       "soldiersPerLevel": 0.4,
       "maxSoldiers": 16,
       "levelStep": 4,
-      "soldierByLevel": [
-        {
-          "minLevel": 6,
-          "soldierId": "long_spear"
-        },
-        {
-          "minLevel": 9,
-          "soldierId": "sword_shield"
-        },
-        {
-          "minLevel": 11,
-          "soldierId": "longbow"
-        },
-        {
-          "minLevel": 16,
-          "soldierId": "heavy_cavalry"
-        }
+      "pawnsByLevel": [
+        { "minLevel": 1, "pawns": [4101, 4102, 4108, 4201] },
+        { "minLevel": 9, "pawns": [4102, 4108, 4202, 4204] },
+        { "minLevel": 11, "pawns": [4102, 4109, 4203, 4204] },
+        { "minLevel": 16, "pawns": [4108, 4109, 4202, 4203, 4204] }
       ]
     },
     "enemyDefenderPerLevel": 0.025,

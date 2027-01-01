@@ -12,7 +12,7 @@ import { lordNameOf, rebellionStageLabel } from './politics-window';
 import { specs } from '../spec';
 import { nowSec, fmtDuration, squadBase } from '../core/march';
 import { squadAway } from '../core/squads';
-import { tileLevel, tileLevelTier } from '../core/territory';
+import { tileGuards, tileLevel, tileLevelTier } from '../core/territory';
 import type { GameState } from '../core/types';
 import { t, type Skin } from '../skins';
 import { parsePixelArt, pixelArtSvg } from '../skins/assets/pixel';
@@ -98,7 +98,7 @@ export interface TileCardModel {
   index: number;
   kind: TileCardKind;
   name: string;
-  /** 짐승·산적이 지키는 자원지면 그 그림 */
+  /** 짐승·산적이 지키는 땅이면 그 그림 */
   portrait: TileCardPortrait | null;
   coords: string;
   /** `황야 (26,24)` */
@@ -263,11 +263,13 @@ export function tileCardModel(skin: Skin, state: GameState, index: number | null
     .map((team) => team.label);
   const ruin = info.actions.find((a) => a.id === 'build-ruin' && a.detail);
   const name = tile.plot ? plotTitle(info.title) : info.title;
+  // 주인 없는 땅을 지키는 짐승·산적(자원지는 원작 편성의 대표)
+  const wild = tile.beast ? (landArmySummary(state, tile.index)?.lead.name ?? tile.beast.name) : state.phase === 'playing' ? (tileGuards(state, tile.index)?.name ?? null) : null;
   return {
     index: info.index,
     kind,
     name,
-    portrait: tile.beast ? monsterPortrait(skin, landArmySummary(state, tile.index)?.lead.name ?? tile.beast.name) : null,
+    portrait: wild ? monsterPortrait(skin, wild) : null,
     coords: info.coords,
     heading: `${name} ${info.coords}`,
     hp: hpRow === '—' ? null : hpRow,
