@@ -11,7 +11,7 @@
  */
 import { specs } from '../spec';
 import { FORECAST_TEXT, delegationQueues, delegationTeams, type DelegationTeam, type RoutePoint } from '../core/delegation';
-import { fmtDuration } from '../core/march';
+import { fmtDuration, nowSec } from '../core/march';
 import type { DelegationQueue, GameState } from '../core/types';
 import { soldierName, soldierSpriteKey, soldierSpriteUrl, spriteScale, t, type Skin } from '../skins';
 import { el, span } from '../ui/dom';
@@ -50,9 +50,19 @@ function dayClock(minutes: number): string {
   return `${Math.floor(m / 1440) + 1}일째 ${two(Math.floor(m / 60) % 24)}:${two(m % 60)}`;
 }
 
-function noteOf(q: DelegationQueue): string {
+/** 지금 하는 일과 남은 시간: `2번 (26,24) 이동 중 · 0:08` · `2번 (26,24) 승리 · 둔전 중 6:24`. */
+function progressText(state: GameState, q: DelegationQueue): string | null {
+  const target = q.targets[q.step];
+  const march = target && state.marches.find((m) => m.usesArmy && m.to === target.index && q.teams.includes(m.squad ?? ''));
+  if (!march) return null;
+  const tile = state.tiles[target.index];
+  const left = fmtDuration(Math.max(0, march.arriveAt - nowSec(state)));
+  return `${q.step + 1}번 (${tile.x},${tile.y}) ${march.garrison ? '승리 · 둔전 중' : '이동 중 ·'} ${left}`;
+}
+
+export function delegationNote(state: GameState, q: DelegationQueue): string {
   if (q.note) return q.note;
-  if (q.running) return '경로를 따라 점령하는 중입니다';
+  if (q.running) return progressText(state, q) ?? '경로를 따라 점령하는 중입니다';
   return q.teams.length === 0 ? '+ 를 눌러 위탁할 팀을 고르세요' : '경로 선택을 눌러 점령할 지점을 순서대로 찍으세요';
 }
 
@@ -73,7 +83,7 @@ export function delegationWindowModel(skin: Skin, state: GameState): DelegationW
     max,
     running: q.running,
     route: q.targets.map((p, i) => ({ no: i + 1, where: where(p.index), state: i < q.step ? 'done' : i === q.step && q.running ? 'now' : 'next' })),
-    note: noteOf(q),
+    note: delegationNote(state, q),
     teams: teams.map((x) => {
       const selected = delegationUi.teams.includes(x.key);
       const other = x.queue !== null && x.queue !== tab;
@@ -250,6 +260,12 @@ export function buildRoutePickBar(skin: Skin, queue: number, points: readonly Ro
     span(`${t(skin, 'dlgEta', '예상 시간')} ${total === null ? '—' : fmtDuration(total)}`, 'v2-dlg-pick-eta'),
   ]);
   const hint = el('p', { className: 'v2-dlg-note', textContent: last ? `${points.length}번 지점: ${last.seconds === null ? '갈 수 있는 길이 없습니다' : FORECAST_TEXT[last.forecast]}` : '내 영지와 맞닿은 칸부터 순서대로 누르세요' });
+  // 어느 지점이든 질 것 같으면 떠나기 전에 알린다(지면 병사를 잃고 그 자리에서 멈춘다).
+  const risky = points.flatMap((p, i) => (p.forecast === 'lose' ? [i + 1] : []));
+  if (risky.length > 0) {
+    hint.textContent = `${risky.join('·')}번 지점 패배 예상 · 지면 병사를 잃고 그 자리에서 멈춥니다`;
+    hint.classList.add('is-risky');
+  }
   hint.setAttribute('role', 'status');
   const b = (text: string, id: string, run: () => void, cls = '', off = false) => {
     const node = el('button', { className: `v2-pol-btn ${cls}`.trim(), type: 'button', textContent: text });

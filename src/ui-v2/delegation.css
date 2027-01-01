@@ -311,3 +311,9 @@
 .is-picking .v2-toast-slot {
   margin-bottom: calc(var(--u) * 120);
 }
+
+/* 질 것 같은 지점이 있으면 붉게 알린다 */
+.v2-dlg-pick .v2-dlg-note.is-risky {
+  color: #a3242f;
+  font-weight: 700;
+}

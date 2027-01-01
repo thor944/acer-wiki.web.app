@@ -11,7 +11,7 @@ import { directSummary, ensurePolitics, lordOfTile, politicsTurnOf, POLITICS_RUL
 import { lordNameOf, rebellionStageLabel } from './politics-window';
 import { specs } from '../spec';
 import { nowSec, fmtDuration, squadBase } from '../core/march';
-import { squadAway, teamKey } from '../core/squads';
+import { marchCarries, squadAway, teamKey } from '../core/squads';
 import { tileGuards, tileLevel, tileLevelTier } from '../core/territory';
 import type { GameState } from '../core/types';
 import { t, type Skin } from '../skins';
@@ -36,7 +36,14 @@ export function garrisonTeams(state: GameState): GarrisonTeam[] {
   const teams: GarrisonTeam[] = [];
   // 출전 부대의 팀: 행군 중이 아닌 팀마다 1장(팀 번호는 부대 순서).
   state.army.forEach((squad, i) => {
-    if (squad.count <= 0 || squadAway(state, teamKey(squad))) return;
+    if (squad.count <= 0) return;
+    // 이긴 땅에서 둔전 중인 팀: 행군 목록에 있지만 그 칸에 서 있으므로 남은 시간과 함께 보인다.
+    const stay = (state.marches ?? []).find((m) => m.garrison && marchCarries(m, teamKey(squad)));
+    if (stay) {
+      teams.push({ no: i + 1, label: `팀 ${i + 1} 둔전 ${fmtDuration(Math.max(0, stay.arriveAt - nowSec(state)))}`, index: stay.to, troops: squad.count });
+      return;
+    }
+    if (squadAway(state, teamKey(squad))) return;
     const at = squadBase(state, squad);
     if (at >= 0 && state.tiles[at]) teams.push({ no: i + 1, label: `팀 ${i + 1}`, index: at, troops: squad.count });
   });
