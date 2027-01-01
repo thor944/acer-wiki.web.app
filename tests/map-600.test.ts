@@ -106,6 +106,15 @@ describe('600×600 원작 비율 지도', () => {
   });
 });
 
+describe('시작 자리', () => {
+  it('떨어진 땅이 많은 시드에서도 시작 자리·세력·자원지 칸 수가 제대로 나온다(3644055255 는 새 대전이 열리지 않던 시드)', () => {
+    const state = createGame('easy', 3644055255);
+    expect(state.startCandidates.length).toBeGreaterThan(0);
+    expect(state.factions.length).toBeGreaterThan(20);
+    expect(state.tiles.filter((t) => t.plot)).toHaveLength(287584);
+  });
+});
+
 describe('예전 300×300 대전은 그대로 이어진다', () => {
   it('v1 세이브(평평한 배열)를 읽으면 300×300 과 모든 칸이 그대로이고, 다시 저장해도 같다', () => {
     const old = createGame('normal', 77, OLD);
