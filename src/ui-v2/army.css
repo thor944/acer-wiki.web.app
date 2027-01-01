@@ -393,14 +393,17 @@
   color: #9c2e27;
 }
 
+/* 병사가 많으면 칸이 줄어 서로 겹쳐 선다(그림 크기는 그대로). */
 .aw-unit {
   position: relative;
-  width: calc(var(--u) * 36);
+  flex: 0 1 calc(var(--u) * 36);
+  min-width: 0;
   height: calc(var(--u) * 38);
 }
 
 .v2-army-overlay .aw-unit-art {
   display: block;
+  max-width: none;
   width: calc(var(--u) * 36);
   height: calc(var(--u) * 36);
   object-fit: contain;
@@ -427,19 +430,21 @@
   background: #e0402f;
 }
 
-.aw-unit-count {
-  position: absolute;
-  right: calc(var(--u) * -2);
-  top: 0;
-  min-width: calc(var(--u) * 13);
-  padding: 0 calc(var(--u) * 2);
-  border-radius: calc(var(--u) * 6);
-  background: rgba(61, 58, 54, 0.82);
-  color: #fffbef;
-  font-size: calc(var(--u) * 9 * var(--text-scale, 1));
-  font-weight: 700;
-  line-height: calc(var(--u) * 13);
-  text-align: center;
+.aw-units .aw-unit:last-of-type {
+  flex-shrink: 0;
+}
+
+.aw-unit-more {
+  flex: none;
+  align-self: center;
+  margin-left: calc(var(--u) * 6);
+}
+
+.aw-total,
+.aw-unit-more {
+  color: #7a3b2e;
+  font-size: calc(var(--u) * 13 * var(--text-scale, 1));
+  font-weight: 800;
 }
 
 .aw-card-bottom {

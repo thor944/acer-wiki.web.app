@@ -47,6 +47,8 @@
   top: calc(var(--u) * 85 + env(safe-area-inset-top));
   left: calc(var(--u) * 27);
   width: calc(var(--u) * 391);
+  /* 낮은 화면에서도 창이 화면 안에 들어온다: 넘치면 본문이 세로로 스크롤된다(아래 [뒤로] 단추 자리는 비운다). */
+  max-height: calc(100% - var(--u) * 149 - env(safe-area-inset-top) - env(safe-area-inset-bottom));
   display: flex;
   flex-direction: column;
 }
@@ -54,6 +56,7 @@
 /* 어두운 창틀 + 탭 */
 .rw-tabs {
   position: relative;
+  flex: none;
   display: flex;
   align-items: flex-end;
   height: calc(var(--u) * 52);
@@ -95,6 +98,9 @@
 /* 본문 */
 .rw-body {
   position: relative;
+  min-height: 0;
+  overflow: hidden auto;
+  scrollbar-width: thin;
   padding: calc(var(--u) * 14) calc(var(--u) * 10) calc(var(--u) * 41);
   background: #f7efde;
   border: calc(var(--u) * 2) solid #523c39;
@@ -156,11 +162,23 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* 군대 카드 */
+/* 군대 카드: 한 줄 3장, 넘치면 다음 줄(창 밖으로 나가지 않는다) */
 .rw-cards {
   display: flex;
-  gap: calc(var(--u) * 10);
+  flex-wrap: wrap;
+  gap: calc(var(--u) * 8) calc(var(--u) * 10);
   margin-top: calc(var(--u) * 8);
+}
+
+/* 팀이 많으면 한 줄 4장 */
+.rw-cards.is-many {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: calc(var(--u) * 6);
+}
+
+.v2-recruit-overlay .rw-cards.is-many .rw-card {
+  width: auto;
 }
 
 .v2-recruit-overlay .rw-card {
@@ -303,8 +321,10 @@
   background: linear-gradient(90deg, #cec3ad 60%, transparent 60%) 0 0 / calc(var(--u) * 10) 100% repeat-x;
 }
 
+/* 한 줄 5칸, 해제한 병종이 더 많으면 다음 줄로 */
 .rw-slots {
   display: flex;
+  flex-wrap: wrap;
   gap: calc(var(--u) * 8);
   margin-top: calc(var(--u) * 10);
 }
