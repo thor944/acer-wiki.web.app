@@ -11,7 +11,7 @@ import type { GameState } from '../src/core/types';
 import { spinWheel, wheelSpinsLeft } from '../src/core/wheel';
 import { specs } from '../src/spec';
 import { getSkin } from '../src/skins';
-import { cheatAccess, cheatUi, runCheat } from '../src/ui/cheat-panel';
+import { cheatAccess, cheatUi, runCheat, tapVersion, UNLOCK_GAP_MS, UNLOCK_TAPS } from '../src/ui/cheat-panel';
 import { DEFAULT_UI_SETTINGS, tileInfo } from '../src/ui/model';
 import { panelFor } from '../src/ui/panels';
 
@@ -148,6 +148,30 @@ describe('설정 > 치트 화면', () => {
     expect(panel.body.querySelector('[data-action^="cheat:"]')).toBeNull();
     for (const op of ['give', 'finish', 'wheel', 'stamina']) expect(runCheat(skin, state, op)!.ok).toBe(false);
     expect(JSON.parse(serializeState(state)).resources).toEqual(JSON.parse(before).resources);
+  });
+
+  it('버전 문구를 7번 이어서 눌러야 열리고, 숨기기로 다시 닫힌다', () => {
+    const state = started();
+    const acts: string[] = [];
+    const draw = (tab?: string) =>
+      panelFor('menu', { skin, state, settings: DEFAULT_UI_SETTINGS, skinId: 'korea', updateSettings: () => undefined, selectSkin: () => undefined, focusTile: () => undefined, act: (a) => { acts.push(a); runCheat(skin, state, a.split(':')[1], a.split(':')[2]); } }, tab);
+    for (let i = 1; i < UNLOCK_TAPS; i += 1) draw().body.querySelector<HTMLElement>('.app-version')!.click();
+    expect(UNLOCK_TAPS).toBe(7);
+    expect(cheatAccess.open).toBe(false);
+    expect(acts).toEqual([]);
+    draw().body.querySelector<HTMLElement>('.app-version')!.click();
+    expect(acts).toEqual(['cheat:opened']);
+    expect(draw().tabs!.map((x) => x.id)).toEqual(['settings', 'skins', 'cheats']);
+    draw('cheats').body.querySelector<HTMLButtonElement>('[data-action="cheat:hide"]')!.click();
+    expect(draw('cheats').tabs!.map((x) => x.id)).toEqual(['settings', 'skins']);
+    expect(draw('cheats').activeTab).toBe('settings');
+  });
+
+  it('띄엄띄엄 누르면 열리지 않는다', () => {
+    let now = 1e12;
+    for (let i = 0; i < 20; i += 1) expect(tapVersion((now += UNLOCK_GAP_MS + 1))).toBe(false);
+    for (let i = 0; i < UNLOCK_TAPS - 2; i += 1) expect(tapVersion((now += 100))).toBe(false);
+    expect(tapVersion((now += 100))).toBe(true);
   });
 
   it('열면 설정 창 안 탭에서 자원과 수량을 골라 지급한다', () => {
