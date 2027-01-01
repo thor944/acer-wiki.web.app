@@ -24,6 +24,7 @@ const ITEM_ICON: Record<string, IconId> = {
   build: 'hammer',
   recruit: 'helmet',
   reward: 'event',
+  wheel: 'wheel',
   quest: 'scroll',
   home: 'capital',
   march: 'march',
