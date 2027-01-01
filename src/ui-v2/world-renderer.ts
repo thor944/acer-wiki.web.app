@@ -32,6 +32,8 @@ export interface WorldRenderOptions {
   teams: { index: number; label: string }[];
   /** 성 그림이 늦게 불러와지면 다시 그리도록 부르는 함수 */
   onArtReady?: () => void;
+  /** 세력 이름을 스킨 이름으로 바꾼다(반란군 이름에는 영웅 이름이 들어간다). */
+  label?: (text: string) => string;
 }
 
 /** 이 칸 크기(px)보다 작으면 세부 도트(나무·산·건물)를 생략한다. */
@@ -1068,7 +1070,7 @@ export function renderWorld(ctx: CanvasRenderingContext2D, state: GameState, opt
         }
         const w = fit ? fit.w : s * 1.82;
         drawFlag(ctx, cx + w * 0.36, artTop + w * 0.02, s, capital.color);
-        drawPlate(ctx, capital.name, cx, artTop + 4, 'home', mine ? '#C0392B' : capital.color);
+        drawPlate(ctx, opts.label?.(capital.name) ?? capital.name, cx, artTop + 4, 'home', mine ? '#C0392B' : capital.color);
       },
     });
   }

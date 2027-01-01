@@ -134,7 +134,13 @@ export function rebellionTick(state: GameState): void {
   const from = Math.max(last + 1, turn - specs.diplomacy.game.maxTurnsPerTick + 1);
   for (let t = from; t <= turn && state.phase === 'playing'; t += 1) rebellionTurn(state, t);
   // 지도에서 반란군 땅을 다 되찾았으면 턴을 기다리지 않고 바로 진압으로 본다.
-  if (r.war && warOver(state, r.war)) endCivilWar(state);
+  settleCivilWar(state);
+}
+
+/** 반란군이 본거지나 땅을 모두 잃었으면 내전·토벌전을 바로 끝낸다(행군이 도착한 직후에도 부른다). */
+export function settleCivilWar(state: GameState): void {
+  const war = state.politics?.rebellion?.war;
+  if (state.phase === 'playing' && war && warOver(state, war)) endCivilWar(state);
 }
 
 /** 반란 판정 1턴분. */

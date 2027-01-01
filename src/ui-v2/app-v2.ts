@@ -204,9 +204,25 @@ export class AppV2 extends App {
 
   // ── 화면 구성
 
+  /** 자동으로 한 번 띄운 상속 재확인(사망한 영주·턴). 닫아도 [상속] 대기 버튼으로 다시 연다. */
+  private successionShown = '';
+
+  /** 상속 재확인이 새로 올라오면 정치 창을 띄운다. 전투·결과·다른 창을 보는 중이면 그것을 닫은 뒤에 뜬다. */
+  private openPendingSuccession(state: GameState): void {
+    const s = state.politics?.pendingSuccession;
+    if (!s || state.phase !== 'playing') return;
+    const key = `${state.seed}:${s.deadLord.lordId}:${s.turn}`;
+    if (this.successionShown === key) return;
+    if (this.sheet?.kind !== 'politics' && (this.report || state.victory.result || this.panel || this.sheet || this.chestOpen || this.captured !== null)) return;
+    this.successionShown = key;
+    this.menuOpen = false;
+    this.sheet = { kind: 'politics' };
+  }
+
   protected override renderGame(): void {
     const state = this.state;
     if (!state) return;
+    this.openPendingSuccession(state);
     if (this.isCastle()) {
       this.renderCastle(state);
       return;
@@ -989,6 +1005,7 @@ export class AppV2 extends App {
     const ctx = this.ctx;
     if (!ctx) return;
     renderWorld(ctx, state, {
+      label: (text) => skinText(this.skin, text),
       camera: this.camera,
       viewport: view,
       tilePx: g.tilePx,

@@ -28,7 +28,7 @@ import { completePolicyResearch } from './policy-research';
 import { emptyGovernance } from './governance';
 import { diplomacyTick, ensureDiplomacy } from './embassy';
 import { awardMerit, meritSourceForTile, politicsTick } from './politics';
-import { rebellionTick } from './rebellion';
+import { rebellionTick, settleCivilWar } from './rebellion';
 import { treatyTick } from './marriage';
 import { emptyMarket } from './market';
 import type {
@@ -691,6 +691,7 @@ export function advanceSeconds(state: GameState, seconds: number): GameState {
     completeHoldingBuilds(state);
     syncCastleLayout(state);
     resolveMarches(state);
+    settleCivilWar(state);
   }
   return state;
 }
